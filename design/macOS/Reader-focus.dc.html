@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reader — focus mode</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&amp;family=Scheherazade+New:wght@400;500&amp;family=Noto+Naskh+Arabic:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+  :root {
+    --wall: linear-gradient(152deg, #E6DED2 0%, #D9DCE2 46%, #C8CFD7 100%);
+    --chrome: rgba(247,246,249,0.66);
+    --sidebar: rgba(250,249,252,0.58);
+    --player: rgba(252,251,253,0.62);
+    --card: rgba(255,255,255,0.58);
+    --card-hi: rgba(255,255,255,0.86);
+    --content: #FFFFFF;
+    --mushaf: #FDFBF7;
+    --ink: #1A1613;
+    --label: #000000;
+    --label2: #8A8A8E;
+    --label3: rgba(0,0,0,0.35);
+    --hairline: rgba(0,0,0,0.12);
+    --accent: #007AFF;
+    --accent-soft: rgba(0,122,255,0.12);
+    --accent-wash: rgba(0,122,255,0.10);
+    --accent-glow: rgba(0,122,255,0.35);
+    --artwork: #34C759;
+    --orn-s: #FBF6EC;
+    --orn-b: #B08A3E;
+    --orn-t: #6B5220;
+    --orn-sub: #8A6E33;
+    --field: rgba(255,255,255,0.5);
+    --seg: rgba(120,120,128,0.14);
+    --blur: saturate(180%) blur(26px);
+    --edge: inset 0 1px 0 rgba(255,255,255,0.6), inset 0 0 0 0.5px rgba(255,255,255,0.3);
+    --edge-card: inset 0 1px 0 rgba(255,255,255,0.7), inset 0 0 0 0.5px rgba(255,255,255,0.35), 0 1px 3px rgba(0,0,0,0.05), 0 8px 24px -12px rgba(0,0,0,0.18);
+    --quran: 'Scheherazade New', 'Amiri Quran', serif;
+  }
+  body { margin: 0; background: #E9E8EC; font-family: -apple-system, "system-ui", "SF Pro Text", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: #007AFF; text-decoration: none; }
+  a:hover { color: #0067C0; }
+</style>
+</helmet>
+<div style="{{ theme }}">
+<div data-screen-label="Reader — focus mode" style="position:relative; width:1280px; height:800px; overflow:hidden;">
+        <div style="position:absolute; inset:0; background:var(--mushaf);"></div>
+        <div style="position:absolute; inset:0; display:flex; flex-direction:column;">
+          <div style="height: 52px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 16px 0 20px; backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); background-color: #F7F6F900; position: relative">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div style="width:12px; height:12px; border-radius:50%; background:#FF5F57;"></div>
+              <div style="width:12px; height:12px; border-radius:50%; background:#FEBC2E;"></div>
+              <div style="width:12px; height:12px; border-radius:50%; background:#28C840;"></div>
+            </div>
+            
+            <div style="position: static; display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 4px; border-radius: 999px; background: var(--chrome); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--edge-card)">
+              <div style="width:26px; height:26px; border-radius:999px; display:flex; align-items:center; justify-content:center; color:var(--label);" style-hover="background:var(--seg);">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" aria-hidden="true"><rect x="1.6" y="3" width="12.8" height="10" rx="2"></rect><path d="M6 3v10"></path></svg>
+              </div>
+              
+            </div><div style="flex:1;"></div><div style="position:absolute; top:10px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; height:32px; padding:0 4px 0 12px; border-radius:999px; background:var(--chrome); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--edge-card);">
+              <div style="font-size:12px; font-weight:600; color:var(--label); white-space:nowrap;">Al-Fātiḥah</div>
+              <div style="width:1px; height:14px; background:var(--hairline);"></div>
+              <div style="display:flex; align-items:center; gap:4px; color:var(--accent);">
+                <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M1 6h1M3.5 3v6M6 1.2v9.6M8.5 3.4v5.2M11 6h-1"></path></svg>
+                <div style="font-size:11px; font-weight:500;">Verse Sync</div>
+              </div><div style="width:1px; height:14px; background:var(--hairline);"></div>
+              <div style="display:flex; align-items:center; gap:2px; padding:2px; border-radius:999px; background:var(--seg);">
+                <div style="width:24px; height:20px; display:flex; align-items:center; justify-content:center; font-size:10px; color:var(--label);">A−</div>
+                <div style="width:24px; height:20px; display:flex; align-items:center; justify-content:center; border-radius:999px; background:var(--card-hi); font-size:12px; color:var(--label);">A+</div>
+              </div>
+            </div><div style="flex:1;"></div><div style="position: static; display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 4px; border-radius: 999px; background: var(--chrome); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: var(--edge-card)">
+              <div style="width:26px; height:26px; border-radius:999px; display:flex; align-items:center; justify-content:center; color:var(--label);" style-hover="background:var(--seg);">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linejoin="round" aria-hidden="true"><rect x="1.6" y="3" width="12.8" height="10" rx="2"></rect><path d="M6 3v10"></path></svg>
+              </div>
+              
+            </div>
+            
+            
+            
+            
+          </div>
+
+          <div style="flex:1; min-height:0; overflow:auto; padding:58px 120px 128px; display:flex; flex-direction:column; align-items:center; gap:36px;">
+            <div style="display:flex; flex-direction:column; align-items:center; gap:8px; align-self:stretch;">
+              <div style="display:flex; align-items:center; gap:12px; align-self:stretch;">
+                <div style="flex:1; height:1px; background:linear-gradient(to right, transparent, var(--orn-b));"></div>
+                <div style="width:7px; height:7px; transform:rotate(45deg); background:var(--orn-b);"></div>
+                <div style="flex:1; height:1px; background:linear-gradient(to left, transparent, var(--orn-b));"></div>
+              </div>
+              <div style="font-family:var(--quran); font-size:46px; line-height:1.6; color:var(--orn-t); text-align:center; white-space:nowrap;">سُورَةُ ٱلْفَاتِحَة</div>
+              <div style="font-family:var(--quran); font-size:18px; line-height:1.6; color:var(--orn-sub); text-align:center;">مَكِّيَّة · سَبْعُ آيَات</div>
+            </div>
+            <div dir="rtl" style="font-family:var(--quran); font-size:42px; line-height:2.25; text-align:center; color:var(--ink); max-width:840px;">
+              <span style="background:var(--accent-wash); border-radius:8px; padding:4px 10px; -webkit-box-decoration-break:clone; box-decoration-break:clone;">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ<span style="color:var(--orn-b);"> ۝١</span></span>
+              <span> ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ<span style="color:var(--orn-b);"> ۝٢</span> ٱلرَّحْمَٰنِ ٱلرَّحِيمِ<span style="color:var(--orn-b);"> ۝٣</span> مَٰلِكِ يَوْمِ ٱلدِّينِ<span style="color:var(--orn-b);"> ۝٤</span> إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ<span style="color:var(--orn-b);"> ۝٥</span> ٱهْدِنَا ٱلصِّرَٰطَ ٱلْمُسْتَقِيمَ<span style="color:var(--orn-b);"> ۝٦</span> صِرَٰطَ ٱلَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ ٱلْمَغْضُوبِ عَلَيْهِمْ وَلَا ٱلضَّآلِّينَ<span style="color:var(--orn-b);"> ۝٧</span></span>
+            </div>
+          </div>
+        </div>
+
+        <div style="position:absolute; left:0; right:0; bottom:0; height:88px; display:flex; align-items:center; gap:16px; padding:0 16px; background:var(--player); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:inset 0 1px 0 rgba(255,255,255,0.65), 0 -0.5px 0 var(--hairline), 0 -12px 32px -24px rgba(0,0,0,0.4);">
+          <div style="width:250px; flex-shrink:0; display:flex; align-items:center; gap:11px;">
+            <div style="width:52px; height:52px; border-radius:8px; overflow:hidden; flex-shrink:0; box-shadow:0 1px 4px rgba(0,0,0,0.18);">
+              <div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:var(--mushaf); box-shadow:inset 0 0 0 0.5px var(--hairline);"><div style="font-family:var(--quran); font-size:22px; line-height:1; color:var(--orn-b);">١</div></div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
+              <div style="font-size:13px; font-weight:600; color:var(--label); white-space:nowrap;">Al-Fātiḥah</div>
+              <div style="font-size:11px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Mishary Rashid Alafasy · Murattal</div>
+            </div>
+          </div>
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:7px; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div style="width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--label);">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2.6" y="3.2" width="1.9" height="9.6" rx="0.9"></rect><path d="M13.4 3.6v8.8L6.2 8l7.2-4.4Z"></path></svg>
+              </div>
+              <div style="width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--accent); color:#FFFFFF; box-shadow:inset 0 1px 0 rgba(255,255,255,0.4), 0 2px 8px var(--accent-glow);">
+                <svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.4" y="2.6" width="3.2" height="10.8" rx="1.1"></rect><rect x="9.4" y="2.6" width="3.2" height="10.8" rx="1.1"></rect></svg>
+              </div>
+              <div style="width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:var(--label);">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="11.5" y="3.2" width="1.9" height="9.6" rx="0.9"></rect><path d="M2.6 3.6v8.8L9.8 8 2.6 3.6Z"></path></svg>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; width:100%; max-width:460px;">
+              <div style="width:34px; text-align:right; font-size:10px; font-variant-numeric:tabular-nums; color:var(--label2);">0:22</div>
+              <div style="position:relative; flex:1; height:14px;">
+                <div style="position:absolute; left:0; right:0; top:5px; height:4px; border-radius:2px; background:var(--seg);"></div>
+                <div style="position:absolute; left:0; top:5px; width:31%; height:4px; border-radius:2px; background:var(--accent);"></div>
+                <div style="position:absolute; left:0; right:0; top:4px; height:6px;">
+                  <div style="position:absolute; left:9%; width:1.5px; height:6px; border-radius:1px; background:var(--label3);"></div>
+                  <div style="position:absolute; left:22%; width:1.5px; height:6px; border-radius:1px; background:var(--label3);"></div>
+                  <div style="position:absolute; left:41%; width:1.5px; height:6px; border-radius:1px; background:var(--label3);"></div>
+                  <div style="position:absolute; left:53%; width:1.5px; height:6px; border-radius:1px; background:var(--label3);"></div>
+                  <div style="position:absolute; left:66%; width:1.5px; height:6px; border-radius:1px; background:var(--label3);"></div>
+                </div>
+                <div style="position:absolute; left:31%; top:1.5px; margin-left:-5.5px; width:11px; height:11px; border-radius:50%; background:#FFFFFF; box-shadow:0 1px 2px rgba(0,0,0,0.25), inset 0 0 0 0.5px rgba(0,0,0,0.12);"></div>
+              </div>
+              <div style="width:34px; font-size:10px; font-variant-numeric:tabular-nums; color:var(--label2);">1:12</div>
+            </div>
+          </div>
+          <div style="width:250px; flex-shrink:0; display:flex; align-items:center; justify-content:flex-end; gap:12px;">
+            <div style="display:flex; align-items:center; gap:6px; height:26px; padding:0 8px 0 10px; border-radius:999px; background:var(--accent); color:#FFFFFF; box-shadow:inset 0 1px 0 rgba(255,255,255,0.35), 0 2px 8px var(--accent-glow);" title="Close reader"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" aria-hidden="true"><path d="M1 6h1M3.5 3v6M6 1.2v9.6M8.5 3.4v5.2M11 6h-1"></path></svg><div style="font-size:10px; font-weight:600; white-space:nowrap;">Āyah 1 of 7</div><div style="display:flex; align-items:center; justify-content:center; width:16px; height:16px; border-radius:50%; background:rgba(255,255,255,0.22);"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"></path></svg></div></div>
+            <div style="width:26px; height:26px; display:flex; align-items:center; justify-content:center; color:var(--label2);">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="7.1"></circle><path d="M8 4.3v6.1M5.4 7.9 8 10.5l2.6-2.6"></path></svg>
+            </div>
+            <div style="display:flex; align-items:center; gap:7px;">
+              <svg width="11" height="11" viewBox="0 0 16 16" fill="var(--label2)" aria-hidden="true"><path d="M8 2.2 4.6 5.1H2.2v5.8h2.4L8 13.8V2.2Z"></path><path d="M10.4 5.6a3.4 3.4 0 0 1 0 4.8" fill="none" stroke="var(--label2)" stroke-width="1.2" stroke-linecap="round"></path></svg>
+              <div style="position:relative; width:72px; height:4px; border-radius:2px; background:var(--seg);">
+                <div style="position:absolute; left:0; top:0; width:78%; height:4px; border-radius:2px; background:var(--label2);"></div>
+                <div style="position:absolute; left:78%; top:-3.5px; margin-left:-5.5px; width:11px; height:11px; border-radius:50%; background:#FFFFFF; box-shadow:0 1px 2px rgba(0,0,0,0.25), inset 0 0 0 0.5px rgba(0,0,0,0.12);"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance": {"editor": "enum", "options": ["Light", "Dark"], "default": "Light", "tsType": "string", "section": "Appearance"}, "accent": {"editor": "enum", "options": ["Blue", "Green", "Gold"], "default": "Blue", "tsType": "string", "section": "Appearance"}, "liquidGlass": {"editor": "boolean", "default": true, "tsType": "boolean", "section": "Appearance"}, "readerFont": {"editor": "enum", "options": ["Scheherazade New", "Amiri Quran", "Noto Naskh Arabic"], "default": "Scheherazade New", "tsType": "string", "section": "Reader"}, "$preview": {"width": 1280, "height": 800}}'>
+const ACCENTS = {
+  Blue:  { light: "#007AFF", dark: "#0A84FF" },
+  Green: { light: "#1B7A5A", dark: "#3FBF8F" },
+  Gold:  { light: "#97762B", dark: "#D8B463" },
+};
+
+const RGBA = (hex, a) => {
+  const h = hex.replace("#", "");
+  const n = parseInt(h.length === 3 ? h.split("").map(c => c + c).join("") : h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+
+const TILES = [
+  { bg: "#DEE9E2", ink: "#2F6B52", dbg: "#1E2B25", dink: "#6FBF9B" },
+  { bg: "#EFE7D4", ink: "#8A6B23", dbg: "#2C271B", dink: "#C8A65C" },
+  { bg: "#E0E3EE", ink: "#414C7A", dbg: "#1F2333", dink: "#8A97C8" },
+  { bg: "#EDE1DA", ink: "#7E4F3C", dbg: "#2C221D", dink: "#C08B72" },
+  { bg: "#DAE7E9", ink: "#2E6470", dbg: "#1B2729", dink: "#6FA8B2" },
+  { bg: "#E8DFE7", ink: "#6A4566", dbg: "#271F26", dink: "#B189A8" },
+];
+
+class Component extends DCLogic {
+  themeVars() {
+    const dark = (this.props.appearance ?? "Light") === "Dark";
+    const glass = this.props.liquidGlass ?? true;
+    const font = this.props.readerFont ?? "Scheherazade New";
+
+    const light = {
+      "--wall": "linear-gradient(152deg, #E6DED2 0%, #D9DCE2 46%, #C8CFD7 100%)",
+      "--chrome": glass ? "rgba(247,246,249,0.66)" : "#F1F0F4",
+      "--sidebar": glass ? "rgba(250,249,252,0.58)" : "#F1F0F4",
+      "--player": glass ? "rgba(252,251,253,0.62)" : "#ECECEC",
+      "--card": glass ? "rgba(255,255,255,0.58)" : "#FFFFFF",
+      "--card-hi": "#FFFFFF",
+      "--content": "#FFFFFF",
+      "--mushaf": "#FDFBF7",
+      "--ink": "#1A1613",
+      "--label": "#000000",
+      "--label2": "#8A8A8E",
+      "--label3": "rgba(0,0,0,0.35)",
+      "--hairline": "rgba(0,0,0,0.12)",
+      "--accent": "#007AFF",
+      "--accent-soft": "rgba(0,122,255,0.12)",
+      "--accent-wash": "rgba(0,122,255,0.10)",
+      "--artwork": "#34C759",
+      "--orn-s": "#FBF6EC",
+      "--orn-b": "#B08A3E",
+      "--orn-t": "#6B5220",
+      "--orn-sub": "#8A6E33",
+      "--field": glass ? "rgba(255,255,255,0.5)" : "#FFFFFF",
+      "--seg": "rgba(120,120,128,0.14)",
+      "--edge": glass
+        ? "inset 0 1px 0 rgba(255,255,255,0.6), inset 0 0 0 0.5px rgba(255,255,255,0.3)"
+        : "inset 0 0 0 0.5px rgba(0,0,0,0.10)",
+      "--edge-card": glass
+        ? "inset 0 1px 0 rgba(255,255,255,0.7), inset 0 0 0 0.5px rgba(255,255,255,0.35), 0 1px 3px rgba(0,0,0,0.05), 0 8px 24px -12px rgba(0,0,0,0.18)"
+        : "0 1px 3px rgba(0,0,0,0.08), 0 6px 16px -10px rgba(0,0,0,0.18)",
+    };
+
+    const darkVars = {
+      "--wall": "linear-gradient(152deg, #221F1B 0%, #191A1E 46%, #101216 100%)",
+      "--chrome": glass ? "rgba(44,44,48,0.62)" : "#1F1F22",
+      "--sidebar": glass ? "rgba(38,38,42,0.55)" : "#1B1B1E",
+      "--player": glass ? "rgba(48,48,52,0.6)" : "#232326",
+      "--card": glass ? "rgba(255,255,255,0.09)" : "#2A2A2E",
+      "--card-hi": "rgba(255,255,255,0.2)",
+      "--content": "#141416",
+      "--mushaf": "#17140F",
+      "--ink": "#EDE6D8",
+      "--label": "#FFFFFF",
+      "--label2": "#98989D",
+      "--label3": "rgba(255,255,255,0.4)",
+      "--hairline": "rgba(255,255,255,0.14)",
+      "--accent": "#0A84FF",
+      "--accent-soft": "rgba(10,132,255,0.22)",
+      "--accent-wash": "rgba(10,132,255,0.20)",
+      "--artwork": "#30D158",
+      "--orn-s": "#211B12",
+      "--orn-b": "#C9A45C",
+      "--orn-t": "#E2C88E",
+      "--orn-sub": "#B69A63",
+      "--field": glass ? "rgba(255,255,255,0.1)" : "#2A2A2E",
+      "--seg": "rgba(255,255,255,0.12)",
+      "--edge": glass
+        ? "inset 0 1px 0 rgba(255,255,255,0.14), inset 0 0 0 0.5px rgba(255,255,255,0.08)"
+        : "inset 0 0 0 0.5px rgba(255,255,255,0.08)",
+      "--edge-card": glass
+        ? "inset 0 1px 0 rgba(255,255,255,0.16), inset 0 0 0 0.5px rgba(255,255,255,0.1), 0 8px 24px -12px rgba(0,0,0,0.6)"
+        : "0 1px 3px rgba(0,0,0,0.4), 0 6px 16px -10px rgba(0,0,0,0.6)",
+    };
+
+    const vars = dark ? darkVars : light;
+    vars["--orn-sub"] = dark ? "#B69A63" : "#8A6E33";
+    vars["--blur"] = glass ? "saturate(180%) blur(26px)" : "none";
+    vars["--quran"] = `'${font}', 'Amiri Quran', serif`;
+    TILES.forEach((t, i) => {
+      vars[`--t${i}-bg`] = dark ? t.dbg : t.bg;
+      vars[`--t${i}-ink`] = dark ? t.dink : t.ink;
+    });
+
+    const pick = ACCENTS[this.props.accent ?? "Blue"] ?? ACCENTS.Blue;
+    const accent = dark ? pick.dark : pick.light;
+    vars["--accent"] = accent;
+    vars["--accent-soft"] = RGBA(accent, dark ? 0.22 : 0.12);
+    vars["--accent-wash"] = RGBA(accent, dark ? 0.20 : 0.10);
+    vars["--accent-glow"] = RGBA(accent, dark ? 0.45 : 0.35);
+    return vars;
+  }
+
+  renderVals() {
+    return { theme: this.themeVars() };
+  }
+}
+</script>
+</body>
+</html>

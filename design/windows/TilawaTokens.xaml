@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from design/tokens.json by Tilawa/scripts/generate_tokens.py — do not hand-edit. -->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <Color x:Key="TilawaAccentGreenColor">#1B7A5A</Color>
+            <SolidColorBrush x:Key="TilawaAccentGreenBrush" Color="{StaticResource TilawaAccentGreenColor}" />
+            <Color x:Key="TilawaAccentGreenForegroundColor">#FFFFFF</Color>
+            <SolidColorBrush x:Key="TilawaAccentGreenForegroundBrush" Color="{StaticResource TilawaAccentGreenForegroundColor}" />
+            <Color x:Key="TilawaAccentGoldColor">#97762B</Color>
+            <SolidColorBrush x:Key="TilawaAccentGoldBrush" Color="{StaticResource TilawaAccentGoldColor}" />
+            <Color x:Key="TilawaAccentGoldForegroundColor">#FFFFFF</Color>
+            <SolidColorBrush x:Key="TilawaAccentGoldForegroundBrush" Color="{StaticResource TilawaAccentGoldForegroundColor}" />
+            <Color x:Key="TilawaMushafSurfaceColor">#FDFBF7</Color>
+            <SolidColorBrush x:Key="TilawaMushafSurfaceBrush" Color="{StaticResource TilawaMushafSurfaceColor}" />
+            <Color x:Key="TilawaMushafInkColor">#1A1613</Color>
+            <SolidColorBrush x:Key="TilawaMushafInkBrush" Color="{StaticResource TilawaMushafInkColor}" />
+            <Color x:Key="TilawaOrnamentSurfaceColor">#FBF6EC</Color>
+            <SolidColorBrush x:Key="TilawaOrnamentSurfaceBrush" Color="{StaticResource TilawaOrnamentSurfaceColor}" />
+            <Color x:Key="TilawaOrnamentBorderColor">#B08A3E</Color>
+            <SolidColorBrush x:Key="TilawaOrnamentBorderBrush" Color="{StaticResource TilawaOrnamentBorderColor}" />
+            <Color x:Key="TilawaOrnamentTitleColor">#6B5220</Color>
+            <SolidColorBrush x:Key="TilawaOrnamentTitleBrush" Color="{StaticResource TilawaOrnamentTitleColor}" />
+            <Color x:Key="TilawaOrnamentSubtitleColor">#8A6E33</Color>
+            <SolidColorBrush x:Key="TilawaOrnamentSubtitleBrush" Color="{StaticResource TilawaOrnamentSubtitleColor}" />
+            <Color x:Key="TilawaTile0BackgroundColor">#DEE9E2</Color>
+            <SolidColorBrush x:Key="TilawaTile0BackgroundBrush" Color="{StaticResource TilawaTile0BackgroundColor}" />
+            <Color x:Key="TilawaTile0InkColor">#2F6B52</Color>
+            <SolidColorBrush x:Key="TilawaTile0InkBrush" Color="{StaticResource TilawaTile0InkColor}" />
+            <Color x:Key="TilawaTile1BackgroundColor">#EFE7D4</Color>
+            <SolidColorBrush x:Key="TilawaTile1BackgroundBrush" Color="{StaticResource TilawaTile1BackgroundColor}" />
+            <Color x:Key="TilawaTile1InkColor">#8A6B23</Color>
+            <SolidColorBrush x:Key="TilawaTile1InkBrush" Color="{StaticResource TilawaTile1InkColor}" />
+            <Color x:Key="TilawaTile2BackgroundColor">#E0E3EE</Color>
+            <SolidColorBrush x:Key="TilawaTile2BackgroundBrush" Color="{StaticResource TilawaTile2BackgroundColor}" />
+            <Color x:Key="TilawaTile2InkColor">#414C7A</Color>
+            <SolidColorBrush x:Key="TilawaTile2InkBrush" Color="{StaticResource TilawaTile2InkColor}" />
+            <Color x:Key="TilawaTile3BackgroundColor">#EDE1DA</Color>
+            <SolidColorBrush x:Key="TilawaTile3BackgroundBrush" Color="{StaticResource TilawaTile3BackgroundColor}" />
+            <Color x:Key="TilawaTile3InkColor">#7E4F3C</Color>
+            <SolidColorBrush x:Key="TilawaTile3InkBrush" Color="{StaticResource TilawaTile3InkColor}" />
+            <Color x:Key="TilawaTile4BackgroundColor">#DAE7E9</Color>
+            <SolidColorBrush x:Key="TilawaTile4BackgroundBrush" Color="{StaticResource TilawaTile4BackgroundColor}" />
+            <Color x:Key="TilawaTile4InkColor">#2E6470</Color>
+            <SolidColorBrush x:Key="TilawaTile4InkBrush" Color="{StaticResource TilawaTile4InkColor}" />
+            <Color x:Key="TilawaTile5BackgroundColor">#E8DFE7</Color>
+            <SolidColorBrush x:Key="TilawaTile5BackgroundBrush" Color="{StaticResource TilawaTile5BackgroundColor}" />
+            <Color x:Key="TilawaTile5InkColor">#6A4566</Color>
+            <SolidColorBrush x:Key="TilawaTile5InkBrush" Color="{StaticResource TilawaTile5InkColor}" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <Color x:Key="TilawaAccentGreenColor">#3FBF8F</Color>
+            <SolidColorBrush x:Key="TilawaAccentGreenBrush" Color="{StaticResource TilawaAccentGreenColor}" />
+            <Color x:Key="TilawaAccentGreenForegroundColor">#062117</Color>
+            <SolidColorBrush x:Key="TilawaAccentGreenForegroundBrush" Color="{StaticResource TilawaAccentGreenForegroundColor}" />
+            <Color x:Key="TilawaAccentGoldColor">#D8B463</Color>
+            <SolidColorBrush x:Key="TilawaAccentGoldBrush" Color="{StaticResource TilawaAccentGoldColor}" />
+            <Color x:Key="TilawaAccentGoldForegroundColor">#211705</Color>
+            <SolidColorBrush x:Key="TilawaAccentGoldForegroundBrush" Color="{StaticResource TilawaAccentGoldForegroundColor}" />
+            <Color x:Key="TilawaMushafSurfaceColor">#17140F</Color>
+            <SolidColorBrush x:Key="TilawaMushafSurfaceBrush" Color="{StaticResource TilawaMushafSurfaceColor}" />
+            <Color x:Key="TilawaMushafInkColor">#EDE6D8</Color>
+            <SolidColorBrush x:Key="TilawaMushafInkBrush" Color="{StaticResource TilawaMushafInkColor}" />
+            <Color x:Key="TilawaOrnamentSurfaceColor">#211B12</Color>
+            <SolidColorBrush x:Key="TilawaOrnamentSurfaceBrush" Color="{StaticResource TilawaOrnamentSurfaceColor}" />
+            <Color x:Key="TilawaOrnamentBorderColor">#C9A45C</Color>
+            <SolidColorBrush x:Key="TilawaOrnamentBorderBrush" Color="{StaticResource TilawaOrnamentBorderColor}" />
+            <Color x:Key="TilawaOrnamentTitleColor">#E2C88E</Color>
+            <SolidColorBrush x:Key="TilawaOrnamentTitleBrush" Color="{StaticResource TilawaOrnamentTitleColor}" />
+            <Color x:Key="TilawaOrnamentSubtitleColor">#B69A63</Color>
+            <SolidColorBrush x:Key="TilawaOrnamentSubtitleBrush" Color="{StaticResource TilawaOrnamentSubtitleColor}" />
+            <Color x:Key="TilawaTile0BackgroundColor">#1E2B25</Color>
+            <SolidColorBrush x:Key="TilawaTile0BackgroundBrush" Color="{StaticResource TilawaTile0BackgroundColor}" />
+            <Color x:Key="TilawaTile0InkColor">#6FBF9B</Color>
+            <SolidColorBrush x:Key="TilawaTile0InkBrush" Color="{StaticResource TilawaTile0InkColor}" />
+            <Color x:Key="TilawaTile1BackgroundColor">#2C271B</Color>
+            <SolidColorBrush x:Key="TilawaTile1BackgroundBrush" Color="{StaticResource TilawaTile1BackgroundColor}" />
+            <Color x:Key="TilawaTile1InkColor">#C8A65C</Color>
+            <SolidColorBrush x:Key="TilawaTile1InkBrush" Color="{StaticResource TilawaTile1InkColor}" />
+            <Color x:Key="TilawaTile2BackgroundColor">#1F2333</Color>
+            <SolidColorBrush x:Key="TilawaTile2BackgroundBrush" Color="{StaticResource TilawaTile2BackgroundColor}" />
+            <Color x:Key="TilawaTile2InkColor">#8A97C8</Color>
+            <SolidColorBrush x:Key="TilawaTile2InkBrush" Color="{StaticResource TilawaTile2InkColor}" />
+            <Color x:Key="TilawaTile3BackgroundColor">#2C221D</Color>
+            <SolidColorBrush x:Key="TilawaTile3BackgroundBrush" Color="{StaticResource TilawaTile3BackgroundColor}" />
+            <Color x:Key="TilawaTile3InkColor">#C08B72</Color>
+            <SolidColorBrush x:Key="TilawaTile3InkBrush" Color="{StaticResource TilawaTile3InkColor}" />
+            <Color x:Key="TilawaTile4BackgroundColor">#1B2729</Color>
+            <SolidColorBrush x:Key="TilawaTile4BackgroundBrush" Color="{StaticResource TilawaTile4BackgroundColor}" />
+            <Color x:Key="TilawaTile4InkColor">#6FA8B2</Color>
+            <SolidColorBrush x:Key="TilawaTile4InkBrush" Color="{StaticResource TilawaTile4InkColor}" />
+            <Color x:Key="TilawaTile5BackgroundColor">#271F26</Color>
+            <SolidColorBrush x:Key="TilawaTile5BackgroundBrush" Color="{StaticResource TilawaTile5BackgroundColor}" />
+            <Color x:Key="TilawaTile5InkColor">#B189A8</Color>
+            <SolidColorBrush x:Key="TilawaTile5InkBrush" Color="{StaticResource TilawaTile5InkColor}" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="TilawaAccentGreenBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="TilawaAccentGreenForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+            <SolidColorBrush x:Key="TilawaAccentGoldBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="TilawaAccentGoldForegroundBrush" Color="{ThemeResource SystemColorHighlightTextColor}" />
+            <SolidColorBrush x:Key="TilawaMushafSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="TilawaMushafInkBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TilawaOrnamentSurfaceBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="TilawaOrnamentBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TilawaOrnamentTitleBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TilawaOrnamentSubtitleBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TilawaTile0BackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="TilawaTile0InkBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TilawaTile1BackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="TilawaTile1InkBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TilawaTile2BackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="TilawaTile2InkBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TilawaTile3BackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="TilawaTile3InkBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TilawaTile4BackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="TilawaTile4InkBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TilawaTile5BackgroundBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="TilawaTile5InkBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- Shared domain geometry & typography tokens -->
+    <x:String x:Key="TilawaQuranFontFamily">Amiri Quran</x:String>
+    <CornerRadius x:Key="TilawaControlCornerRadius">4</CornerRadius>
+    <CornerRadius x:Key="TilawaCardCornerRadius">8</CornerRadius>
+    <x:Double x:Key="TilawaPlayerBarHeight">84</x:Double>
+</ResourceDictionary>

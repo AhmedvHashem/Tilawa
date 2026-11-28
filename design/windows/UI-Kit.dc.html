@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows UI Kit — WinUI 3 / Fluent 2</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&amp;family=Scheherazade+New:wght@400;500&amp;family=Noto+Naskh+Arabic:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+  :root {
+    --mica-wall: linear-gradient(160deg, #F4F2EE 0%, #EFF1F5 55%, #EAECEF 100%);
+    --layer: rgba(255,255,255,0.72);
+    --card: rgba(255,255,255,0.75);
+    --card-hi: rgba(255,255,255,0.92);
+    --player: rgba(249,249,249,0.86);
+    --ctrl: rgba(255,255,255,0.70);
+    --subtle: rgba(0,0,0,0.038);
+    --subtle-sel: rgba(0,0,0,0.055);
+    --label: #1A1A1A;
+    --label2: #5C5C5C;
+    --label3: rgba(0,0,0,0.44);
+    --hairline: rgba(0,0,0,0.08);
+    --stroke: rgba(0,0,0,0.16);
+    --accent: #0067C0;
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(0,103,192,0.12);
+    --accent-border: rgba(0,103,192,0.35);
+    --seg: rgba(0,0,0,0.07);
+    --blur: saturate(140%) blur(20px);
+    --mushaf: #FDFBF7;
+    --orn-s: #FBF6EC;
+    --orn-b: #B08A3E;
+    --orn-t: #6B5220;
+    --quran: 'Amiri Quran', 'Scheherazade New', serif;
+  }
+  body { margin: 0; background: #E3E5EA; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+</style>
+</helmet>
+<div style="{{ theme }}">
+<div data-screen-label="Windows UI Kit" style="position:relative; width:1280px; height:860px; overflow:hidden; background:var(--mica-wall); color:var(--label); padding:28px 32px; box-sizing:border-box; display:flex; flex-direction:column; gap:20px;">
+  <div style="display:flex; align-items:baseline; justify-content:space-between; border-bottom:1px solid var(--hairline); padding-bottom:14px;">
+    <div style="display:flex; align-items:baseline; gap:12px;">
+      <div style="font-size:22px; font-weight:600; letter-spacing:-0.01em;">Tilawa Windows UI Kit</div>
+      <div style="font-size:13px; color:var(--label2);">WinUI 3 · Fluent 2 · Windows App SDK 1.8 · TilawaTokens.xaml</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:8px;">
+      <div style="padding:4px 10px; border-radius:4px; background:var(--card); border:1px solid var(--hairline); font-size:11px; color:var(--label2);">Control radius: 4px</div>
+      <div style="padding:4px 10px; border-radius:4px; background:var(--card); border:1px solid var(--hairline); font-size:11px; color:var(--label2);">Card radius: 8px</div>
+      <div style="padding:4px 10px; border-radius:4px; background:var(--accent-soft); color:var(--accent); border:1px solid var(--accent-border); font-size:11px; font-weight:600;">Primary modifier: Ctrl</div>
+    </div>
+  </div>
+
+  <div style="display:grid; grid-template-columns:1.1fr 1.2fr 1fr; gap:18px; flex:1; min-height:0;">
+    <!-- Column 1: Surfaces, Accents, NavigationView -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div style="padding:16px; border-radius:8px; background:var(--layer); border:1px solid var(--hairline); display:flex; flex-direction:column; gap:12px;">
+        <div style="font-size:13px; font-weight:600;">1 · Fluent 2 Surfaces &amp; Accents</div>
+        <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:8px;">
+          <div style="padding:10px; border-radius:6px; background:var(--mica-wall); border:1px solid var(--hairline);">
+            <div style="font-size:11px; font-weight:600;">Mica Base</div>
+            <div style="font-size:10px; color:var(--label2);">Window root</div>
+          </div>
+          <div style="padding:10px; border-radius:6px; background:var(--layer); border:1px solid var(--hairline);">
+            <div style="font-size:11px; font-weight:600;">Layer Fill</div>
+            <div style="font-size:10px; color:var(--label2);">Content pane</div>
+          </div>
+          <div style="padding:10px; border-radius:6px; background:var(--card); border:1px solid var(--hairline);">
+            <div style="font-size:11px; font-weight:600;">Card Fill</div>
+            <div style="font-size:10px; color:var(--label2);">8px radius</div>
+          </div>
+          <div style="padding:10px; border-radius:6px; background:var(--player); border:1px solid var(--hairline);">
+            <div style="font-size:11px; font-weight:600;">Acrylic</div>
+            <div style="font-size:10px; color:var(--label2);">Player bar</div>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; padding-top:4px;">
+          <div style="flex:1; display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:6px; background:var(--card); border:1px solid var(--hairline);">
+            <div style="width:18px; height:18px; border-radius:4px; background:#0067C0;"></div>
+            <div><div style="font-size:11px; font-weight:600;">System</div><div style="font-size:10px; color:var(--label2);">#0067C0 / #60CDFF</div></div>
+          </div>
+          <div style="flex:1; display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:6px; background:var(--card); border:1px solid var(--hairline);">
+            <div style="width:18px; height:18px; border-radius:4px; background:#1B7A5A;"></div>
+            <div><div style="font-size:11px; font-weight:600;">Green</div><div style="font-size:10px; color:var(--label2);">#1B7A5A / #3FBF8F</div></div>
+          </div>
+          <div style="flex:1; display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:6px; background:var(--card); border:1px solid var(--hairline);">
+            <div style="width:18px; height:18px; border-radius:4px; background:#97762B;"></div>
+            <div><div style="font-size:11px; font-weight:600;">Gold</div><div style="font-size:10px; color:var(--label2);">#97762B / #D8B463</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:16px; border-radius:8px; background:var(--layer); border:1px solid var(--hairline); display:flex; flex-direction:column; gap:10px; flex:1;">
+        <div style="font-size:13px; font-weight:600;">2 · NavigationViewItem States (Leading 3px Pill)</div>
+        <div style="display:flex; flex-direction:column; gap:3px; padding:8px; border-radius:6px; background:var(--mica-wall); border:1px solid var(--hairline);">
+          <div style="position:relative; display:flex; align-items:center; gap:10px; height:36px; padding:0 12px; border-radius:4px; background:var(--subtle-sel);">
+            <div style="position:absolute; left:0; width:3px; height:16px; border-radius:2px; background:var(--accent);"></div>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--accent)" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="5.4" r="2.8"></circle><path d="M2.8 13.8c0-2.6 2.3-4.2 5.2-4.2s5.2 1.6 5.2 4.2"></path></svg>
+            <div style="font-size:13px; font-weight:600;">Selected · Reciters</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; height:36px; padding:0 12px; border-radius:4px; background:var(--subtle);">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--label2)" stroke-width="1.4" aria-hidden="true"><path d="M2.6 7.4 8 3l5.4 4.4"></path><path d="M4.2 6.2v7h7.6v-7"></path></svg>
+            <div style="font-size:13px;">Hover · Home</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; height:36px; padding:0 12px; border-radius:4px;" style-hover="background:var(--subtle);">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--label2)" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.4V8l2.4 1.6"></path></svg>
+            <div style="font-size:13px;">Rest · History</div>
+            <div style="flex:1;"></div>
+            <div style="font-size:11px; color:var(--label2); font-variant-numeric:tabular-nums;">14</div>
+          </div>
+          <div style="height:1px; margin:6px 4px; background:var(--hairline);"></div>
+          <div style="display:flex; align-items:center; gap:10px; height:36px; padding:0 12px; border-radius:4px;">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="var(--label2)" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="2.3"></circle><path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M3.8 12.2l1.1-1.1M11.1 4.9l1.1-1.1"></path></svg>
+            <div style="font-size:13px;">Footer · Settings (Ctrl+,)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Column 2: Fluent Controls & Tilawa Domain Primitives -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div style="padding:16px; border-radius:8px; background:var(--layer); border:1px solid var(--hairline); display:flex; flex-direction:column; gap:12px;">
+        <div style="font-size:13px; font-weight:600;">3 · Fluent 2 Controls (4px Corner Radius)</div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <div style="display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 14px; border-radius:4px; background:var(--accent); color:var(--on-accent); font-size:13px; font-weight:600;">
+            <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.8v8.4L10 6 3 1.8Z"></path></svg>
+            AccentButton
+          </div>
+          <div style="display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 14px; border-radius:4px; background:var(--ctrl); border:1px solid var(--hairline); border-bottom:1.5px solid var(--stroke); font-size:13px;">
+            Standard Button
+          </div>
+          <div style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:4px; background:var(--accent); color:var(--on-accent); font-size:12px; font-weight:600;">
+            Ḥafṣ (Checked)
+          </div>
+          <div style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:4px; background:var(--ctrl); border:1px solid var(--hairline); font-size:12px;">
+            Warsh
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; height:32px; padding:0 10px; border-radius:4px; background:var(--ctrl); border:1px solid var(--hairline); border-bottom:2px solid var(--accent);">
+          <div style="font-size:12px; color:var(--label2); flex:1;">AutoSuggestBox · Search reciters (Ctrl+F)</div>
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="var(--label2)" stroke-width="1.4" aria-hidden="true"><circle cx="6.2" cy="6.2" r="4.2"></circle><path d="m9.4 9.4 2.8 2.8"></path></svg>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px; padding-top:2px;">
+          <div style="font-size:11px; color:var(--label2);">Fluent Slider with Ayah Boundary Ticks (&lt; 120 markers)</div>
+          <div style="position:relative; height:20px; display:flex; align-items:center;">
+            <div style="position:absolute; left:0; right:0; height:4px; border-radius:2px; background:var(--seg);"></div>
+            <div style="position:absolute; left:0; width:38%; height:4px; border-radius:2px; background:var(--accent);"></div>
+            <div style="position:absolute; left:14%; width:1.5px; height:8px; background:var(--label3);"></div>
+            <div style="position:absolute; left:28%; width:1.5px; height:8px; background:var(--label3);"></div>
+            <div style="position:absolute; left:52%; width:1.5px; height:8px; background:var(--label3);"></div>
+            <div style="position:absolute; left:74%; width:1.5px; height:8px; background:var(--label3);"></div>
+            <div style="position:absolute; left:38%; margin-left:-9px; width:18px; height:18px; border-radius:50%; background:var(--card-hi); border:1px solid var(--stroke); display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,0.2);">
+              <div style="width:10px; height:10px; border-radius:50%; background:var(--accent);"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:16px; border-radius:8px; background:var(--layer); border:1px solid var(--hairline); display:flex; flex-direction:column; gap:12px; flex:1;">
+        <div style="font-size:13px; font-weight:600;">4 · Tilawa Domain Primitives (Shared Brand Tokens)</div>
+        <div style="display:grid; grid-template-columns:repeat(6, 1fr); gap:8px;">
+          <div style="aspect-ratio:1/1; border-radius:6px; background:var(--t0-bg); color:var(--t0-ink); display:flex; align-items:center; justify-content:center; font-family:var(--quran); font-size:24px;">م</div>
+          <div style="aspect-ratio:1/1; border-radius:6px; background:var(--t1-bg); color:var(--t1-ink); display:flex; align-items:center; justify-content:center; font-family:var(--quran); font-size:24px;">ع</div>
+          <div style="aspect-ratio:1/1; border-radius:6px; background:var(--t2-bg); color:var(--t2-ink); display:flex; align-items:center; justify-content:center; font-family:var(--quran); font-size:24px;">س</div>
+          <div style="aspect-ratio:1/1; border-radius:6px; background:var(--t3-bg); color:var(--t3-ink); display:flex; align-items:center; justify-content:center; font-family:var(--quran); font-size:24px;">ي</div>
+          <div style="aspect-ratio:1/1; border-radius:6px; background:var(--t4-bg); color:var(--t4-ink); display:flex; align-items:center; justify-content:center; font-family:var(--quran); font-size:24px;">ق</div>
+          <div style="aspect-ratio:1/1; border-radius:6px; background:var(--t5-bg); color:var(--t5-ink); display:flex; align-items:center; justify-content:center; font-family:var(--quran); font-size:24px;">أ</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <div style="width:44px; height:44px; border-radius:8px; background:var(--mushaf); border:1px solid var(--hairline); display:flex; align-items:center; justify-content:center; font-family:var(--quran); font-size:20px; color:var(--orn-b);">١</div>
+          <div style="width:52px; height:52px; border-radius:8px; background:var(--orn-s); border:1px solid var(--hairline); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;">
+            <div style="font-family:var(--quran); font-size:22px; line-height:1; color:var(--orn-b);">م</div>
+            <div style="width:28px; height:1px; background:var(--orn-b); opacity:0.5;"></div>
+          </div>
+          <div style="display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:4px; background:var(--accent-soft); color:var(--accent); font-size:11px; font-weight:600;">Verse Sync</div>
+          <div style="display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:4px; background:var(--seg); color:var(--label2); font-size:11px; font-weight:600;">Full Audio</div>
+          <div style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent); border:1px solid var(--accent-border); font-size:11px; font-weight:600;">Āyah 1 of 7</div>
+        </div>
+        <div style="font-size:11px; color:var(--label2); line-height:1.45;">
+          Arabic ink centering on WinUI 3 uses DirectWrite <span style="font-family:Consolas, monospace;">GetOverhangMetrics</span> (or precomputed Amiri Quran offsets) so glyphs sit centered inside tiles.
+        </div>
+      </div>
+    </div>
+
+    <!-- Column 3: Required States & ContentDialog -->
+    <div style="display:flex; flex-direction:column; gap:16px;">
+      <div style="padding:16px; border-radius:8px; background:var(--layer); border:1px solid var(--hairline); display:flex; flex-direction:column; gap:12px; flex:1;">
+        <div style="font-size:13px; font-weight:600;">5 · Required States &amp; Dialog Ergonomics</div>
+
+        <div style="padding:12px; border-radius:8px; background:var(--card); border:1px solid var(--hairline); display:flex; flex-direction:column; gap:8px;">
+          <div style="font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:var(--label2);">Loading Skeleton</div>
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;">
+            <div style="height:46px; border-radius:6px; background:var(--seg);"></div>
+            <div style="height:46px; border-radius:6px; background:var(--seg);"></div>
+            <div style="height:46px; border-radius:6px; background:var(--seg);"></div>
+          </div>
+        </div>
+
+        <div style="padding:14px; border-radius:8px; background:var(--card); border:1px solid var(--hairline); display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px;">
+          <div style="font-size:13px; font-weight:600;">Couldn't reach the catalogue</div>
+          <div style="font-size:11px; color:var(--label2);">Check your connection and try again. History &amp; collections stay readable.</div>
+          <div style="margin-top:4px; padding:5px 14px; border-radius:4px; background:var(--accent); color:var(--on-accent); font-size:12px; font-weight:600;">Try Again</div>
+        </div>
+
+        <div style="padding:14px; border-radius:8px; background:var(--card); border:1px solid var(--hairline); display:flex; flex-direction:column; gap:10px;">
+          <div style="font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:var(--label2);">Windows ContentDialog (Primary Left)</div>
+          <div style="font-size:13px; font-weight:600;">Delete “Night recitation”?</div>
+          <div style="font-size:11.5px; color:var(--label2);">The collection is removed. The recitations in it stay in the catalog.</div>
+          <div style="display:flex; gap:8px; padding-top:4px;">
+            <div style="flex:1; text-align:center; padding:6px 10px; border-radius:4px; background:var(--accent); color:var(--on-accent); font-size:12px; font-weight:600;">Delete</div>
+            <div style="flex:1; text-align:center; padding:6px 10px; border-radius:4px; background:var(--ctrl); border:1px solid var(--hairline); border-bottom:1.5px solid var(--stroke); font-size:12px;">Cancel</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["Light","Dark"],"default":"Light","tsType":"string","section":"Appearance"},"accent":{"editor":"enum","options":["System","Green","Gold"],"default":"Green","tsType":"string","section":"Appearance"},"mica":{"editor":"boolean","default":true,"tsType":"boolean","section":"Appearance"},"readerFont":{"editor":"enum","options":["Amiri Quran","Scheherazade New"],"default":"Amiri Quran","tsType":"string","section":"Typography"},"$preview":{"width":1280,"height":860}}'>
+const ACCENTS = {
+  System: { light: "#0067C0", dark: "#60CDFF", onLight: "#FFFFFF", onDark: "#000000" },
+  Green:  { light: "#1B7A5A", dark: "#3FBF8F", onLight: "#FFFFFF", onDark: "#062117" },
+  Gold:   { light: "#97762B", dark: "#D8B463", onLight: "#FFFFFF", onDark: "#211705" },
+};
+const RGBA = (hex, a) => {
+  const h = hex.replace("#", "");
+  const n = parseInt(h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+const TILES = [
+  { bg: "#DEE9E2", ink: "#2F6B52", dbg: "#1E2B25", dink: "#6FBF9B" },
+  { bg: "#EFE7D4", ink: "#8A6B23", dbg: "#2C271B", dink: "#C8A65C" },
+  { bg: "#E0E3EE", ink: "#414C7A", dbg: "#1F2333", dink: "#8A97C8" },
+  { bg: "#EDE1DA", ink: "#7E4F3C", dbg: "#2C221D", dink: "#C08B72" },
+  { bg: "#DAE7E9", ink: "#2E6470", dbg: "#1B2729", dink: "#6FA8B2" },
+  { bg: "#E8DFE7", ink: "#6A4566", dbg: "#271F26", dink: "#B189A8" },
+];
+class Component extends DCLogic {
+  themeVars() {
+    const dark = (this.props.appearance ?? "Light") === "Dark";
+    const mica = this.props.mica ?? true;
+    const font = this.props.readerFont ?? "Amiri Quran";
+    const vars = dark ? {
+      "--mica-wall": mica ? "linear-gradient(160deg, #22201D 0%, #1D1F24 55%, #181A1E 100%)" : "#202020",
+      "--layer": mica ? "rgba(44,44,48,0.55)" : "#272727",
+      "--card": mica ? "rgba(255,255,255,0.055)" : "#2D2D30",
+      "--card-hi": "rgba(255,255,255,0.085)",
+      "--player": mica ? "rgba(39,39,43,0.88)" : "#2B2B2E",
+      "--ctrl": "rgba(255,255,255,0.06)",
+      "--subtle": "rgba(255,255,255,0.06)",
+      "--subtle-sel": "rgba(255,255,255,0.08)",
+      "--label": "#FFFFFF",
+      "--label2": "#C5C5C5",
+      "--label3": "rgba(255,255,255,0.54)",
+      "--hairline": "rgba(255,255,255,0.08)",
+      "--stroke": "rgba(255,255,255,0.12)",
+      "--seg": "rgba(255,255,255,0.10)",
+      "--mushaf": "#17140F",
+      "--orn-s": "#211B12",
+      "--orn-b": "#C9A45C",
+      "--orn-t": "#E2C88E",
+    } : {
+      "--mica-wall": mica ? "linear-gradient(160deg, #F4F2EE 0%, #EFF1F5 55%, #EAECEF 100%)" : "#F3F3F3",
+      "--layer": mica ? "rgba(255,255,255,0.72)" : "#F9F9F9",
+      "--card": mica ? "rgba(255,255,255,0.75)" : "#FFFFFF",
+      "--card-hi": "rgba(255,255,255,0.92)",
+      "--player": mica ? "rgba(249,249,249,0.86)" : "#F3F3F3",
+      "--ctrl": "rgba(255,255,255,0.70)",
+      "--subtle": "rgba(0,0,0,0.038)",
+      "--subtle-sel": "rgba(0,0,0,0.055)",
+      "--label": "#1A1A1A",
+      "--label2": "#5C5C5C",
+      "--label3": "rgba(0,0,0,0.44)",
+      "--hairline": "rgba(0,0,0,0.08)",
+      "--stroke": "rgba(0,0,0,0.16)",
+      "--seg": "rgba(0,0,0,0.07)",
+      "--mushaf": "#FDFBF7",
+      "--orn-s": "#FBF6EC",
+      "--orn-b": "#B08A3E",
+      "--orn-t": "#6B5220",
+    };
+    const pick = ACCENTS[this.props.accent ?? "Green"] ?? ACCENTS.System;
+    const acc = dark ? pick.dark : pick.light;
+    vars["--accent"] = acc;
+    vars["--on-accent"] = dark ? pick.onDark : pick.onLight;
+    vars["--accent-soft"] = RGBA(acc, dark ? 0.18 : 0.12);
+    vars["--accent-border"] = RGBA(acc, dark ? 0.42 : 0.35);
+    vars["--quran"] = `'${font}', 'Amiri Quran', serif`;
+    TILES.forEach((t, i) => {
+      vars[`--t${i}-bg`] = dark ? t.dbg : t.bg;
+      vars[`--t${i}-ink`] = dark ? t.dink : t.ink;
+    });
+    return vars;
+  }
+  renderVals() { return { theme: this.themeVars() }; }
+}
+</script>
+</body>
+</html>

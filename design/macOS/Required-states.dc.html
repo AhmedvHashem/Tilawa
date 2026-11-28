@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1h Required states</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&amp;family=Scheherazade+New:wght@400;500&amp;family=Noto+Naskh+Arabic:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+  :root {
+    --wall: linear-gradient(152deg, #E6DED2 0%, #D9DCE2 46%, #C8CFD7 100%);
+    --chrome: rgba(247,246,249,0.66);
+    --sidebar: rgba(250,249,252,0.58);
+    --player: rgba(252,251,253,0.62);
+    --card: rgba(255,255,255,0.58);
+    --card-hi: rgba(255,255,255,0.86);
+    --content: #FFFFFF;
+    --mushaf: #FDFBF7;
+    --ink: #1A1613;
+    --label: #000000;
+    --label2: #8A8A8E;
+    --label3: rgba(0,0,0,0.35);
+    --hairline: rgba(0,0,0,0.12);
+    --accent: #007AFF;
+    --accent-soft: rgba(0,122,255,0.12);
+    --accent-wash: rgba(0,122,255,0.10);
+    --accent-glow: rgba(0,122,255,0.35);
+    --artwork: #34C759;
+    --orn-s: #FBF6EC;
+    --orn-b: #B08A3E;
+    --orn-t: #6B5220;
+    --orn-sub: #8A6E33;
+    --field: rgba(255,255,255,0.5);
+    --seg: rgba(120,120,128,0.14);
+    --blur: saturate(180%) blur(26px);
+    --edge: inset 0 1px 0 rgba(255,255,255,0.6), inset 0 0 0 0.5px rgba(255,255,255,0.3);
+    --edge-card: inset 0 1px 0 rgba(255,255,255,0.7), inset 0 0 0 0.5px rgba(255,255,255,0.35), 0 1px 3px rgba(0,0,0,0.05), 0 8px 24px -12px rgba(0,0,0,0.18);
+    --quran: 'Scheherazade New', 'Amiri Quran', serif;
+  }
+  body { margin: 0; background: #E9E8EC; font-family: -apple-system, "system-ui", "SF Pro Text", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: #007AFF; text-decoration: none; }
+  a:hover { color: #0067C0; }
+</style>
+</helmet>
+<div style="{{ theme }}">
+<div style="display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; box-sizing:border-box; width:755px; height:542px; padding:20px; background:#E9E8EC;">
+
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div style="font-size:11px; font-weight:600; letter-spacing:0.04em; color:#8A8A8E;">INITIAL LOADING</div>
+          <div style="height:220px; border-radius:12px; overflow:hidden; background:var(--content); box-shadow:0 1px 3px rgba(0,0,0,0.1), 0 10px 24px -16px rgba(0,0,0,0.3); padding:18px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; align-content:start;">
+            <div style="display:flex; flex-direction:column; gap:7px;"><div style="width:100%; aspect-ratio:4/3; border-radius:9px; background:var(--seg);"></div><div style="width:80%; height:8px; border-radius:4px; background:var(--seg);"></div><div style="width:55%; height:7px; border-radius:4px; background:var(--seg);"></div></div>
+            <div style="display:flex; flex-direction:column; gap:7px;"><div style="width:100%; aspect-ratio:4/3; border-radius:9px; background:var(--seg);"></div><div style="width:70%; height:8px; border-radius:4px; background:var(--seg);"></div><div style="width:48%; height:7px; border-radius:4px; background:var(--seg);"></div></div>
+            <div style="display:flex; flex-direction:column; gap:7px;"><div style="width:100%; aspect-ratio:4/3; border-radius:9px; background:var(--seg);"></div><div style="width:86%; height:8px; border-radius:4px; background:var(--seg);"></div><div style="width:60%; height:7px; border-radius:4px; background:var(--seg);"></div></div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div style="font-size:11px; font-weight:600; letter-spacing:0.04em; color:#8A8A8E;">RECOVERABLE FAILURE</div>
+          <div style="height:220px; border-radius:12px; overflow:hidden; background:var(--content); box-shadow:0 1px 3px rgba(0,0,0,0.1), 0 10px 24px -16px rgba(0,0,0,0.3); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:28px; text-align:center;">
+            <div style="width:40px; height:40px; border-radius:50%; background:var(--seg); display:flex; align-items:center; justify-content:center;">
+              <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="var(--label2)" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M10 5.4v5M10 13.8h.01"></path><circle cx="10" cy="10" r="8"></circle></svg>
+            </div>
+            <div style="font-size:14px; font-weight:600; color:var(--label);">Couldn't reach the catalogue</div>
+            <div style="font-size:12px; line-height:1.5; color:var(--label2); max-width:280px;">Your downloads are still available. Check your connection and try again.</div>
+            <div style="display:flex; gap:8px; padding-top:4px;">
+              <div style="display:flex; align-items:center; height:26px; padding:0 14px; border-radius:999px; background:var(--accent); color:#FFFFFF; font-size:12px; font-weight:600;">Try again</div>
+              <div style="display:flex; align-items:center; height:26px; padding:0 14px; border-radius:999px; background:var(--seg); color:var(--label); font-size:12px; font-weight:500;">Open Downloads</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div style="font-size:11px; font-weight:600; letter-spacing:0.04em; color:#8A8A8E;">OFFLINE WITH LOCAL CONTENT</div>
+          <div style="height:220px; border-radius:12px; overflow:hidden; background:var(--content); box-shadow:0 1px 3px rgba(0,0,0,0.1), 0 10px 24px -16px rgba(0,0,0,0.3); display:flex; flex-direction:column;">
+            <div style="display:flex; align-items:center; gap:8px; padding:9px 14px; background:rgba(255,159,10,0.14);">
+              <div style="width:6px; height:6px; border-radius:50%; background:#C97A00;"></div>
+              <div style="font-size:11px; font-weight:500; color:#8A5A00;">Offline — showing 6 downloaded surahs</div>
+            </div>
+            <div style="flex:1; padding:10px 14px; display:flex; flex-direction:column; gap:1px;">
+              <div style="display:flex; align-items:center; gap:10px; height:40px; padding:0 10px; border-radius:8px; background:var(--seg);">
+                <div style="font-family:var(--quran); font-size:13px; color:var(--label2); width:18px; text-align:center;">١</div>
+                <div style="display:flex; flex-direction:column; gap:1px;"><div style="font-size:12px; font-weight:600; color:var(--label);">Al-Fātiḥah</div><div style="font-size:10px; color:var(--label2);">Downloaded · 1.2 MB</div></div>
+                <div style="flex:1;"></div>
+                <div style="font-family:var(--quran); font-size:14px; color:var(--label2);">الفاتحة</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:10px; height:40px; padding:0 10px; border-radius:8px;">
+                <div style="font-family:var(--quran); font-size:13px; color:var(--label2); width:18px; text-align:center;">٢</div>
+                <div style="display:flex; flex-direction:column; gap:1px;"><div style="font-size:12px; font-weight:600; color:var(--label);">Al-Baqarah</div><div style="font-size:10px; color:var(--label2);">Downloaded · 84 MB</div></div>
+                <div style="flex:1;"></div>
+                <div style="font-family:var(--quran); font-size:14px; color:var(--label2);">البقرة</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:10px; height:40px; padding:0 10px; border-radius:8px; opacity:0.45;">
+                <div style="font-family:var(--quran); font-size:13px; color:var(--label2); width:18px; text-align:center;">٣</div>
+                <div style="display:flex; flex-direction:column; gap:1px;"><div style="font-size:12px; font-weight:600; color:var(--label);">Āl ʿImrān</div><div style="font-size:10px; color:var(--label2);">Needs a connection</div></div>
+                <div style="flex:1;"></div>
+                <div style="font-family:var(--quran); font-size:14px; color:var(--label2);">آل عمران</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div style="font-size:11px; font-weight:600; letter-spacing:0.04em; color:#8A8A8E;">AUDIO-ONLY EDITION</div>
+          <div style="height:220px; border-radius:12px; overflow:hidden; background:var(--mushaf); box-shadow:0 1px 3px rgba(0,0,0,0.1), 0 10px 24px -16px rgba(0,0,0,0.3); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:28px; text-align:center;">
+            <div style="display:flex; align-items:center; gap:12px; align-self:stretch;">
+              <div style="flex:1; height:1px; background:linear-gradient(to right, transparent, var(--orn-b));"></div>
+              <div style="width:6px; height:6px; transform:rotate(45deg); background:var(--orn-b);"></div>
+              <div style="flex:1; height:1px; background:linear-gradient(to left, transparent, var(--orn-b));"></div>
+            </div>
+            <div style="font-family:var(--quran); font-size:26px; line-height:1.5; color:var(--orn-t);">سُورَةُ ٱلْبَقَرَة</div>
+            <div style="font-size:12px; line-height:1.55; color:var(--label2); max-width:320px; text-wrap:pretty;">This Warsh recording plays in full, but the bundled text is Ḥafṣ — so no Quran text is shown rather than the wrong one.</div>
+            <div style="display:flex; align-items:center; height:24px; padding:0 11px; border-radius:999px; background:rgba(255,159,10,0.16); color:#8A5A00; font-size:11px; font-weight:600;">Audio only · listening still works</div>
+          </div>
+        </div>
+
+      </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance": {"editor": "enum", "options": ["Light", "Dark"], "default": "Light", "tsType": "string", "section": "Appearance"}, "accent": {"editor": "enum", "options": ["Blue", "Green", "Gold"], "default": "Blue", "tsType": "string", "section": "Appearance"}, "liquidGlass": {"editor": "boolean", "default": true, "tsType": "boolean", "section": "Appearance"}, "readerFont": {"editor": "enum", "options": ["Scheherazade New", "Amiri Quran", "Noto Naskh Arabic"], "default": "Scheherazade New", "tsType": "string", "section": "Reader"}, "$preview": {"width": 755, "height": 542}}'>
+const ACCENTS = {
+  Blue:  { light: "#007AFF", dark: "#0A84FF" },
+  Green: { light: "#1B7A5A", dark: "#3FBF8F" },
+  Gold:  { light: "#97762B", dark: "#D8B463" },
+};
+
+const RGBA = (hex, a) => {
+  const h = hex.replace("#", "");
+  const n = parseInt(h.length === 3 ? h.split("").map(c => c + c).join("") : h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+
+const TILES = [
+  { bg: "#DEE9E2", ink: "#2F6B52", dbg: "#1E2B25", dink: "#6FBF9B" },
+  { bg: "#EFE7D4", ink: "#8A6B23", dbg: "#2C271B", dink: "#C8A65C" },
+  { bg: "#E0E3EE", ink: "#414C7A", dbg: "#1F2333", dink: "#8A97C8" },
+  { bg: "#EDE1DA", ink: "#7E4F3C", dbg: "#2C221D", dink: "#C08B72" },
+  { bg: "#DAE7E9", ink: "#2E6470", dbg: "#1B2729", dink: "#6FA8B2" },
+  { bg: "#E8DFE7", ink: "#6A4566", dbg: "#271F26", dink: "#B189A8" },
+];
+
+class Component extends DCLogic {
+  themeVars() {
+    const dark = (this.props.appearance ?? "Light") === "Dark";
+    const glass = this.props.liquidGlass ?? true;
+    const font = this.props.readerFont ?? "Scheherazade New";
+
+    const light = {
+      "--wall": "linear-gradient(152deg, #E6DED2 0%, #D9DCE2 46%, #C8CFD7 100%)",
+      "--chrome": glass ? "rgba(247,246,249,0.66)" : "#F1F0F4",
+      "--sidebar": glass ? "rgba(250,249,252,0.58)" : "#F1F0F4",
+      "--player": glass ? "rgba(252,251,253,0.62)" : "#ECECEC",
+      "--card": glass ? "rgba(255,255,255,0.58)" : "#FFFFFF",
+      "--card-hi": "#FFFFFF",
+      "--content": "#FFFFFF",
+      "--mushaf": "#FDFBF7",
+      "--ink": "#1A1613",
+      "--label": "#000000",
+      "--label2": "#8A8A8E",
+      "--label3": "rgba(0,0,0,0.35)",
+      "--hairline": "rgba(0,0,0,0.12)",
+      "--accent": "#007AFF",
+      "--accent-soft": "rgba(0,122,255,0.12)",
+      "--accent-wash": "rgba(0,122,255,0.10)",
+      "--artwork": "#34C759",
+      "--orn-s": "#FBF6EC",
+      "--orn-b": "#B08A3E",
+      "--orn-t": "#6B5220",
+      "--orn-sub": "#8A6E33",
+      "--field": glass ? "rgba(255,255,255,0.5)" : "#FFFFFF",
+      "--seg": "rgba(120,120,128,0.14)",
+      "--edge": glass
+        ? "inset 0 1px 0 rgba(255,255,255,0.6), inset 0 0 0 0.5px rgba(255,255,255,0.3)"
+        : "inset 0 0 0 0.5px rgba(0,0,0,0.10)",
+      "--edge-card": glass
+        ? "inset 0 1px 0 rgba(255,255,255,0.7), inset 0 0 0 0.5px rgba(255,255,255,0.35), 0 1px 3px rgba(0,0,0,0.05), 0 8px 24px -12px rgba(0,0,0,0.18)"
+        : "0 1px 3px rgba(0,0,0,0.08), 0 6px 16px -10px rgba(0,0,0,0.18)",
+    };
+
+    const darkVars = {
+      "--wall": "linear-gradient(152deg, #221F1B 0%, #191A1E 46%, #101216 100%)",
+      "--chrome": glass ? "rgba(44,44,48,0.62)" : "#1F1F22",
+      "--sidebar": glass ? "rgba(38,38,42,0.55)" : "#1B1B1E",
+      "--player": glass ? "rgba(48,48,52,0.6)" : "#232326",
+      "--card": glass ? "rgba(255,255,255,0.09)" : "#2A2A2E",
+      "--card-hi": "rgba(255,255,255,0.2)",
+      "--content": "#141416",
+      "--mushaf": "#17140F",
+      "--ink": "#EDE6D8",
+      "--label": "#FFFFFF",
+      "--label2": "#98989D",
+      "--label3": "rgba(255,255,255,0.4)",
+      "--hairline": "rgba(255,255,255,0.14)",
+      "--accent": "#0A84FF",
+      "--accent-soft": "rgba(10,132,255,0.22)",
+      "--accent-wash": "rgba(10,132,255,0.20)",
+      "--artwork": "#30D158",
+      "--orn-s": "#211B12",
+      "--orn-b": "#C9A45C",
+      "--orn-t": "#E2C88E",
+      "--orn-sub": "#B69A63",
+      "--field": glass ? "rgba(255,255,255,0.1)" : "#2A2A2E",
+      "--seg": "rgba(255,255,255,0.12)",
+      "--edge": glass
+        ? "inset 0 1px 0 rgba(255,255,255,0.14), inset 0 0 0 0.5px rgba(255,255,255,0.08)"
+        : "inset 0 0 0 0.5px rgba(255,255,255,0.08)",
+      "--edge-card": glass
+        ? "inset 0 1px 0 rgba(255,255,255,0.16), inset 0 0 0 0.5px rgba(255,255,255,0.1), 0 8px 24px -12px rgba(0,0,0,0.6)"
+        : "0 1px 3px rgba(0,0,0,0.4), 0 6px 16px -10px rgba(0,0,0,0.6)",
+    };
+
+    const vars = dark ? darkVars : light;
+    vars["--orn-sub"] = dark ? "#B69A63" : "#8A6E33";
+    vars["--blur"] = glass ? "saturate(180%) blur(26px)" : "none";
+    vars["--quran"] = `'${font}', 'Amiri Quran', serif`;
+    TILES.forEach((t, i) => {
+      vars[`--t${i}-bg`] = dark ? t.dbg : t.bg;
+      vars[`--t${i}-ink`] = dark ? t.dink : t.ink;
+    });
+
+    const pick = ACCENTS[this.props.accent ?? "Blue"] ?? ACCENTS.Blue;
+    const accent = dark ? pick.dark : pick.light;
+    vars["--accent"] = accent;
+    vars["--accent-soft"] = RGBA(accent, dark ? 0.22 : 0.12);
+    vars["--accent-wash"] = RGBA(accent, dark ? 0.20 : 0.10);
+    vars["--accent-glow"] = RGBA(accent, dark ? 0.45 : 0.35);
+    return vars;
+  }
+
+  renderVals() {
+    return { theme: this.themeVars() };
+  }
+}
+</script>
+</body>
+</html>

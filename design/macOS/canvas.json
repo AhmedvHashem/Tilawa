@@ -1,0 +1,322 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 1360,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Reciters",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Reciter-detail.dc.html",
+      "x": 2720,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Reciter detail",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Recording-edition.dc.html",
+      "x": 4080,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Recording edition",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Reader.dc.html",
+      "x": 0,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Reader (later)",
+      "page": "later",
+      "radius": 12
+    },
+    {
+      "file": "Reader-focus.dc.html",
+      "x": 1360,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Reader — focus mode (later)",
+      "page": "later",
+      "radius": 12
+    },
+    {
+      "file": "Recently-played.dc.html",
+      "x": 1360,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "History",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Downloads.dc.html",
+      "x": 0,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "Downloads (later)",
+      "page": "later",
+      "radius": 12
+    },
+    {
+      "file": "Favorites.dc.html",
+      "x": 2720,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "Favorites",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Collection-Night-recitation.dc.html",
+      "x": 4080,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "Collection — Night recitation",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Settings-Audio.dc.html",
+      "x": 1360,
+      "y": 1520,
+      "w": 860,
+      "h": 640,
+      "title": "Settings — Audio (later)",
+      "page": "later",
+      "radius": 12
+    },
+    {
+      "file": "Settings-Reading.dc.html",
+      "x": 2300,
+      "y": 1520,
+      "w": 715,
+      "h": 560,
+      "title": "Settings — Reading (later)",
+      "page": "later",
+      "radius": 12
+    },
+    {
+      "file": "Overflow-menus.dc.html",
+      "x": 720,
+      "y": 2740,
+      "w": 908,
+      "h": 500,
+      "title": "Overflow menus (⋯)",
+      "page": "app"
+    },
+    {
+      "file": "Reciter-card-Glass-row.dc.html",
+      "x": 0,
+      "y": 2740,
+      "w": 440,
+      "h": 202,
+      "title": "1c Reciter card — Glass row",
+      "page": "later",
+      "radius": 14
+    },
+    {
+      "file": "Reciter-card-Portrait.dc.html",
+      "x": 520,
+      "y": 2740,
+      "w": 440,
+      "h": 290,
+      "title": "1d Reciter card — Portrait (used in Reciters)",
+      "page": "later",
+      "radius": 14
+    },
+    {
+      "file": "Required-states.dc.html",
+      "x": 1040,
+      "y": 2740,
+      "w": 755,
+      "h": 542,
+      "title": "1h Required states",
+      "page": "later"
+    },
+    {
+      "file": "Home.dc.html",
+      "x": 0,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Home",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Queue.dc.html",
+      "x": 0,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "Queue panel",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Settings-General.dc.html",
+      "x": 0,
+      "y": 2740,
+      "w": 640,
+      "h": 400,
+      "title": "Settings — General",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Reciter-card-Favorite.dc.html",
+      "x": 2168,
+      "y": 2740,
+      "w": 1100,
+      "h": 440,
+      "title": "Reciter card — favorite states",
+      "page": "app",
+      "radius": 14
+    }
+  ],
+  "annotations": [
+    {
+      "id": "t1",
+      "x": 0,
+      "y": 0,
+      "w": 240,
+      "maxW": 5360,
+      "text": "1 · Browse and listen",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "s1",
+      "x": 5440,
+      "y": 300,
+      "w": 380,
+      "text": "Home → Reciters → a reciter’s editions → the surahs inside one edition.\n\nHome: the featured reciters. Reciters: the whole catalog, with glass filter chips for riwayah, style and Verse Sync. Reciter detail: one reciter and their editions, grouped by riwayah, with a heart beside Play that keeps the reciter in Favorites. Recording edition: every surah in one edition; rows carry a heart, play/pause, the English and Arabic names and ⋯, and a double-click plays.\n\nThe player bar floats over every screen; the far-right toolbar button opens the queue.\n\nThis page matches the macOS app’s code as of 24 November 2026. Names and counts are sample data.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "t2",
+      "x": 0,
+      "y": 0,
+      "w": 240,
+      "maxW": 2640,
+      "text": "Reader — later feature (not in v1)",
+      "kind": "title1",
+      "page": "later"
+    },
+    {
+      "id": "s2",
+      "x": 2720,
+      "y": 300,
+      "w": 380,
+      "text": "Later feature: the reader and focus mode left v1 on 2026-11-23 and stay here for reference.\n\nIn the app the “Āyah 1 of 7” chip in the player bar shows the position only; it opens nothing.",
+      "fill": "gray",
+      "page": "later"
+    },
+    {
+      "id": "t3",
+      "x": 0,
+      "y": 1220,
+      "w": 240,
+      "maxW": 5360,
+      "text": "2 · Queue, History, Collections",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "s3",
+      "x": 5440,
+      "y": 1520,
+      "w": 380,
+      "text": "Queue panel: opens from the far-right toolbar button. Now Playing and Up Next scroll under the toolbar; drag a grip to reorder, or use ⋯ for Move Up, Move Down and Remove.\n\nHistory: the surah in the player sits in Continue listening (live position, Pause or Resume, no progress bar) and joins the list only once another surah replaces it. Rows can be removed one by one.\n\nCollections: Favorites is pinned and always present. It also keeps reciters, in a Reciters section above the recitations; the sidebar count includes them. Your collections sit below a thin line and can be reordered, renamed and deleted from the toolbar’s ⋯; their rows carry a drag grip.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "t4",
+      "x": 0,
+      "y": 1220,
+      "w": 240,
+      "maxW": 3015,
+      "text": "Downloads and settings panes — later features",
+      "kind": "title1",
+      "page": "later"
+    },
+    {
+      "id": "s4",
+      "x": 3095,
+      "y": 1520,
+      "w": 380,
+      "text": "Downloads: storage budget first, then per-reciter groups with the active transfer surfaced.\n\nSettings › Audio and Reading: panes for playback and the reader.\n\nAll three left v1 on 2026-11-23 and stay here for reference. Settings › General, which shipped, is on the App page.",
+      "fill": "gray",
+      "page": "later"
+    },
+    {
+      "id": "t5",
+      "x": 0,
+      "y": 2440,
+      "w": 240,
+      "maxW": 1795,
+      "text": "Explorations: reciter card, required states",
+      "kind": "title1",
+      "page": "later"
+    },
+    {
+      "id": "s5",
+      "x": 1875,
+      "y": 2740,
+      "w": 420,
+      "text": "Reciter card: today the whole card floods #007AFF on hover and every label flips to white — a selection treatment doing a hover's job, and it destroys the photograph. These keep the portrait legible and use a quieter selected state.\n1c Glass row: closest to today's shape. Dense, scannable, fits a 3-up grid. Selected = accent ring, not a fill.\n1d Portrait card: gives the photograph real estate and room for style + capability metadata. Best when the catalogue has good imagery.\n\n1h Required states: content region only, at the size it appears inside the shell. Each one is a state PRODUCT.md names as mandatory.",
+      "fill": "gray",
+      "page": "later"
+    },
+    {
+      "id": "t6",
+      "x": 0,
+      "y": 2440,
+      "w": 240,
+      "maxW": 3268,
+      "text": "3 · Settings, menus, reciter card",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "s6",
+      "x": 1708,
+      "y": 2740,
+      "w": 380,
+      "text": "Settings › General: Appearance (System, Light, Dark) and Accent (System, Green, Gold). Both apply at once.\n\nOverflow menus: what ⋯ opens in each context, as the app has them. History rows add Remove from History; rows in your own collections add Remove from Collection. ▸ opens a submenu.\n\nReciter card: a glass heart appears on hover and stays filled while the reciter is a favorite; right-click offers Add to Favorites or Remove from Favorites.",
+      "fill": "gray",
+      "page": "app"
+    }
+  ],
+  "launch": {
+    "view": "canvas",
+    "page": "app"
+  },
+  "pages": [
+    {
+      "id": "app",
+      "name": "App — as built"
+    },
+    {
+      "id": "later",
+      "name": "Redesign & later features"
+    }
+  ]
+}

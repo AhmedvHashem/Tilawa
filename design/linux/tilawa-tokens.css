@@ -1,0 +1,125 @@
+/* Generated from design/tokens.json by Tilawa/scripts/generate_tokens.py — do not hand-edit. */
+/* Uses standard libadwaita CSS variables (--window-bg-color, --card-bg-color, etc.) for OS chrome. */
+
+:root {
+  --tilawa-accent-green: #1B7A5A;
+  --tilawa-accent-green-fg: #FFFFFF;
+  --tilawa-accent-gold: #97762B;
+  --tilawa-accent-gold-fg: #FFFFFF;
+  --tilawa-mushaf-bg: #FDFBF7;
+  --tilawa-mushaf-ink: #1A1613;
+  --tilawa-ornament-bg: #FBF6EC;
+  --tilawa-ornament-border: #B08A3E;
+  --tilawa-ornament-title: #6B5220;
+  --tilawa-ornament-subtitle: #8A6E33;
+  --tilawa-tile-0-bg: #DEE9E2;
+  --tilawa-tile-0-ink: #2F6B52;
+  --tilawa-tile-1-bg: #EFE7D4;
+  --tilawa-tile-1-ink: #8A6B23;
+  --tilawa-tile-2-bg: #E0E3EE;
+  --tilawa-tile-2-ink: #414C7A;
+  --tilawa-tile-3-bg: #EDE1DA;
+  --tilawa-tile-3-ink: #7E4F3C;
+  --tilawa-tile-4-bg: #DAE7E9;
+  --tilawa-tile-4-ink: #2E6470;
+  --tilawa-tile-5-bg: #E8DFE7;
+  --tilawa-tile-5-ink: #6A4566;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tilawa-accent-green: #3FBF8F;
+    --tilawa-accent-green-fg: #062117;
+    --tilawa-accent-gold: #D8B463;
+    --tilawa-accent-gold-fg: #211705;
+    --tilawa-mushaf-bg: #17140F;
+    --tilawa-mushaf-ink: #EDE6D8;
+    --tilawa-ornament-bg: #211B12;
+    --tilawa-ornament-border: #C9A45C;
+    --tilawa-ornament-title: #E2C88E;
+    --tilawa-ornament-subtitle: #B69A63;
+    --tilawa-tile-0-bg: #1E2B25;
+    --tilawa-tile-0-ink: #6FBF9B;
+    --tilawa-tile-1-bg: #2C271B;
+    --tilawa-tile-1-ink: #C8A65C;
+    --tilawa-tile-2-bg: #1F2333;
+    --tilawa-tile-2-ink: #8A97C8;
+    --tilawa-tile-3-bg: #2C221D;
+    --tilawa-tile-3-ink: #C08B72;
+    --tilawa-tile-4-bg: #1B2729;
+    --tilawa-tile-4-ink: #6FA8B2;
+    --tilawa-tile-5-bg: #271F26;
+    --tilawa-tile-5-ink: #B189A8;
+  }
+}
+
+/* Tilawa accent overrides applied on Adw.ApplicationWindow */
+window.tilawa-accent-green {
+  --accent-bg-color: var(--tilawa-accent-green);
+  --accent-color: var(--tilawa-accent-green);
+  --accent-fg-color: var(--tilawa-accent-green-fg);
+}
+window.tilawa-accent-gold {
+  --accent-bg-color: var(--tilawa-accent-gold);
+  --accent-color: var(--tilawa-accent-gold);
+  --accent-fg-color: var(--tilawa-accent-gold-fg);
+}
+
+/* Tilawa domain widgets */
+.tilawa-mushaf-tile {
+  background-color: var(--tilawa-mushaf-bg);
+  color: var(--tilawa-ornament-border);
+  border: 1px solid alpha(currentColor, 0.14);
+  border-radius: 8px;
+}
+.tilawa-ornament-tile {
+  background-color: var(--tilawa-ornament-bg);
+  color: var(--tilawa-ornament-border);
+  border: 1px solid alpha(var(--tilawa-ornament-border), 0.25);
+  border-radius: 12px;
+}
+.tilawa-player-bar {
+  background-color: var(--headerbar-bg-color);
+  border-top: 1px solid var(--border-color);
+  min-height: 84px;
+}
+.tilawa-ayah-pill {
+  background-color: alpha(var(--accent-bg-color), 0.14);
+  color: var(--accent-color);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-weight: 600;
+  font-size: 11px;
+}
+.tilawa-sync-tag {
+  background-color: alpha(var(--accent-bg-color), 0.14);
+  color: var(--accent-color);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-weight: 600;
+  font-size: 10px;
+}
+.tilawa-tile-0 {
+  background-color: var(--tilawa-tile-0-bg);
+  color: var(--tilawa-tile-0-ink);
+}
+.tilawa-tile-1 {
+  background-color: var(--tilawa-tile-1-bg);
+  color: var(--tilawa-tile-1-ink);
+}
+.tilawa-tile-2 {
+  background-color: var(--tilawa-tile-2-bg);
+  color: var(--tilawa-tile-2-ink);
+}
+.tilawa-tile-3 {
+  background-color: var(--tilawa-tile-3-bg);
+  color: var(--tilawa-tile-3-ink);
+}
+.tilawa-tile-4 {
+  background-color: var(--tilawa-tile-4-bg);
+  color: var(--tilawa-tile-4-ink);
+}
+.tilawa-tile-5 {
+  background-color: var(--tilawa-tile-5-bg);
+  color: var(--tilawa-tile-5-ink);
+}

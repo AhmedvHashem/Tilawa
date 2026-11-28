@@ -1,0 +1,192 @@
+/* Generated from design/tokens.json by Tilawa/scripts/generate_tokens.py — do not hand-edit. */
+:root {
+  --tilawa-font-quran: 'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif;
+  --tilawa-accent-green-light: #1B7A5A;
+  --tilawa-accent-green-dark: #3FBF8F;
+  --tilawa-accent-gold-light: #97762B;
+  --tilawa-accent-gold-dark: #D8B463;
+  --tilawa-mushaf-bg: #FDFBF7;
+  --tilawa-mushaf-ink: #1A1613;
+  --tilawa-ornament-bg: #FBF6EC;
+  --tilawa-ornament-border: #B08A3E;
+  --tilawa-ornament-title: #6B5220;
+  --tilawa-ornament-subtitle: #8A6E33;
+  --tilawa-tile-0-bg: #DEE9E2;
+  --tilawa-tile-0-ink: #2F6B52;
+  --tilawa-tile-1-bg: #EFE7D4;
+  --tilawa-tile-1-ink: #8A6B23;
+  --tilawa-tile-2-bg: #E0E3EE;
+  --tilawa-tile-2-ink: #414C7A;
+  --tilawa-tile-3-bg: #EDE1DA;
+  --tilawa-tile-3-ink: #7E4F3C;
+  --tilawa-tile-4-bg: #DAE7E9;
+  --tilawa-tile-4-ink: #2E6470;
+  --tilawa-tile-5-bg: #E8DFE7;
+  --tilawa-tile-5-ink: #6A4566;
+}
+
+[data-theme="dark"] {
+  --tilawa-mushaf-bg: #17140F;
+  --tilawa-mushaf-ink: #EDE6D8;
+  --tilawa-ornament-bg: #211B12;
+  --tilawa-ornament-border: #C9A45C;
+  --tilawa-ornament-title: #E2C88E;
+  --tilawa-ornament-subtitle: #B69A63;
+  --tilawa-tile-0-bg: #1E2B25;
+  --tilawa-tile-0-ink: #6FBF9B;
+  --tilawa-tile-1-bg: #2C271B;
+  --tilawa-tile-1-ink: #C8A65C;
+  --tilawa-tile-2-bg: #1F2333;
+  --tilawa-tile-2-ink: #8A97C8;
+  --tilawa-tile-3-bg: #2C221D;
+  --tilawa-tile-3-ink: #C08B72;
+  --tilawa-tile-4-bg: #1B2729;
+  --tilawa-tile-4-ink: #6FA8B2;
+  --tilawa-tile-5-bg: #271F26;
+  --tilawa-tile-5-ink: #B189A8;
+}
+
+[data-platform="macos"] {
+  --tilawa-ui-font: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --tilawa-radius-control: 999px;
+  --tilawa-radius-card: 12px;
+  --tilawa-radius-window: 12px;
+  --tilawa-player-height: 88px;
+}
+[data-platform="macos"][data-theme="light"] {
+  --tilawa-accent: #007AFF;
+  --tilawa-on-accent: #FFFFFF;
+  --tilawa-wall: linear-gradient(152deg, #E6DED2 0%, #D9DCE2 46%, #C8CFD7 100%);
+  --tilawa-chrome: rgba(247,246,249,0.66);
+  --tilawa-sidebar: rgba(250,249,252,0.58);
+  --tilawa-player: rgba(252,251,253,0.62);
+  --tilawa-player-fallback: #ECECEC;
+  --tilawa-card: rgba(255,255,255,0.58);
+  --tilawa-card-fallback: #FFFFFF;
+  --tilawa-content: #FFFFFF;
+  --tilawa-label: #000000;
+  --tilawa-label-secondary: #8A8A8E;
+  --tilawa-label-tertiary: rgba(0,0,0,0.35);
+  --tilawa-hairline: rgba(0,0,0,0.12);
+  --tilawa-segment: rgba(120,120,128,0.14);
+}
+[data-platform="macos"][data-theme="dark"] {
+  --tilawa-accent: #0A84FF;
+  --tilawa-on-accent: #FFFFFF;
+  --tilawa-wall: linear-gradient(152deg, #221F1B 0%, #191A1E 46%, #101216 100%);
+  --tilawa-chrome: rgba(44,44,48,0.62);
+  --tilawa-sidebar: rgba(38,38,42,0.55);
+  --tilawa-player: rgba(48,48,52,0.60);
+  --tilawa-player-fallback: #232326;
+  --tilawa-card: rgba(255,255,255,0.09);
+  --tilawa-card-fallback: #232326;
+  --tilawa-content: #141416;
+  --tilawa-label: #FFFFFF;
+  --tilawa-label-secondary: #98989D;
+  --tilawa-label-tertiary: rgba(255,255,255,0.40);
+  --tilawa-hairline: rgba(255,255,255,0.14);
+  --tilawa-segment: rgba(255,255,255,0.12);
+}
+
+[data-platform="windows"] {
+  --tilawa-ui-font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --tilawa-radius-control: 4px;
+  --tilawa-radius-card: 8px;
+  --tilawa-radius-window: 8px;
+  --tilawa-player-height: 84px;
+}
+[data-platform="windows"][data-theme="light"] {
+  --tilawa-accent: #0067C0;
+  --tilawa-on-accent: #FFFFFF;
+  --tilawa-mica-wall: linear-gradient(160deg, #F4F2EE 0%, #EFF1F5 55%, #EAECEF 100%);
+  --tilawa-layer: rgba(255,255,255,0.72);
+  --tilawa-card: rgba(255,255,255,0.75);
+  --tilawa-card-hover: rgba(255,255,255,0.92);
+  --tilawa-player-acrylic: rgba(249,249,249,0.86);
+  --tilawa-control-fill: rgba(255,255,255,0.70);
+  --tilawa-subtle-hover: rgba(0,0,0,0.038);
+  --tilawa-subtle-selected: rgba(0,0,0,0.055);
+  --tilawa-label: #1A1A1A;
+  --tilawa-label-secondary: #5C5C5C;
+  --tilawa-label-tertiary: rgba(0,0,0,0.44);
+  --tilawa-hairline: rgba(0,0,0,0.08);
+  --tilawa-control-stroke: rgba(0,0,0,0.16);
+}
+[data-platform="windows"][data-theme="dark"] {
+  --tilawa-accent: #60CDFF;
+  --tilawa-on-accent: #000000;
+  --tilawa-mica-wall: linear-gradient(160deg, #22201D 0%, #1D1F24 55%, #181A1E 100%);
+  --tilawa-layer: rgba(44,44,48,0.55);
+  --tilawa-card: rgba(255,255,255,0.055);
+  --tilawa-card-hover: rgba(255,255,255,0.085);
+  --tilawa-player-acrylic: rgba(39,39,43,0.88);
+  --tilawa-control-fill: rgba(255,255,255,0.06);
+  --tilawa-subtle-hover: rgba(255,255,255,0.06);
+  --tilawa-subtle-selected: rgba(255,255,255,0.08);
+  --tilawa-label: #FFFFFF;
+  --tilawa-label-secondary: #C5C5C5;
+  --tilawa-label-tertiary: rgba(255,255,255,0.54);
+  --tilawa-hairline: rgba(255,255,255,0.08);
+  --tilawa-control-stroke: rgba(255,255,255,0.12);
+}
+
+[data-platform="linux"] {
+  --tilawa-ui-font: "Adwaita Sans", "Inter", "Cantarell", system-ui, sans-serif;
+  --tilawa-radius-control: 6px;
+  --tilawa-radius-card: 12px;
+  --tilawa-radius-window: 12px;
+  --tilawa-player-height: 84px;
+}
+[data-platform="linux"][data-theme="light"] {
+  --tilawa-accent: #3584E4;
+  --tilawa-on-accent: #FFFFFF;
+  --tilawa-window-bg: #FAFAFA;
+  --tilawa-view-bg: #FAFAFA;
+  --tilawa-sidebar-bg: #EBEBEB;
+  --tilawa-header-bar-bg: #FFFFFF;
+  --tilawa-card: #FFFFFF;
+  --tilawa-card-hover: #F6F6F6;
+  --tilawa-player-toolbar-bg: #FFFFFF;
+  --tilawa-control-fill: rgba(0,0,0,0.06);
+  --tilawa-subtle-hover: rgba(0,0,0,0.05);
+  --tilawa-subtle-selected: rgba(0,0,0,0.09);
+  --tilawa-label: rgba(0,0,0,0.82);
+  --tilawa-label-secondary: rgba(0,0,0,0.55);
+  --tilawa-label-tertiary: rgba(0,0,0,0.38);
+  --tilawa-hairline: rgba(0,0,0,0.12);
+}
+[data-platform="linux"][data-theme="dark"] {
+  --tilawa-accent: #3584E4;
+  --tilawa-on-accent: #FFFFFF;
+  --tilawa-window-bg: #222226;
+  --tilawa-view-bg: #1D1D20;
+  --tilawa-sidebar-bg: #2E2E32;
+  --tilawa-header-bar-bg: #2A2A2E;
+  --tilawa-card: #303035;
+  --tilawa-card-hover: #38383E;
+  --tilawa-player-toolbar-bg: #2A2A2E;
+  --tilawa-control-fill: rgba(255,255,255,0.08);
+  --tilawa-subtle-hover: rgba(255,255,255,0.06);
+  --tilawa-subtle-selected: rgba(255,255,255,0.11);
+  --tilawa-label: #FFFFFF;
+  --tilawa-label-secondary: rgba(255,255,255,0.62);
+  --tilawa-label-tertiary: rgba(255,255,255,0.42);
+  --tilawa-hairline: rgba(255,255,255,0.12);
+}
+
+[data-theme="light"][data-accent="green"] {
+  --tilawa-accent: #1B7A5A;
+  --tilawa-on-accent: #FFFFFF;
+}
+[data-theme="dark"][data-accent="green"] {
+  --tilawa-accent: #3FBF8F;
+  --tilawa-on-accent: #062117;
+}
+[data-theme="light"][data-accent="gold"] {
+  --tilawa-accent: #97762B;
+  --tilawa-on-accent: #FFFFFF;
+}
+[data-theme="dark"][data-accent="gold"] {
+  --tilawa-accent: #D8B463;
+  --tilawa-on-accent: #211705;
+}

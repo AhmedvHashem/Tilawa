@@ -1,0 +1,65 @@
+{
+  "artboards": [
+    {
+      "file": "UI-Kit.dc.html",
+      "x": 0,
+      "y": 300,
+      "w": 1280,
+      "h": 860,
+      "title": "GNOME UI Kit — GTK 4 + libadwaita",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Reciters.dc.html",
+      "x": 1360,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Reciters (GNOME)",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Recording-edition.dc.html",
+      "x": 2720,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Recording edition (GNOME)",
+      "page": "app",
+      "radius": 12
+    }
+  ],
+  "annotations": [
+    {
+      "id": "l1",
+      "x": 0,
+      "y": 0,
+      "w": 380,
+      "maxW": 4000,
+      "text": "Tilawa Linux — GNOME GTK 4 + libadwaita",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "l2",
+      "x": 4080,
+      "y": 300,
+      "w": 380,
+      "text": "Linux translates macOS behavior into libadwaita / GNOME HIG without blur or macOS chrome:\n\n• Opaque luminance hierarchy: Sidebar (#EBEBEB/#2E2E32), View (#FAFAFA/#1D1D20), Card (#FFFFFF/#303035), Player Toolbar (#FFFFFF/#2A2A2E).\n• Adw.NavigationSplitView with split Adw.HeaderBar (☰ primary menu with Preferences Ctrl+, on sidebar; search, queue, and circular ✕ close on content).\n• .navigation-sidebar uses neutral subtle selection (6px radius), not accent floods.\n• Surah list uses native .boxed-list (12px radius, 50px Adw.ActionRow).\n• Persistent Player Bar sits in Adw.ToolbarView.AddBottomBar with Gtk.Scale ayah marks.",
+      "fill": "gray",
+      "page": "app"
+    }
+  ],
+  "launch": {
+    "view": "canvas",
+    "page": "app"
+  },
+  "pages": [
+    {
+      "id": "app",
+      "name": "Linux — GTK 4 + libadwaita"
+    }
+  ]
+}

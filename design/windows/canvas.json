@@ -1,0 +1,65 @@
+{
+  "artboards": [
+    {
+      "file": "UI-Kit.dc.html",
+      "x": 0,
+      "y": 300,
+      "w": 1280,
+      "h": 860,
+      "title": "Windows UI Kit — WinUI 3 / Fluent 2",
+      "page": "app",
+      "radius": 8
+    },
+    {
+      "file": "Reciters.dc.html",
+      "x": 1360,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Reciters (Windows)",
+      "page": "app",
+      "radius": 8
+    },
+    {
+      "file": "Recording-edition.dc.html",
+      "x": 2720,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Recording edition (Windows)",
+      "page": "app",
+      "radius": 8
+    }
+  ],
+  "annotations": [
+    {
+      "id": "w1",
+      "x": 0,
+      "y": 0,
+      "w": 360,
+      "maxW": 4000,
+      "text": "Tilawa Windows — WinUI 3 / Fluent 2",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "w2",
+      "x": 4080,
+      "y": 300,
+      "w": 380,
+      "text": "Windows translates macOS behavior into Fluent 2 without copying macOS chrome:\n\n• Window frame: 8px radius, top-right caption buttons (— □ ✕), integrated TitleBar with AutoSuggestBox (Ctrl+F).\n• NavigationView: Mica base with 3px vertical accent indicator on selected item and pinned bottom Settings (Ctrl+,).\n• Controls: 4px radius buttons, ToggleButton filter chips, Fluent Slider with ayah boundary ticks.\n• Persistent Player Bar: 84px DesktopAcrylic bottom bar in root Grid.\n• Tilawa brand tokens live in TilawaTokens.xaml (Light, Dark, HighContrast).",
+      "fill": "gray",
+      "page": "app"
+    }
+  ],
+  "launch": {
+    "view": "canvas",
+    "page": "app"
+  },
+  "pages": [
+    {
+      "id": "app",
+      "name": "Windows — WinUI 3 / Fluent 2"
+    }
+  ]
+}
