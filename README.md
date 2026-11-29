@@ -1,0 +1,258 @@
+<div align="center">
+
+<img src="Tilawa/linuxApp/icons/hicolor/scalable/apps/com.hashem.Tilawa.svg" width="96" height="96" alt="Tilawa icon" />
+
+# Tilawa · تلاوة
+
+**A fast, calm, native Quran audio player for macOS, Windows, Linux, iOS, and Android.**
+
+[![T0 interop](https://github.com/AhmedvHashem/Quran/actions/workflows/t0-interop.yml/badge.svg)](https://github.com/AhmedvHashem/Quran/actions/workflows/t0-interop.yml)
+![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin_Multiplatform-2.4.10-7F52FF?logo=kotlin&logoColor=white)
+![Platforms](https://img.shields.io/badge/Platforms-macOS_%7C_Windows_%7C_Linux_%7C_iOS_%7C_Android-1B7A5A)
+
+[Overview](#overview) · [Listening Journey](#the-listening-journey) · [Native Platforms](#native-on-every-platform) · [Architecture](#architecture) · [Getting Started](#getting-started) · [Roadmap](#roadmap)
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-reciters-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-reciters-light.png" />
+  <img src="docs/images/macos-reciters-light.png" alt="Tilawa on macOS — Reciters catalog with filters and persistent player bar" width="100%" />
+</picture>
+
+</div>
+
+---
+
+## Overview
+
+> *Discover a reciter, choose a riwayah and recording style, then listen to a continuous surah through a calm, reliable native player.*
+
+**Tilawa** is designed around listening and contemplation. Version 1 focuses intentionally on audio streaming and a local personal library—no feeds, no social noise, no user accounts, and no visual clutter.
+
+- **Curated & Full Reciter Catalog** — Opens with 10 curated featured reciters alongside the full [MP3Quran](https://www.mp3quran.net/) catalog (240+ reciters). Search in English, Arabic, or transliteration, and combine filters for *riwayah* (*Ḥafṣ ʿan ʿĀṣim*, *Warsh*, *Qālūn*, *Al-Dūrī*), recording style (*Murattal*, *Mujawwad*, *Muʿallim*), and **Verse Sync**.
+- **Gapless Continuous Surah Playback & Verse Sync** — Plays one continuous audio file per surah (never chained per-ayah clips) through a persistent player bar present on every screen. When verified timing is available, the scrubber displays ayah seek markers and a live `Āyah X of Y` badge driven directly by the native player's reported media position.
+- **Now Playing Queue** — Inspect and reorder upcoming surahs, insert with **Play Next** or **Add to Queue**, or start **Play All** and **Shuffle** from any edition or collection.
+- **Local History & Collections** — Pick up where you stopped from the **Continue listening** card, browse day-grouped listening **History**, and organize reciters and recitations into **Favorites** and custom **Collections** saved atomically on-device.
+- **Respectful Quranic Craft** — Formal *riwayah* transliteration, optical ink-bounds centering for `Amiri Quran` Arabic initials and Arabic-Indic surah numerals (`١..١١٤`), Light and Dark appearances, and System, Green, and Gold accents.
+
+---
+
+## The Listening Journey
+
+Tilawa follows a clear listening chain—**Home / Reciters → Reciter Detail → Recording Edition → Persistent Player**—surrounded by a local library of **History**, **Favorites**, and user **Collections**.
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <strong>Editions by Riwayah &amp; Style</strong><br />
+      <sub>Grouped by <em>riwayah</em> and style with exclusive <strong>Verse Sync</strong> and <strong>Full Audio</strong> badges.</sub>
+      <br /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-reciter-detail-dark.png" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-reciter-detail-light.png" />
+        <img src="docs/images/macos-reciter-detail-light.png" alt="Reciter detail screen grouping editions by riwayah and style" width="100%" />
+      </picture>
+    </td>
+    <td width="50%" align="center">
+      <strong>Recording Edition &amp; Queue</strong><br />
+      <sub>All 114 surahs in <em>muṣḥaf</em> order with Play All, Shuffle, and a reorderable Now Playing queue.</sub>
+      <br /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-edition-queue-dark.png" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-edition-queue-light.png" />
+        <img src="docs/images/macos-edition-queue-light.png" alt="Recording edition surah list alongside the Now Playing queue sidebar" width="100%" />
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <strong>History &amp; Instant Resume</strong><br />
+      <sub>Continue listening card with exact position and remaining time, plus day-grouped history.</sub>
+      <br /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-history-dark.png" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-history-light.png" />
+        <img src="docs/images/macos-history-light.png" alt="History screen showing Continue listening and day-grouped sessions" width="100%" />
+      </picture>
+    </td>
+    <td width="50%" align="center">
+      <strong>Favorites &amp; Collections</strong><br />
+      <sub>Keep favorite reciters and custom recitation playlists locally with manual reordering.</sub>
+      <br /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-favorites-dark.png" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-favorites-light.png" />
+        <img src="docs/images/macos-favorites-light.png" alt="Favorites pinned collection with favorite reciters and recitations" width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Native on Every Platform
+
+Tilawa targets **functional parity, not pixel parity** ([design/DESIGN_SYSTEM.md](design/DESIGN_SYSTEM.md)). Roughly **80%** of each shell uses its host OS toolkit—navigation split views, materials, keyboard shortcuts, accessibility, and system media controls—while **20%** carries Tilawa's shared Quranic identity (emerald/gold accents, warm *muṣḥaf* & ornament tiles, and `Amiri Quran` typography).
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <strong>Windows 11 · WinUI 3 / Fluent 2</strong><br />
+      <sub><code>Mica</code> &amp; <code>DesktopAcrylic</code> surfaces, <code>NavigationView</code>, titlebar <code>AutoSuggestBox</code>, SMTC.</sub>
+      <br /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-reciters-dark.png" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/windows-reciters-light.png" />
+        <img src="docs/images/windows-reciters-light.png" alt="Tilawa Windows 11 WinUI 3 design direction" width="100%" />
+      </picture>
+    </td>
+    <td width="50%" align="center">
+      <strong>GNOME Linux · GTK 4 + libadwaita</strong><br />
+      <sub><code>Adw.NavigationSplitView</code>, split <code>Adw.HeaderBar</code>s, <code>Adw.SearchBar</code>, GStreamer + MPRIS.</sub>
+      <br /><br />
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/images/linux-reciters-dark.png" />
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/linux-reciters-light.png" />
+        <img src="docs/images/linux-reciters-light.png" alt="Tilawa GNOME Linux GTK 4 and libadwaita design direction" width="100%" />
+      </picture>
+    </td>
+  </tr>
+</table>
+
+| Platform | Target | UI Stack | Native Media &amp; System Controls | Shared Core Bridge | Current Status |
+|---|---|---|---|---|---|
+| **macOS** | `macosArm64` (Apple Silicon) | SwiftUI + AppKit (Liquid Glass on macOS 26+) | `AVPlayer` + Now Playing &amp; media keys | XCFramework + [SKIE](https://skie.touchlab.co/) | **Canonical v1 built** (accessibility &amp; offline polish ongoing) |
+| **Android** | Kotlin/JVM (`minSdk` 30) | Jetpack Compose + Material 3 Adaptive | Media3 `ExoPlayer` + `MediaSessionService` | Direct Kotlin/JVM | Interop proved; v1 product UI upcoming |
+| **iOS** | `iosArm64`, `iosSimulatorArm64` | SwiftUI (`NavigationSplitView` / `NavigationStack`) | `AVPlayer` + `AVAudioSession` + Control Center | XCFramework + SKIE | Interop proved; v1 product UI upcoming |
+| **Windows** | `win-x64` (`mingwX64`) | C# (.NET 8) + WinUI 3 / Windows App SDK | `Windows.Media.Playback.MediaPlayer` + SMTC | `kotlin-native-nuget` DLL | Interop proved &amp; Fluent 2 design bundle ready; v1 UI upcoming |
+| **Linux** | `linux-x64` (`linuxX64`) | C# (.NET 8) + [Gir.Core](https://github.com/gircore/gir.core) (GTK 4 + libadwaita) | GStreamer + MPRIS (D-Bus) | `kotlin-native-nuget` `.so` | Interop proved &amp; GNOME design bundle ready; v1 UI upcoming |
+
+---
+
+## Architecture
+
+One **Kotlin Multiplatform** shared core ([`Tilawa/shared`](Tilawa/shared)) owns everything that must behave identically across devices, while five thin native shells own UI, navigation, audio decoding, lifecycle, and OS integration.
+
+```mermaid
+flowchart LR
+    subgraph Shared["Kotlin Multiplatform Shared Core (Tilawa/shared)"]
+        API["QuranLibrary API"]
+        Domain["Catalog, Riwayah &amp; Timing Resolver"]
+        Store["LibraryStore (atomic kotlinx-io JSON)"]
+        HTTP["Ktor Client (OkHttp · Darwin · WinHTTP · libcurl)"]
+        API --> Domain
+        API --> Store
+        Domain --> HTTP
+    end
+
+    Shared -->|"Direct Kotlin/JVM"| Android["Android · Compose + Media3"]
+    Shared -->|"XCFramework + SKIE"| iOS["iOS · SwiftUI + AVPlayer"]
+    Shared -->|"XCFramework + SKIE"| macOS["macOS · SwiftUI/AppKit + AVPlayer"]
+    Shared -->|"kotlin-native-nuget (DLL)"| Windows["Windows · WinUI 3 + MediaPlayer"]
+    Shared -->|"kotlin-native-nuget (.so)"| Linux["Linux · Gir.Core GTK 4/Adw + GStreamer"]
+```
+
+- **Shared Core Owns**: [`QuranLibrary`](Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/QuranLibrary.kt) composition root, MP3Quran catalog retrieval & mapping, recording/riwayah/timing compatibility rules, pure `[start, end)` position-to-ayah resolution, queue policy, checksum-pinned bundled Quran chapter/verse metadata (114 surahs, 6,236 āyāt for validation and counts), and atomic document persistence via `kotlinx-io` ([`LibraryStore`](Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/LibraryStore.kt)).
+- **Native Shells Own**: Views, navigation stacks, windowing, audio playback engines (`AVPlayer`, Media3 `ExoPlayer`, WinRT `MediaPlayer`, GStreamer), audio focus/interruptions, lock-screen/system media transport controls, and platform accessibility.
+
+---
+
+## Repository Layout
+
+```text
+.
+├── .ai/                         # Authoritative product & technical specs (PRODUCT.md, TECH.md)
+├── .github/workflows/           # Multi-OS CI (macOS/iOS/Android, Windows x64, Linux x64)
+├── design/                      # Cross-platform design system, tokens.json & HTML spec boards
+│   ├── DESIGN_SYSTEM.md         # 80/20 platform expression matrix & component contract
+│   ├── macOS/                   # Canonical macOS design boards
+│   ├── windows/                 # WinUI 3 / Fluent 2 design boards + TilawaTokens.xaml
+│   └── linux/                   # GNOME GTK 4 / libadwaita design boards + tilawa-tokens.css
+├── docs/images/                 # Light & Dark screenshots rendered from the design boards
+└── Tilawa/                      # Multiplatform Gradle, SwiftPM, and .NET workspaces
+    ├── shared/                  # KMP shared core (domain, MP3Quran client, LibraryStore, Quran data)
+    ├── macosApp/                # Canonical macOS SwiftUI/AppKit app (SwiftPM)
+    ├── androidApp/              # Android Jetpack Compose shell
+    ├── iosApp/                  # iOS SwiftUI Xcode project
+    ├── windowsApp/              # Windows x64 WinUI 3 C# shell
+    ├── linuxApp/                # Linux x64 Gir.Core (GTK 4 + libadwaita) C# shell
+    ├── interopSmoke/            # .NET runtime smoke tests for Windows & Linux NuGet bindings
+    └── scripts/                 # Content integrity check & design token generator
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **All platforms**: JDK 21, Python 3
+- **Apple (macOS / iOS / Android)**: Xcode 26+, Android SDK (compileSdk 37)
+- **Desktop (.NET shells)**: .NET 8 SDK (`win-x64` for WinUI 3; `linux-x64` with GTK 4 / libadwaita / GStreamer for GNOME)
+
+### Verify, Build, and Run
+
+1. **Verify bundled Quran content integrity** (checks pinned SHA-256, all 114 chapters, and 6,236 compiled verses):
+
+   ```sh
+   python3 Tilawa/scripts/check_content.py
+   ```
+
+2. **Run shared KMP tests and build the Apple XCFramework & Android debug APK**:
+
+   ```sh
+   cd Tilawa
+   ./gradlew :shared:allTests :shared:assembleSharedReleaseXCFramework :androidApp:assembleDebug
+   ```
+
+3. **Run the canonical macOS app** (requires the XCFramework built above):
+
+   ```sh
+   cd Tilawa/macosApp
+   swift build
+   swift run TilawaMac
+   ```
+
+4. **Build iOS, Windows, or Linux shells** (matching [`.github/workflows/t0-interop.yml`](.github/workflows/t0-interop.yml)):
+
+   ```sh
+   # iOS (macOS host)
+   cd Tilawa
+   xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build
+
+   # Windows (x64 host)
+   .\gradlew.bat :shared:mingwX64Test :shared:packNuget
+   dotnet build windowsApp/TilawaWindows.csproj
+
+   # Linux (x64 host)
+   ./gradlew :shared:linuxX64Test :shared:packNuget
+   dotnet build linuxApp/TilawaLinux.csproj
+   ```
+
+5. **Regenerate cross-platform design tokens or inspect the design boards locally**:
+
+   ```sh
+   python3 Tilawa/scripts/generate_tokens.py
+   python3 -m http.server -d design 8080
+   ```
+
+---
+
+## Roadmap
+
+Version 1 ships the streaming audio experience and local library across all five platforms first ([`.ai/PRODUCT.md`](.ai/PRODUCT.md)). Planned post-v1 milestones include:
+
+- Full v1 native UI parity on **Android**, **iOS**, **Windows**, and **Linux**
+- **Offline downloads** with per-reciter storage budgets and background transfer reconciliation
+- **Read-along Quran reader** with accessible reflowing Unicode text, focus mode, and independent text sizing
+- **Ayah bookmarks**, repeat modes (surah, ayah, range), and verified seamless cross-surah transitions
+- **Quran text search**, citation-preserving copy/share, and additional *riwayah* / Mushaf packs
+
+---
+
+## Attributions
+
+- **Audio & Reciter Catalog**: Reciter catalog, continuous-surah audio streams, and ayah-timing metadata are provided by [MP3Quran](https://www.mp3quran.net/).
+- **Quran Typography**: [Amiri Quran](https://github.com/aliftype/amiri) and [Scheherazade New](https://software.sil.org/scheherazade/) under the SIL Open Font License 1.1.
+- **Bundled Quran Text**: Checksum-pinned Ḥafṣ text and chapter metadata bundled strictly for ayah counts and timing validation in v1.
