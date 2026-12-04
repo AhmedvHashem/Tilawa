@@ -168,7 +168,7 @@ flowchart LR
 │   ├── DESIGN_SYSTEM.md         # 80/20 platform expression matrix & component contract
 │   ├── macOS/                   # Canonical macOS design boards
 │   ├── windows/                 # WinUI 3 / Fluent 2 design boards + TilawaTokens.xaml
-│   └── linux/                   # GNOME GTK 4 / libadwaita design boards + tilawa-tokens.css
+│   └── linux/                   # GNOME GTK 4 / libadwaita design boards + style*.css
 ├── docs/images/                 # Light & Dark screenshots rendered from the design boards
 └── Tilawa/                      # Multiplatform Gradle, SwiftPM, and .NET workspaces
     ├── shared/                  # KMP shared core (domain, MP3Quran client, LibraryStore, Quran data)

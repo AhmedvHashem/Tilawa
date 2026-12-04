@@ -1,12 +1,12 @@
 {
   "artboards": [
     {
-      "file": "UI-Kit.dc.html",
+      "file": "Home.dc.html",
       "x": 0,
       "y": 300,
       "w": 1280,
-      "h": 860,
-      "title": "Windows UI Kit — WinUI 3 / Fluent 2",
+      "h": 800,
+      "title": "Home (Windows)",
       "page": "app",
       "radius": 8
     },
@@ -21,33 +21,200 @@
       "radius": 8
     },
     {
-      "file": "Recording-edition.dc.html",
+      "file": "Reciter-detail.dc.html",
       "x": 2720,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Reciter detail (Windows)",
+      "page": "app",
+      "radius": 8
+    },
+    {
+      "file": "Recording-edition.dc.html",
+      "x": 4080,
       "y": 300,
       "w": 1280,
       "h": 800,
       "title": "Recording edition (Windows)",
       "page": "app",
       "radius": 8
+    },
+    {
+      "file": "Queue.dc.html",
+      "x": 0,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "Queue panel (Windows)",
+      "page": "app",
+      "radius": 8
+    },
+    {
+      "file": "Recently-played.dc.html",
+      "x": 1360,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "History (Windows)",
+      "page": "app",
+      "radius": 8
+    },
+    {
+      "file": "Favorites.dc.html",
+      "x": 2720,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "Favorites (Windows)",
+      "page": "app",
+      "radius": 8
+    },
+    {
+      "file": "Collection-Night-recitation.dc.html",
+      "x": 4080,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "Collection — Night recitation (Windows)",
+      "page": "app",
+      "radius": 8
+    },
+    {
+      "file": "Settings-General.dc.html",
+      "x": 0,
+      "y": 2740,
+      "w": 1280,
+      "h": 800,
+      "title": "Settings — General (Windows)",
+      "page": "app",
+      "radius": 8
+    },
+    {
+      "file": "Overflow-menus.dc.html",
+      "x": 1360,
+      "y": 2740,
+      "w": 1280,
+      "h": 820,
+      "title": "Overflow menus (⋯) and collection dialogs (Windows)",
+      "page": "app",
+      "radius": 8
+    },
+    {
+      "file": "Reciter-card-Favorite.dc.html",
+      "x": 2720,
+      "y": 2740,
+      "w": 1100,
+      "h": 440,
+      "title": "Reciter card — favorite states (Windows)",
+      "page": "app",
+      "radius": 8
+    },
+    {
+      "file": "UI-Kit.dc.html",
+      "x": 0,
+      "y": 3860,
+      "w": 1280,
+      "h": 860,
+      "title": "Windows UI Kit — WinUI 3 / Fluent 2",
+      "page": "app",
+      "radius": 8
+    },
+    {
+      "file": "Required-states.dc.html",
+      "x": 1360,
+      "y": 3860,
+      "w": 1280,
+      "h": 800,
+      "title": "Required states (Windows)",
+      "page": "app",
+      "radius": 8
+    },
+    {
+      "file": "Player-bar-states.dc.html",
+      "x": 2720,
+      "y": 3860,
+      "w": 1280,
+      "h": 800,
+      "title": "Player bar states (Windows)",
+      "page": "app",
+      "radius": 8
     }
   ],
   "annotations": [
     {
-      "id": "w1",
+      "id": "wt1",
       "x": 0,
       "y": 0,
-      "w": 360,
-      "maxW": 4000,
-      "text": "Tilawa Windows — WinUI 3 / Fluent 2",
+      "w": 240,
+      "maxW": 5360,
+      "text": "1 · Browse and listen",
       "kind": "title1",
       "page": "app"
     },
     {
-      "id": "w2",
-      "x": 4080,
+      "id": "ws1",
+      "x": 5440,
       "y": 300,
       "w": 380,
-      "text": "Windows translates macOS behavior into Fluent 2 without copying macOS chrome:\n\n• Window frame: 8px radius, top-right caption buttons (— □ ✕), integrated TitleBar with AutoSuggestBox (Ctrl+F).\n• NavigationView: Mica base with 3px vertical accent indicator on selected item and pinned bottom Settings (Ctrl+,).\n• Controls: 4px radius buttons, ToggleButton filter chips, Fluent Slider with ayah boundary ticks.\n• Persistent Player Bar: 84px DesktopAcrylic bottom bar in root Grid.\n• Tilawa brand tokens live in TilawaTokens.xaml (Light, Dark, HighContrast).",
+      "text": "Windows translates macOS behavior into Fluent 2 without copying macOS chrome:\n\n• Window: 8px radius, integrated TitleBar with Back (Alt+Left), the AutoSuggestBox for the page’s search (Ctrl+F), the queue toggle and caption buttons.\n• NavigationView on Mica: leading 3px accent bar on the selected item, Library group with Favorites and collections, Settings pinned to the footer.\n• Controls: 4px buttons and ToggleButton filter chips, 8px cards and ListView rows (44px, 52px with a subtitle). Double-click or Enter plays.\n• Player bar: 84px DesktopAcrylic row of the root Grid.\n\nSample data: Al-Huthaify and Al Muaiqly carry no Sync badge (Full Audio editions 74 and 102). Abdul Basit’s Featured edition is 51, Mujawwad.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "wt2",
+      "x": 0,
+      "y": 1220,
+      "w": 240,
+      "maxW": 5360,
+      "text": "2 · Queue, History, Collections",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "ws2",
+      "x": 5440,
+      "y": 1520,
+      "w": 380,
+      "text": "Queue: the titlebar toggle opens a 340px pane beside the page: Now Playing, then Up Next with grips, ⋯ and Clear.\n\nHistory: the surah in the player sits in Continue listening (live āyah and time left, Pause or Resume, no progress bar). Day groups below; each row removes itself.\n\nFavorites keeps reciters above the recitations. A user collection reorders by grip, and a recording that left the catalog stays listed as Unavailable.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "wt3",
+      "x": 0,
+      "y": 2440,
+      "w": 240,
+      "maxW": 3900,
+      "text": "3 · Settings, menus, reciter card",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "ws3",
+      "x": 3900,
+      "y": 2740,
+      "w": 380,
+      "text": "Settings is a NavigationView page (Ctrl+,) of SettingsCards: App theme (System, Light, Dark) and Accent color (System, Green, Gold). Both apply at once.\n\nMenus are MenuFlyouts with accelerators; Add to Collection is a MenuFlyoutSubItem. ContentDialogs put the primary button on the left.\n\nReciter card: a heart button appears on hover and stays filled while the reciter is a favorite.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "wt4",
+      "x": 0,
+      "y": 3560,
+      "w": 240,
+      "maxW": 4000,
+      "text": "4 · UI kit and required states",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "ws4",
+      "x": 4080,
+      "y": 3860,
+      "w": 380,
+      "text": "Required states: content region only. Each one is a state PRODUCT.md names as mandatory. Offline uses an InfoBar; History and collections stay readable.\n\nPlayer bar states: the bar reflects the engine’s reported state, never the last button pressed. Ayah marks appear only for a timed recording under 120 āyāt.\n\nTokens: TilawaTokens.xaml (Light, Dark, HighContrast) from Tilawa/scripts/generate_tokens.py.",
       "fill": "gray",
       "page": "app"
     }

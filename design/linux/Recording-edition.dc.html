@@ -23,6 +23,8 @@
     --card: #FFFFFF;
     --card-hi: #F6F6F6;
     --player-bg: #FFFFFF;
+    --popover: #FFFFFF;
+    --dialog: #FFFFFF;
     --ctrl: rgba(0,0,0,0.06);
     --subtle: rgba(0,0,0,0.05);
     --subtle-sel: rgba(0,0,0,0.09);
@@ -30,218 +32,26 @@
     --label2: rgba(0,0,0,0.55);
     --label3: rgba(0,0,0,0.38);
     --hairline: rgba(0,0,0,0.12);
+    --stroke: rgba(0,0,0,0.22);
     --seg: rgba(0,0,0,0.10);
+    --mushaf: #FDFBF7;
+    --orn-s: #FBF6EC;
+    --orn-b: #B08A3E;
+    --orn-t: #6B5220;
+    --danger: #C01C28;
+    --thumb: #FFFFFF;
     --accent: #1B7A5A;
     --accent-fg: #1B7A5A;
     --on-accent: #FFFFFF;
     --accent-soft: rgba(27,122,90,0.13);
-    --accent-wash: rgba(27,122,90,0.08);
-    --mushaf: #FDFBF7;
-    --orn-s: #FBF6EC;
-    --orn-b: #B08A3E;
+    --accent-wash: rgba(27,122,90,0.07);
     --quran: 'Amiri Quran', 'Scheherazade New', serif;
   }
   body { margin: 0; background: #DFE2E7; font-family: "Adwaita Sans", "Inter", "Cantarell", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
 </style>
 </helmet>
 <div style="{{ theme }}">
-<div data-screen-label="Recording edition — GNOME libadwaita" style="position:relative; width:1280px; height:800px; overflow:hidden; border-radius:12px; background:var(--win-bg); color:var(--label); border:1px solid var(--hairline); display:flex; flex-direction:column;">
-  <div style="flex:1; min-height:0; display:flex;">
-    <!-- Sidebar -->
-    <div style="width:240px; flex-shrink:0; background:var(--sidebar-bg); border-right:1px solid var(--hairline); display:flex; flex-direction:column;">
-      <div style="height:46px; padding:0 12px; display:flex; align-items:center; justify-content:space-between;">
-        <div style="font-size:14px; font-weight:700;">Tilawa</div>
-        <div style="width:30px; height:30px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:14px;">☰</div>
-      </div>
-      <div style="padding:4px 8px; display:flex; flex-direction:column; gap:2px; flex:1;">
-        <div style="display:flex; align-items:center; height:36px; padding:0 12px; border-radius:6px; font-size:13px;">Home</div>
-        <div style="display:flex; align-items:center; height:36px; padding:0 12px; border-radius:6px; background:var(--subtle-sel); font-size:13px; font-weight:600;">Reciters</div>
-        <div style="display:flex; align-items:center; height:36px; padding:0 12px; border-radius:6px; font-size:13px;">History</div>
-        <div style="padding:14px 12px 6px; font-size:11px; font-weight:700; color:var(--label2);">Library</div>
-        <div style="display:flex; align-items:center; justify-content:space-between; height:36px; padding:0 12px; border-radius:6px; font-size:13px;"><span>Favorites</span><span style="font-size:11px; color:var(--label2);">14</span></div>
-        <div style="height:1px; margin:6px 10px; background:var(--hairline);"></div>
-        <div style="display:flex; align-items:center; justify-content:space-between; height:34px; padding:0 12px; border-radius:6px; font-size:13px;"><span>Night recitation</span><span style="font-size:11px; color:var(--label2);">8</span></div>
-      </div>
-    </div>
-
-    <!-- Pushed Adw.NavigationPage -->
-    <div style="flex:1; min-width:0; background:var(--view-bg); display:flex; flex-direction:column;">
-      <div style="height:46px; flex-shrink:0; background:var(--header-bg); border-bottom:1px solid var(--hairline); padding:0 12px; display:flex; align-items:center; gap:8px;">
-        <div title="Back to Alafasy (Alt+Left)" style="width:30px; height:30px; border-radius:6px; display:flex; align-items:center; justify-content:center;" style-hover="background:var(--subtle);">
-          <svg width="10" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 1.6 2.2 7 7 12.4"></path></svg>
-        </div>
-        <div style="flex:1; text-align:center; font-size:14px; font-weight:700;">Murattal · Ḥafṣ</div>
-        <div title="Find surah (Ctrl+F)" style="width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center;" style-hover="background:var(--subtle);">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="6.2" cy="6.2" r="4.2"></circle><path d="m9.4 9.4 2.8 2.8"></path></svg>
-        </div>
-        <div title="Show Queue" style="width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center;" style-hover="background:var(--subtle);">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" aria-hidden="true"><rect x="1.8" y="3" width="12.4" height="10" rx="1.5"></rect><path d="M10.2 3v10"></path></svg>
-        </div>
-        <div style="width:24px; height:24px; border-radius:999px; background:var(--ctrl); display:flex; align-items:center; justify-content:center; font-size:11px; margin-left:4px;">✕</div>
-      </div>
-
-      <div style="flex:1; overflow:auto; padding:26px 32px; display:flex; flex-direction:column; gap:24px;">
-        <!-- Hero -->
-        <div style="display:flex; align-items:flex-end; gap:20px;">
-          <div style="width:148px; height:148px; border-radius:12px; flex-shrink:0; position:relative; background:var(--orn-s); border:1px solid var(--hairline); display:flex; align-items:center; justify-content:center;">
-            <div style="font-family:var(--quran); font-size:56px; color:var(--orn-b);">م</div>
-            <div style="position:absolute; left:14px; right:14px; bottom:12px; display:flex; align-items:center; gap:4px;">
-              <div style="flex:1; height:1px; background:var(--orn-b); opacity:0.4;"></div>
-              <div style="width:4px; height:4px; border-radius:50%; background:var(--orn-b); opacity:0.5;"></div>
-              <div style="flex:1; height:1px; background:var(--orn-b); opacity:0.4;"></div>
-            </div>
-          </div>
-          <div style="display:flex; flex-direction:column; gap:8px; padding-bottom:4px;">
-            <div style="font-size:11px; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; color:var(--label2);">Recording edition</div>
-            <div style="display:flex; align-items:baseline; gap:12px;">
-              <div style="font-size:28px; font-weight:700; letter-spacing:-0.02em;">Murattal</div>
-              <div style="font-family:var(--quran); font-size:22px; color:var(--label2);">مرتل</div>
-            </div>
-            <div style="font-size:12.5px; color:var(--label2);">Mishary Rashid Alafasy · Ḥafṣ ʿan ʿĀṣim · 114 surahs · 6,236 āyāt</div>
-            <div style="display:flex; align-items:center; gap:9px; padding-top:4px;">
-              <div style="height:34px; padding:0 18px; border-radius:999px; background:var(--accent); color:var(--on-accent); font-size:13px; font-weight:600; display:flex; align-items:center; gap:7px;">
-                <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3.4 1.8v8.4L10.4 6 3.4 1.8Z"></path></svg>
-                Play All
-              </div>
-              <div style="height:34px; padding:0 18px; border-radius:999px; background:var(--ctrl); font-size:13px; font-weight:600; display:flex; align-items:center; gap:7px;">
-                <svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M1.8 4.2h2c2.8 0 3.6 5.6 6.4 5.6h2M1.8 9.8h2c1 0 1.8-.8 2.4-1.8M8.4 5.9c.6-1 1.4-1.7 2-1.7h2"></path></svg>
-                Shuffle
-              </div>
-              <div style="padding:4px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent-fg); font-size:11px; font-weight:600;">Āyah timing verified</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Adwaita .boxed-list (50px Adw.ActionRow rows) -->
-        <div style="border-radius:12px; overflow:hidden; background:var(--card); border:1px solid var(--hairline); display:flex; flex-direction:column;">
-          <div style="display:flex; align-items:center; gap:12px; height:50px; padding:0 16px; border-bottom:1px solid var(--hairline); background:var(--accent-wash);">
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="var(--accent-fg)" aria-hidden="true"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg>
-            <div style="width:28px; height:28px; border-radius:999px; background:var(--accent-soft); color:var(--accent-fg); display:flex; align-items:center; justify-content:center;">
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2.6" y="2" width="2.4" height="8"></rect><rect x="7" y="2" width="2.4" height="8"></rect></svg>
-            </div>
-            <div style="flex:1; min-width:0;">
-              <div style="display:flex; align-items:baseline; gap:8px;">
-                <span style="font-size:13.5px; font-weight:700; color:var(--accent-fg);">Al-Fatihah</span>
-                <span style="font-family:var(--quran); font-size:14px; color:var(--label2);">الفاتحة</span>
-              </div>
-              <div style="font-size:11px; color:var(--label2);">7 āyāt</div>
-            </div>
-            <div style="display:flex; align-items:flex-end; gap:2px; height:12px;">
-              <div style="width:2px; height:6px; background:var(--accent-fg);"></div>
-              <div style="width:2px; height:11px; background:var(--accent-fg);"></div>
-              <div style="width:2px; height:8px; background:var(--accent-fg);"></div>
-            </div>
-            <div style="width:58px; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2);">0:51</div>
-            <div style="width:28px; text-align:center; color:var(--label2); font-size:15px;">⋮</div>
-          </div>
-
-          <div style="display:flex; align-items:center; gap:12px; height:50px; padding:0 16px; border-bottom:1px solid var(--hairline);" style-hover="background:var(--subtle);">
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="var(--accent-fg)" aria-hidden="true"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg>
-            <div style="width:28px; height:28px; border-radius:999px; display:flex; align-items:center; justify-content:center; color:var(--label2);">
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3.2 1.9v8.2L10 6 3.2 1.9Z"></path></svg>
-            </div>
-            <div style="flex:1; min-width:0;">
-              <div style="display:flex; align-items:baseline; gap:8px;">
-                <span style="font-size:13.5px; font-weight:600;">Al-Baqarah</span>
-                <span style="font-family:var(--quran); font-size:14px; color:var(--label2);">البقرة</span>
-              </div>
-              <div style="font-size:11px; color:var(--label2);">286 āyāt</div>
-            </div>
-            <div style="width:58px; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2);">2:05:57</div>
-            <div style="width:28px; text-align:center; color:var(--label2); font-size:15px;">⋮</div>
-          </div>
-
-          <div style="display:flex; align-items:center; gap:12px; height:50px; padding:0 16px; border-bottom:1px solid var(--hairline);" style-hover="background:var(--subtle);">
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="var(--label3)" stroke-width="1.2" aria-hidden="true"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg>
-            <div style="width:28px; height:28px; border-radius:999px; display:flex; align-items:center; justify-content:center; color:var(--label2);">
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3.2 1.9v8.2L10 6 3.2 1.9Z"></path></svg>
-            </div>
-            <div style="flex:1; min-width:0;">
-              <div style="display:flex; align-items:baseline; gap:8px;">
-                <span style="font-size:13.5px; font-weight:600;">Ali 'Imran</span>
-                <span style="font-family:var(--quran); font-size:14px; color:var(--label2);">آل عمران</span>
-              </div>
-              <div style="font-size:11px; color:var(--label2);">200 āyāt</div>
-            </div>
-            <div style="width:58px; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2);">1:17:30</div>
-            <div style="width:28px; text-align:center; color:var(--label2); font-size:15px;">⋮</div>
-          </div>
-
-          <div style="display:flex; align-items:center; gap:12px; height:50px; padding:0 16px; border-bottom:1px solid var(--hairline);" style-hover="background:var(--subtle);">
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="var(--label3)" stroke-width="1.2" aria-hidden="true"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg>
-            <div style="width:28px; height:28px; border-radius:999px; display:flex; align-items:center; justify-content:center; color:var(--label2);">
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3.2 1.9v8.2L10 6 3.2 1.9Z"></path></svg>
-            </div>
-            <div style="flex:1; min-width:0;">
-              <div style="display:flex; align-items:baseline; gap:8px;">
-                <span style="font-size:13.5px; font-weight:600;">An-Nisa</span>
-                <span style="font-family:var(--quran); font-size:14px; color:var(--label2);">النساء</span>
-              </div>
-              <div style="font-size:11px; color:var(--label2);">176 āyāt</div>
-            </div>
-            <div style="width:58px; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2);">1:19:45</div>
-            <div style="width:28px; text-align:center; color:var(--label2); font-size:15px;">⋮</div>
-          </div>
-
-          <div style="display:flex; align-items:center; gap:12px; height:50px; padding:0 16px;" style-hover="background:var(--subtle);">
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="var(--label3)" stroke-width="1.2" aria-hidden="true"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg>
-            <div style="width:28px; height:28px; border-radius:999px; display:flex; align-items:center; justify-content:center; color:var(--label2);">
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3.2 1.9v8.2L10 6 3.2 1.9Z"></path></svg>
-            </div>
-            <div style="flex:1; min-width:0;">
-              <div style="display:flex; align-items:baseline; gap:8px;">
-                <span style="font-size:13.5px; font-weight:600;">Al-Ma'idah</span>
-                <span style="font-family:var(--quran); font-size:14px; color:var(--label2);">المائدة</span>
-              </div>
-              <div style="font-size:11px; color:var(--label2);">120 āyāt</div>
-            </div>
-            <div style="width:58px; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2);">1:02:47</div>
-            <div style="width:28px; text-align:center; color:var(--label2); font-size:15px;">⋮</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Opaque Adw.ToolbarView Bottom Persistent Player Bar -->
-  <div style="height:84px; flex-shrink:0; background:var(--player-bg); border-top:1px solid var(--hairline); padding:0 18px; display:flex; align-items:center; gap:16px;">
-    <div style="width:250px; display:flex; align-items:center; gap:12px;">
-      <div style="width:52px; height:52px; border-radius:8px; background:var(--mushaf); border:1px solid var(--hairline); display:flex; align-items:center; justify-content:center; font-family:var(--quran); font-size:22px; color:var(--orn-b);">١</div>
-      <div style="min-width:0;">
-        <div style="font-size:13.5px; font-weight:700;">Al-Fatihah</div>
-        <div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Mishary Rashid Alafasy · Murattal</div>
-      </div>
-    </div>
-    <div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:6px;">
-      <div style="display:flex; align-items:center; gap:8px;">
-        <div style="width:32px; height:32px; border-radius:999px; display:flex; align-items:center; justify-content:center;"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="2.6" y="3.2" width="1.9" height="9.6" rx="0.9"></rect><path d="M13.4 3.6v8.8L6.2 8l7.2-4.4Z"></path></svg></div>
-        <div style="width:38px; height:38px; border-radius:999px; background:var(--accent); color:var(--on-accent); display:flex; align-items:center; justify-content:center;"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.4" y="2.6" width="3.2" height="10.8" rx="1"></rect><rect x="9.4" y="2.6" width="3.2" height="10.8" rx="1"></rect></svg></div>
-        <div style="width:32px; height:32px; border-radius:999px; display:flex; align-items:center; justify-content:center;"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="11.5" y="3.2" width="1.9" height="9.6" rx="0.9"></rect><path d="M2.6 3.6v8.8L9.8 8 2.6 3.6Z"></path></svg></div>
-      </div>
-      <div style="display:flex; align-items:center; gap:10px; width:100%; max-width:460px;">
-        <div style="width:34px; text-align:right; font-size:10.5px; font-variant-numeric:tabular-nums; color:var(--label2);">0:22</div>
-        <div style="position:relative; flex:1; height:16px; display:flex; align-items:center;">
-          <div style="position:absolute; left:0; right:0; height:4px; border-radius:2px; background:var(--seg);"></div>
-          <div style="position:absolute; left:0; width:31%; height:4px; border-radius:2px; background:var(--accent);"></div>
-          <div style="position:absolute; left:9%; top:11px; width:1.5px; height:5px; background:var(--label3);"></div>
-          <div style="position:absolute; left:22%; top:11px; width:1.5px; height:5px; background:var(--label3);"></div>
-          <div style="position:absolute; left:41%; top:11px; width:1.5px; height:5px; background:var(--label3);"></div>
-          <div style="position:absolute; left:53%; top:11px; width:1.5px; height:5px; background:var(--label3);"></div>
-          <div style="position:absolute; left:66%; top:11px; width:1.5px; height:5px; background:var(--label3);"></div>
-          <div style="position:absolute; left:31%; margin-left:-7px; width:14px; height:14px; border-radius:50%; background:#FFFFFF; border:1px solid var(--hairline); box-shadow:0 1px 2px rgba(0,0,0,0.2);"></div>
-        </div>
-        <div style="width:34px; font-size:10.5px; font-variant-numeric:tabular-nums; color:var(--label2);">1:12</div>
-      </div>
-    </div>
-    <div style="width:250px; display:flex; align-items:center; justify-content:flex-end; gap:12px;">
-      <div style="padding:4px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent-fg); font-size:10.5px; font-weight:600;">Āyah 1 of 7</div>
-      <div style="display:flex; align-items:center; gap:7px;">
-        <svg width="12" height="12" viewBox="0 0 16 16" fill="var(--label2)" aria-hidden="true"><path d="M8 2.2 4.6 5.1H2.2v5.8h2.4L8 13.8V2.2Z"></path></svg>
-        <div style="position:relative; width:72px; height:4px; border-radius:2px; background:var(--seg);"><div style="position:absolute; left:0; width:78%; height:4px; border-radius:2px; background:var(--label2);"></div></div>
-      </div>
-    </div>
-  </div>
-</div>
+<div data-screen-label="Recording edition — GNOME libadwaita" style="position:relative; width:1280px; height:800px; overflow:hidden; border-radius:12px; background:var(--win-bg); color:var(--label); border:1px solid var(--hairline); box-sizing:border-box; display:flex; flex-direction:column;"><div style="flex:1; min-height:0; display:flex;"><div style="width:240px; flex-shrink:0; background:var(--sidebar-bg); border-right:1px solid var(--hairline); display:flex; flex-direction:column;"><div style="height:46px; padding:0 8px 0 14px; display:flex; align-items:center; justify-content:space-between; flex-shrink:0;"><div style="font-size:14px; font-weight:700;">Tilawa</div><div title="Main Menu (F10) · Preferences (Ctrl+,)" style="width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center;" style-hover="background:var(--subtle);"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"></path></svg></div></div><div style="padding:4px 8px; display:flex; flex-direction:column; gap:2px; flex:1;"><div style="display:flex; align-items:center; gap:10px; height:36px; padding:0 12px; border-radius:6px; flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M2.6 7.4 8 3l5.4 4.4"></path><path d="M4.2 6.2v7h7.6v-7"></path></svg><div style="font-size:13px;">Home</div></div><div style="display:flex; align-items:center; gap:10px; height:36px; padding:0 12px; border-radius:6px; flex-shrink:0; background:var(--subtle-sel); font-weight:600;"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="5.4" r="2.8"></circle><path d="M2.8 13.8c0-2.6 2.3-4.2 5.2-4.2s5.2 1.6 5.2 4.2"></path></svg><div style="font-size:13px;">Reciters</div></div><div style="display:flex; align-items:center; gap:10px; height:36px; padding:0 12px; border-radius:6px; flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.4V8l2.4 1.6"></path></svg><div style="font-size:13px;">History</div></div><div style="display:flex; align-items:center; padding:14px 12px 6px;"><div style="font-size:11px; font-weight:700; color:var(--label2);">Library</div><div style="flex:1;"></div><div title="New Collection" style="width:22px; height:22px; border-radius:6px; display:flex; align-items:center; justify-content:center;" style-hover="background:var(--subtle);"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M6 2.2v7.6M2.2 6h7.6"></path></svg></div></div><div style="display:flex; align-items:center; gap:10px; height:36px; padding:0 12px; border-radius:6px; flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:var(--accent-fg);"><path d="M8 2.4 9.8 6l4 .6-2.9 2.8.7 3.9L8 11.5l-3.6 1.8.7-3.9L2.2 6.6l4-.6Z"></path></svg><div style="font-size:13px;">Favorites</div><div style="flex:1;"></div><div style="font-size:11px; color:var(--label2); font-variant-numeric:tabular-nums;">14</div></div><div style="height:1px; margin:6px 10px; background:var(--hairline);"></div><div style="display:flex; align-items:center; gap:10px; height:34px; padding:0 12px; border-radius:6px; flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M2.4 4.6h11.2M2.4 8h11.2M2.4 11.4h11.2"></path></svg><div style="font-size:13px;">Night recitation</div><div style="flex:1;"></div><div style="font-size:11px; color:var(--label2); font-variant-numeric:tabular-nums;">8</div></div><div style="display:flex; align-items:center; gap:10px; height:34px; padding:0 12px; border-radius:6px; flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M2.4 4.6h11.2M2.4 8h11.2M2.4 11.4h11.2"></path></svg><div style="font-size:13px;">Ramaḍān tarāwīḥ</div><div style="flex:1;"></div><div style="font-size:11px; color:var(--label2); font-variant-numeric:tabular-nums;">14</div></div><div style="display:flex; align-items:center; gap:10px; height:34px; padding:0 12px; border-radius:6px; flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M2.4 4.6h11.2M2.4 8h11.2M2.4 11.4h11.2"></path></svg><div style="font-size:13px;">For the kids</div><div style="flex:1;"></div><div style="font-size:11px; color:var(--label2); font-variant-numeric:tabular-nums;">5</div></div></div></div><div style="flex:1; min-width:0; background:var(--view-bg); display:flex; flex-direction:column;"><div style="height:46px; flex-shrink:0; box-sizing:border-box; background:var(--header-bg); border-bottom:1px solid var(--hairline); padding:0 8px; display:flex; align-items:center; gap:4px;"><div style="width:180px; display:flex; align-items:center; gap:4px;"><div title="Back to Alafasy (Alt+Left)" style="width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center;" style-hover="background:var(--subtle);"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M10 3 5 8l5 5"></path></svg></div></div><div style="flex:1; text-align:center; font-size:14px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Murattal · Ḥafṣ</div><div style="width:180px; display:flex; align-items:center; justify-content:flex-end; gap:4px;"><div title="Search (Ctrl+F)" style="width:32px; height:32px; border-radius:6px;  display:flex; align-items:center; justify-content:center; flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="6.2" cy="6.2" r="4.2"></circle><path d="m9.4 9.4 2.8 2.8"></path></svg></div><div title="Show Queue" style="width:32px; height:32px; border-radius:6px;  display:flex; align-items:center; justify-content:center; flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><rect x="1.8" y="3" width="12.4" height="10" rx="1.5"></rect><path d="M10.2 3v10"></path></svg></div><div title="Close" style="width:24px; height:24px; border-radius:999px; background:var(--ctrl); display:flex; align-items:center; justify-content:center; margin-left:6px;"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3 3l6 6M9 3l-6 6"></path></svg></div></div></div><div style="flex:1; min-height:0; display:flex;"><div style="flex:1; min-width:0; overflow:hidden; padding:22px 32px; display:flex; flex-direction:column; gap:18px;"><div style="display:flex; align-items:flex-end; gap:20px; flex-shrink:0;"><div style="width:148px; height:148px; border-radius:12px; flex-shrink:0; position:relative; background:var(--orn-s); border:1px solid var(--hairline); box-sizing:border-box; display:flex; align-items:center; justify-content:center;"><div style="font-family:var(--quran); font-size:56px; color:var(--orn-b);"><span style="display:block; transform:translateY(-0.685em);">م</span></div><div style="position:absolute; left:14px; right:14px; bottom:12px; display:flex; align-items:center; gap:4px;"><div style="flex:1; height:1px; background:var(--orn-b); opacity:0.4;"></div><div style="width:4px; height:4px; border-radius:50%; background:var(--orn-b); opacity:0.5;"></div><div style="flex:1; height:1px; background:var(--orn-b); opacity:0.4;"></div></div></div><div style="display:flex; flex-direction:column; gap:8px; padding-bottom:4px; min-width:0;"><div style="font-size:11px; font-weight:700; letter-spacing:0.05em; text-transform:uppercase; color:var(--label2);">Recording edition</div><div style="display:flex; align-items:baseline; gap:12px;"><div style="font-size:28px; font-weight:700; letter-spacing:-0.02em;">Murattal</div><span style="font-family:var(--quran); font-size:22px; line-height:1.5; color:var(--label2); white-space:nowrap;">مرتل</span></div><div style="font-size:12.5px; color:var(--label2);">Mishary Rashid Alafasy · Ḥafṣ ʿan ʿĀṣim · 114 surahs · 6,236 āyāt</div><div style="display:flex; align-items:center; gap:8px; padding-top:4px;"><div style="height:34px; padding:0 18px; border-radius:999px; box-sizing:border-box; background:var(--accent); color:var(--on-accent); font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:7px; white-space:nowrap; flex-shrink:0;"><svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3.4 1.8v8.4L10.4 6 3.4 1.8Z"></path></svg>Play All</div><div style="height:34px; padding:0 18px; border-radius:999px; box-sizing:border-box; background:var(--ctrl); font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:7px; white-space:nowrap; flex-shrink:0;"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M1.8 4.2h2c2.8 0 3.6 5.6 6.4 5.6h2M1.8 9.8h2c1 0 1.8-.8 2.4-1.8M8.4 5.9c.6-1 1.4-1.7 2-1.7h2"></path></svg>Shuffle</div><div title="Current āyah" style="padding:4px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent-fg); font-size:10.5px; font-weight:600; white-space:nowrap;">Āyah timing verified</div></div></div></div><div style="border-radius:12px; background:var(--card); border:1px solid var(--hairline); flex-shrink:0; overflow:hidden; display:flex; flex-direction:column;"><div style="position:relative; display:flex; align-items:center; gap:12px; height:58px; padding:0 16px; box-sizing:border-box; flex-shrink:0; border-bottom:1px solid var(--hairline); background:var(--accent-wash);"><svg width="12" height="12" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:var(--accent-fg);"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg><div title="Pause" style="width:28px; height:28px; border-radius:999px; background:var(--accent-soft); color:var(--accent-fg); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><rect x="2.6" y="2" width="2.4" height="8" rx="0.5"></rect><rect x="7" y="2" width="2.4" height="8" rx="0.5"></rect></svg></div><div style="flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:8px; min-width:0;"><span style="font-size:13px; font-weight:700; color:var(--accent-fg); white-space:nowrap;">Al-Fatihah</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">الفاتحة</span></div><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">7 āyāt</div></div><div style="display:flex; align-items:flex-end; gap:2px; height:12px; flex-shrink:0;"><div style="width:2px; height:6px; background:var(--accent-fg);"></div><div style="width:2px; height:11px; background:var(--accent-fg);"></div><div style="width:2px; height:8px; background:var(--accent-fg);"></div></div><div style="width:58px; flex-shrink:0; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2); white-space:nowrap;">0:51</div><div title="More actions" style="width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--label2); flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:12px; height:58px; padding:0 16px; box-sizing:border-box; flex-shrink:0; border-bottom:1px solid var(--hairline);" style-hover="background:var(--subtle);"><svg width="12" height="12" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:var(--accent-fg);"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg><div title="Play" style="width:28px; height:28px; border-radius:999px; color:var(--label2); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3.4 1.8v8.4L10.4 6 3.4 1.8Z"></path></svg></div><div style="flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:8px; min-width:0;"><span style="font-size:13px; font-weight:600; color:inherit; white-space:nowrap;">Al-Baqarah</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">البقرة</span></div><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">286 āyāt</div></div><div style="width:58px; flex-shrink:0; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2); white-space:nowrap;">2:05:57</div><div title="More actions" style="width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--label2); flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:12px; height:58px; padding:0 16px; box-sizing:border-box; flex-shrink:0; border-bottom:1px solid var(--hairline);" style-hover="background:var(--subtle);"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:var(--label3);"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg><div title="Play" style="width:28px; height:28px; border-radius:999px; color:var(--label2); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3.4 1.8v8.4L10.4 6 3.4 1.8Z"></path></svg></div><div style="flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:8px; min-width:0;"><span style="font-size:13px; font-weight:600; color:inherit; white-space:nowrap;">Ali 'Imran</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">آل عمران</span></div><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">200 āyāt</div></div><div style="width:58px; flex-shrink:0; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2); white-space:nowrap;">1:17:30</div><div title="More actions" style="width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--label2); flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:12px; height:58px; padding:0 16px; box-sizing:border-box; flex-shrink:0; border-bottom:1px solid var(--hairline);" style-hover="background:var(--subtle);"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:var(--label3);"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg><div title="Play" style="width:28px; height:28px; border-radius:999px; color:var(--label2); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3.4 1.8v8.4L10.4 6 3.4 1.8Z"></path></svg></div><div style="flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:8px; min-width:0;"><span style="font-size:13px; font-weight:600; color:inherit; white-space:nowrap;">An-Nisa</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">النساء</span></div><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">176 āyāt</div></div><div style="width:58px; flex-shrink:0; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2); white-space:nowrap;">1:19:45</div><div title="More actions" style="width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--label2); flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:12px; height:58px; padding:0 16px; box-sizing:border-box; flex-shrink:0; border-bottom:1px solid var(--hairline);" style-hover="background:var(--subtle);"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:var(--label3);"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg><div title="Play" style="width:28px; height:28px; border-radius:999px; color:var(--label2); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3.4 1.8v8.4L10.4 6 3.4 1.8Z"></path></svg></div><div style="flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:8px; min-width:0;"><span style="font-size:13px; font-weight:600; color:inherit; white-space:nowrap;">Al-Ma'idah</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">المائدة</span></div><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">120 āyāt</div></div><div style="width:58px; flex-shrink:0; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2); white-space:nowrap;">1:02:47</div><div title="More actions" style="width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--label2); flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:12px; height:58px; padding:0 16px; box-sizing:border-box; flex-shrink:0; border-bottom:1px solid var(--hairline);" style-hover="background:var(--subtle);"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:var(--label3);"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg><div title="Play" style="width:28px; height:28px; border-radius:999px; color:var(--label2); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3.4 1.8v8.4L10.4 6 3.4 1.8Z"></path></svg></div><div style="flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:8px; min-width:0;"><span style="font-size:13px; font-weight:600; color:inherit; white-space:nowrap;">Al-An'am</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">الأنعام</span></div><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">165 āyāt</div></div><div style="width:58px; flex-shrink:0; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2); white-space:nowrap;">1:12:15</div><div title="More actions" style="width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--label2); flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:12px; height:58px; padding:0 16px; box-sizing:border-box; flex-shrink:0; border-bottom:1px solid var(--hairline);" style-hover="background:var(--subtle);"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:var(--label3);"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg><div title="Play" style="width:28px; height:28px; border-radius:999px; color:var(--label2); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3.4 1.8v8.4L10.4 6 3.4 1.8Z"></path></svg></div><div style="flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:8px; min-width:0;"><span style="font-size:13px; font-weight:600; color:inherit; white-space:nowrap;">Al-A'raf</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">الأعراف</span></div><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">206 āyāt</div></div><div style="width:58px; flex-shrink:0; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2); white-space:nowrap;">1:22:52</div><div title="More actions" style="width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--label2); flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:12px; height:58px; padding:0 16px; box-sizing:border-box; flex-shrink:0; border-bottom:1px solid var(--hairline);" style-hover="background:var(--subtle);"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:var(--label3);"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg><div title="Play" style="width:28px; height:28px; border-radius:999px; color:var(--label2); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3.4 1.8v8.4L10.4 6 3.4 1.8Z"></path></svg></div><div style="flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:8px; min-width:0;"><span style="font-size:13px; font-weight:600; color:inherit; white-space:nowrap;">Al-Anfal</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">الأنفال</span></div><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">75 āyāt</div></div><div style="width:58px; flex-shrink:0; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2); white-space:nowrap;">30:23</div><div title="More actions" style="width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--label2); flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:12px; height:58px; padding:0 16px; box-sizing:border-box; flex-shrink:0; border-bottom:1px solid var(--hairline);" style-hover="background:var(--subtle);"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:var(--label3);"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg><div title="Play" style="width:28px; height:28px; border-radius:999px; color:var(--label2); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3.4 1.8v8.4L10.4 6 3.4 1.8Z"></path></svg></div><div style="flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:8px; min-width:0;"><span style="font-size:13px; font-weight:600; color:inherit; white-space:nowrap;">At-Tawbah</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">التوبة</span></div><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">129 āyāt</div></div><div style="width:58px; flex-shrink:0; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2); white-space:nowrap;">1:00:24</div><div title="More actions" style="width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--label2); flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:12px; height:58px; padding:0 16px; box-sizing:border-box; flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="12" height="12" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:var(--label3);"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg><div title="Play" style="width:28px; height:28px; border-radius:999px; color:var(--label2); display:flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3.4 1.8v8.4L10.4 6 3.4 1.8Z"></path></svg></div><div style="flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:8px; min-width:0;"><span style="font-size:13px; font-weight:600; color:inherit; white-space:nowrap;">Yunus</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">يونس</span></div><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">109 āyāt</div></div><div style="width:58px; flex-shrink:0; text-align:right; font-size:12px; font-variant-numeric:tabular-nums; color:var(--label2); white-space:nowrap;">44:50</div><div title="More actions" style="width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; color:var(--label2); flex-shrink:0;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div></div></div></div></div></div><div style="height:84px; flex-shrink:0; box-sizing:border-box; background:var(--player-bg); border-top:1px solid var(--hairline); padding:0 18px; display:flex; align-items:center; gap:16px;"><div style="width:290px; display:flex; align-items:center; gap:12px; flex-shrink:0;"><div style="width:52px; height:52px; border-radius:8px; flex-shrink:0; background:var(--mushaf); border:1px solid var(--hairline); box-sizing:border-box; display:flex; align-items:center; justify-content:center; font-family:var(--quran); font-size:22px; color:var(--orn-b);"><span style="display:block; transform:translateY(-0.36em);">١</span></div><div style="min-width:0;"><div style="font-size:13.5px; font-weight:700; color:inherit;">Al-Fatihah</div><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Mishary Rashid Alafasy · Murattal</div></div></div><div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:6px;"><div style="display:flex; align-items:center; gap:8px;"><div title="Previous" style="width:32px; height:32px; border-radius:999px; display:flex; align-items:center; justify-content:center;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><rect x="2.6" y="3.2" width="1.9" height="9.6" rx="0.6"></rect><path d="M13.4 3.6v8.8L6.2 8l7.2-4.4Z"></path></svg></div><div title="Pause (Space)" style="width:38px; height:38px; border-radius:999px; background:var(--accent); color:var(--on-accent); display:flex; align-items:center; justify-content:center;"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><rect x="3.4" y="2.6" width="3.2" height="10.8" rx="0.8"></rect><rect x="9.4" y="2.6" width="3.2" height="10.8" rx="0.8"></rect></svg></div><div title="Next" style="width:32px; height:32px; border-radius:999px; display:flex; align-items:center; justify-content:center;" style-hover="background:var(--subtle);"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><rect x="11.5" y="3.2" width="1.9" height="9.6" rx="0.6"></rect><path d="M2.6 3.6v8.8L9.8 8 2.6 3.6Z"></path></svg></div></div><div title="Seek, timed: one mark per āyah boundary" style="display:flex; align-items:center; gap:10px; width:100%; max-width:460px;"><div style="width:34px; text-align:right; font-size:10.5px; font-variant-numeric:tabular-nums; color:var(--label2);">0:22</div><div style="position:relative; flex:1; height:16px; display:flex; align-items:center;"><div style="position:absolute; left:0; right:0; height:4px; border-radius:2px; background:var(--seg);"></div><div style="position:absolute; left:0; width:43%; height:4px; border-radius:2px; background:var(--accent);"></div><div style="position:absolute; left:12%; top:11px; width:1.5px; height:5px; background:var(--label3);"></div><div style="position:absolute; left:24%; top:11px; width:1.5px; height:5px; background:var(--label3);"></div><div style="position:absolute; left:37%; top:11px; width:1.5px; height:5px; background:var(--label3);"></div><div style="position:absolute; left:52%; top:11px; width:1.5px; height:5px; background:var(--label3);"></div><div style="position:absolute; left:66%; top:11px; width:1.5px; height:5px; background:var(--label3);"></div><div style="position:absolute; left:80%; top:11px; width:1.5px; height:5px; background:var(--label3);"></div><div style="position:absolute; left:43%; margin-left:-7px; width:14px; height:14px; border-radius:50%; background:var(--thumb); border:1px solid var(--hairline); box-sizing:border-box; box-shadow:0 1px 2px rgba(0,0,0,0.2);"></div></div><div style="width:34px; text-align:left; font-size:10.5px; font-variant-numeric:tabular-nums; color:var(--label2);">0:51</div></div></div><div style="width:290px; display:flex; align-items:center; justify-content:flex-end; gap:12px; flex-shrink:0;"><div title="Current āyah" style="padding:4px 10px; border-radius:999px; background:var(--accent-soft); color:var(--accent-fg); font-size:10.5px; font-weight:600; white-space:nowrap;">Āyah 4 of 7</div><div title="Volume" style="display:flex; align-items:center; gap:7px;"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:var(--label2);"><path d="M8 2.2 4.6 5.1H2.2v5.8h2.4L8 13.8V2.2Z"></path><path d="M10.4 5.6a3.4 3.4 0 0 1 0 4.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"></path></svg><div style="position:relative; width:72px; height:4px; border-radius:2px; background:var(--seg);"><div style="position:absolute; left:0; width:78%; height:4px; border-radius:2px; background:var(--label2);"></div></div></div></div></div></div>
 </div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["Light","Dark"],"default":"Light","tsType":"string","section":"Appearance"},"accent":{"editor":"enum","options":["System","Green","Gold"],"default":"Green","tsType":"string","section":"Appearance"},"readerFont":{"editor":"enum","options":["Amiri Quran","Scheherazade New"],"default":"Amiri Quran","tsType":"string","section":"Typography"},"$preview":{"width":1280,"height":800}}'>
@@ -255,6 +65,14 @@ const RGBA = (hex, a) => {
   const n = parseInt(h, 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
+const TILES = [
+  { bg: "#DEE9E2", ink: "#2F6B52", dbg: "#1E2B25", dink: "#6FBF9B" },
+  { bg: "#EFE7D4", ink: "#8A6B23", dbg: "#2C271B", dink: "#C8A65C" },
+  { bg: "#E0E3EE", ink: "#414C7A", dbg: "#1F2333", dink: "#8A97C8" },
+  { bg: "#EDE1DA", ink: "#7E4F3C", dbg: "#2C221D", dink: "#C08B72" },
+  { bg: "#DAE7E9", ink: "#2E6470", dbg: "#1B2729", dink: "#6FA8B2" },
+  { bg: "#E8DFE7", ink: "#6A4566", dbg: "#271F26", dink: "#B189A8" },
+];
 class Component extends DCLogic {
   themeVars() {
     const dark = (this.props.appearance ?? "Light") === "Dark";
@@ -267,6 +85,8 @@ class Component extends DCLogic {
       "--card": "#303035",
       "--card-hi": "#38383E",
       "--player-bg": "#2A2A2E",
+      "--popover": "#36363A",
+      "--dialog": "#36363A",
       "--ctrl": "rgba(255,255,255,0.08)",
       "--subtle": "rgba(255,255,255,0.06)",
       "--subtle-sel": "rgba(255,255,255,0.11)",
@@ -274,10 +94,14 @@ class Component extends DCLogic {
       "--label2": "rgba(255,255,255,0.62)",
       "--label3": "rgba(255,255,255,0.42)",
       "--hairline": "rgba(255,255,255,0.12)",
+      "--stroke": "rgba(255,255,255,0.24)",
       "--seg": "rgba(255,255,255,0.12)",
       "--mushaf": "#17140F",
       "--orn-s": "#211B12",
       "--orn-b": "#C9A45C",
+      "--orn-t": "#E2C88E",
+      "--danger": "#FF938C",
+      "--thumb": "#FFFFFF",
     } : {
       "--win-bg": "#FAFAFA",
       "--view-bg": "#FAFAFA",
@@ -286,6 +110,8 @@ class Component extends DCLogic {
       "--card": "#FFFFFF",
       "--card-hi": "#F6F6F6",
       "--player-bg": "#FFFFFF",
+      "--popover": "#FFFFFF",
+      "--dialog": "#FFFFFF",
       "--ctrl": "rgba(0,0,0,0.06)",
       "--subtle": "rgba(0,0,0,0.05)",
       "--subtle-sel": "rgba(0,0,0,0.09)",
@@ -293,10 +119,14 @@ class Component extends DCLogic {
       "--label2": "rgba(0,0,0,0.55)",
       "--label3": "rgba(0,0,0,0.38)",
       "--hairline": "rgba(0,0,0,0.12)",
+      "--stroke": "rgba(0,0,0,0.22)",
       "--seg": "rgba(0,0,0,0.10)",
       "--mushaf": "#FDFBF7",
       "--orn-s": "#FBF6EC",
       "--orn-b": "#B08A3E",
+      "--orn-t": "#6B5220",
+      "--danger": "#C01C28",
+      "--thumb": "#FFFFFF",
     };
     const pick = ACCENTS[this.props.accent ?? "Green"] ?? ACCENTS.System;
     const acc = dark ? pick.dark : pick.light;
@@ -305,8 +135,12 @@ class Component extends DCLogic {
     vars["--accent-fg"] = fg;
     vars["--on-accent"] = dark ? pick.onDark : pick.onLight;
     vars["--accent-soft"] = RGBA(fg, dark ? 0.18 : 0.13);
-    vars["--accent-wash"] = RGBA(fg, dark ? 0.12 : 0.08);
+    vars["--accent-wash"] = RGBA(fg, dark ? 0.10 : 0.07);
     vars["--quran"] = `'${font}', 'Amiri Quran', serif`;
+    TILES.forEach((t, i) => {
+      vars[`--t${i}-bg`] = dark ? t.dbg : t.bg;
+      vars[`--t${i}-ink`] = dark ? t.dink : t.ink;
+    });
     return vars;
   }
   renderVals() { return { theme: this.themeVars() }; }

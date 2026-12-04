@@ -1,12 +1,12 @@
 {
   "artboards": [
     {
-      "file": "UI-Kit.dc.html",
+      "file": "Home.dc.html",
       "x": 0,
       "y": 300,
       "w": 1280,
-      "h": 860,
-      "title": "GNOME UI Kit — GTK 4 + libadwaita",
+      "h": 800,
+      "title": "Home (GNOME)",
       "page": "app",
       "radius": 12
     },
@@ -21,33 +21,200 @@
       "radius": 12
     },
     {
-      "file": "Recording-edition.dc.html",
+      "file": "Reciter-detail.dc.html",
       "x": 2720,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Reciter detail (GNOME)",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Recording-edition.dc.html",
+      "x": 4080,
       "y": 300,
       "w": 1280,
       "h": 800,
       "title": "Recording edition (GNOME)",
       "page": "app",
       "radius": 12
+    },
+    {
+      "file": "Queue.dc.html",
+      "x": 0,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "Queue panel (GNOME)",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Recently-played.dc.html",
+      "x": 1360,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "History (GNOME)",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Favorites.dc.html",
+      "x": 2720,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "Favorites (GNOME)",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Collection-Night-recitation.dc.html",
+      "x": 4080,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "Collection — Night recitation (GNOME)",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Settings-General.dc.html",
+      "x": 0,
+      "y": 2740,
+      "w": 640,
+      "h": 420,
+      "title": "Preferences — General (GNOME)",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Overflow-menus.dc.html",
+      "x": 720,
+      "y": 2740,
+      "w": 1280,
+      "h": 820,
+      "title": "Overflow menus (⋮) and collection dialogs (GNOME)",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Reciter-card-Favorite.dc.html",
+      "x": 2080,
+      "y": 2740,
+      "w": 1100,
+      "h": 440,
+      "title": "Reciter card — favorite states (GNOME)",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "UI-Kit.dc.html",
+      "x": 0,
+      "y": 3860,
+      "w": 1280,
+      "h": 860,
+      "title": "GNOME UI Kit — GTK 4 + libadwaita",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Required-states.dc.html",
+      "x": 1360,
+      "y": 3860,
+      "w": 1280,
+      "h": 800,
+      "title": "Required states (GNOME)",
+      "page": "app",
+      "radius": 12
+    },
+    {
+      "file": "Player-bar-states.dc.html",
+      "x": 2720,
+      "y": 3860,
+      "w": 1280,
+      "h": 800,
+      "title": "Player bar states (GNOME)",
+      "page": "app",
+      "radius": 12
     }
   ],
   "annotations": [
     {
-      "id": "l1",
+      "id": "lt1",
       "x": 0,
       "y": 0,
-      "w": 380,
-      "maxW": 4000,
-      "text": "Tilawa Linux — GNOME GTK 4 + libadwaita",
+      "w": 240,
+      "maxW": 5360,
+      "text": "1 · Browse and listen",
       "kind": "title1",
       "page": "app"
     },
     {
-      "id": "l2",
-      "x": 4080,
+      "id": "ls1",
+      "x": 5440,
       "y": 300,
       "w": 380,
-      "text": "Linux translates macOS behavior into libadwaita / GNOME HIG without blur or macOS chrome:\n\n• Opaque luminance hierarchy: Sidebar (#EBEBEB/#2E2E32), View (#FAFAFA/#1D1D20), Card (#FFFFFF/#303035), Player Toolbar (#FFFFFF/#2A2A2E).\n• Adw.NavigationSplitView with split Adw.HeaderBar (☰ primary menu with Preferences Ctrl+, on sidebar; search, queue, and circular ✕ close on content).\n• .navigation-sidebar uses neutral subtle selection (6px radius), not accent floods.\n• Surah list uses native .boxed-list (12px radius, 50px Adw.ActionRow).\n• Persistent Player Bar sits in Adw.ToolbarView.AddBottomBar with Gtk.Scale ayah marks.",
+      "text": "Linux translates macOS behavior into libadwaita and the GNOME HIG, without blur or macOS chrome:\n\n• Opaque luminance steps: sidebar #EBEBEB/#2E2E32, view #FAFAFA/#1D1D20, cards #FFFFFF/#303035, player toolbar #FFFFFF/#2A2A2E.\n• Adw.NavigationSplitView with split Adw.HeaderBars: ☰ main menu (Preferences, Ctrl+,) on the sidebar; back, search toggle, queue toggle and close on the content.\n• .navigation-sidebar rows use neutral selection, never an accent flood. Lists are .boxed-list Adw.ActionRows (50px, 58px with a subtitle).\n• Player bar: Adw.ToolbarView bottom bar with Gtk.Scale marks.\n\nSample data: Al-Huthaify and Al Muaiqly carry no Sync badge (Full Audio editions 74 and 102). Abdul Basit’s Featured edition is 51, Mujawwad.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "lt2",
+      "x": 0,
+      "y": 1220,
+      "w": 240,
+      "maxW": 5360,
+      "text": "2 · Queue, History, Collections",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "ls2",
+      "x": 5440,
+      "y": 1520,
+      "w": 380,
+      "text": "Queue: the headerbar toggle shows an Adw.OverlaySplitView end pane: Now Playing, then Up Next with grips, ⋮ and Clear.\n\nHistory: the surah in the player sits in Continue listening (live āyah and time left, Pause or Resume, no progress bar). Day groups are boxed lists; each row removes itself.\n\nFavorites keeps reciters above the recitations. A user collection’s menu button sits in the headerbar; a recording that left the catalog stays listed as Unavailable.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "lt3",
+      "x": 0,
+      "y": 2440,
+      "w": 240,
+      "maxW": 3260,
+      "text": "3 · Settings, menus, reciter card",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "ls3",
+      "x": 3260,
+      "y": 2740,
+      "w": 380,
+      "text": "Preferences is an Adw.PreferencesDialog from the ☰ main menu (Ctrl+,): Style (System, Light, Dark) via Adw.StyleManager, and Accent Color (System, Green, Gold). Both apply at once.\n\nMenus are Gtk.PopoverMenus; Add to Collection slides in as a submenu. Adw.AlertDialogs put the suggested response on the right.\n\nReciter card: a round heart button appears on hover and stays filled while the reciter is a favorite.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "lt4",
+      "x": 0,
+      "y": 3560,
+      "w": 240,
+      "maxW": 4000,
+      "text": "4 · UI kit and required states",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "ls4",
+      "x": 4080,
+      "y": 3860,
+      "w": 380,
+      "text": "Required states: content region only. Empty and no-results states are Adw.StatusPages; offline is an Adw.Banner, and History and collections stay readable.\n\nPlayer bar states: the bar reflects GStreamer’s reported state, never the last button pressed. Ayah marks appear only for a timed recording under 120 āyāt.\n\nStyles: style.css, style-dark.css and style-hc.css from Tilawa/scripts/generate_tokens.py, loaded by AdwApplication.",
       "fill": "gray",
       "page": "app"
     }
@@ -59,7 +226,7 @@
   "pages": [
     {
       "id": "app",
-      "name": "Linux — GTK 4 + libadwaita"
+      "name": "GNOME — GTK 4 + libadwaita"
     }
   ]
 }

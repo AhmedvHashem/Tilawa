@@ -11,7 +11,9 @@ MACOS_HOME = ROOT / "design/macOS/Home.dc.html"
 
 OUT_CSS = ROOT / "design/tokens.css"
 OUT_XAML = ROOT / "design/windows/TilawaTokens.xaml"
-OUT_GTK_CSS = ROOT / "design/linux/tilawa-tokens.css"
+# AdwApplication loads these names from its resource base path and follows Adw.StyleManager,
+# so the in-app Appearance choice and the system high-contrast setting both apply.
+OUT_GTK_DIR = ROOT / "design/linux"
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:
@@ -35,8 +37,8 @@ def contrast_ratio(fg: str, bg: str) -> float:
 
 
 def verify_against_macos(tokens: dict) -> None:
-    swift = THEME_SWIFT.read_text()
-    home = MACOS_HOME.read_text()
+    swift = THEME_SWIFT.read_text(encoding="utf-8")
+    home = MACOS_HOME.read_text(encoding="utf-8")
     brand = tokens["brand"]
 
     def swift_pair(name: str) -> tuple[str, str]:
@@ -155,6 +157,17 @@ def generate_shared_css(tokens: dict) -> str:
 def generate_winui_xaml(tokens: dict) -> str:
     b = tokens["brand"]
     s = b["surfaces"]
+    win = tokens["platforms"]["windows"]
+    tints = win["accentTints"]
+
+    def tint_entries(mode: str) -> list[str]:
+        # Fluent fills accents with Dark1 (light theme) and Light2 (dark theme). Writing Green or Gold into
+        # those SystemAccentColor* keys at startup re-tints every Fluent control and these brushes together.
+        shade = "SystemAccentColorLight2" if mode == "dark" else "SystemAccentColorDark1"
+        return [
+            f'            <SolidColorBrush x:Key="TilawaAccent{name.title()}Brush" Color="{{ThemeResource {shade}}}" Opacity="{alphas[mode]}" />'
+            for name, alphas in tints.items()
+        ]
 
     def dict_entries(mode: str) -> list[str]:
         rows = [
@@ -179,7 +192,7 @@ def generate_winui_xaml(tokens: dict) -> str:
             bname = cname.removesuffix("Color") + "Brush"
             out.append(f'            <Color x:Key="{cname}">{hex_val.upper()}</Color>')
             out.append(f'            <SolidColorBrush x:Key="{bname}" Color="{{StaticResource {cname}}}" />')
-        return out
+        return out + tint_entries(mode)
 
     hc_rows = [
         ("TilawaAccentGreen", "SystemColorHighlightColor"),
@@ -197,9 +210,14 @@ def generate_winui_xaml(tokens: dict) -> str:
         hc_rows.append((f"TilawaTile{i}Background", "SystemColorWindowColor"))
         hc_rows.append((f"TilawaTile{i}Ink", "SystemColorWindowTextColor"))
 
+    # Contrast themes keep the same *Color and *Brush keys as Light and Dark, mapped to system colors.
     hc_out = []
     for base, sys_color in hc_rows:
+        hc_out.append(f'            <StaticResource x:Key="{base}Color" ResourceKey="{sys_color}" />')
         hc_out.append(f'            <SolidColorBrush x:Key="{base}Brush" Color="{{ThemeResource {sys_color}}}" />')
+    hc_tint = {"soft": "SystemColorWindowColor", "wash": "SystemColorWindowColor", "border": "SystemColorHighlightColor"}
+    for name in tints:
+        hc_out.append(f'            <SolidColorBrush x:Key="TilawaAccent{name.title()}Brush" Color="{{ThemeResource {hc_tint[name]}}}" />')
 
     lines = [
         '<?xml version="1.0" encoding="utf-8"?>',
@@ -221,59 +239,50 @@ def generate_winui_xaml(tokens: dict) -> str:
         '',
         '    <!-- Shared domain geometry & typography tokens -->',
         f'    <x:String x:Key="TilawaQuranFontFamily">{b["typography"]["quranFontPrimary"]}</x:String>',
-        '    <CornerRadius x:Key="TilawaControlCornerRadius">4</CornerRadius>',
-        '    <CornerRadius x:Key="TilawaCardCornerRadius">8</CornerRadius>',
-        f'    <x:Double x:Key="TilawaPlayerBarHeight">{tokens["platforms"]["windows"]["metrics"]["playerBarHeight"]}</x:Double>',
+        f'    <CornerRadius x:Key="TilawaControlCornerRadius">{win["radii"]["control"]}</CornerRadius>',
+        f'    <CornerRadius x:Key="TilawaCardCornerRadius">{win["radii"]["card"]}</CornerRadius>',
+        f'    <x:Double x:Key="TilawaPlayerBarHeight">{win["metrics"]["playerBarHeight"]}</x:Double>',
         '</ResourceDictionary>',
     ]
     return "\n".join(lines) + "\n"
 
 
-def generate_gtk_css(tokens: dict) -> str:
-    b = tokens["brand"]
+def gtk_vars(b: dict, mode: str, indent: str = "  ") -> list[str]:
     s = b["surfaces"]
-    lines = [
-        "/* Generated from design/tokens.json by Tilawa/scripts/generate_tokens.py — do not hand-edit. */",
-        "/* Uses standard libadwaita CSS variables (--window-bg-color, --card-bg-color, etc.) for OS chrome. */",
+    on = "onDark" if mode == "dark" else "onLight"
+    rows = [
+        ("accent-green", b["accents"]["green"][mode]),
+        ("accent-green-fg", b["accents"]["green"][on]),
+        ("accent-gold", b["accents"]["gold"][mode]),
+        ("accent-gold-fg", b["accents"]["gold"][on]),
+        ("mushaf-bg", s["mushafSurface"][mode]),
+        ("mushaf-ink", s["mushafInk"][mode]),
+        ("ornament-bg", s["ornamentSurface"][mode]),
+        ("ornament-border", s["ornamentBorder"][mode]),
+        ("ornament-title", s["ornamentTitle"][mode]),
+        ("ornament-subtitle", s["ornamentSubtitle"][mode]),
+    ]
+    bg_k, ink_k = ("darkBg", "darkInk") if mode == "dark" else ("lightBg", "lightInk")
+    for i, t in enumerate(b["reciterTiles"]):
+        rows += [(f"tile-{i}-bg", t[bg_k]), (f"tile-{i}-ink", t[ink_k])]
+    return [f"{indent}--tilawa-{k}: {v};" for k, v in rows]
+
+
+GTK_HEADER = "/* Generated from design/tokens.json by Tilawa/scripts/generate_tokens.py — do not hand-edit. */"
+
+
+def generate_gtk_css(tokens: dict) -> dict[str, str]:
+    """Return libadwaita's style.css, style-dark.css and style-hc.css keyed by file name."""
+    b = tokens["brand"]
+    player_h = tokens["platforms"]["linux"]["metrics"]["playerBarHeight"]
+    base = [
+        GTK_HEADER,
+        "/* Always loaded. Uses libadwaita variables (--window-bg-color, --accent-bg-color, …) for OS chrome. */",
         "",
         ":root {",
-        f"  --tilawa-accent-green: {b['accents']['green']['light']};",
-        f"  --tilawa-accent-green-fg: {b['accents']['green']['onLight']};",
-        f"  --tilawa-accent-gold: {b['accents']['gold']['light']};",
-        f"  --tilawa-accent-gold-fg: {b['accents']['gold']['onLight']};",
-        f"  --tilawa-mushaf-bg: {s['mushafSurface']['light']};",
-        f"  --tilawa-mushaf-ink: {s['mushafInk']['light']};",
-        f"  --tilawa-ornament-bg: {s['ornamentSurface']['light']};",
-        f"  --tilawa-ornament-border: {s['ornamentBorder']['light']};",
-        f"  --tilawa-ornament-title: {s['ornamentTitle']['light']};",
-        f"  --tilawa-ornament-subtitle: {s['ornamentSubtitle']['light']};",
-    ]
-    for i, t in enumerate(b["reciterTiles"]):
-        lines.append(f"  --tilawa-tile-{i}-bg: {t['lightBg']};")
-        lines.append(f"  --tilawa-tile-{i}-ink: {t['lightInk']};")
-    lines.append("}")
-    lines.append("")
-    lines.append("@media (prefers-color-scheme: dark) {")
-    lines.append("  :root {")
-    lines.extend([
-        f"    --tilawa-accent-green: {b['accents']['green']['dark']};",
-        f"    --tilawa-accent-green-fg: {b['accents']['green']['onDark']};",
-        f"    --tilawa-accent-gold: {b['accents']['gold']['dark']};",
-        f"    --tilawa-accent-gold-fg: {b['accents']['gold']['onDark']};",
-        f"    --tilawa-mushaf-bg: {s['mushafSurface']['dark']};",
-        f"    --tilawa-mushaf-ink: {s['mushafInk']['dark']};",
-        f"    --tilawa-ornament-bg: {s['ornamentSurface']['dark']};",
-        f"    --tilawa-ornament-border: {s['ornamentBorder']['dark']};",
-        f"    --tilawa-ornament-title: {s['ornamentTitle']['dark']};",
-        f"    --tilawa-ornament-subtitle: {s['ornamentSubtitle']['dark']};",
-    ])
-    for i, t in enumerate(b["reciterTiles"]):
-        lines.append(f"    --tilawa-tile-{i}-bg: {t['darkBg']};")
-        lines.append(f"    --tilawa-tile-{i}-ink: {t['darkInk']};")
-    lines.append("  }")
-    lines.append("}")
-    lines.append("")
-    lines.extend([
+        *gtk_vars(b, "light"),
+        "}",
+        "",
         "/* Tilawa accent overrides applied on Adw.ApplicationWindow */",
         "window.tilawa-accent-green {",
         "  --accent-bg-color: var(--tilawa-accent-green);",
@@ -302,7 +311,7 @@ def generate_gtk_css(tokens: dict) -> str:
         ".tilawa-player-bar {",
         "  background-color: var(--headerbar-bg-color);",
         "  border-top: 1px solid var(--border-color);",
-        "  min-height: 84px;",
+        f"  min-height: {player_h}px;",
         "}",
         ".tilawa-ayah-pill {",
         "  background-color: alpha(var(--accent-bg-color), 0.14);",
@@ -320,43 +329,87 @@ def generate_gtk_css(tokens: dict) -> str:
         "  font-weight: 600;",
         "  font-size: 10px;",
         "}",
-    ])
-    for i in range(6):
-        lines.extend([
+        "/* The row of the surah in the player: edition, queue, history and collection lists. */",
+        "row.tilawa-now-playing {",
+        "  background-color: alpha(var(--accent-bg-color), 0.08);",
+        "}",
+    ]
+    for i in range(len(b["reciterTiles"])):
+        base += [
             f".tilawa-tile-{i} {{",
             f"  background-color: var(--tilawa-tile-{i}-bg);",
             f"  color: var(--tilawa-tile-{i}-ink);",
             "}",
-        ])
-    return "\n".join(lines) + "\n"
+        ]
+    dark = [
+        GTK_HEADER,
+        "/* Loaded on top of style.css while Adw.StyleManager:dark is true (system or in-app Appearance). */",
+        "",
+        ":root {",
+        *gtk_vars(b, "dark"),
+        "}",
+    ]
+    tiles = ", ".join(f".tilawa-tile-{i}" for i in range(len(b["reciterTiles"])))
+    hc = [
+        GTK_HEADER,
+        "/* Loaded on top of style.css (and style-dark.css) while the system high-contrast setting is on. */",
+        "",
+        f"{tiles} {{",
+        "  background-color: var(--window-bg-color);",
+        "  color: var(--window-fg-color);",
+        "  border: 1px solid currentColor;",
+        "}",
+        ".tilawa-mushaf-tile, .tilawa-ornament-tile {",
+        "  border: 1px solid currentColor;",
+        "}",
+        ".tilawa-ayah-pill, .tilawa-sync-tag {",
+        "  background-color: transparent;",
+        "  border: 1px solid currentColor;",
+        "}",
+        "row.tilawa-now-playing {",
+        "  box-shadow: inset 3px 0 var(--accent-color);",
+        "}",
+    ]
+    return {name: "\n".join(lines) + "\n" for name, lines in [("style.css", base), ("style-dark.css", dark), ("style-hc.css", hc)]}
 
 
-def self_check(css_text: str, xaml_text: str, gtk_css_text: str) -> None:
+def self_check(css_text: str, xaml_text: str, gtk: dict[str, str]) -> None:
     root_el = ET.fromstring(xaml_text)
-    ns = {"x": "http://schemas.microsoft.com/winfx/2006/xaml"}
-    keys = {el.attrib.get("{http://schemas.microsoft.com/winfx/2006/xaml}Key") for el in root_el.iter()}
-    assert {"Light", "Dark", "HighContrast"}.issubset(keys), "Missing WinUI ThemeDictionaries"
-    for name, txt in [("tokens.css", css_text), ("tilawa-tokens.css", gtk_css_text)]:
+    key_attr = "{http://schemas.microsoft.com/winfx/2006/xaml}Key"
+    themes = {
+        d.attrib[key_attr]: {child.attrib.get(key_attr) for child in d}
+        for d in root_el.iter("{http://schemas.microsoft.com/winfx/2006/xaml/presentation}ResourceDictionary")
+        if d.attrib.get(key_attr) in ("Light", "Dark", "HighContrast")
+    }
+    assert set(themes) == {"Light", "Dark", "HighContrast"}, "Missing WinUI ThemeDictionaries"
+    assert themes["Light"] == themes["Dark"] == themes["HighContrast"], (
+        f"ThemeDictionaries define different keys: {themes['Light'] ^ themes['HighContrast'] or themes['Light'] ^ themes['Dark']}"
+    )
+    for name, txt in [("tokens.css", css_text), *gtk.items()]:
         assert txt.count("{") == txt.count("}"), f"Unbalanced braces in {name}"
+    assert "@media" not in "".join(gtk.values()), "GTK sheets rely on AdwApplication's style-*.css loading, not media queries"
+
+
+def write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def main() -> None:
-    tokens = json.loads(TOKENS_PATH.read_text())
+    tokens = json.loads(TOKENS_PATH.read_text(encoding="utf-8"))
     verify_against_macos(tokens)
 
     css_text = generate_shared_css(tokens)
     xaml_text = generate_winui_xaml(tokens)
-    gtk_css_text = generate_gtk_css(tokens)
-    self_check(css_text, xaml_text, gtk_css_text)
+    gtk = generate_gtk_css(tokens)
+    self_check(css_text, xaml_text, gtk)
 
-    OUT_CSS.parent.mkdir(parents=True, exist_ok=True)
-    OUT_XAML.parent.mkdir(parents=True, exist_ok=True)
-    OUT_GTK_CSS.parent.mkdir(parents=True, exist_ok=True)
-
-    OUT_CSS.write_text(css_text)
-    OUT_XAML.write_text(xaml_text)
-    OUT_GTK_CSS.write_text(gtk_css_text)
-    print("Tokens validated against macOS Theme.swift/Home.dc.html and generated: design/tokens.css, design/windows/TilawaTokens.xaml, design/linux/tilawa-tokens.css.")
+    write(OUT_CSS, css_text)
+    write(OUT_XAML, xaml_text)
+    for name, text in gtk.items():
+        write(OUT_GTK_DIR / name, text)
+    outputs = [OUT_CSS, OUT_XAML, *(OUT_GTK_DIR / n for n in gtk)]
+    print("Tokens validated against macOS Theme.swift/Home.dc.html and generated: " + ", ".join(str(p.relative_to(ROOT).as_posix()) for p in outputs) + ".")
 
 
 if __name__ == "__main__":

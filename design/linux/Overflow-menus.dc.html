@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overflow menus (⋮) and collection dialogs (GNOME)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&amp;family=Scheherazade+New:wght@400;500&amp;family=Noto+Naskh+Arabic:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+  :root {
+    --win-bg: #FAFAFA;
+    --view-bg: #FAFAFA;
+    --sidebar-bg: #EBEBEB;
+    --header-bg: #FFFFFF;
+    --card: #FFFFFF;
+    --card-hi: #F6F6F6;
+    --player-bg: #FFFFFF;
+    --popover: #FFFFFF;
+    --dialog: #FFFFFF;
+    --ctrl: rgba(0,0,0,0.06);
+    --subtle: rgba(0,0,0,0.05);
+    --subtle-sel: rgba(0,0,0,0.09);
+    --label: rgba(0,0,0,0.82);
+    --label2: rgba(0,0,0,0.55);
+    --label3: rgba(0,0,0,0.38);
+    --hairline: rgba(0,0,0,0.12);
+    --stroke: rgba(0,0,0,0.22);
+    --seg: rgba(0,0,0,0.10);
+    --mushaf: #FDFBF7;
+    --orn-s: #FBF6EC;
+    --orn-b: #B08A3E;
+    --orn-t: #6B5220;
+    --danger: #C01C28;
+    --thumb: #FFFFFF;
+    --accent: #1B7A5A;
+    --accent-fg: #1B7A5A;
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(27,122,90,0.13);
+    --accent-wash: rgba(27,122,90,0.07);
+    --quran: 'Amiri Quran', 'Scheherazade New', serif;
+  }
+  body { margin: 0; background: #DFE2E7; font-family: "Adwaita Sans", "Inter", "Cantarell", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+</style>
+</helmet>
+<div style="{{ theme }}">
+<div data-screen-label="Overflow menus — GNOME libadwaita" style="position:relative; width:1280px; height:820px; overflow:hidden; box-sizing:border-box; padding:28px 32px; border-radius:12px; background:var(--win-bg); color:var(--label);"><div style="display:flex; gap:48px; align-items:flex-start;"><div style="display:flex; flex-direction:column; gap:10px;"><div><div style="font-size:13px; font-weight:700;">Surah row ⋮</div><div style="font-size:11.5px; color:var(--label2); max-width:300px; line-height:1.4;">Edition, History, Favorites and collection rows, and the row’s right-click menu. History rows add Remove from History; rows in your own collections add Remove from Collection. Gtk.PopoverMenu slides the submenu in place, with a back row.</div></div><div style="display:flex; align-items:flex-start; gap:20px;"><div style="width:240px; flex-shrink:0; padding:6px; border-radius:12px; background:var(--popover); border:1px solid var(--hairline); box-sizing:border-box; box-shadow:0 1px 3px rgba(0,0,0,0.16), 0 6px 18px rgba(0,0,0,0.14);"><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Play</div></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Play Next</div></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Add to Queue</div></div><div style="height:1px; margin:6px 0; background:var(--hairline);"></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Go to Reciter</div></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Go to Recording</div></div><div style="height:1px; margin:6px 0; background:var(--hairline);"></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Add to Favorites</div></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px; background:var(--subtle-sel);" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Add to Collection</div><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:var(--label2);"><path d="M6 3.5 10.5 8 6 12.5"></path></svg></div><div style="height:1px; margin:6px 0; background:var(--hairline);"></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Remove from Collection</div></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Remove from History</div></div></div><div style="width:220px; flex-shrink:0; padding:6px; border-radius:12px; background:var(--popover); border:1px solid var(--hairline); box-sizing:border-box; box-shadow:0 1px 3px rgba(0,0,0,0.16), 0 6px 18px rgba(0,0,0,0.14);"><div style="display:flex; align-items:center; gap:6px; height:32px; padding:0 8px; font-size:13px; font-weight:700;"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M10 3 5 8l5 5"></path></svg><div style="flex:1; text-align:center; padding-right:18px;">Add to Collection</div></div><div style="height:1px; margin:6px 0; background:var(--hairline);"></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">New Collection…</div></div><div style="height:1px; margin:6px 0; background:var(--hairline);"></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Night recitation</div></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Ramaḍān tarāwīḥ</div></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">For the kids</div></div></div></div></div><div style="display:flex; flex-direction:column; gap:10px;"><div><div style="font-size:13px; font-weight:700;">Queue row ⋮</div><div style="font-size:11.5px; color:var(--label2); max-width:300px; line-height:1.4;">Up Next in the queue panel. Drag the grip to reorder.</div></div><div style="width:220px; flex-shrink:0; padding:6px; border-radius:12px; background:var(--popover); border:1px solid var(--hairline); box-sizing:border-box; box-shadow:0 1px 3px rgba(0,0,0,0.16), 0 6px 18px rgba(0,0,0,0.14);"><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Play</div></div><div style="height:1px; margin:6px 0; background:var(--hairline);"></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Go to Reciter</div></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Go to Recording</div></div><div style="height:1px; margin:6px 0; background:var(--hairline);"></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Add to Favorites</div></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Add to Collection</div><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:var(--label2);"><path d="M6 3.5 10.5 8 6 12.5"></path></svg></div><div style="height:1px; margin:6px 0; background:var(--hairline);"></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Move Up</div></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Move Down</div></div><div style="height:1px; margin:6px 0; background:var(--hairline);"></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Remove from Queue</div></div></div></div><div style="display:flex; flex-direction:column; gap:10px;"><div><div style="font-size:13px; font-weight:700;">Collection ⋮</div><div style="font-size:11.5px; color:var(--label2); max-width:300px; line-height:1.4;">A user collection’s actions. Headerbar menu button.</div></div><div style="width:180px; flex-shrink:0; padding:6px; border-radius:12px; background:var(--popover); border:1px solid var(--hairline); box-sizing:border-box; box-shadow:0 1px 3px rgba(0,0,0,0.16), 0 6px 18px rgba(0,0,0,0.14);"><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Rename…</div></div><div style="display:flex; align-items:center; gap:12px; height:32px; padding:0 12px; border-radius:6px; font-size:13px;" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Delete…</div></div></div></div></div><div style="display:flex; gap:40px; align-items:flex-start; margin-top:36px;"><div style="display:flex; flex-direction:column; gap:10px;"><div><div style="font-size:13px; font-weight:700;">New Collection…</div><div style="font-size:11.5px; color:var(--label2); max-width:300px; line-height:1.4;">From the sidebar + or the Add to Collection submenu. Create stays disabled until a name is typed. Cancel left, suggested response right (Adw.AlertDialog).</div></div><div style="width:360px; border-radius:14px; background:var(--dialog); flex-shrink:0; padding:24px 24px 18px; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; gap:14px; box-shadow:0 2px 6px rgba(0,0,0,0.12), 0 12px 32px rgba(0,0,0,0.22);"><div style="font-size:17px; font-weight:800;">New Collection</div><div title="Name" style="width:100%; height:36px; padding:0 12px; border-radius:6px; box-sizing:border-box; background:var(--ctrl); box-shadow:0 0 0 2px var(--accent-soft); display:flex; align-items:center;"><div style="font-size:13px; color:var(--label2);">Collection name</div></div><div style="display:flex; gap:12px; width:100%; padding-top:6px;"><div style="flex:1; height:34px; border-radius:999px; background:var(--ctrl); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600;">Cancel</div><div style="flex:1; height:34px; border-radius:999px; background:var(--accent); color:var(--on-accent); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; opacity:0.5;">Create</div></div></div></div><div style="display:flex; flex-direction:column; gap:10px;"><div><div style="font-size:13px; font-weight:700;">Rename…</div><div style="font-size:11.5px; color:var(--label2); max-width:300px; line-height:1.4;">Opens with the current name selected.</div></div><div style="width:360px; border-radius:14px; background:var(--dialog); flex-shrink:0; padding:24px 24px 18px; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; gap:14px; box-shadow:0 2px 6px rgba(0,0,0,0.12), 0 12px 32px rgba(0,0,0,0.22);"><div style="font-size:17px; font-weight:800;">Rename Collection</div><div title="Name" style="width:100%; height:36px; padding:0 12px; border-radius:6px; box-sizing:border-box; background:var(--ctrl); box-shadow:0 0 0 2px var(--accent-soft); display:flex; align-items:center;"><div style="font-size:13px; color:inherit;">Night recitation</div><div style="width:1px; height:15px; background:var(--label); margin-left:1px;"></div></div><div style="display:flex; gap:12px; width:100%; padding-top:6px;"><div style="flex:1; height:34px; border-radius:999px; background:var(--ctrl); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600;">Cancel</div><div style="flex:1; height:34px; border-radius:999px; background:var(--accent); color:var(--on-accent); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600;">Rename</div></div></div></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["Light","Dark"],"default":"Light","tsType":"string","section":"Appearance"},"accent":{"editor":"enum","options":["System","Green","Gold"],"default":"Green","tsType":"string","section":"Appearance"},"readerFont":{"editor":"enum","options":["Amiri Quran","Scheherazade New"],"default":"Amiri Quran","tsType":"string","section":"Typography"},"$preview":{"width":1280,"height":820}}'>
+const ACCENTS = {
+  System: { light: "#3584E4", dark: "#3584E4", darkFg: "#78AEED", onLight: "#FFFFFF", onDark: "#FFFFFF" },
+  Green:  { light: "#1B7A5A", dark: "#3FBF8F", darkFg: "#3FBF8F", onLight: "#FFFFFF", onDark: "#062117" },
+  Gold:   { light: "#97762B", dark: "#D8B463", darkFg: "#D8B463", onLight: "#FFFFFF", onDark: "#211705" },
+};
+const RGBA = (hex, a) => {
+  const h = hex.replace("#", "");
+  const n = parseInt(h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+const TILES = [
+  { bg: "#DEE9E2", ink: "#2F6B52", dbg: "#1E2B25", dink: "#6FBF9B" },
+  { bg: "#EFE7D4", ink: "#8A6B23", dbg: "#2C271B", dink: "#C8A65C" },
+  { bg: "#E0E3EE", ink: "#414C7A", dbg: "#1F2333", dink: "#8A97C8" },
+  { bg: "#EDE1DA", ink: "#7E4F3C", dbg: "#2C221D", dink: "#C08B72" },
+  { bg: "#DAE7E9", ink: "#2E6470", dbg: "#1B2729", dink: "#6FA8B2" },
+  { bg: "#E8DFE7", ink: "#6A4566", dbg: "#271F26", dink: "#B189A8" },
+];
+class Component extends DCLogic {
+  themeVars() {
+    const dark = (this.props.appearance ?? "Light") === "Dark";
+    const font = this.props.readerFont ?? "Amiri Quran";
+    const vars = dark ? {
+      "--win-bg": "#222226",
+      "--view-bg": "#1D1D20",
+      "--sidebar-bg": "#2E2E32",
+      "--header-bg": "#2A2A2E",
+      "--card": "#303035",
+      "--card-hi": "#38383E",
+      "--player-bg": "#2A2A2E",
+      "--popover": "#36363A",
+      "--dialog": "#36363A",
+      "--ctrl": "rgba(255,255,255,0.08)",
+      "--subtle": "rgba(255,255,255,0.06)",
+      "--subtle-sel": "rgba(255,255,255,0.11)",
+      "--label": "#FFFFFF",
+      "--label2": "rgba(255,255,255,0.62)",
+      "--label3": "rgba(255,255,255,0.42)",
+      "--hairline": "rgba(255,255,255,0.12)",
+      "--stroke": "rgba(255,255,255,0.24)",
+      "--seg": "rgba(255,255,255,0.12)",
+      "--mushaf": "#17140F",
+      "--orn-s": "#211B12",
+      "--orn-b": "#C9A45C",
+      "--orn-t": "#E2C88E",
+      "--danger": "#FF938C",
+      "--thumb": "#FFFFFF",
+    } : {
+      "--win-bg": "#FAFAFA",
+      "--view-bg": "#FAFAFA",
+      "--sidebar-bg": "#EBEBEB",
+      "--header-bg": "#FFFFFF",
+      "--card": "#FFFFFF",
+      "--card-hi": "#F6F6F6",
+      "--player-bg": "#FFFFFF",
+      "--popover": "#FFFFFF",
+      "--dialog": "#FFFFFF",
+      "--ctrl": "rgba(0,0,0,0.06)",
+      "--subtle": "rgba(0,0,0,0.05)",
+      "--subtle-sel": "rgba(0,0,0,0.09)",
+      "--label": "rgba(0,0,0,0.82)",
+      "--label2": "rgba(0,0,0,0.55)",
+      "--label3": "rgba(0,0,0,0.38)",
+      "--hairline": "rgba(0,0,0,0.12)",
+      "--stroke": "rgba(0,0,0,0.22)",
+      "--seg": "rgba(0,0,0,0.10)",
+      "--mushaf": "#FDFBF7",
+      "--orn-s": "#FBF6EC",
+      "--orn-b": "#B08A3E",
+      "--orn-t": "#6B5220",
+      "--danger": "#C01C28",
+      "--thumb": "#FFFFFF",
+    };
+    const pick = ACCENTS[this.props.accent ?? "Green"] ?? ACCENTS.System;
+    const acc = dark ? pick.dark : pick.light;
+    const fg = dark ? pick.darkFg : pick.light;
+    vars["--accent"] = acc;
+    vars["--accent-fg"] = fg;
+    vars["--on-accent"] = dark ? pick.onDark : pick.onLight;
+    vars["--accent-soft"] = RGBA(fg, dark ? 0.18 : 0.13);
+    vars["--accent-wash"] = RGBA(fg, dark ? 0.10 : 0.07);
+    vars["--quran"] = `'${font}', 'Amiri Quran', serif`;
+    TILES.forEach((t, i) => {
+      vars[`--t${i}-bg`] = dark ? t.dbg : t.bg;
+      vars[`--t${i}-ink`] = dark ? t.dink : t.ink;
+    });
+    return vars;
+  }
+  renderVals() { return { theme: this.themeVars() }; }
+}
+</script>
+</body>
+</html>

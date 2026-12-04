@@ -1,0 +1,18 @@
+/* Generated from design/tokens.json by Tilawa/scripts/generate_tokens.py — do not hand-edit. */
+/* Loaded on top of style.css (and style-dark.css) while the system high-contrast setting is on. */
+
+.tilawa-tile-0, .tilawa-tile-1, .tilawa-tile-2, .tilawa-tile-3, .tilawa-tile-4, .tilawa-tile-5 {
+  background-color: var(--window-bg-color);
+  color: var(--window-fg-color);
+  border: 1px solid currentColor;
+}
+.tilawa-mushaf-tile, .tilawa-ornament-tile {
+  border: 1px solid currentColor;
+}
+.tilawa-ayah-pill, .tilawa-sync-tag {
+  background-color: transparent;
+  border: 1px solid currentColor;
+}
+row.tilawa-now-playing {
+  box-shadow: inset 3px 0 var(--accent-color);
+}

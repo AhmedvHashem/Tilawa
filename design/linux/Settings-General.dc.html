@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preferences — General (GNOME)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&amp;family=Scheherazade+New:wght@400;500&amp;family=Noto+Naskh+Arabic:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+  :root {
+    --win-bg: #FAFAFA;
+    --view-bg: #FAFAFA;
+    --sidebar-bg: #EBEBEB;
+    --header-bg: #FFFFFF;
+    --card: #FFFFFF;
+    --card-hi: #F6F6F6;
+    --player-bg: #FFFFFF;
+    --popover: #FFFFFF;
+    --dialog: #FFFFFF;
+    --ctrl: rgba(0,0,0,0.06);
+    --subtle: rgba(0,0,0,0.05);
+    --subtle-sel: rgba(0,0,0,0.09);
+    --label: rgba(0,0,0,0.82);
+    --label2: rgba(0,0,0,0.55);
+    --label3: rgba(0,0,0,0.38);
+    --hairline: rgba(0,0,0,0.12);
+    --stroke: rgba(0,0,0,0.22);
+    --seg: rgba(0,0,0,0.10);
+    --mushaf: #FDFBF7;
+    --orn-s: #FBF6EC;
+    --orn-b: #B08A3E;
+    --orn-t: #6B5220;
+    --danger: #C01C28;
+    --thumb: #FFFFFF;
+    --accent: #1B7A5A;
+    --accent-fg: #1B7A5A;
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(27,122,90,0.13);
+    --accent-wash: rgba(27,122,90,0.07);
+    --quran: 'Amiri Quran', 'Scheherazade New', serif;
+  }
+  body { margin: 0; background: #DFE2E7; font-family: "Adwaita Sans", "Inter", "Cantarell", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased; }
+</style>
+</helmet>
+<div style="{{ theme }}">
+<div data-screen-label="Settings — General — GNOME libadwaita" style="width:640px; height:420px; overflow:hidden; border-radius:12px; background:var(--win-bg); color:var(--label); border:1px solid var(--hairline); box-sizing:border-box; display:flex; flex-direction:column;"><div style="height:46px; display:flex; align-items:center; padding:0 10px; border-bottom:1px solid var(--hairline);"><div style="width:30px;"></div><div style="flex:1; text-align:center; font-size:14px; font-weight:700;">Preferences</div><div title="Close" style="width:24px; height:24px; border-radius:999px; background:var(--ctrl); display:flex; align-items:center; justify-content:center;"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3 3l6 6M9 3l-6 6"></path></svg></div></div><div style="padding:26px 40px; display:flex; flex-direction:column; gap:10px;"><div style="font-size:14px; font-weight:700;">Appearance</div><div style="border-radius:12px; background:var(--card); border:1px solid var(--hairline); flex-shrink:0; overflow:hidden; display:flex; flex-direction:column;"><div style="display:flex; align-items:center; gap:16px; min-height:64px; padding:10px 16px; box-sizing:border-box; border-bottom:1px solid var(--hairline);"><div style="flex:1;"><div style="font-size:13.5px;">Style</div><div style="font-size:12px; color:var(--label2);">System follows your GNOME setting</div></div><div role="radiogroup" style="display:flex; border-radius:8px; overflow:hidden; background:var(--ctrl);"><div style="padding:0 14px; height:30px; display:flex; align-items:center; font-size:12.5px; font-weight:600; background:var(--subtle-sel);">System</div><div style="padding:0 14px; height:30px; display:flex; align-items:center; font-size:12.5px; font-weight:600; border-left:1px solid var(--hairline);">Light</div><div style="padding:0 14px; height:30px; display:flex; align-items:center; font-size:12.5px; font-weight:600; border-left:1px solid var(--hairline);">Dark</div></div></div><div style="display:flex; align-items:center; gap:16px; min-height:64px; padding:10px 16px; box-sizing:border-box;"><div style="flex:1;"><div style="font-size:13.5px;">Accent Color</div><div style="font-size:12px; color:var(--label2);">System uses your GNOME accent</div></div><div role="radiogroup" style="display:flex; gap:18px;"><div title="System" style="display:flex; flex-direction:column; align-items:center; gap:6px;"><div style="width:28px; height:28px; border-radius:999px; background:#3584E4;  display:flex; align-items:center; justify-content:center;"></div><div style="font-size:11.5px; color:var(--label2);">System</div></div><div title="Green" style="display:flex; flex-direction:column; align-items:center; gap:6px;"><div style="width:28px; height:28px; border-radius:999px; background:#1B7A5A; outline:2px solid #1B7A5A; outline-offset:2px; display:flex; align-items:center; justify-content:center;"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:#FFFFFF;"><path d="M2.4 6.2 4.9 8.6 9.6 3.6"></path></svg></div><div style="font-size:11.5px; color:var(--label2);">Green</div></div><div title="Gold" style="display:flex; flex-direction:column; align-items:center; gap:6px;"><div style="width:28px; height:28px; border-radius:999px; background:#97762B;  display:flex; align-items:center; justify-content:center;"></div><div style="font-size:11.5px; color:var(--label2);">Gold</div></div></div></div></div><div style="font-size:12px; color:var(--label2); padding:2px;">Both apply at once and are kept across launches.</div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["Light","Dark"],"default":"Light","tsType":"string","section":"Appearance"},"accent":{"editor":"enum","options":["System","Green","Gold"],"default":"Green","tsType":"string","section":"Appearance"},"readerFont":{"editor":"enum","options":["Amiri Quran","Scheherazade New"],"default":"Amiri Quran","tsType":"string","section":"Typography"},"$preview":{"width":640,"height":420}}'>
+const ACCENTS = {
+  System: { light: "#3584E4", dark: "#3584E4", darkFg: "#78AEED", onLight: "#FFFFFF", onDark: "#FFFFFF" },
+  Green:  { light: "#1B7A5A", dark: "#3FBF8F", darkFg: "#3FBF8F", onLight: "#FFFFFF", onDark: "#062117" },
+  Gold:   { light: "#97762B", dark: "#D8B463", darkFg: "#D8B463", onLight: "#FFFFFF", onDark: "#211705" },
+};
+const RGBA = (hex, a) => {
+  const h = hex.replace("#", "");
+  const n = parseInt(h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+const TILES = [
+  { bg: "#DEE9E2", ink: "#2F6B52", dbg: "#1E2B25", dink: "#6FBF9B" },
+  { bg: "#EFE7D4", ink: "#8A6B23", dbg: "#2C271B", dink: "#C8A65C" },
+  { bg: "#E0E3EE", ink: "#414C7A", dbg: "#1F2333", dink: "#8A97C8" },
+  { bg: "#EDE1DA", ink: "#7E4F3C", dbg: "#2C221D", dink: "#C08B72" },
+  { bg: "#DAE7E9", ink: "#2E6470", dbg: "#1B2729", dink: "#6FA8B2" },
+  { bg: "#E8DFE7", ink: "#6A4566", dbg: "#271F26", dink: "#B189A8" },
+];
+class Component extends DCLogic {
+  themeVars() {
+    const dark = (this.props.appearance ?? "Light") === "Dark";
+    const font = this.props.readerFont ?? "Amiri Quran";
+    const vars = dark ? {
+      "--win-bg": "#222226",
+      "--view-bg": "#1D1D20",
+      "--sidebar-bg": "#2E2E32",
+      "--header-bg": "#2A2A2E",
+      "--card": "#303035",
+      "--card-hi": "#38383E",
+      "--player-bg": "#2A2A2E",
+      "--popover": "#36363A",
+      "--dialog": "#36363A",
+      "--ctrl": "rgba(255,255,255,0.08)",
+      "--subtle": "rgba(255,255,255,0.06)",
+      "--subtle-sel": "rgba(255,255,255,0.11)",
+      "--label": "#FFFFFF",
+      "--label2": "rgba(255,255,255,0.62)",
+      "--label3": "rgba(255,255,255,0.42)",
+      "--hairline": "rgba(255,255,255,0.12)",
+      "--stroke": "rgba(255,255,255,0.24)",
+      "--seg": "rgba(255,255,255,0.12)",
+      "--mushaf": "#17140F",
+      "--orn-s": "#211B12",
+      "--orn-b": "#C9A45C",
+      "--orn-t": "#E2C88E",
+      "--danger": "#FF938C",
+      "--thumb": "#FFFFFF",
+    } : {
+      "--win-bg": "#FAFAFA",
+      "--view-bg": "#FAFAFA",
+      "--sidebar-bg": "#EBEBEB",
+      "--header-bg": "#FFFFFF",
+      "--card": "#FFFFFF",
+      "--card-hi": "#F6F6F6",
+      "--player-bg": "#FFFFFF",
+      "--popover": "#FFFFFF",
+      "--dialog": "#FFFFFF",
+      "--ctrl": "rgba(0,0,0,0.06)",
+      "--subtle": "rgba(0,0,0,0.05)",
+      "--subtle-sel": "rgba(0,0,0,0.09)",
+      "--label": "rgba(0,0,0,0.82)",
+      "--label2": "rgba(0,0,0,0.55)",
+      "--label3": "rgba(0,0,0,0.38)",
+      "--hairline": "rgba(0,0,0,0.12)",
+      "--stroke": "rgba(0,0,0,0.22)",
+      "--seg": "rgba(0,0,0,0.10)",
+      "--mushaf": "#FDFBF7",
+      "--orn-s": "#FBF6EC",
+      "--orn-b": "#B08A3E",
+      "--orn-t": "#6B5220",
+      "--danger": "#C01C28",
+      "--thumb": "#FFFFFF",
+    };
+    const pick = ACCENTS[this.props.accent ?? "Green"] ?? ACCENTS.System;
+    const acc = dark ? pick.dark : pick.light;
+    const fg = dark ? pick.darkFg : pick.light;
+    vars["--accent"] = acc;
+    vars["--accent-fg"] = fg;
+    vars["--on-accent"] = dark ? pick.onDark : pick.onLight;
+    vars["--accent-soft"] = RGBA(fg, dark ? 0.18 : 0.13);
+    vars["--accent-wash"] = RGBA(fg, dark ? 0.10 : 0.07);
+    vars["--quran"] = `'${font}', 'Amiri Quran', serif`;
+    TILES.forEach((t, i) => {
+      vars[`--t${i}-bg`] = dark ? t.dbg : t.bg;
+      vars[`--t${i}-ink`] = dark ? t.dink : t.ink;
+    });
+    return vars;
+  }
+  renderVals() { return { theme: this.themeVars() }; }
+}
+</script>
+</body>
+</html>
