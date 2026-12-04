@@ -374,7 +374,7 @@ Acceptance:
 
 Stop condition: do not begin full Windows or Linux UI work until their generated bindings run on the real target OS.
 
-Status: complete. [Run 35030465383](https://github.com/AhmedvHashem/Quran/actions/runs/35030465383), for commit `93d901d`, passed Apple, Windows and Linux on 2026-09-15 (verified 2026-09-21). Windows now uses Ktor WinHTTP; both C# runtime smoke checks pass native loading, catalog access, cancellation, disposal and structured failures. Apple uses Xcode 26.3. Earlier failures are superseded by this run.
+Status: complete. [Run 35030465383](https://github.com/AhmedvHashem/Tilawa/actions/runs/35030465383), for commit `93d901d`, passed Apple, Windows and Linux on 2026-09-15 (verified 2026-09-21). Windows now uses Ktor WinHTTP; both C# runtime smoke checks pass native loading, catalog access, cancellation, disposal and structured failures. Apple uses Xcode 26.3. Earlier failures are superseded by this run.
 
 T0 acceptance evidence:
 

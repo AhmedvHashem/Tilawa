@@ -6,7 +6,7 @@
 
 **A fast, calm, native Quran audio player for macOS, Windows, Linux, iOS, and Android.**
 
-[![T0 interop](https://github.com/AhmedvHashem/Quran/actions/workflows/t0-interop.yml/badge.svg)](https://github.com/AhmedvHashem/Quran/actions/workflows/t0-interop.yml)
+[![T0 interop](https://github.com/AhmedvHashem/Tilawa/actions/workflows/t0-interop.yml/badge.svg)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/t0-interop.yml)
 ![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin_Multiplatform-2.4.10-7F52FF?logo=kotlin&logoColor=white)
 ![Platforms](https://img.shields.io/badge/Platforms-macOS_%7C_Windows_%7C_Linux_%7C_iOS_%7C_Android-1B7A5A)
 
