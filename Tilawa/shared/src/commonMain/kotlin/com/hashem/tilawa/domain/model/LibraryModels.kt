@@ -15,7 +15,13 @@ data class SurahRecording(
     val reciterName: String,
     val style: String,
     val riwayah: String,
-)
+    val provider: String = DEFAULT_PROVIDER,
+    val revision: String? = null,
+) {
+    /** Matches the same surah in the same provider edition across master revisions. */
+    fun sameTrack(other: SurahRecording): Boolean =
+        provider == other.provider && editionId == other.editionId && chapterId == other.chapterId
+}
 
 /** The last place the user reached in one recording of one surah. */
 @Serializable
@@ -28,7 +34,18 @@ data class ListeningSession(
     /** The furthest point reached, as a fraction of the surah. */
     val heardFraction: Double,
     val lastPlayedAtMs: Long,
-)
+) {
+    /**
+     * Safe seek offset for [currentRevision]. Restarts from 0 when the surah was
+     * heard to completion or when the edition's audio master revision changed.
+     */
+    fun resumePositionMs(currentRevision: String): Long {
+        if (durationMs <= 0 || positionMs >= durationMs - 2_000) return 0L
+        val savedRevision = recording.revision
+        if (!savedRevision.isNullOrBlank() && savedRevision != currentRevision) return 0L
+        return positionMs.coerceAtLeast(0L)
+    }
+}
 
 @Serializable
 data class CollectionItem(
@@ -42,6 +59,7 @@ data class FavoriteReciter(
     val reciterId: Int,
     val name: String,
     val addedAtMs: Long,
+    val provider: String = DEFAULT_PROVIDER,
 )
 
 @Serializable

@@ -28,7 +28,7 @@ final class ListeningHistory: ObservableObject {
     }
 
     func remove(_ session: ListeningSession) {
-        library.removeSession(editionId: session.recording.editionId, chapterId: session.recording.chapterId)
+        library.removeSession(recording: session.recording)
         sessions = library.sessions()
     }
 
@@ -59,7 +59,7 @@ final class UserLibrary: ObservableObject {
 
     func contains(_ recording: SurahRecording, in collectionId: String) -> Bool {
         collection(collectionId)?.items.contains {
-            $0.recording.editionId == recording.editionId && $0.recording.chapterId == recording.chapterId
+            $0.recording.sameTrack(other: recording)
         } ?? false
     }
 
@@ -71,21 +71,21 @@ final class UserLibrary: ObservableObject {
 
     /// Favorites also keeps reciters.
     func isFavorite(_ reciter: Reciter) -> Bool {
-        favorites.reciters.contains { $0.reciterId == reciter.id }
+        favorites.reciters.contains { $0.provider == reciter.provider && $0.reciterId == reciter.id }
     }
 
     func toggleFavorite(_ reciter: Reciter) {
         if isFavorite(reciter) {
-            library.removeFavoriteReciter(reciterId: reciter.id, nowMs: nowMs)
+            library.removeFavoriteReciter(provider: reciter.provider, reciterId: reciter.id, nowMs: nowMs)
         } else {
-            library.addFavoriteReciter(reciterId: reciter.id, name: reciter.name, nowMs: nowMs)
+            library.addFavoriteReciter(provider: reciter.provider, reciterId: reciter.id, name: reciter.name, nowMs: nowMs)
         }
         collections = library.collections()
     }
 
-    /// Removes by id, which works for a reciter that has left the catalog too.
-    func removeFavoriteReciter(_ reciterId: Int32) {
-        library.removeFavoriteReciter(reciterId: reciterId, nowMs: nowMs)
+    /// Removes by provider and id, which works for a reciter that has left the catalog too.
+    func removeFavoriteReciter(_ favorite: FavoriteReciter) {
+        library.removeFavoriteReciter(provider: favorite.provider, reciterId: favorite.reciterId, nowMs: nowMs)
         collections = library.collections()
     }
 
@@ -116,7 +116,7 @@ final class UserLibrary: ObservableObject {
     }
 
     func remove(_ recording: SurahRecording, from id: String) {
-        library.removeFromCollection(id: id, editionId: recording.editionId, chapterId: recording.chapterId, nowMs: nowMs)
+        library.removeFromCollection(id: id, recording: recording, nowMs: nowMs)
         collections = library.collections()
     }
 

@@ -2,11 +2,13 @@ package com.hashem.tilawa.data
 
 import com.hashem.tilawa.data.local.LocalQuranTextSource
 import com.hashem.tilawa.data.remote.Mp3QuranApi
+import com.hashem.tilawa.data.remote.Mp3QuranAyahTimingDto
 import com.hashem.tilawa.data.remote.Mp3QuranMoshafDto
 import com.hashem.tilawa.data.remote.Mp3QuranReciterDto
 import com.hashem.tilawa.data.remote.Mp3QuranTimedReadDto
 import com.hashem.tilawa.domain.QuranRepository
 import com.hashem.tilawa.domain.model.Chapter
+import com.hashem.tilawa.domain.model.DEFAULT_PROVIDER
 import com.hashem.tilawa.domain.model.PlaybackTrack
 import com.hashem.tilawa.domain.model.QuranErrorCode
 import com.hashem.tilawa.domain.model.QuranException
@@ -15,6 +17,7 @@ import com.hashem.tilawa.domain.model.Reciter
 import com.hashem.tilawa.domain.model.RecordingIdentity
 import com.hashem.tilawa.domain.model.Riwayah
 import com.hashem.tilawa.domain.model.TextAvailability
+import com.hashem.tilawa.domain.model.defaultRecordingRevision
 import com.hashem.tilawa.domain.model.surahAudioUrl
 import com.hashem.tilawa.domain.model.Verse
 import com.hashem.tilawa.domain.model.VerseTiming
@@ -31,14 +34,22 @@ internal class QuranRepositoryImpl(
     private val downloadStore: DownloadStore,
 ) : QuranRepository {
     private val mutex = Mutex()
+    private val timingMutex = Mutex()
     private var cachedReciters: Pair<List<Mp3QuranReciterDto>, List<Mp3QuranReciterDto>>? = null
     private var cachedRiwayat: Map<Int, String>? = null
     private var cachedTimedReads: List<Mp3QuranTimedReadDto>? = null
+    private val cachedTimings = mutableMapOf<Pair<Int, Int>, List<VerseTiming>>()
 
     companion object {
-        private const val PROVIDER = "mp3quran.net"
+        private const val PROVIDER = DEFAULT_PROVIDER
         private val FEATURED_RECITER_ORDER = listOf(123, 54, 31, 118, 112, 51, 30, 74, 102, 92)
         private val FEATURED_EDITION_IDS = setOf(123, 54, 31, 118, 112, 51, 30, 74, 102, 92)
+
+        /**
+         * MP3Quran's read 74 (Ali Al-Huthaify, Ḥafṣ Murattal) omits the final ayah on
+         * 112 of 114 surahs upstream (2026-12-04 audit); do not advertise broken Verse Sync.
+         */
+        private val EXCLUDED_TIMED_EDITION_IDS = setOf(74)
 
         /** Editorial English names for the featured seed; provider transliterations vary (PRODUCT.md). */
         private val FEATURED_NAMES = mapOf(
@@ -89,7 +100,7 @@ internal class QuranRepositoryImpl(
         return english.sortedWith(compareBy {
             FEATURED_RECITER_ORDER.indexOf(it.id).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE
         }).map {
-            Reciter(it.id, FEATURED_NAMES[it.id] ?: it.name, arabicNames[it.id] ?: it.name)
+            Reciter(it.id, FEATURED_NAMES[it.id] ?: it.name, arabicNames[it.id] ?: it.name, PROVIDER)
         }
     }
 
@@ -112,26 +123,69 @@ internal class QuranRepositoryImpl(
 
     override suspend fun verses(chapterId: Int): List<Verse> = localTextSource.verses(chapterId)
 
+    override suspend fun playbackStream(chapterId: Int, editionId: Int): PlaybackTrack {
+        validateChapterId(chapterId)
+        downloadedTrack(chapterId, editionId)?.let { return it }
+        return resolveEditionTrack(chapterId, editionId).second
+    }
+
+    override suspend fun timing(chapterId: Int, editionId: Int): List<VerseTiming>? {
+        validateChapterId(chapterId)
+        downloadedTrack(chapterId, editionId)?.let { return it.timing }
+        val (moshaf, track) = resolveEditionTrack(chapterId, editionId)
+        if (track.textAvailability != TextAvailability.VERIFIED) return null
+        track.timing?.let { return it }
+        if (!moshaf.matchesTiming(loadTimedReads())) return null
+
+        val resolved = try {
+            val verseCount = track.verses.size
+            remote { api.timing(chapterId, editionId) }
+                .map { it.toVerseTiming(verseCount) }
+                .validatedTiming(verseCount)
+        } catch (_: QuranException) {
+            null
+        }
+        if (resolved != null) {
+            timingMutex.withLock { cachedTimings[editionId to chapterId] = resolved }
+        }
+        return resolved
+    }
+
     override suspend fun playbackTrack(chapterId: Int, editionId: Int): PlaybackTrack {
+        validateChapterId(chapterId)
+        downloadedTrack(chapterId, editionId)?.let { return it }
+        val stream = playbackStream(chapterId, editionId)
+        if (stream.timing != null || stream.textAvailability != TextAvailability.VERIFIED) return stream
+        return stream.copy(timing = timing(chapterId, editionId))
+    }
+
+    private fun validateChapterId(chapterId: Int) {
         if (chapterId !in 1..114) {
             throw QuranException(QuranErrorCode.SURAH_UNAVAILABLE, false, "Invalid surah $chapterId")
         }
-        val downloaded = downloadStore.record(editionId, chapterId)
-        if (downloaded.hasCompleteMetadata()) {
-            val identity = checkNotNull(downloaded.identity)
-            val compatible = downloaded.textEditionId == localTextSource.manifest.textEditionId &&
-                isTextCompatible(identity)
-            val verses = if (compatible) localTextSource.verses(chapterId) else emptyList()
-            return PlaybackTrack(
-                identity = identity,
-                chapterId = chapterId,
-                trackUrl = checkNotNull(downloaded.localPath),
-                verses = verses,
-                timing = if (compatible) downloaded.timing.validatedTiming(verses.size) else null,
-                textAvailability = if (compatible) TextAvailability.VERIFIED else TextAvailability.AUDIO_ONLY,
-            )
-        }
+    }
 
+    private fun downloadedTrack(chapterId: Int, editionId: Int): PlaybackTrack? {
+        val downloaded = downloadStore.record(editionId = editionId, chapterId = chapterId, provider = PROVIDER)
+        if (!downloaded.hasCompleteMetadata()) return null
+        val identity = checkNotNull(downloaded.identity)
+        val compatible = downloaded.textEditionId == localTextSource.manifest.textEditionId &&
+            isTextCompatible(identity)
+        val verses = if (compatible) localTextSource.verses(chapterId) else emptyList()
+        return PlaybackTrack(
+            identity = identity,
+            chapterId = chapterId,
+            trackUrl = checkNotNull(downloaded.localPath),
+            verses = verses,
+            timing = if (compatible) downloaded.timing.validatedTiming(verses.size) else null,
+            textAvailability = if (compatible) TextAvailability.VERIFIED else TextAvailability.AUDIO_ONLY,
+        )
+    }
+
+    private suspend fun resolveEditionTrack(
+        chapterId: Int,
+        editionId: Int,
+    ): Pair<Mp3QuranMoshafDto, PlaybackTrack> {
         val reciter = loadRecitersData().first.firstOrNull { item -> item.moshaf.any { it.id == editionId } }
             ?: throw QuranException(QuranErrorCode.EDITION_NOT_FOUND, false, "Recording edition $editionId was not found")
         val moshaf = reciter.moshaf.first { it.id == editionId }
@@ -152,28 +206,17 @@ internal class QuranRepositoryImpl(
             reciterId = reciter.id,
             riwayahId = riwayah.id,
             style = style,
-            revision = "$PROVIDER:$editionId:${baseUrl.trimEnd('/')}",
+            revision = defaultRecordingRevision(PROVIDER, editionId, baseUrl),
         )
         val compatible = isTextCompatible(identity)
         val verses = if (compatible) localTextSource.verses(chapterId) else emptyList()
-        val timing = if (compatible && moshaf.matchesTiming(loadTimedReads())) {
-            try {
-                remote { api.timing(chapterId, editionId) }
-                    .map { VerseTiming(it.ayah, it.startTime, it.endTime) }
-                    .validatedTiming(verses.size)
-            } catch (_: QuranException) {
-                null
-            }
-        } else {
-            null
-        }
-
-        return PlaybackTrack(
+        val cachedTiming = if (compatible) timingMutex.withLock { cachedTimings[editionId to chapterId] } else null
+        return moshaf to PlaybackTrack(
             identity = identity,
             chapterId = chapterId,
             trackUrl = surahAudioUrl(baseUrl, chapterId),
             verses = verses,
-            timing = timing,
+            timing = cachedTiming,
             textAvailability = if (compatible) TextAvailability.VERIFIED else TextAvailability.AUDIO_ONLY,
         )
     }
@@ -245,16 +288,19 @@ internal class QuranRepositoryImpl(
         timedReads: List<Mp3QuranTimedReadDto>,
     ): RecitationEdition {
         val (riwayah, style) = deriveRiwayahAndStyle(this, riwayatMap)
+        val baseUrl = server.withTrailingSlash()
         return RecitationEdition(
             id = id,
             reciterId = reciterId,
             riwayah = riwayah,
             style = style,
-            serverBaseUrl = server.withTrailingSlash(),
+            serverBaseUrl = baseUrl,
             availableSurahs = availableSurahs(),
             hasTiming = riwayah.id in localTextSource.manifest.supportedRiwayahIds &&
                 localTextSource.manifest.isVerified && matchesTiming(timedReads),
             isFeatured = id in FEATURED_EDITION_IDS,
+            provider = PROVIDER,
+            revision = defaultRecordingRevision(PROVIDER, id, baseUrl),
         )
     }
 
@@ -262,7 +308,17 @@ internal class QuranRepositoryImpl(
         surahList.split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it in 1..114 }.toSet()
 
     private fun Mp3QuranMoshafDto.matchesTiming(reads: List<Mp3QuranTimedReadDto>): Boolean =
-        reads.any { it.id == id && it.folderUrl?.trimEnd('/') == server.trimEnd('/') }
+        id !in EXCLUDED_TIMED_EDITION_IDS &&
+            reads.any { it.id == id && it.folderUrl?.trimEnd('/') == server.trimEnd('/') }
+
+    /**
+     * MP3Quran marks trailing closing/silence segments after the final verse with
+     * `ayah > verseCount` and no Mushaf polygon/page, analogous to `ayah = 0` intros.
+     */
+    private fun Mp3QuranAyahTimingDto.toVerseTiming(verseCount: Int): VerseTiming {
+        val normalizedVerse = if (ayah > verseCount && polygon.isNullOrBlank() && page.isNullOrBlank()) 0 else ayah
+        return VerseTiming(normalizedVerse, startTime, endTime)
+    }
 
     private fun String.withTrailingSlash() = if (endsWith('/')) this else "$this/"
 

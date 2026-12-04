@@ -5,6 +5,7 @@ import com.hashem.tilawa.domain.model.PlaybackTrack
 import com.hashem.tilawa.domain.model.RecitationEdition
 import com.hashem.tilawa.domain.model.Reciter
 import com.hashem.tilawa.domain.model.Verse
+import com.hashem.tilawa.domain.model.VerseTiming
 
 /**
  * The domain's port onto the Quran catalogue. Implemented in `data`, so nothing
@@ -16,5 +17,11 @@ internal interface QuranRepository {
     suspend fun allEditions(): List<RecitationEdition>
     suspend fun chapters(): List<Chapter>
     suspend fun verses(chapterId: Int): List<Verse>
-    suspend fun playbackTrack(chapterId: Int, editionId: Int): PlaybackTrack
+    suspend fun playbackStream(chapterId: Int, editionId: Int): PlaybackTrack
+    suspend fun timing(chapterId: Int, editionId: Int): List<VerseTiming>?
+    suspend fun playbackTrack(chapterId: Int, editionId: Int): PlaybackTrack {
+        val stream = playbackStream(chapterId, editionId)
+        if (stream.timing != null) return stream
+        return stream.copy(timing = timing(chapterId, editionId))
+    }
 }

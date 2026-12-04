@@ -1,6 +1,11 @@
 import Shared
 import SwiftUI
 
+struct CatalogKey: Hashable {
+    let provider: String
+    let id: Int32
+}
+
 /// One surah in one edition, ready to play.
 struct QueueItem: Equatable {
     let reciter: Reciter
@@ -8,14 +13,7 @@ struct QueueItem: Equatable {
     let chapter: Chapter
 
     var recording: SurahRecording {
-        SurahRecording(
-            editionId: edition.id,
-            chapterId: chapter.id,
-            reciterId: reciter.id,
-            reciterName: reciter.name,
-            style: edition.style,
-            riwayah: edition.riwayah.name
-        )
+        edition.recording(chapterId: chapter.id, reciterName: reciter.name)
     }
 }
 
@@ -33,9 +31,9 @@ final class Catalog: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var failure: String?
 
-    private(set) var editionsByReciter: [Int32: [RecitationEdition]] = [:]
-    private var recitersById: [Int32: Reciter] = [:]
-    private var editionsById: [Int32: RecitationEdition] = [:]
+    private(set) var editionsByReciter: [CatalogKey: [RecitationEdition]] = [:]
+    private var recitersById: [CatalogKey: Reciter] = [:]
+    private var editionsById: [CatalogKey: RecitationEdition] = [:]
     private let library: QuranLibrary
 
     init(library: QuranLibrary) { self.library = library }
@@ -54,25 +52,45 @@ final class Catalog: ObservableObject {
             let editions = try await library.allEditions()
             if let failure = editions.failure { return self.failure = failure.message }
 
-            editionsByReciter = Dictionary(grouping: editions.editions, by: \.reciterId)
-            editionsById = Dictionary(editions.editions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            recitersById = Dictionary(reciters.reciters.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            editionsByReciter = Dictionary(grouping: editions.editions) { CatalogKey(provider: $0.provider, id: $0.reciterId) }
+            editionsById = Dictionary(
+                editions.editions.map { (CatalogKey(provider: $0.provider, id: $0.id), $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            recitersById = Dictionary(
+                reciters.reciters.map { (CatalogKey(provider: $0.provider, id: $0.id), $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
             self.reciters = reciters.reciters
         } catch {
             failure = error.localizedDescription
         }
     }
 
-    func editions(of reciter: Reciter) -> [RecitationEdition] { editionsByReciter[reciter.id] ?? [] }
+    func editions(of reciter: Reciter) -> [RecitationEdition] {
+        editionsByReciter[CatalogKey(provider: reciter.provider, id: reciter.id)] ?? []
+    }
 
     /// The catalog's current name for a saved recording's reciter, else the saved snapshot.
     func reciterName(of recording: SurahRecording) -> String {
-        reciter(recording.reciterId)?.name ?? recording.reciterName
+        reciter(of: recording)?.name ?? recording.reciterName
     }
 
-    func reciter(_ id: Int32) -> Reciter? { recitersById[id] }
+    func reciter(of recording: SurahRecording) -> Reciter? {
+        recitersById[CatalogKey(provider: recording.provider, id: recording.reciterId)]
+    }
 
-    func edition(_ id: Int32) -> RecitationEdition? { editionsById[id] }
+    func reciter(of edition: RecitationEdition) -> Reciter? {
+        recitersById[CatalogKey(provider: edition.provider, id: edition.reciterId)]
+    }
+
+    func reciter(of favorite: FavoriteReciter) -> Reciter? {
+        recitersById[CatalogKey(provider: favorite.provider, id: favorite.reciterId)]
+    }
+
+    func edition(of recording: SurahRecording) -> RecitationEdition? {
+        editionsById[CatalogKey(provider: recording.provider, id: recording.editionId)]
+    }
 
     func chapter(_ id: Int32) -> Chapter? {
         chapters.indices.contains(Int(id) - 1) ? chapters[Int(id) - 1] : nil
@@ -94,15 +112,15 @@ final class Catalog: ObservableObject {
 
     /// Every available surah of an edition, as a queue.
     func queue(_ edition: RecitationEdition) -> [QueueItem] {
-        guard let reciter = reciter(edition.reciterId) else { return [] }
+        guard let reciter = reciter(of: edition) else { return [] }
         return chapters(in: edition).map { QueueItem(reciter: reciter, edition: edition, chapter: $0) }
     }
 
     /// A saved recording, or nil when it has left the catalog.
     func item(for recording: SurahRecording) -> QueueItem? {
-        guard let edition = editionsById[recording.editionId],
+        guard let edition = edition(of: recording),
               edition.availableSurahs.contains(KotlinInt(int: recording.chapterId)),
-              let reciter = reciter(edition.reciterId),
+              let reciter = reciter(of: edition),
               let chapter = chapter(recording.chapterId) else { return nil }
         return QueueItem(reciter: reciter, edition: edition, chapter: chapter)
     }

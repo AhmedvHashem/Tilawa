@@ -15,8 +15,21 @@ private class MemoryDocument(private var text: String? = null) : Document {
     }
 }
 
-private fun recording(chapterId: Int, editionId: Int = 123) =
-    SurahRecording(editionId, chapterId, reciterId = 123, reciterName = "Alafasy", style = "Murattal", riwayah = "Hafs")
+private fun recording(
+    chapterId: Int,
+    editionId: Int = 123,
+    provider: String = "mp3quran.net",
+    revision: String? = "mp3quran.net:$editionId:https://cdn.mp3quran.net/afs",
+) = SurahRecording(
+    editionId = editionId,
+    chapterId = chapterId,
+    reciterId = 123,
+    reciterName = "Alafasy",
+    style = "Murattal",
+    riwayah = "Hafs",
+    provider = provider,
+    revision = revision,
+)
 
 class LibraryStoreTest {
     private val sessions = MemoryDocument()
@@ -106,5 +119,64 @@ class LibraryStoreTest {
 
         store().removeFavoriteReciter(123, 4)
         assertEquals(listOf(54), store().collections().first().reciters.map { it.reciterId })
+    }
+
+    @Test
+    fun `legacy documents without provider or revision load as mp3quran and write explicit provider`() {
+        sessions.write(
+            """[{"recording":{"editionId":123,"chapterId":1,"reciterId":123,"reciterName":"Alafasy","style":"Murattal","riwayah":"Hafs"},"positionMs":15000,"durationMs":60000,"ayah":2,"heardFraction":0.25,"lastPlayedAtMs":10}]"""
+        )
+        collections.write(
+            """[{"id":"favorites","name":"Favorites","items":[{"recording":{"editionId":123,"chapterId":1,"reciterId":123,"reciterName":"Alafasy","style":"Murattal","riwayah":"Hafs"},"addedAtMs":10}],"updatedAtMs":10,"reciters":[{"reciterId":123,"name":"Alafasy","addedAtMs":10}]}]"""
+        )
+
+        val migratedSession = store().sessions().single()
+        assertEquals("mp3quran.net", migratedSession.recording.provider)
+        assertEquals(15_000L, migratedSession.resumePositionMs("mp3quran.net:123:https://cdn.mp3quran.net/afs"))
+
+        val migratedFavorites = store().collections().first()
+        assertEquals("mp3quran.net", migratedFavorites.items.single().recording.provider)
+        assertEquals("mp3quran.net", migratedFavorites.reciters.single().provider)
+
+        // Updating writes the explicit provider namespace back to disk.
+        store().recordSession(recording(1), positionMs = 20_000, durationMs = 60_000, ayah = 3, playedAtMs = 20)
+        assertTrue(sessions.read()!!.contains(""""provider":"mp3quran.net""""))
+    }
+
+    @Test
+    fun `provider namespace isolates records and changed revision resets stale resume`() {
+        val mp3Recording = recording(chapterId = 1, editionId = 11, provider = "mp3quran.net", revision = "rev-1")
+        val itqanRecording = recording(chapterId = 1, editionId = 11, provider = "itqan.dev", revision = "itqan-rev-1")
+
+        store().apply {
+            recordSession(mp3Recording, positionMs = 30_000, durationMs = 60_000, ayah = 4, playedAtMs = 1)
+            recordSession(itqanRecording, positionMs = 12_000, durationMs = 46_896, ayah = 2, playedAtMs = 2)
+            addToCollection(FAVORITES_ID, mp3Recording, 1)
+            addToCollection(FAVORITES_ID, itqanRecording, 2)
+            addFavoriteReciter(11, "Reciter A", 1, provider = "mp3quran.net")
+            addFavoriteReciter(11, "Reciter B", 2, provider = "itqan.dev")
+        }
+
+        assertEquals(2, store().sessions().size)
+        assertEquals(2, store().collections().first().items.size)
+        assertEquals(2, store().collections().first().reciters.size)
+
+        val savedMp3 = store().sessions().first { it.recording.provider == "mp3quran.net" }
+        assertEquals(30_000L, savedMp3.resumePositionMs("rev-1"))
+        assertEquals(0L, savedMp3.resumePositionMs("rev-2"), "changed audio master revision must not seek to stale offset")
+
+        // Replaying on a new audio revision resets heardFraction instead of carrying over old master progress.
+        store().recordSession(mp3Recording.copy(revision = "rev-2"), positionMs = 6_000, durationMs = 60_000, ayah = 1, playedAtMs = 3)
+        val updatedMp3 = store().sessions().first { it.recording.provider == "mp3quran.net" }
+        assertEquals(0.1, updatedMp3.heardFraction)
+
+        store().removeSession(mp3Recording)
+        assertEquals(listOf("itqan.dev"), store().sessions().map { it.recording.provider })
+
+        store().removeFromCollection(FAVORITES_ID, mp3Recording, 4)
+        assertEquals(listOf("itqan.dev"), store().collections().first().items.map { it.recording.provider })
+
+        store().removeFavoriteReciter(11, 5, provider = "mp3quran.net")
+        assertEquals(listOf("itqan.dev"), store().collections().first().reciters.map { it.provider })
     }
 }

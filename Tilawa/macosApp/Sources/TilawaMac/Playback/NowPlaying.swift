@@ -73,7 +73,7 @@ final class NowPlaying: ObservableObject {
     }
 
     func isCurrent(_ recording: SurahRecording) -> Bool {
-        current.map { $0.edition.id == recording.editionId && $0.chapter.id == recording.chapterId } ?? false
+        current.map { $0.recording.sameTrack(other: recording) } ?? false
     }
 
     // MARK: - Queue
@@ -140,7 +140,7 @@ final class NowPlaying: ObservableObject {
     private func load(_ item: QueueItem, generation: Int, positionMs: Int64) async {
         guard generation == loadGeneration else { return }
         do {
-            let result = try await library.surah(chapterId: item.chapter.id, editionId: item.edition.id)
+            let result = try await library.surahStream(chapterId: item.chapter.id, editionId: item.edition.id)
             guard generation == loadGeneration else { return }
             isLoading = false
             guard let track = result.track, let url = URL(string: track.trackUrl) else {
@@ -158,6 +158,14 @@ final class NowPlaying: ObservableObject {
                 startAt: Double(positionMs) / 1000,
                 autoplay: true
             )
+            if timing == nil, item.edition.hasTiming,
+               let fetched = try? await library.surahTiming(chapterId: item.chapter.id, editionId: item.edition.id),
+               generation == loadGeneration, !fetched.isEmpty {
+                timing = fetched
+                elapsedChanged(player.elapsed)
+            }
+        } catch is CancellationError {
+            return
         } catch {
             guard generation == loadGeneration else { return }
             isLoading = false

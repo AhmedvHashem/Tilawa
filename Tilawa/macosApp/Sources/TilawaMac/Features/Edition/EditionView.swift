@@ -20,7 +20,8 @@ struct EditionView: View {
         ScrollViewReader { scroll in
             scrollContent(queue, shown: shown)
                 .task(id: router.editionLink) {
-                    guard let link = router.editionLink, link.destination == router.current, link.editionId == edition.id,
+                    guard let link = router.editionLink, link.destination == router.current,
+                          link.provider == edition.provider, link.editionId == edition.id,
                           let chapter = queue.first(where: { $0.chapter.id == link.chapterId })?.chapter else { return }
                     selectedChapter = chapter.id
                     if !matches(chapter) {
@@ -120,7 +121,7 @@ struct EditionView: View {
                 }
                 .accessibilityAddTraits(.isHeader)
                 HStack(spacing: 0) {
-                    if let reciter = catalog.reciter(edition.reciterId) {
+                    if let reciter = catalog.reciter(of: edition) {
                         NameLink(title: reciter.name) { router.open(.reciter(reciter)) }
                         Text(" · ")
                     }

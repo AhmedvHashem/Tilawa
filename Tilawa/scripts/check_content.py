@@ -7,11 +7,12 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 local = root / "shared/src/commonMain/kotlin/com/hashem/tilawa/data/local"
 resource = root / "shared/src/commonMain/resources/quran_text.json"
-manifest = (local / "LocalQuranTextSource.kt").read_text()
+manifest = (local / "LocalQuranTextSource.kt").read_text(encoding="utf-8")
 expected = re.search(r'checksumSha256 = "([a-f0-9]{64})"', manifest)[1]
-assert hashlib.sha256(resource.read_bytes()).hexdigest() == expected, "Bundled checksum changed"
-payload = json.loads(resource.read_text())
-code = (local / "QuranTextData.kt").read_text()
+raw_bytes = resource.read_bytes().replace(b"\r\n", b"\n")
+assert hashlib.sha256(raw_bytes).hexdigest() == expected, "Bundled checksum changed"
+payload = json.loads(raw_bytes.decode("utf-8"))
+code = (local / "QuranTextData.kt").read_text(encoding="utf-8")
 assert [c["id"] for c in payload["chapters"]] == list(range(1, 115))
 assert set(payload["surahs"]) == {str(i) for i in range(1, 115)}
 assert sum(len(v) for v in payload["surahs"].values()) == 6236

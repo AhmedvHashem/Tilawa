@@ -483,4 +483,110 @@ class QuranRepositoryImplTest {
         assertEquals(2, english.attempts)
     }
 
+    @Test
+    fun `playbackStream resolves audio URL without waiting on timing endpoints and attaches cached timing later`() = runTest {
+        val reads = MockRoute("/ayat_timing/reads", responseJson = """[{"id":101,"folder_url":"https://audio/"}]""")
+        val segments = MockRoute(
+            "/ayat_timing",
+            responseJson = """
+                [
+                  { "ayah": 1, "start_time": 0, "end_time": 4000 },
+                  { "ayah": 2, "start_time": 4000, "end_time": 9000 },
+                  { "ayah": 3, "start_time": 9000, "end_time": 14000 },
+                  { "ayah": 4, "start_time": 14000, "end_time": 19000 },
+                  { "ayah": 5, "start_time": 19000, "end_time": 24000 },
+                  { "ayah": 6, "start_time": 24000, "end_time": 29000 },
+                  { "ayah": 7, "start_time": 29000, "end_time": 36000 }
+                ]
+            """,
+        )
+        val repo = createRepository(
+            listOf(
+                MockRoute("/reciters", "language=eng", """{"reciters":[{"id":1,"name":"Reciter","moshaf":[{"id":101,"name":"Hafs","rewaya_id":1,"server":"https://audio/","surah_list":"1"}]}]}"""),
+                MockRoute("/reciters", "language=ar", """{"reciters":[]}"""),
+                MockRoute("/riwayat", responseJson = """{"riwayat":[{"id":1,"name":"Rewayat Hafs"}]}"""),
+                reads,
+                segments,
+            ),
+            customTextSource = verifiedTextSource(),
+        )
+
+        val immediate = repo.playbackStream(chapterId = 1, editionId = 101)
+        assertEquals("https://audio/001.mp3", immediate.trackUrl)
+        assertNull(immediate.timing)
+        assertEquals(0, reads.attempts)
+        assertEquals(0, segments.attempts)
+
+        val fetched = repo.timing(chapterId = 1, editionId = 101)
+        assertEquals(7, fetched?.size)
+        assertEquals(1, reads.attempts)
+        assertEquals(1, segments.attempts)
+
+        val cached = repo.playbackStream(chapterId = 1, editionId = 101)
+        assertEquals(fetched, cached.timing)
+        assertEquals(1, segments.attempts)
+    }
+
+    @Test
+    fun `timing normalizes trailing unmapped segments without polygons while rejecting mapped extra verses`() = runTest {
+        var timingJson = """
+            [
+              { "ayah": 0, "start_time": 0, "end_time": 2000 },
+              { "ayah": 1, "start_time": 2000, "end_time": 6000, "polygon": "p1", "page": "001.svg" },
+              { "ayah": 2, "start_time": 6000, "end_time": 10000, "polygon": "p2", "page": "001.svg" },
+              { "ayah": 3, "start_time": 10000, "end_time": 14000, "polygon": "p3", "page": "001.svg" },
+              { "ayah": 4, "start_time": 14000, "end_time": 18000, "polygon": "p4", "page": "001.svg" },
+              { "ayah": 5, "start_time": 18000, "end_time": 22000, "polygon": "p5", "page": "001.svg" },
+              { "ayah": 6, "start_time": 22000, "end_time": 26000, "polygon": "p6", "page": "001.svg" },
+              { "ayah": 7, "start_time": 26000, "end_time": 32000, "polygon": "p7", "page": "001.svg" },
+              { "ayah": 8, "start_time": 32000, "end_time": 35000 }
+            ]
+        """
+        val unmappedRepo = createRepository(
+            listOf(
+                MockRoute("/reciters", "language=eng", """{"reciters":[{"id":1,"name":"Reciter","moshaf":[{"id":101,"name":"Hafs","rewaya_id":1,"server":"https://audio/","surah_list":"1"}]}]}"""),
+                MockRoute("/reciters", "language=ar", """{"reciters":[]}"""),
+                MockRoute("/riwayat", responseJson = """{"riwayat":[{"id":1,"name":"Rewayat Hafs"}]}"""),
+                MockRoute("/ayat_timing/reads", responseJson = """[{"id":101,"folder_url":"https://audio/"}]"""),
+                MockRoute("/ayat_timing", responseJson = timingJson),
+            ),
+            customTextSource = verifiedTextSource(),
+        )
+        val valid = unmappedRepo.timing(1, 101)
+        assertEquals((1..7).toList(), valid?.map { it.verseNumber })
+
+        timingJson = timingJson.replace("""{ "ayah": 8, "start_time": 32000, "end_time": 35000 }""", """{ "ayah": 8, "start_time": 32000, "end_time": 35000, "polygon": "p8", "page": "001.svg" }""")
+        val mappedExtraRepo = createRepository(
+            listOf(
+                MockRoute("/reciters", "language=eng", """{"reciters":[{"id":1,"name":"Reciter","moshaf":[{"id":101,"name":"Hafs","rewaya_id":1,"server":"https://audio/","surah_list":"1"}]}]}"""),
+                MockRoute("/reciters", "language=ar", """{"reciters":[]}"""),
+                MockRoute("/riwayat", responseJson = """{"riwayat":[{"id":1,"name":"Rewayat Hafs"}]}"""),
+                MockRoute("/ayat_timing/reads", responseJson = """[{"id":101,"folder_url":"https://audio/"}]"""),
+                MockRoute("/ayat_timing", responseJson = timingJson),
+            ),
+            customTextSource = verifiedTextSource(),
+        )
+        assertNull(mappedExtraRepo.timing(1, 101))
+    }
+
+    @Test
+    fun `excluded upstream edition 74 does not advertise verified timing`() = runTest {
+        val segments = MockRoute("/ayat_timing", responseJson = "[]")
+        val repo = createRepository(
+            listOf(
+                MockRoute("/reciters", "language=eng", """{"reciters":[{"id":74,"name":"Ali Al-Huthaify","moshaf":[{"id":74,"name":"Hafs - Murattal","rewaya_id":1,"server":"https://cdn.mp3quran.net/audio/ali-hudhaifi/r1/","surah_list":"1"}]}]}"""),
+                MockRoute("/reciters", "language=ar", """{"reciters":[]}"""),
+                MockRoute("/riwayat", responseJson = """{"riwayat":[{"id":1,"name":"Rewayat Hafs"}]}"""),
+                MockRoute("/ayat_timing/reads", responseJson = """[{"id":74,"folder_url":"https://cdn.mp3quran.net/audio/ali-hudhaifi/r1/"}]"""),
+                segments,
+            ),
+            customTextSource = verifiedTextSource(),
+        )
+
+        val edition = repo.editions(74).single()
+        assertFalse(edition.hasTiming)
+        assertNull(repo.timing(1, 74))
+        assertEquals(0, segments.attempts)
+    }
+
 }

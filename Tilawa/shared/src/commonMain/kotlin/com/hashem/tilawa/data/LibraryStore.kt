@@ -3,6 +3,7 @@ package com.hashem.tilawa.data
 import com.hashem.tilawa.data.local.Document
 import com.hashem.tilawa.data.local.FileDocument
 import com.hashem.tilawa.domain.model.CollectionItem
+import com.hashem.tilawa.domain.model.DEFAULT_PROVIDER
 import com.hashem.tilawa.domain.model.FavoriteReciter
 import com.hashem.tilawa.domain.model.ListeningSession
 import com.hashem.tilawa.domain.model.RecitationCollection
@@ -20,7 +21,10 @@ internal class LibraryStore(
     private val sessionsDocument: Document = FileDocument("sessions.json"),
     private val collectionsDocument: Document = FileDocument("collections.json"),
 ) {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
 
     private var sessions: List<ListeningSession> = sessionsDocument.decode<List<ListeningSession>>().orEmpty()
 
@@ -35,16 +39,34 @@ internal class LibraryStore(
     fun recordSession(recording: SurahRecording, positionMs: Long, durationMs: Long, ayah: Int?, playedAtMs: Long) {
         if (durationMs <= 0) return
         val position = positionMs.coerceIn(0, durationMs)
-        val previous = sessions.firstOrNull { it.recording.sameAs(recording) }
+        val previous = sessions.firstOrNull { it.recording.sameTrack(recording) }
+        val sameRevision = previous != null && (
+            previous.recording.revision.isNullOrBlank() ||
+                recording.revision.isNullOrBlank() ||
+                previous.recording.revision == recording.revision
+            )
         // ponytail: "heard" is the furthest point reached; revisit when P0 defines it.
-        val heard = maxOf(previous?.heardFraction ?: 0.0, position.toDouble() / durationMs)
-        val session = ListeningSession(recording, position, durationMs, ayah, heard.coerceIn(0.0, 1.0), playedAtMs)
-        sessions = sessions.filterNot { it.recording.sameAs(recording) } + session
+        val previousHeard = if (sameRevision) previous.heardFraction else 0.0
+        val heard = maxOf(previousHeard, position.toDouble() / durationMs)
+        val mergedRecording = if (recording.revision == null && previous?.recording?.revision != null) {
+            recording.copy(revision = previous.recording.revision)
+        } else {
+            recording
+        }
+        val session = ListeningSession(mergedRecording, position, durationMs, ayah, heard.coerceIn(0.0, 1.0), playedAtMs)
+        sessions = sessions.filterNot { it.recording.sameTrack(recording) } + session
         sessionsDocument.write(json.encodeToString(sessions))
     }
 
-    fun removeSession(editionId: Int, chapterId: Int) {
-        sessions = sessions.filterNot { it.recording.editionId == editionId && it.recording.chapterId == chapterId }
+    fun removeSession(recording: SurahRecording) {
+        sessions = sessions.filterNot { it.recording.sameTrack(recording) }
+        sessionsDocument.write(json.encodeToString(sessions))
+    }
+
+    fun removeSession(editionId: Int, chapterId: Int, provider: String = DEFAULT_PROVIDER) {
+        sessions = sessions.filterNot {
+            it.recording.provider == provider && it.recording.editionId == editionId && it.recording.chapterId == chapterId
+        }
         sessionsDocument.write(json.encodeToString(sessions))
     }
 
@@ -88,13 +110,28 @@ internal class LibraryStore(
 
     /** Adding a recording the collection already holds changes nothing. */
     fun addToCollection(id: String, recording: SurahRecording, nowMs: Long): Boolean = update(id) { collection ->
-        if (collection.items.any { it.recording.sameAs(recording) }) collection
+        if (collection.items.any { it.recording.sameTrack(recording) }) collection
         else collection.copy(items = collection.items + CollectionItem(recording, nowMs), updatedAtMs = nowMs)
     }
 
-    fun removeFromCollection(id: String, editionId: Int, chapterId: Int, nowMs: Long): Boolean = update(id) { collection ->
+    fun removeFromCollection(id: String, recording: SurahRecording, nowMs: Long): Boolean = update(id) { collection ->
         collection.copy(
-            items = collection.items.filterNot { it.recording.editionId == editionId && it.recording.chapterId == chapterId },
+            items = collection.items.filterNot { it.recording.sameTrack(recording) },
+            updatedAtMs = nowMs,
+        )
+    }
+
+    fun removeFromCollection(
+        id: String,
+        editionId: Int,
+        chapterId: Int,
+        nowMs: Long,
+        provider: String = DEFAULT_PROVIDER,
+    ): Boolean = update(id) { collection ->
+        collection.copy(
+            items = collection.items.filterNot {
+                it.recording.provider == provider && it.recording.editionId == editionId && it.recording.chapterId == chapterId
+            },
             updatedAtMs = nowMs,
         )
     }
@@ -108,13 +145,25 @@ internal class LibraryStore(
     }
 
     /** Adding a reciter Favorites already holds changes nothing. */
-    fun addFavoriteReciter(reciterId: Int, name: String, nowMs: Long): Boolean = update(FAVORITES_ID) { favorites ->
-        if (favorites.reciters.any { it.reciterId == reciterId }) favorites
-        else favorites.copy(reciters = favorites.reciters + FavoriteReciter(reciterId, name, nowMs), updatedAtMs = nowMs)
+    fun addFavoriteReciter(
+        reciterId: Int,
+        name: String,
+        nowMs: Long,
+        provider: String = DEFAULT_PROVIDER,
+    ): Boolean = update(FAVORITES_ID) { favorites ->
+        if (favorites.reciters.any { it.provider == provider && it.reciterId == reciterId }) favorites
+        else favorites.copy(reciters = favorites.reciters + FavoriteReciter(reciterId, name, nowMs, provider), updatedAtMs = nowMs)
     }
 
-    fun removeFavoriteReciter(reciterId: Int, nowMs: Long): Boolean = update(FAVORITES_ID) { favorites ->
-        favorites.copy(reciters = favorites.reciters.filterNot { it.reciterId == reciterId }, updatedAtMs = nowMs)
+    fun removeFavoriteReciter(
+        reciterId: Int,
+        nowMs: Long,
+        provider: String = DEFAULT_PROVIDER,
+    ): Boolean = update(FAVORITES_ID) { favorites ->
+        favorites.copy(
+            reciters = favorites.reciters.filterNot { it.provider == provider && it.reciterId == reciterId },
+            updatedAtMs = nowMs,
+        )
     }
 
     private fun favorites() = collections.first { it.isFavorites }
@@ -138,9 +187,6 @@ internal class LibraryStore(
     private inline fun <reified T> Document.decode(): T? =
         read()?.let { runCatching { json.decodeFromString<T>(it) }.getOrNull() }
 }
-
-private fun SurahRecording.sameAs(other: SurahRecording) =
-    editionId == other.editionId && chapterId == other.chapterId
 
 /** Favorites always exists and always comes first. */
 private fun List<RecitationCollection>.withFavoritesFirst(): List<RecitationCollection> {

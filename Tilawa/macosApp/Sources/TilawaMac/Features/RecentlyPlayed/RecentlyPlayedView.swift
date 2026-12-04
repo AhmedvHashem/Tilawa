@@ -191,8 +191,8 @@ struct RecentlyPlayedView: View {
         guard let item = catalog.item(for: session.recording) else { return }
         let queue = catalog.queue(item.edition)
         let start = queue.firstIndex { $0.chapter.id == item.chapter.id } ?? 0
-        // A surah heard to the end starts again from the top.
-        let position = session.positionMs < session.durationMs - 2000 ? session.positionMs : 0
+        // Restarts from the top when heard to completion or if the edition's master revision changed.
+        let position = session.resumePositionMs(currentRevision: item.edition.revision)
         nowPlaying.play(queue, startingAt: start, positionMs: position)
     }
 

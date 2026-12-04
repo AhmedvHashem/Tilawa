@@ -11,6 +11,10 @@ struct InteropSmoke {
         let editions = try await library.editions(reciterId: 123)
         precondition(editions.failure == nil)
         precondition(editions.editions.contains { $0.id == 123 })
+        let streamResult = try await library.surahStream(chapterId: 1, editionId: 123)
+        precondition(streamResult.failure == nil && streamResult.track != nil)
+        let asyncTiming = try await library.surahTiming(chapterId: 1, editionId: 123)
+        precondition(asyncTiming.count == 7)
         let result = try await library.surah(chapterId: 1, editionId: 123)
         precondition(result.failure == nil)
         let track = result.track!

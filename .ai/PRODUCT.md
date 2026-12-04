@@ -1,6 +1,6 @@
 # Tilawa product definition and features
 
-Status: authoritative product source of truth. Updated 2026-11-23.
+Status: authoritative product source of truth. Updated 2026-12-04.
 
 This document defines what Tilawa is, how it behaves and how it should feel. Platform implementation is defined in [TECH.md](TECH.md).
 
@@ -23,9 +23,9 @@ Version 1 is not a general Islamic platform, social network, tafsir suite or acc
 ### Current focus
 
 - Build the six canonical library screens and the persistent player bar as one connected library, with General settings for appearance.
-- Prioritize playback lifecycle, native system controls and continuous surah navigation.
+- Prioritize audio playback and the functionality around it: fast startup, playback lifecycle, native system controls, queue and continuous surah navigation.
 - Keep the bundled Quran text for ayah counts and timing validation only; it is not displayed in version 1.
-- Defer the reader, downloads, fixed-page Mushaf rendering, word-level timing, translations and tafsir.
+- Defer the reader (which will support verse-level sync only in a later unnamed version), downloads, fixed-page Mushaf rendering, translations and tafsir. Discard word-level sync permanently.
 
 ## Audience and user needs
 
@@ -491,14 +491,13 @@ This list is content configuration. It can be revised without changing the produ
 Add these only after the complete v1 flow is reliable on all supported platforms:
 
 - Offline downloads with a storage budget and a Downloads destination (dropped from v1 on 2026-11-23).
-- The read-along reader, its focus mode and text-size controls, and the `Audio only` badge (dropped from v1 on 2026-11-23).
+- The read-along reader (in a later unnamed version, supporting verse-level sync only), its focus mode and text-size controls, and the `Audio only` badge (dropped from v1 on 2026-11-23).
 - Ayah bookmarks that open the reader and start audio at the stored position (dropped with the reader).
 - Repeat surah, ayah or a selected ayah range.
 - Verified seamless transitions between separate surah files.
 - Quran text search.
 - Copy and share actions that preserve canonical text and citation metadata.
 - Exact fixed-page Mushaf mode with matching ayah bounds and accessible text.
-- Word-level timing and highlighting.
 - Additional riwayat-specific text and Mushaf layout packs.
 - Translations and tafsir.
 - Additional audio and timing providers.
@@ -511,7 +510,7 @@ Add these only after the complete v1 flow is reliable on all supported platforms
 - Per-ayah audio-file chaining.
 - A required user account.
 - A backend without a demonstrated provider or synchronization need.
-- Word-by-word highlighting.
+- Word-by-word / word-level timing and highlighting (discarded across all versions on 2026-12-04; Tilawa supports verse-level sync only, including when Quran text returns in a later version).
 - Multiple competing Mushaf rendering engines.
 - Pixel-identical interfaces across operating systems.
 - Reciter photographs or provider imagery.
@@ -580,7 +579,7 @@ This plan turns the feature list above into product increments. Technical phase 
 - Keep later features out of v1 implementation and design work.
 - Prefer one complete reciter-to-playback journey over partial catalog-wide coverage.
 - Build the listening chain before the library destinations that decorate it.
-- Do not start fixed-page Mushaf, word-timing or translation work during v1.
+- Do not start fixed-page Mushaf or translation work during v1; word-level timing is permanently out of scope.
 
 ### Current product baseline
 
@@ -689,8 +688,8 @@ The featured IDs below were checked against the [English catalog](https://www.mp
 | Mohamed Siddiq Al-Minshawi | 112 | 112 |
 | Abdul Basit Abdul Samad | 51 | 51 (Mujawwad; 53 is Murattal) |
 | Saad Al-Ghamdi | 30 | 30 |
-| Ali Al-Huthaify | 74 | 74 |
-| Maher Al Muaiqly | 102 | 102 |
+| Ali Al-Huthaify | 74 | 74 (Full Audio; upstream timing omits final ayah on 112/114 surahs) |
+| Maher Al Muaiqly | 102 | 102 (Full Audio; no Murattal timing map upstream) |
 | Yasser Al-Dosari | 92 | 92 |
 
 Font: [Amiri Quran upstream](https://github.com/aliftype/amiri), [SIL OFL 1.1 notice](https://github.com/aliftype/amiri/blob/main/OFL.txt). The license family is established. The primary face is an open P0 item, and binary bundling with visual verification is P5 work.
@@ -958,7 +957,7 @@ Release is blocked by any of the following:
 
 ## Later-feature freeze
 
-Repeat modes, verified seamless surah transitions, Quran text search, copy and share, fixed-page Mushaf rendering, word-level timing, translations, tafsir, additional providers, accounts and synchronization remain in the later backlog until P11 and T8 pass. Their models, controls and infrastructure are not created during v1 unless required to remove a correctness or data-loss risk.
+Repeat modes, verified seamless surah transitions, Quran text search, copy and share, fixed-page Mushaf rendering, translations, tafsir, additional providers, accounts and synchronization remain in the later backlog until P11 and T8 pass. Their models, controls and infrastructure are not created during v1 unless required to remove a correctness or data-loss risk. Word-level timing was discarded permanently on 2026-12-04.
 
 Favorites, bookmarks, history, saved progress, shuffle, search and the downloads manager left this freeze on 2026-09-22. The accepted redesign makes them version 1 scope.
 

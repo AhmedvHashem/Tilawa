@@ -1,6 +1,6 @@
 # Tilawa application stack
 
-Status: authoritative target architecture. Updated 2026-11-23.
+Status: authoritative target architecture. Updated 2026-12-04.
 
 This document is the only technical architecture source of truth for Tilawa. Product behavior and features are defined in [PRODUCT.md](PRODUCT.md).
 
@@ -24,10 +24,10 @@ The governing boundary is:
 
 ### Current implementation focus
 
-- Build the audio player first: native playback engines, the persistent player bar, lifecycle, system media controls and continuous surah navigation.
-- Build history and collections on the durable library store, proved on all five targets.
-- Defer downloads, the reader and ayah bookmarks (product scope change, 2026-11-23). The shared download store and bundled text stay: the text validates timing and supplies ayah counts.
-- Defer fixed-page Mushaf rendering, word-level timing, translations and tafsir.
+- Build the audio player and its surrounding listening functionality first: fast playback startup decoupled from timing fetches, native playback engines, the persistent player bar, lifecycle, system media controls, queue and continuous surah navigation.
+- Build history and collections on the durable library store with provider- and revision-namespaced identities, proved on all five targets.
+- Defer downloads, the reader (verse-level sync only in a later unnamed version) and ayah bookmarks (product scope change, 2026-11-23). The shared download store and bundled text stay: the text validates timing and supplies ayah counts.
+- Defer fixed-page Mushaf rendering, translations and tafsir. Word-level timing is permanently discarded (2026-12-04).
 
 ### Supported targets
 
@@ -437,7 +437,9 @@ These extend the same exported contract. They depend on T2 for storage, so defin
 - [ ] Add search normalization and matching predicates for English names, Arabic names, transliterations and surah numbers. Keep display text verbatim. macOS uses Foundation's diacritic- and case-insensitive folding until this lands.
 - [ ] Add deterministic play-all and shuffle order for an edition and for a collection. macOS uses the system shuffle until P0 defines the rule.
 - [x] Keep the exported API narrow: expose product operations, not the store.
-- [x] Keep reciters in Favorites: `reciters` on the Favorites collection (id, name snapshot, added time) in `collections.json`, through `addFavoriteReciter` and `removeFavoriteReciter`. A document written before the field existed still loads (2026-11-24).
+- [x] Keep reciters in Favorites: `reciters` on the Favorites collection (`provider`, id, name snapshot, added time) in `collections.json`, through `addFavoriteReciter` and `removeFavoriteReciter`. A document written before the field existed still loads (2026-11-24).
+- [x] Namespace persisted `SurahRecording`, `FavoriteReciter` and `DownloadRecord` entries with `provider` and audio `revision` (`LibraryModels`, `DownloadStore`), migrating legacy pre-namespace JSON seamlessly to `mp3quran.net` and guarding `ListeningSession.resumePositionMs` against stale seeks when an edition's audio master revision changes (2026-12-04).
+- [x] Decouple immediate stream URL resolution (`surahStream`) from asynchronous timing retrieval (`surahTiming`) so native playback engines start buffering audio immediately without waiting on remote timing calls (2026-12-04).
 - Deferred with their product features: ayah-bookmark identity, download byte size and bitrate, and the storage-budget rule.
 
 Smallest required tests for the additions:
@@ -458,7 +460,7 @@ Smallest required tests for the additions:
 - Call `reconcileDownload` only after the OS transfer service confirms no active transfer for that record. A missing/checksum-mismatched/truncated file loses ready status; an abandoned transfer becomes failed and can be retried.
 - Bundled text remains enabled under the existing owner decision. Custom imported JSON never inherits the bundled text's verified status.
 - MP3Quran timing discovery must match both the edition ID and `folder_url` to the selected audio folder. This prevents mismatched-folder timing; it does not establish immutable audio revision identity. The remaining proof is deferred and must be completed before timing or highlighting behavior changes.
-- `hasTiming` means compatible timing is advertised for the edition; a track may still be untimed when its surah timing is missing or invalid.
+- `hasTiming` means compatible timing is advertised for the edition; a track may still be untimed when its surah timing is missing or invalid. MP3Quran trailing unmapped segments (`ayah > verseCount` without Mushaf polygon/page) normalize to unlabeled `0` regions; upstream-truncated edition `74` (missing the final ayah on 112/114 surahs, verified by `python3 Tilawa/scripts/audit_mp3quran_timing.py`) is excluded from advertising `hasTiming`.
 - Run `python3 Tilawa/scripts/check_content.py` from the repository root. It checks the pinned JSON SHA-256, chapter metadata, sequential verse numbers, all 114 chapter dispatches, and exact equality of all 6,236 compiled verses.
 - Run `./gradlew :shared:allTests :shared:assembleSharedReleaseXCFramework :shared:packNuget :shared:nugetReportDiagnostics :androidApp:assembleDebug` from `Tilawa`, followed by native consumer builds. Tests now cover timing discovery outage/retry, folder mismatch, invalid surah IDs, cancellation/retry, incompatible riwayah, successful empty catalog caching, incomplete/corrupt metadata and abandoned transfers.
 - Source review: [MP3Quran catalog](https://www.mp3quran.net/api/v3/reciters?language=eng), [timed reads](https://www.mp3quran.net/api/v3/ayat_timing/reads), [runner Xcode inventory](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-arm64-Readme.md). Live catalog checked 2026-09-15; Abdul Basit's Mujawwad edition is 51 (53 is Murattal), matching the product seed.

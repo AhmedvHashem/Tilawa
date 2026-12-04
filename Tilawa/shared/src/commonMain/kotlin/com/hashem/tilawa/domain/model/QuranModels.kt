@@ -2,12 +2,18 @@ package com.hashem.tilawa.domain.model
 
 import kotlinx.serialization.Serializable
 
+const val DEFAULT_PROVIDER = "mp3quran.net"
+
+internal fun defaultRecordingRevision(provider: String, editionId: Int, serverBaseUrl: String): String =
+    "$provider:$editionId:${serverBaseUrl.trimEnd('/')}"
+
 /** A human reciter (e.g. Mishary Rashid Alafasy). */
 @Serializable
 data class Reciter(
     val id: Int,
     val name: String,
     val arabicName: String,
+    val provider: String = DEFAULT_PROVIDER,
 )
 
 /** A canonical narration method (e.g. Hafs A'n Assem, Warsh A'n Nafi'). */
@@ -28,9 +34,23 @@ data class RecitationEdition(
     val availableSurahs: Set<Int>,
     val hasTiming: Boolean,
     val isFeatured: Boolean = false,
+    val provider: String = DEFAULT_PROVIDER,
+    val revision: String = defaultRecordingRevision(provider, id, serverBaseUrl),
 ) {
     /** The continuous audio file of one surah in this edition. */
     fun audioUrl(chapterId: Int): String = surahAudioUrl(serverBaseUrl, chapterId)
+
+    /** Builds a provider- and revision-scoped snapshot for history and collections. */
+    fun recording(chapterId: Int, reciterName: String): SurahRecording = SurahRecording(
+        editionId = id,
+        chapterId = chapterId,
+        reciterId = reciterId,
+        reciterName = reciterName,
+        style = style,
+        riwayah = riwayah.name,
+        provider = provider,
+        revision = revision,
+    )
 }
 
 /** One surah's file in an edition's server folder, for example `…/002.mp3`. */
@@ -105,6 +125,7 @@ data class DownloadRecord(
     val textEditionId: String? = null,
     val timing: List<VerseTiming>? = null,
     val failureMessage: String? = null,
+    val provider: String = identity?.provider ?: DEFAULT_PROVIDER,
 )
 
 enum class QuranErrorCode { NETWORK, EDITION_NOT_FOUND, SURAH_UNAVAILABLE }

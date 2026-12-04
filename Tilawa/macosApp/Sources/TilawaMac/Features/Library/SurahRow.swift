@@ -185,7 +185,7 @@ struct SurahTitle: View {
 
     var body: some View {
         Group {
-            if let recording, let edition = catalog.edition(recording.editionId) {
+            if let recording, let edition = catalog.edition(of: recording) {
                 NameLink(action: { router.openRecording(edition, chapterId: recording.chapterId) }) { label(underlined: $0) }
                     .accessibilityLabel(title)
                     .accessibilityHint("Show this surah in its recording")
@@ -227,13 +227,13 @@ struct RecordingByline: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            if let reciter = catalog.reciter(recording.reciterId) {
+            if let reciter = catalog.reciter(of: recording) {
                 NameLink(title: reciter.name) { router.open(.reciter(reciter)) }
             } else {
                 Text(recording.reciterName)
             }
             Text(" · ")
-            if let edition = catalog.edition(recording.editionId) {
+            if let edition = catalog.edition(of: recording) {
                 NameLink(title: edition.style) { router.openRecording(edition) }
                     .layoutPriority(1)
             } else {
@@ -558,8 +558,8 @@ struct RecordingActions: View {
     @EnvironmentObject private var nowPlaying: NowPlaying
 
     var body: some View {
-        let reciter = catalog.reciter(recording.reciterId)
-        let edition = catalog.edition(recording.editionId)
+        let reciter = catalog.reciter(of: recording)
+        let edition = catalog.edition(of: recording)
         Button("Play") { play?() }.disabled(play == nil)
         if showsQueueInsertion {
             let item = catalog.item(for: recording)

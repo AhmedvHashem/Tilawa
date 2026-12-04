@@ -7,6 +7,7 @@ import com.hashem.tilawa.domain.model.RecordingIdentity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Stands in for a file on disk: what one store writes, the next store reads. */
 private class FakeDocument(private var text: String? = null) : Document {
@@ -109,5 +110,20 @@ class DownloadStoreTest {
 
         reopened.remove(101, 1)
         assertEquals(1, DocumentDownloadStore(document).all().size)
+    }
+
+    @Test
+    fun `provider namespace isolates download records across providers and migrates legacy json`() {
+        val document = FakeDocument("""[{"editionId":101,"chapterId":1,"status":"DOWNLOADING"}]""")
+        val store = DocumentDownloadStore(document)
+        assertEquals(DownloadStatus.DOWNLOADING, store.record(101, 1, provider = "mp3quran.net").status)
+        assertEquals(DownloadStatus.NOT_DOWNLOADED, store.record(101, 1, provider = "itqan.dev").status)
+
+        store.set(DownloadRecord(editionId = 101, chapterId = 1, status = DownloadStatus.FAILED, provider = "itqan.dev"))
+        assertTrue(document.read()!!.contains(""""provider":"itqan.dev""""))
+
+        val reopened = DocumentDownloadStore(document)
+        assertEquals(DownloadStatus.DOWNLOADING, reopened.record(101, 1, provider = "mp3quran.net").status)
+        assertEquals(DownloadStatus.FAILED, reopened.record(101, 1, provider = "itqan.dev").status)
     }
 }

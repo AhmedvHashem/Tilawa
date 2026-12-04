@@ -19,6 +19,7 @@ final class AppRouter: ObservableObject {
 
     struct EditionLink: Equatable {
         let destination: Destination
+        let provider: String
         let editionId: Int32
         let chapterId: Int32
         private let id = UUID()
@@ -63,7 +64,9 @@ final class AppRouter: ObservableObject {
     }
 
     func openRecording(_ edition: RecitationEdition, chapterId: Int32? = nil) {
-        editionLink = chapterId.map { EditionLink(destination: current, editionId: edition.id, chapterId: $0) }
+        editionLink = chapterId.map {
+            EditionLink(destination: current, provider: edition.provider, editionId: edition.id, chapterId: $0)
+        }
         open(.edition(edition))
     }
 

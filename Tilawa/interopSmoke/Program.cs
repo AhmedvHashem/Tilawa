@@ -38,6 +38,21 @@ await using (var library = new QuranLibrary())
 }
 await using (var library = new QuranLibrary())
 {
+    using var streamResult = await library.SurahStreamAsync(1, 123);
+    using var streamFailure = streamResult.Failure;
+    if (streamFailure != null) throw new Exception(streamFailure.Message);
+    using var track = streamResult.Track ?? throw new Exception("SurahStreamAsync returned no track.");
+    if (string.IsNullOrWhiteSpace(track.TrackUrl)) throw new Exception("SurahStreamAsync returned empty URL.");
+    var timing = await library.SurahTimingAsync(1, 123);
+    try
+    {
+        if (timing.Count != 7) throw new Exception($"Expected 7 timing segments, got {timing.Count}.");
+    }
+    finally
+    {
+        foreach (var segment in timing) segment.Dispose();
+    }
+
     using var result = await library.SurahAsync(115, 123);
     using var failure = result.Failure;
     if (failure == null || failure.Retryable || failure.Code != QuranErrorCode.SurahUnavailable)

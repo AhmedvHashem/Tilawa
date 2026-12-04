@@ -31,7 +31,8 @@ private class FakeRepository(
     override suspend fun allEditions(): List<RecitationEdition> = editionsList
     override suspend fun chapters(): List<Chapter> = emptyList()
     override suspend fun verses(chapterId: Int): List<Verse> = track.verses
-    override suspend fun playbackTrack(chapterId: Int, editionId: Int): PlaybackTrack = track
+    override suspend fun playbackStream(chapterId: Int, editionId: Int): PlaybackTrack = track
+    override suspend fun timing(chapterId: Int, editionId: Int): List<VerseTiming>? = track.timing
 }
 
 class GetSurahTest {

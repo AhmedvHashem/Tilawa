@@ -61,6 +61,18 @@ class QuranLibrary {
 
     suspend fun verses(chapterId: Int): List<Verse> = repository.verses(chapterId)
 
+    /** Resolves the playable stream immediately without waiting on remote timing requests. */
+    @Throws(Exception::class, CancellationException::class)
+    suspend fun surahStream(chapterId: Int, editionId: Int): SurahResult {
+        val (value, failure) = quranRequest { repository.playbackStream(chapterId, editionId) }
+        return SurahResult(value, failure)
+    }
+
+    /** Fetches and validates ayah timing asynchronously; returns an empty list when untimed or degraded. */
+    @Throws(Exception::class, CancellationException::class)
+    suspend fun surahTiming(chapterId: Int, editionId: Int): List<VerseTiming> =
+        quranRequest { repository.timing(chapterId, editionId) }.first.orEmpty()
+
     @Throws(Exception::class, CancellationException::class)
     suspend fun surah(chapterId: Int, editionId: Int): SurahResult {
         val (value, failure) = quranRequest { repository.playbackTrack(chapterId, editionId) }
@@ -70,14 +82,14 @@ class QuranLibrary {
     fun verseAt(positionMs: Long, timing: List<VerseTiming>): Int? =
         verseNumberAt(positionMs, timing)
 
-    fun download(editionId: Int, chapterId: Int): DownloadRecord =
-        downloadStore.record(editionId, chapterId)
+    fun download(provider: String, editionId: Int, chapterId: Int): DownloadRecord =
+        downloadStore.record(editionId, chapterId, provider)
 
     /** Enumerate persisted records before any catalog request, including interrupted transfers. */
     fun downloads(): List<DownloadRecord> = downloadStore.all()
 
-    fun beginDownload(editionId: Int, chapterId: Int) {
-        downloadStore.set(emptyRecord(editionId, chapterId).copy(status = DownloadStatus.DOWNLOADING))
+    fun beginDownload(provider: String, editionId: Int, chapterId: Int) {
+        downloadStore.set(emptyRecord(editionId, chapterId, provider).copy(status = DownloadStatus.DOWNLOADING))
     }
 
     fun completeDownload(
@@ -104,13 +116,14 @@ class QuranLibrary {
                     track.verses.isNotEmpty()
                 },
                 timing = track.timing,
+                provider = track.identity.provider,
             )
         )
     }
 
-    fun failDownload(editionId: Int, chapterId: Int, message: String) {
+    fun failDownload(provider: String, editionId: Int, chapterId: Int, message: String) {
         downloadStore.set(
-            emptyRecord(editionId, chapterId).copy(
+            emptyRecord(editionId, chapterId, provider).copy(
                 status = DownloadStatus.FAILED,
                 failureMessage = message.takeIf { it.isNotBlank() },
             )
@@ -119,6 +132,7 @@ class QuranLibrary {
 
     /** Call after the native transfer service confirms this record has no active transfer. */
     fun reconcileDownload(
+        provider: String,
         editionId: Int,
         chapterId: Int,
         fileExists: Boolean,
@@ -130,20 +144,21 @@ class QuranLibrary {
         fileExists,
         actualChecksumSha256,
         actualByteCount,
+        provider,
     )
 
-    fun removeDownload(editionId: Int, chapterId: Int) {
-        downloadStore.remove(editionId, chapterId)
+    fun removeDownload(provider: String, editionId: Int, chapterId: Int) {
+        downloadStore.remove(editionId, chapterId, provider)
     }
 
-    // Listening history. Newest first; one session per edition and surah.
+    // Listening history. Newest first; one session per provider, edition and surah.
 
     fun sessions(): List<ListeningSession> = libraryStore.sessions()
 
     fun recordSession(recording: SurahRecording, positionMs: Long, durationMs: Long, ayah: Int?, playedAtMs: Long) =
         libraryStore.recordSession(recording, positionMs, durationMs, ayah, playedAtMs)
 
-    fun removeSession(editionId: Int, chapterId: Int) = libraryStore.removeSession(editionId, chapterId)
+    fun removeSession(recording: SurahRecording) = libraryStore.removeSession(recording)
 
     fun clearHistory() = libraryStore.clearHistory()
 
@@ -165,17 +180,18 @@ class QuranLibrary {
     fun addToCollection(id: String, recording: SurahRecording, nowMs: Long): Boolean =
         libraryStore.addToCollection(id, recording, nowMs)
 
-    fun removeFromCollection(id: String, editionId: Int, chapterId: Int, nowMs: Long): Boolean =
-        libraryStore.removeFromCollection(id, editionId, chapterId, nowMs)
+    fun removeFromCollection(id: String, recording: SurahRecording, nowMs: Long): Boolean =
+        libraryStore.removeFromCollection(id, recording, nowMs)
 
     fun moveCollectionItem(id: String, fromIndex: Int, toIndex: Int, nowMs: Long): Boolean =
         libraryStore.moveCollectionItem(id, fromIndex, toIndex, nowMs)
 
     /** Keeps a reciter in Favorites; read them from the Favorites collection's `reciters`. */
-    fun addFavoriteReciter(reciterId: Int, name: String, nowMs: Long): Boolean =
-        libraryStore.addFavoriteReciter(reciterId, name, nowMs)
+    fun addFavoriteReciter(provider: String, reciterId: Int, name: String, nowMs: Long): Boolean =
+        libraryStore.addFavoriteReciter(reciterId, name, nowMs, provider)
 
-    fun removeFavoriteReciter(reciterId: Int, nowMs: Long): Boolean = libraryStore.removeFavoriteReciter(reciterId, nowMs)
+    fun removeFavoriteReciter(provider: String, reciterId: Int, nowMs: Long): Boolean =
+        libraryStore.removeFavoriteReciter(reciterId, nowMs, provider)
 }
 
 internal suspend fun <T> quranRequest(block: suspend () -> T): Pair<T?, QuranFailure?> = try {

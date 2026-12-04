@@ -79,7 +79,7 @@ struct CollectionView: View {
                         VStack(alignment: .leading, spacing: 10) {
                             SectionHeading(title: "Reciters", detail: "\(reciters.count)", size: 13)
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
-                                ForEach(reciters, id: \.reciterId) { FavoriteReciterTile(favorite: $0) }
+                                ForEach(reciters, id: \.self) { FavoriteReciterTile(favorite: $0) }
                             }
                         }
                     }
@@ -136,7 +136,7 @@ struct CollectionView: View {
 
     private func metadata(_ collection: RecitationCollection) -> String {
         let count = collection.items.count
-        let reciters = Set(collection.items.map(\.recording.reciterId)).count
+        let reciters = Set(collection.items.map { CatalogKey(provider: $0.recording.provider, id: $0.recording.reciterId) }).count
         var parts = [
             count == 1 ? "1 recitation" : "\(count) recitations",
             reciters == 1 ? "1 reciter" : "\(reciters) reciters",
@@ -250,7 +250,7 @@ struct CollectionView: View {
     }
 
     private func matches(_ favorite: FavoriteReciter) -> Bool {
-        guard let reciter = catalog.reciter(favorite.reciterId) else { return favorite.name.matches(query) }
+        guard let reciter = catalog.reciter(of: favorite) else { return favorite.name.matches(query) }
         return reciter.name.matches(query) || reciter.arabicName.matches(query)
     }
 }
@@ -267,7 +267,7 @@ private struct FavoriteReciterTile: View {
     @State private var isHovered = false
 
     var body: some View {
-        let reciter = catalog.reciter(favorite.reciterId)
+        let reciter = catalog.reciter(of: favorite)
         Button {
             if let reciter { router.open(.reciter(reciter)) }
         } label: {
@@ -301,7 +301,7 @@ private struct FavoriteReciterTile: View {
         .disabled(reciter == nil)
         .overlay(alignment: .trailing) {
             Button {
-                withAnimation(.snappy(duration: 0.25)) { userLibrary.removeFavoriteReciter(favorite.reciterId) }
+                withAnimation(.snappy(duration: 0.25)) { userLibrary.removeFavoriteReciter(favorite) }
             } label: {
                 Image(systemName: "heart.fill")
                     .font(.system(size: 12))
