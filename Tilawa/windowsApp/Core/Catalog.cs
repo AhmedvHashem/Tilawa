@@ -52,7 +52,7 @@ public sealed class Catalog(QuranLibrary library) : IDisposable
             List<ReciterItem> loadedReciters;
             try
             {
-                if (reciterFailure != null) { Failure = reciterFailure.Message; return; }
+                if (reciterFailure != null) { Fail(reciterFailure); return; }
                 loadedReciters = reciterHandles.Select(ReciterItem.From).ToList();
             }
             finally
@@ -67,7 +67,7 @@ public sealed class Catalog(QuranLibrary library) : IDisposable
             if (editionFailure != null || _disposed)
             {
                 foreach (var edition in editionHandles) edition.Dispose();
-                if (!_disposed && editionFailure != null) Failure = editionFailure.Message;
+                if (!_disposed && editionFailure != null) Fail(editionFailure);
                 return;
             }
             var loadedEditions = new List<EditionItem>(editionHandles.Count);
@@ -114,6 +114,7 @@ public sealed class Catalog(QuranLibrary library) : IDisposable
         }
         catch (Exception error)
         {
+            Diagnostics.Log($"Catalog failed to load: {error.GetType().Name}");
             if (!_disposed) Failure = error.Message;
         }
         finally
@@ -121,6 +122,12 @@ public sealed class Catalog(QuranLibrary library) : IDisposable
             IsLoading = false;
             if (!_disposed) Changed?.Invoke();
         }
+    }
+
+    private void Fail(QuranFailure failure)
+    {
+        Diagnostics.Log($"Catalog failed: {failure.Code}");
+        Failure = failure.Message;
     }
 
     public void Dispose()

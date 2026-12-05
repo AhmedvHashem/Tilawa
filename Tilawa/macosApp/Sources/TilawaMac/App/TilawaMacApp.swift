@@ -14,6 +14,8 @@ struct TilawaMacApp: App {
     @State private var nowPlaying: NowPlaying
 
     init() {
+        // First, so a crash while the library loads is reported too.
+        Diagnostics.apply(sharing: UserDefaults.standard.bool(forKey: Diagnostics.consentKey))
         // One shared-core instance for the whole app; features never build their own.
         let library = QuranLibrary()
         let userLibrary = UserLibrary(library: library)
@@ -108,9 +110,18 @@ private struct RootView: View {
 
     @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.system
     @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
+    @AppStorage(Diagnostics.consentKey) private var shareDiagnostics: Bool?
 
     var body: some View {
         shell
+            .alert("Share Crash Reports?", isPresented: asksToShare) {
+                // Neither answer is the default: Return shouldn't share.
+                Button("Share") { answerSharing(true) }
+                    .keyboardShortcut(nil)
+                Button("Don’t Share", role: .cancel) { answerSharing(false) }
+            } message: {
+                Text("Tilawa can send crash reports and anonymous launch counts, with your Mac’s model and macOS version, so problems get fixed. They never include what you listen to or search for. You can change this in Settings.")
+            }
             .tint(accent.color)
             .environment(\.tilawaAccent, accent.color)
             .preferredColorScheme(appearance.colorScheme)
@@ -232,6 +243,16 @@ private struct RootView: View {
         case .recentlyPlayed: RecentlyPlayedView()
         case .collection(let id): CollectionView(collectionId: id)
         }
+    }
+
+    /// Asked once, on the first launch of a build that can send reports.
+    private var asksToShare: Binding<Bool> {
+        Binding(get: { Diagnostics.isAvailable && shareDiagnostics == nil }, set: { _ in })
+    }
+
+    private func answerSharing(_ sharing: Bool) {
+        shareDiagnostics = sharing
+        Diagnostics.apply(sharing: sharing)
     }
 
     private var namingTitle: String { router.naming?.collectionId == nil ? "New Collection" : "Rename Collection" }

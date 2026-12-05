@@ -13,9 +13,16 @@
     <PackageReference Include="GirCore.Adw-1" Version="0.8.1" />
     <PackageReference Include="GirCore.GstPbutils-1.0" Version="0.8.1" />
     <PackageReference Include="Tilawa.Core" Version="0.2.0" />
+    <!-- Opt-in crash reports and release health (Diagnostics.cs). -->
+    <PackageReference Include="Sentry" Version="7.0.1" />
     <Content Include="icons\**\*;fonts\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(IntermediateOutputPath)tilawa.gresource" TargetPath="tilawa.gresource" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ThemeSource Include="../../design/linux/style.css;../../design/linux/style-dark.css;../../design/linux/style-hc.css" />
+  </ItemGroup>
+
+  <!-- `-p:SentryDsn=...` lets this build send reports; without it Tilawa never asks. -->
+  <ItemGroup Condition="'$(SentryDsn)' != ''">
+    <AssemblyMetadata Include="SentryDsn" Value="$(SentryDsn)" />
   </ItemGroup>
 
   <Target Name="CompileGResource" BeforeTargets="PrepareForBuild"

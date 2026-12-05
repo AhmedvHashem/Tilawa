@@ -48,9 +48,9 @@ final class Catalog: ObservableObject {
         do {
             if chapters.isEmpty { chapters = try await library.chapters() }
             let reciters = try await library.reciters()
-            if let failure = reciters.failure { return self.failure = failure.message }
+            if let failure = reciters.failure { return fail(failure) }
             let editions = try await library.allEditions()
-            if let failure = editions.failure { return self.failure = failure.message }
+            if let failure = editions.failure { return fail(failure) }
 
             editionsByReciter = Dictionary(grouping: editions.editions) { CatalogKey(provider: $0.provider, id: $0.reciterId) }
             editionsById = Dictionary(
@@ -63,8 +63,14 @@ final class Catalog: ObservableObject {
             )
             self.reciters = reciters.reciters
         } catch {
+            Diagnostics.log.error("Catalog failed to load: \(error.localizedDescription)")
             failure = error.localizedDescription
         }
+    }
+
+    private func fail(_ failure: QuranFailure) {
+        Diagnostics.log.error("Catalog failed: \(String(describing: failure.code), privacy: .public)")
+        self.failure = failure.message
     }
 
     func editions(of reciter: Reciter) -> [RecitationEdition] {

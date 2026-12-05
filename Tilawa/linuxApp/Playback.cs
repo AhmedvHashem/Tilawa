@@ -29,6 +29,7 @@ internal sealed class Playback : IDisposable
     private bool buffering;
     private bool interrupted;
     private long activityAt;
+    private FirstAudio? firstAudio;
 
     public Playback(Library library)
     {
@@ -205,6 +206,7 @@ internal sealed class Playback : IDisposable
         playRequested = true;
         Error = null;
         Retryable = true;
+        firstAudio = new FirstAudio();
         SetState(PlaybackState.Preparing);
         request = new CancellationTokenSource();
         _ = Load(queue[index].Track, request.Token);
@@ -232,6 +234,7 @@ internal sealed class Playback : IDisposable
             if (token.IsCancellationRequested) return;
             if (result.Url == null)
             {
+                Diagnostics.Log($"Surah unavailable: {result.Error}");
                 Fail(result.Error ?? "This surah could not be loaded.", result.Retryable);
                 return;
             }
@@ -275,6 +278,8 @@ internal sealed class Playback : IDisposable
         switch (message.Type)
         {
             case Gst.MessageType.Error:
+                // ponytail: Gir.Core 0.8.1 can't parse the GError; log its domain and code once it can.
+                Diagnostics.Log("Playback failed: GStreamer error");
                 Fail("Playback failed. Check your connection or audio output and try again.", true);
                 break;
             case Gst.MessageType.Eos:
@@ -422,6 +427,11 @@ internal sealed class Playback : IDisposable
     private void SetState(PlaybackState state)
     {
         State = state;
+        if (state == PlaybackState.Playing)
+        {
+            firstAudio?.End();
+            firstAudio = null;
+        }
         Changed?.Invoke();
         ClockChanged?.Invoke();
     }
@@ -452,6 +462,7 @@ internal sealed class Playback : IDisposable
         bus = null;
         pipeline = null;
         buffering = interrupted = false;
+        firstAudio = null;
         LastBufferPercent = -1;
         prepared = false;
         foreach (var mark in Timing) mark.Dispose();

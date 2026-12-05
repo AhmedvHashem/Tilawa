@@ -98,6 +98,16 @@ public sealed partial class MainWindow : Window
         };
         Sync();
         ShowQueue();
+        Root.Loaded += AskToShare;
+    }
+
+    /// <summary>Asked once, on the first launch of a build that can send reports.</summary>
+    private async void AskToShare(object sender, RoutedEventArgs e)
+    {
+        Root.Loaded -= AskToShare;
+        if (!Diagnostics.IsAvailable || Services.Preferences.ShareDiagnostics != null) return;
+        var answer = await Dialogs.Ask(Root.XamlRoot, "Share crash reports?", Diagnostics.ConsentMessage, "Share", "Don’t share");
+        if (answer != null) Services.Preferences.ShareDiagnostics = answer;
     }
 
     private void ApplyTheme() => ThemeService.Apply(this, Root);

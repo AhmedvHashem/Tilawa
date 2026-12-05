@@ -575,11 +575,25 @@ public sealed partial class SettingsPage : PageView
         };
         AutomationProperties.SetName(accents, "Accent color");
 
+        // Only a build that can send reports offers the choice.
+        UIElement? privacy = null, sharing = null;
+        if (Diagnostics.IsAvailable)
+        {
+            var share = new ToggleSwitch { IsOn = preferences.ShareDiagnostics == true };
+            share.Toggled += (_, _) => preferences.ShareDiagnostics = share.IsOn;
+            AutomationProperties.SetName(share, "Share crash reports");
+            privacy = Spaced(V.Section("Privacy"), 16);
+            sharing = SettingRow("\uE9D9", "Share crash reports",
+                "Crash reports and anonymous launch counts, with your Windows version. Never what you listen to or search for.", share);
+        }
+
         var page = V.VStack(8,
             V.Heading("Settings", out _),
             Spaced(V.Section("Appearance"), 16),
             SettingRow("", "App theme", "System follows your Windows setting. Light and Dark apply at once.", theme),
-            SettingRow("", "Accent color", "Buttons, the selected item and the player. System uses your Windows accent.", accents));
+            SettingRow("", "Accent color", "Buttons, the selected item and the player. System uses your Windows accent.", accents),
+            privacy,
+            sharing);
         Content = V.Scroller(page, new Thickness(32, 24, 32, 32));
 
         ActualThemeChanged += (_, _) => UpdateSwatches();

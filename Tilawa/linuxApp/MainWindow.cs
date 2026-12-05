@@ -16,7 +16,7 @@ internal sealed partial class MainWindow
         public bool Search;
         public double Scroll;
     }
-    private sealed record Preferences(uint Appearance = 0, uint Accent = 0);
+    private sealed record Preferences(uint Appearance = 0, uint Accent = 0, bool? ShareDiagnostics = null);
 
     private readonly CancellationTokenSource lifetime = new();
     private readonly Library library = new();
@@ -50,6 +50,7 @@ internal sealed partial class MainWindow
     private string? style;
     private bool timed;
     private bool restoringPage;
+    private bool askedToShare;
     private int? selectedChapter;
     private long renderVersion;
 
@@ -72,6 +73,7 @@ internal sealed partial class MainWindow
         Gtk.StyleContext.AddProviderForDisplay(window.GetDisplay(), css, 600);
         preferences = ReadPreferences();
         ApplyPreferences();
+        Diagnostics.Apply(preferences.ShareDiagnostics == true);
 
         var sidebarHeader = Adw.HeaderBar.New();
         sidebarHeader.TitleWidget = Adw.WindowTitle.New("Tilawa", "");
@@ -512,6 +514,22 @@ internal sealed partial class MainWindow
         AddPreference("Style", ["System", "Light", "Dark"], preferences.Appearance, choice => preferences with { Appearance = choice });
         AddPreference("Accent Color", ["System", "Green", "Gold"], preferences.Accent, choice => preferences with { Accent = choice });
         page.Add(group);
+        // Only a build that can send reports offers the choice.
+        if (Diagnostics.IsAvailable)
+        {
+            var privacy = Adw.PreferencesGroup.New();
+            privacy.Title = "Privacy";
+            var share = Adw.SwitchRow.New();
+            share.Title = "Share Crash Reports";
+            share.Subtitle = "Crash reports and anonymous launch counts, with your distribution and version. Never what you listen to or search for.";
+            share.Active = preferences.ShareDiagnostics == true;
+            share.OnNotify += (_, args) =>
+            {
+                if (args.Pspec.GetName() == "active") SetSharing(share.Active);
+            };
+            privacy.Add(share);
+            page.Add(privacy);
+        }
         dialog.Add(page);
         dialog.Present(window);
 
@@ -526,23 +544,46 @@ internal sealed partial class MainWindow
                 if (args.Pspec.GetName() != "selected") return;
                 preferences = update(row.Selected);
                 ApplyPreferences();
-                ChangeLibrary(() =>
-                {
-                    Directory.CreateDirectory(System.IO.Path.GetDirectoryName(preferencesPath)!);
-                    File.WriteAllText(preferencesPath + ".tmp", JsonSerializer.Serialize(preferences));
-                    File.Move(preferencesPath + ".tmp", preferencesPath, overwrite: true);
-                });
+                SavePreferences();
             };
             group.Add(row);
         }
     }
+
+    /// <summary>Asked once, on the first launch of a build that can send reports.</summary>
+    public void AskToShare()
+    {
+        if (askedToShare || !Diagnostics.IsAvailable || preferences.ShareDiagnostics != null) return;
+        askedToShare = true;
+        var dialog = Adw.AlertDialog.New("Share Crash Reports?", Diagnostics.ConsentMessage);
+        dialog.AddResponse("decline", "Don’t Share");
+        dialog.AddResponse("share", "Share");
+        dialog.CloseResponse = "decline";
+        dialog.OnResponse += (_, args) => SetSharing(args.Response == "share");
+        dialog.Present(window);
+    }
+
+    private void SetSharing(bool sharing)
+    {
+        if (preferences.ShareDiagnostics == sharing) return;
+        preferences = preferences with { ShareDiagnostics = sharing };
+        Diagnostics.Apply(sharing);
+        SavePreferences();
+    }
+
+    private void SavePreferences() => ChangeLibrary(() =>
+    {
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(preferencesPath)!);
+        File.WriteAllText(preferencesPath + ".tmp", JsonSerializer.Serialize(preferences));
+        File.Move(preferencesPath + ".tmp", preferencesPath, overwrite: true);
+    });
 
     private Preferences ReadPreferences()
     {
         try
         {
             if (File.Exists(preferencesPath) && JsonSerializer.Deserialize<Preferences>(File.ReadAllText(preferencesPath)) is { } saved)
-                return new(Math.Min(saved.Appearance, 2), Math.Min(saved.Accent, 2));
+                return new(Math.Min(saved.Appearance, 2), Math.Min(saved.Accent, 2), saved.ShareDiagnostics);
         }
         catch (Exception error) { Console.Error.WriteLine(error.Message); }
         return new();

@@ -19,6 +19,17 @@ public static class Dialogs
         return await Show(dialog) == ContentDialogResult.Primary;
     }
 
+    /// <summary>A two-way question with neither answer preselected; null when no dialog could open.</summary>
+    public static async Task<bool?> Ask(XamlRoot? root, string title, string message, string yes, string no)
+    {
+        if (root == null || _isOpen) return null;
+        var dialog = Dialog(root, title, yes);
+        dialog.CloseButtonText = no;
+        dialog.Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap };
+        dialog.DefaultButton = ContentDialogButton.None;
+        return await Show(dialog) == ContentDialogResult.Primary;
+    }
+
     /// <summary>Asks for a collection name; null when cancelled.</summary>
     public static async Task<string?> Name(XamlRoot? root, string title, string primary, string initial = "")
     {

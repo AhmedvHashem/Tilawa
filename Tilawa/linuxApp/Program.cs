@@ -1,6 +1,13 @@
 using System.Runtime.InteropServices;
 using Tilawa.Linux;
 
+// Gir.Core catches exceptions thrown in GLib callbacks and exits; report them first.
+GLib.UnhandledException.SetHandler(error =>
+{
+    Diagnostics.Crash(error, "GLib.UnhandledException");
+    Environment.Exit(1);
+});
+
 var arabicFont = Path.Combine(AppContext.BaseDirectory, "fonts", "NotoNaskhArabic-Regular.ttf");
 if (AddApplicationFont(IntPtr.Zero, arabicFont) == 0)
     Console.Error.WriteLine("The bundled Arabic font could not be loaded.");
@@ -21,6 +28,7 @@ application.OnActivate += (_, _) =>
 {
     window ??= new MainWindow(application);
     window.Present();
+    window.AskToShare();
 };
 application.OnShutdown += (_, _) => window?.Shutdown();
 var exitCode = application.RunWithSynchronizationContext(args);

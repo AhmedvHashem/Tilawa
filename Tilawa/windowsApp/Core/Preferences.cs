@@ -18,10 +18,11 @@ public sealed class Preferences
     private static readonly string FilePath = System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tilawa", "windows-preferences.json");
 
-    internal sealed record Stored(AppearanceChoice Appearance, AccentChoice Accent);
+    internal sealed record Stored(AppearanceChoice Appearance, AccentChoice Accent, bool? ShareDiagnostics = null);
 
     private AppearanceChoice _appearance;
     private AccentChoice _accent;
+    private bool? _shareDiagnostics;
 
     public Preferences()
     {
@@ -32,6 +33,7 @@ public sealed class Preferences
             {
                 _appearance = Enum.IsDefined(stored.Appearance) ? stored.Appearance : AppearanceChoice.System;
                 _accent = Enum.IsDefined(stored.Accent) ? stored.Accent : AccentChoice.System;
+                _shareDiagnostics = stored.ShareDiagnostics;
             }
         }
         catch (Exception)
@@ -52,6 +54,20 @@ public sealed class Preferences
         set { if (_accent != value) { _accent = value; Save(); Changed?.Invoke(); } }
     }
 
+    /// <summary>Null until the listener answers the first-launch question. Applies at once.</summary>
+    public bool? ShareDiagnostics
+    {
+        get => _shareDiagnostics;
+        set
+        {
+            if (_shareDiagnostics == value) return;
+            _shareDiagnostics = value;
+            Save();
+            Diagnostics.Apply(value == true);
+        }
+    }
+
+    /// <summary>Appearance or accent changed.</summary>
     public event Action? Changed;
 
     private void Save()
@@ -60,7 +76,7 @@ public sealed class Preferences
         {
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
             var temporary = FilePath + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(_appearance, _accent), PreferencesJson.Default.Stored));
+            File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(_appearance, _accent, _shareDiagnostics), PreferencesJson.Default.Stored));
             File.Move(temporary, FilePath, overwrite: true);
         }
         catch (Exception)

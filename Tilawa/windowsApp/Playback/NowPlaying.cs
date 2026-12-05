@@ -185,6 +185,7 @@ public sealed class NowPlaying : IDisposable
             using var track = result.Track;
             if (track == null || !Uri.TryCreate(track.TrackUrl, UriKind.Absolute, out var url))
             {
+                Diagnostics.Log($"Surah unavailable: {failure?.Code.ToString() ?? "no track"}");
                 ErrorMessage = failure?.Message ?? "This surah can't be played right now.";
                 Changed?.Invoke();
                 return;
@@ -214,9 +215,10 @@ public sealed class NowPlaying : IDisposable
         catch (OperationCanceledException)
         {
         }
-        catch (Exception)
+        catch (Exception error)
         {
             if (_disposed || generation != _loadGeneration) return;
+            Diagnostics.Log($"Surah failed to load: {error.GetType().Name}");
             IsLoading = false;
             ErrorMessage = "Couldn't load this surah. Try again.";
             Changed?.Invoke();

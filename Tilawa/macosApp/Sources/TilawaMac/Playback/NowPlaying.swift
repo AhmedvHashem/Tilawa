@@ -144,6 +144,7 @@ final class NowPlaying: ObservableObject {
             guard generation == loadGeneration else { return }
             isLoading = false
             guard let track = result.track, let url = URL(string: track.trackUrl) else {
+                Diagnostics.log.error("Surah unavailable: \(String(describing: result.failure?.code), privacy: .public)")
                 errorMessage = result.failure?.message ?? "This surah can't be played right now."
                 return
             }
@@ -168,6 +169,7 @@ final class NowPlaying: ObservableObject {
             return
         } catch {
             guard generation == loadGeneration else { return }
+            Diagnostics.log.error("Surah failed to load: \(error.localizedDescription)")
             isLoading = false
             errorMessage = error.localizedDescription
         }

@@ -5,6 +5,7 @@ import com.hashem.tilawa.data.QuranRepositoryImpl
 import com.hashem.tilawa.data.defaultDownloadStore
 import com.hashem.tilawa.data.emptyRecord
 import com.hashem.tilawa.data.local.LocalQuranTextSource
+import com.hashem.tilawa.data.local.recordUncaughtCrashes
 import com.hashem.tilawa.data.remote.Mp3QuranApi
 import com.hashem.tilawa.domain.model.Chapter
 import com.hashem.tilawa.domain.model.ContentManifest
@@ -27,6 +28,10 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /** The single shared composition root exposed to every native application. */
 class QuranLibrary {
+    init {
+        recordUncaughtCrashes()
+    }
+
     private val localTextSource = LocalQuranTextSource()
     private val downloadStore = defaultDownloadStore()
     private val libraryStore = LibraryStore()

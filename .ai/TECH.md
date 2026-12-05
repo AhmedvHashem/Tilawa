@@ -101,7 +101,7 @@ Use this order for every dependency decision:
 3. A dependency already used by Tilawa.
 4. A maintained, widely adopted library that solves a demonstrated requirement.
 
-Popular KMP libraries may be added when needed and when all required targets are verified. Expected foundations include Kotlin coroutines and Flow, kotlinx.serialization, kotlinx-datetime, Ktor, Multiplatform Settings and Kermit. A database, dependency-injection framework, navigation framework or caching framework is not required until a real feature needs it.
+Popular KMP libraries may be added when needed and when all required targets are verified. Expected foundations include Kotlin coroutines and Flow, kotlinx.serialization, kotlinx-datetime, Ktor and Multiplatform Settings. Logging is native to each shell (see Monitoring and diagnostics), so the shared core has no logging library. A database, dependency-injection framework, navigation framework or caching framework is not required until a real feature needs it.
 
 Native libraries may be added under the same rule. Check maintenance, license, target support, packaging impact and compatibility first. Do not add two libraries that solve the same bridge or lifecycle problem.
 
@@ -283,6 +283,26 @@ T2 selected this over SQL and recorded the evidence. Quran text search stays a l
 Store enough durable metadata to reopen downloaded audio after restart. Resolve verified local files before requiring the network. Write downloads to a temporary file, validate completion, then atomically replace the final file. Reconcile missing, partial and corrupt files at startup.
 
 Content packages must record source, edition, riwayah/layout compatibility, revision, checksum, license and notices. Audio timing must identify the exact recording revision it describes.
+
+## Monitoring and diagnostics
+
+Decided 2026-12-05 for the desktop shells. Local logs always. Sentry crash reports and release health only with the listener's consent, as `PRODUCT.md` (General settings, Private by default) defines.
+
+| Concern | Shared core | macOS | Windows | Linux |
+|---|---|---|---|---|
+| Local log | `crash.log` beside the documents, for uncaught Kotlin/Native exceptions (`setUnhandledExceptionHook`) | `os.Logger`, subsystem `com.hashem.tilawa` | `%LOCALAPPDATA%\Tilawa\windows.log`, one rollover at 1 MB | stderr, which the journal keeps |
+| Native crashes, without consent | — | `~/Library/Logs/DiagnosticReports` | Windows Error Reporting (Event Viewer, event 1000) | systemd-coredump (`flatpak-coredumpctl`) |
+| Time to first audio | — | `first-audio` signpost and log line | Log line | Log line |
+| Crash reporting | — | sentry-cocoa 9.35.0, SwiftPM | Sentry 7.0.1, NuGet | Sentry 7.0.1, NuGet |
+
+- Each platform has its own Sentry project. The DSN is set at build time: the `SentryDSN` Info.plist key on macOS, `-p:SentryDsn=` on Windows and Linux. The `SENTRY_DSN` environment variable serves development. A build without a DSN never asks and shows no setting.
+- Sent: unhandled crashes, sessions under the release `tilawa-<platform>@<version>`, app hangs on macOS, and one `first-audio` transaction per playback start. Automatic performance instrumentation is off.
+- Never sent: breadcrumbs (`maxBreadcrumbs` 0), request URLs or failed-request events, the device or host name, the time zone, the locale, and any reciter, surah or search text. Logged playback failures carry an error domain and code, never the file URL. Envelopes from the .NET configuration were captured on a local server on 2026-12-05: sessions, the transaction and an unhandled crash arrive, with only the random installation ID.
+- Each Sentry project must also turn on Prevent Storing of IP Addresses and keep server-side data scrubbing on. These are project settings, outside the app.
+- WinUI's `Application.UnhandledException` and Gir.Core's `GLib.UnhandledException` are captured explicitly. Sentry captures AppDomain and unobserved-task exceptions itself. Gir.Core still exits with code 1 after its handler.
+- A native fault inside `Shared.dll` or `libShared.so` ends the .NET process unseen by the managed SDK. Windows Error Reporting and systemd-coredump record it. Capturing it needs sentry-native, which is deferred until such a crash is seen.
+- Gir.Core 0.8.1 cannot parse a GStreamer error message, so the Linux log records the failure without its domain and code.
+- Android and iOS have no diagnostics yet. This is a tracked parity gap.
 
 ## Testing and CI
 

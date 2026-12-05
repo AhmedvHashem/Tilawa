@@ -18,3 +18,6 @@ internal class TilawaStorageInitializer : Initializer<Unit> {
 
     override fun dependencies(): List<Class<out Initializer<*>>> = emptyList()
 }
+
+/** Android's own crash reporting already keeps JVM stacks. */
+internal actual fun recordUncaughtCrashes() {}

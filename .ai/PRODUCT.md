@@ -63,6 +63,14 @@ Tilawa serves people who want to:
 - Keep secondary metadata quiet.
 - Avoid feeds, engagement counters, visual noise and unrelated recommendations.
 
+### Private by default
+
+Decided 2026-12-05.
+
+- Nothing leaves the device until the listener agrees. Listening data can reveal religious belief.
+- Diagnostics answer whether Tilawa works: crashes, launches per version and time to first audio. They never record how people use it, or what they play or search for.
+- No usage analytics and no engagement metrics. Reach comes from store and Flathub install counts.
+
 ### Reliable degradation
 
 - Missing timing never prevents audio playback.
@@ -241,6 +249,9 @@ Content:
 - Appearance offers System, Light and Dark.
 - Accent offers System, Green and Gold, using the design's Tweaks palette for the custom colors.
 - Both preferences default to System, apply immediately and persist across launches. On macOS, open Settings from the Tilawa menu or press ⌘,.
+- Share crash reports, under Privacy, sends crash reports and anonymous launch counts with the app version and the operating-system version (added 2026-12-05). It is off until the listener agrees, and applies immediately.
+- A build that can send reports asks once, on first launch: "Share Crash Reports?" with Share and Don't Share, neither preselected. Dismissing the question counts as Don't Share. A build without a report destination never asks and shows no setting.
+- Reports never include what the listener plays or searches for, the device or host name, the time zone or the locale.
 
 ## Visual identity
 
@@ -398,7 +409,7 @@ The macOS implementation is the living behavioral reference. This product docume
 
 ### Backend policy
 
-Version 1 has no backend and embeds no client secret. A small Quran Foundation token broker may be introduced later only if MP3Quran timing or catalog coverage becomes a demonstrated limitation.
+Version 1 has no backend and embeds no client secret. Opt-in crash reports go to Sentry, a third-party service; its DSN is a public key, not a secret. A small Quran Foundation token broker may be introduced later only if MP3Quran timing or catalog coverage becomes a demonstrated limitation.
 
 ## Featured-reciter seed
 
@@ -484,6 +495,7 @@ This list is content configuration. It can be revised without changing the produ
 - [ ] Allow a failed first request to succeed on retry.
 - [ ] Support keyboard navigation, focus, screen readers and platform text scaling throughout, without regressing RTL or Arabic rendering.
 - [ ] Meet platform contrast, touch-target and pointer-target requirements, including over translucent materials.
+- [ ] Offer opt-in crash reports and release health, asked once on first launch, with no listening content in any report.
 - [ ] Provide equivalent behavior across all five applications using native components.
 
 ## Later features
@@ -936,6 +948,7 @@ Technical dependency: T8.
 | Search and filter | `.searchable` field plus filter chips | `SearchBar` plus `FilterChip` | `.searchable` plus a filter menu | `AutoSuggestBox` plus filter controls | `Adw.EntryRow` search plus toggle filters |
 | Material and depth | Translucent blurred chrome over a window wall | Material 3 surfaces and tonal elevation | System materials | Mica and acrylic | Adwaita styles; opaque where no equivalent exists |
 | System playback | Apple Now Playing and media keys | Media notification and system session | Control Center and lock screen | Windows media controls | MPRIS desktop controls |
+| Crash-report consent | First-launch alert and a Settings toggle | Not built | Not built | First-launch `ContentDialog` and a Settings `ToggleSwitch` | First-launch `Adw.AlertDialog` and a Preferences `Adw.SwitchRow` |
 
 This table defines equivalent product roles, not component dimensions or pixel specifications.
 

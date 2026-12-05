@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// Tilawa › Settings (⌘,). General only for now: the design's Appearance and
-/// Accent tweaks.
+/// Accent tweaks, and crash reporting when this build can send reports.
 struct SettingsView: View {
     @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.system
     @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
+    @AppStorage(Diagnostics.consentKey) private var shareDiagnostics: Bool?
 
     var body: some View {
         TabView {
@@ -19,6 +20,21 @@ struct SettingsView: View {
                         ForEach(AccentChoice.allCases, id: \.self) { choice in
                             AccentSwatch(choice: choice, isSelected: accent == choice) { accent = choice }
                         }
+                    }
+                }
+
+                if Diagnostics.isAvailable {
+                    Section {
+                        Toggle("Share crash reports", isOn: Binding(
+                            get: { shareDiagnostics == true },
+                            set: { shareDiagnostics = $0; Diagnostics.apply(sharing: $0) }
+                        ))
+                    } header: {
+                        Text("Privacy")
+                    } footer: {
+                        Text("Crash reports and anonymous launch counts, with your Mac’s model and macOS version. Never what you listen to or search for.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }

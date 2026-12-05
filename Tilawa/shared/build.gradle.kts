@@ -74,7 +74,6 @@ kotlin {
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.kotlinx.json)
             implementation(libs.kotlin.io.core)
-            implementation(libs.kermit)
         }
         commonTest.dependencies {
             implementation(libs.testing.kotlin)

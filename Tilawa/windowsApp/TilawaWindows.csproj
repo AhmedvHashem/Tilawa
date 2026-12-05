@@ -30,6 +30,13 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.7175" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.251106002" />
     <PackageReference Include="Tilawa.Core" Version="0.2.0" />
+    <!-- Opt-in crash reports and release health (Core/Diagnostics.cs). -->
+    <PackageReference Include="Sentry" Version="7.0.1" />
+  </ItemGroup>
+
+  <!-- `-p:SentryDsn=...` lets this build send reports; without it Tilawa never asks. -->
+  <ItemGroup Condition="'$(SentryDsn)' != ''">
+    <AssemblyMetadata Include="SentryDsn" Value="$(SentryDsn)" />
   </ItemGroup>
 
     <!-- Publish Properties -->

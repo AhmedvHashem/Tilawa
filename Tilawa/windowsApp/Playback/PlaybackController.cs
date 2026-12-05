@@ -1,5 +1,6 @@
 using System;
 using Microsoft.UI.Dispatching;
+using TilawaWindows.Core;
 using Windows.Media;
 using Windows.Media.Core;
 using Windows.Media.Playback;
@@ -46,6 +47,7 @@ public sealed class PlaybackController : IDisposable
     private MediaPlaybackItem? _item;
     private double _pendingStart;
     private bool _pendingAutoplay;
+    private FirstAudio? _firstAudio;
     private double _volume = 1;
     private bool _disposed;
 
@@ -81,6 +83,9 @@ public sealed class PlaybackController : IDisposable
         });
         _player.MediaFailed += (sender, args) => OnUi(sender, () =>
         {
+            // The error kind and code only: the message can name the file.
+            Diagnostics.Log($"Playback failed: {args.Error} 0x{args.ExtendedErrorCode?.HResult:X8}");
+            _firstAudio = null;
             FailureMessage = string.IsNullOrWhiteSpace(args.ErrorMessage) ? "Playback failed" : args.ErrorMessage;
             SetState(PlaybackState.Failed);
         });
@@ -128,6 +133,7 @@ public sealed class PlaybackController : IDisposable
         Clock.Elapsed = 0;
         Duration = 0;
         FailureMessage = null;
+        _firstAudio = null;
         Clock.RaiseTick();
 
         var previousSource = _source;
@@ -159,6 +165,7 @@ public sealed class PlaybackController : IDisposable
         _player.Source = item;
         _player.Volume = _volume;
         SetState(PlaybackState.Preparing);
+        if (autoplay) _firstAudio = new FirstAudio();
         // When resuming mid-surah, wait for MediaOpened to seek before starting playback so 0:00 never blips.
         if (autoplay && _pendingStart <= 0) _player.Play();
     }
@@ -267,6 +274,11 @@ public sealed class PlaybackController : IDisposable
     {
         if (State == state) return;
         State = state;
+        if (state == PlaybackState.Playing)
+        {
+            _firstAudio?.End();
+            _firstAudio = null;
+        }
         Changed?.Invoke();
     }
 

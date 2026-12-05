@@ -47,6 +47,7 @@ final class PlaybackController: ObservableObject {
     private let player = AVPlayer()
     private var metadata: PlaybackMetadata?
     private var pendingStart: Double = 0
+    private var firstAudio: FirstAudio?
     private var timeObserver: Any?
     private var playerStateObserver: NSKeyValueObservation?
     private var itemObservers: [NSKeyValueObservation] = []
@@ -83,6 +84,7 @@ final class PlaybackController: ObservableObject {
         pendingStart = startAt
         clock.elapsed = 0
         duration = 0
+        firstAudio = nil
 
         guard let url else {
             player.replaceCurrentItem(with: nil)
@@ -96,7 +98,10 @@ final class PlaybackController: ObservableObject {
         player.volume = volume
         state = .preparing
         observe(item)
-        if autoplay { player.play() }
+        if autoplay {
+            firstAudio = FirstAudio()
+            player.play()
+        }
         updateNowPlaying()
     }
 
@@ -133,6 +138,7 @@ final class PlaybackController: ObservableObject {
             item.observe(\.status, options: [.initial, .new]) { [weak self, weak item] _, _ in
                 DispatchQueue.main.async {
                     guard let self, let item, self.player.currentItem === item else { return }
+                    if item.status == .failed { self.logFailure(item.error) }
                     if item.status == .readyToPlay, self.pendingStart > 0 {
                         self.seek(to: self.pendingStart)
                         self.pendingStart = 0
@@ -165,10 +171,18 @@ final class PlaybackController: ObservableObject {
             ) { [weak self] notification in
                 MainActor.assumeIsolated {
                     let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+                    self?.logFailure(error)
                     self?.state = .failed(error?.localizedDescription ?? "Playback failed")
                 }
             },
         ]
+    }
+
+    /// The error's domain and code only: its description can name the file.
+    private func logFailure(_ error: Error?) {
+        firstAudio = nil
+        let error = error as NSError?
+        Diagnostics.log.error("Playback failed: \(error?.domain ?? "unknown", privacy: .public) \(error?.code ?? 0, privacy: .public)")
     }
 
     private func clearItemObservers() {
@@ -200,7 +214,10 @@ final class PlaybackController: ObservableObject {
             return
         }
         switch player.timeControlStatus {
-        case .playing: state = .playing
+        case .playing:
+            state = .playing
+            firstAudio?.end()
+            firstAudio = nil
         case .waitingToPlayAtSpecifiedRate: state = .buffering
         case .paused where state != .ended: state = .paused
         default: break
