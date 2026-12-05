@@ -34,7 +34,7 @@ public sealed class NowPlaying : IDisposable
         player.Clock.Tick += ElapsedChanged;
         // A pause and the end of a surah are natural resume points.
         player.Changed += OnPlayerChanged;
-        player.Finished += Advance;
+        player.Finished += OnPlayerFinished;
         player.NextRequested += Next;
         player.PreviousRequested += Previous;
     }
@@ -43,6 +43,8 @@ public sealed class NowPlaying : IDisposable
     {
         if (!_disposed && Player.State is PlaybackState.Paused or PlaybackState.Ended) SaveSession();
     }
+
+    private void OnPlayerFinished() => Advance(saveCurrent: false);
 
     public PlaybackController Player { get; }
 
@@ -136,12 +138,12 @@ public sealed class NowPlaying : IDisposable
     }
 
     /// <summary>Saves where the current surah stopped, then loads <paramref name="newIndex"/>.</summary>
-    private void Open(int newIndex, List<QueueEntry>? items = null, long positionMs = 0)
+    private void Open(int newIndex, List<QueueEntry>? items = null, long positionMs = 0, bool saveCurrent = true)
     {
         if (_disposed) return;
         var source = items ?? _queue;
         if (newIndex < 0 || newIndex >= source.Count) return;
-        SaveSession();
+        if (saveCurrent) SaveSession();
         CancelPendingLoad();
         var generation = ++_loadGeneration;
         var cts = _loadCts = new CancellationTokenSource();
@@ -212,11 +214,11 @@ public sealed class NowPlaying : IDisposable
         catch (OperationCanceledException)
         {
         }
-        catch (Exception error)
+        catch (Exception)
         {
             if (_disposed || generation != _loadGeneration) return;
             IsLoading = false;
-            ErrorMessage = error.Message;
+            ErrorMessage = "Couldn't load this surah. Try again.";
             Changed?.Invoke();
         }
     }
@@ -230,16 +232,18 @@ public sealed class NowPlaying : IDisposable
     }
 
     /// <summary>Continues to the next queued surah, or stops at the end of the queue.</summary>
-    private void Advance()
+    private void Advance(bool saveCurrent = true)
     {
-        if (UpcomingStart < _queue.Count) Open(UpcomingStart);
+        if (UpcomingStart < _queue.Count) Open(UpcomingStart, saveCurrent: saveCurrent);
     }
 
     // Transport
 
     public void TogglePlay()
     {
-        if (Current == null) Advance(); else Player.Toggle();
+        if (Current == null) Advance();
+        else if (ErrorMessage != null || Player.State == PlaybackState.Failed) Retry();
+        else Player.Toggle();
     }
 
     /// <summary>The next ayah in a timed surah, otherwise the next surah.</summary>
@@ -251,13 +255,36 @@ public sealed class NowPlaying : IDisposable
         else Advance();
     }
 
-    /// <summary>The start of this ayah, otherwise the previous surah.</summary>
+    /// <summary>The start of this ayah, the previous ayah, or the previous surah.</summary>
     public void Previous()
     {
         var elapsedMs = (long)(Player.Elapsed * 1000);
-        var current = TimingStarts.Where(start => start <= elapsedMs).Cast<long?>().LastOrDefault();
-        if (Player.Elapsed > 2 && current is long start) Player.Seek(start / 1000.0);
-        else if (_index is int i && i > 0) Open(i - 1);
+        var starts = TimingStarts;
+        var currentIndex = -1;
+        for (var i = 0; i < starts.Count; i++)
+        {
+            if (starts[i] <= elapsedMs) currentIndex = i;
+            else break;
+        }
+        if (currentIndex >= 0)
+        {
+            if (elapsedMs - starts[currentIndex] > 2000)
+            {
+                Player.Seek(starts[currentIndex] / 1000.0);
+                return;
+            }
+            if (currentIndex > 0)
+            {
+                Player.Seek(starts[currentIndex - 1] / 1000.0);
+                return;
+            }
+        }
+        else if (Player.Elapsed > 2)
+        {
+            Player.Restart();
+            return;
+        }
+        if (_index is int index && index > 0) Open(index - 1);
         else Player.Restart();
     }
 
@@ -293,7 +320,7 @@ public sealed class NowPlaying : IDisposable
         CancelPendingLoad();
         Player.Clock.Tick -= ElapsedChanged;
         Player.Changed -= OnPlayerChanged;
-        Player.Finished -= Advance;
+        Player.Finished -= OnPlayerFinished;
         Player.NextRequested -= Next;
         Player.PreviousRequested -= Previous;
         SetTiming(null);

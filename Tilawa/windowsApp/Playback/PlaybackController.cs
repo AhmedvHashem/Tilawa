@@ -45,6 +45,7 @@ public sealed class PlaybackController : IDisposable
     private MediaSource? _source;
     private MediaPlaybackItem? _item;
     private double _pendingStart;
+    private bool _pendingAutoplay;
     private double _volume = 1;
     private bool _disposed;
 
@@ -58,12 +59,17 @@ public sealed class PlaybackController : IDisposable
 
         _player.MediaOpened += (sender, _) => OnUi(sender, () =>
         {
+            var autoplay = _pendingAutoplay;
+            _pendingAutoplay = false;
             if (_pendingStart > 0)
             {
                 _player.PlaybackSession.Position = TimeSpan.FromSeconds(_pendingStart);
+                Clock.Elapsed = _pendingStart;
                 _pendingStart = 0;
+                Clock.RaiseTick();
             }
             RefreshDuration();
+            if (autoplay) _player.Play();
             RefreshState();
         });
         _player.MediaEnded += (sender, _) => OnUi(sender, () =>
@@ -117,7 +123,8 @@ public sealed class PlaybackController : IDisposable
     public void Load(Uri? url, PlaybackMetadata? metadata = null, double startAt = 0, bool autoplay = false)
     {
         if (_disposed) return;
-        _pendingStart = startAt;
+        _pendingStart = Math.Max(startAt, 0);
+        _pendingAutoplay = autoplay && _pendingStart > 0;
         Clock.Elapsed = 0;
         Duration = 0;
         FailureMessage = null;
@@ -131,6 +138,7 @@ public sealed class PlaybackController : IDisposable
 
         if (url == null)
         {
+            _pendingAutoplay = false;
             SetState(PlaybackState.Idle);
             return;
         }
@@ -151,31 +159,48 @@ public sealed class PlaybackController : IDisposable
         _player.Source = item;
         _player.Volume = _volume;
         SetState(PlaybackState.Preparing);
-        if (autoplay) _player.Play();
+        // When resuming mid-surah, wait for MediaOpened to seek before starting playback so 0:00 never blips.
+        if (autoplay && _pendingStart <= 0) _player.Play();
     }
 
     public void Play()
     {
         if (_disposed || _item == null) return;
+        if (_pendingStart > 0 && State == PlaybackState.Preparing)
+        {
+            _pendingAutoplay = true;
+            return;
+        }
         if (State == PlaybackState.Ended) Seek(0);
         _player.Play();
     }
 
     public void Pause()
     {
-        if (!_disposed) _player.Pause();
+        if (_disposed) return;
+        _pendingAutoplay = false;
+        _player.Pause();
     }
 
     public void Toggle()
     {
-        if (IsActive) Pause(); else Play();
+        if (IsActive || State == PlaybackState.Preparing) Pause(); else Play();
     }
 
     public void Seek(double seconds)
     {
         if (_disposed || _item == null) return;
-        _player.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(seconds, 0));
-        ReadPosition();
+        var target = Math.Max(seconds, 0);
+        if (Duration > 0) target = Math.Min(target, Duration);
+        if (_pendingStart > 0 && State == PlaybackState.Preparing)
+        {
+            _pendingStart = target;
+            return;
+        }
+        _player.PlaybackSession.Position = TimeSpan.FromSeconds(target);
+        if (State == PlaybackState.Ended) SetState(PlaybackState.Paused);
+        Clock.Elapsed = target;
+        Clock.RaiseTick();
     }
 
     public void Restart() => Seek(0);

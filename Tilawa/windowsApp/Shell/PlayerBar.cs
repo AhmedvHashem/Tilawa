@@ -157,6 +157,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         var item = nowPlaying.Current;
         if (!ReferenceEquals(item, _shownItem))
         {
+            _scrubbing = false;
             _shownItem = item;
             ShowItem(item);
         }
