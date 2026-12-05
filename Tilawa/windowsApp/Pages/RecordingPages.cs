@@ -102,12 +102,12 @@ public sealed partial class ReciterPage : PageView
         public EditionRow(EditionItem edition)
         {
             _edition = edition;
-            Frame.Height = 58;
+            Frame.MinHeight = 58;
             var count = edition.AvailableSurahs.Count;
             var title = V.HStack(7, V.Text(edition.Style, 14, semibold: true), edition.IsFeatured ? V.Tag("FEATURED") : null);
             var line = V.Secondary($"{count} surahs · {(edition.HasTiming ? "Verse Sync verified for this recording" : "continuous audio, no timing map")}", 11);
             var grid = V.Columns(12, "*", "auto", "auto");
-            grid.Padding = new Thickness(16, 0, 16, 0);
+            grid.Padding = new Thickness(16, 8, 16, 8);
             var text = V.VStack(2, title, line);
             text.VerticalAlignment = VerticalAlignment.Center;
             var tag = edition.HasTiming ? V.Tag("Verse Sync", icon: V.Waveform(10, "AccentPathIcon")) : V.Tag("Full Audio", accent: false);

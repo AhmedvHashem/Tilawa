@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Shapes;
 using TilawaWindows.Core;
 using TilawaWindows.Ui;
@@ -64,7 +65,7 @@ public sealed partial class RecitersPage : PageView
 
     public RecitersPage()
     {
-        _clear = new Button { Content = "Clear", Style = V.Style("SubtleButton"), Padding = new Thickness(10, 0, 10, 0), Height = 28 };
+        _clear = new Button { Content = "Clear", Style = V.Style("SubtleButton"), Padding = new Thickness(10, 4, 10, 4), MinHeight = 28 };
         _clear.Click += (_, _) => Clear();
         _gate = new CatalogGate(Build);
         Content = _gate;
@@ -84,7 +85,7 @@ public sealed partial class RecitersPage : PageView
     {
         var heading = V.Heading("All reciters", out _count);
 
-        var riwayat = V.HStack(6);
+        var riwayat = new WrapPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
         foreach (var (id, label) in RiwayahOptions().Prepend((null, "All riwayat")))
         {
             var chip = Chip(label, () => { _riwayahId = id; Filter(); });
@@ -93,7 +94,7 @@ public sealed partial class RecitersPage : PageView
         }
         AutomationProperties.SetName(riwayat, "Riwayah");
 
-        var styles = V.HStack(6);
+        var styles = new WrapPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
         foreach (var style in TopValues(3, e => e.Style).Cast<string?>().Prepend(null))
         {
             var chip = Chip(style ?? "All recordings", () => { _styleFilter = style; Filter(); });
@@ -106,15 +107,21 @@ public sealed partial class RecitersPage : PageView
         _syncChip.Tip("Only reciters with verified ayah timing");
         _syncChip.Click += (_, _) => Filter();
 
-        var divider = new Rectangle { Width = 1, Height = 18, Style = V.Style("Hairline") };
-        var others = V.HStack(10, styles, new Rectangle { Width = 1, Height = 18, Style = V.Style("Hairline") }, _syncChip, _clear);
-        var filters = V.HStack(10, riwayat, divider, others);
-        // One row when it fits; otherwise the riwayah chips get a row of their own.
+        var divider1 = new Rectangle { Width = 1, Height = 18, Style = V.Style("Hairline") };
+        var divider2 = new Rectangle { Width = 1, Height = 18, Style = V.Style("Hairline") };
+        var others = new WrapPanel { HorizontalSpacing = 10, VerticalSpacing = 8 };
+        others.Children.Add(styles);
+        others.Children.Add(divider2);
+        others.Children.Add(_syncChip);
+        others.Children.Add(_clear);
+        var filters = V.HStack(10, riwayat, divider1, others);
+        // One row when it fits; otherwise the riwayah chips get a row of their own and both rows wrap as needed.
         SizeChanged += (_, _) =>
         {
             var wide = ActualWidth >= 1000;
             filters.Orientation = wide ? Orientation.Horizontal : Orientation.Vertical;
-            divider.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+            divider1.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+            divider2.Visibility = ActualWidth >= 600 ? Visibility.Visible : Visibility.Collapsed;
         };
 
         Filter();
@@ -234,6 +241,7 @@ public sealed partial class ReciterCard : Grid
     private readonly Button _heart;
     private readonly FontIcon _heartIcon = V.Icon(Glyph.Heart, 13);
     private bool _isHovered;
+    private bool _hasFocus;
 
     public ReciterCard(ReciterItem reciter)
     {
@@ -282,6 +290,13 @@ public sealed partial class ReciterCard : Grid
         Children.Add(_heart);
         PointerEntered += (_, _) => { _isHovered = true; Refresh(); };
         PointerExited += (_, _) => { _isHovered = false; Refresh(); };
+        GotFocus += (_, _) => { _hasFocus = true; Refresh(); };
+        LostFocus += (_, _) =>
+        {
+            var focused = XamlRoot != null ? FocusManager.GetFocusedElement(XamlRoot) as DependencyObject : null;
+            _hasFocus = focused != null && (ReferenceEquals(focused, this) || ReferenceEquals(V.Ancestor<ReciterCard>(focused), this));
+            Refresh();
+        };
         ContextFlyout = V.Menu(items =>
         {
             var library = Services.UserLibrary;
@@ -300,7 +315,7 @@ public sealed partial class ReciterCard : Grid
     public void Refresh()
     {
         var isFavorite = Services.UserLibrary.IsFavorite(_reciter);
-        _heart.Visibility = _isHovered || isFavorite ? Visibility.Visible : Visibility.Collapsed;
+        _heart.Visibility = _isHovered || _hasFocus || isFavorite ? Visibility.Visible : Visibility.Collapsed;
         _heartIcon.Glyph = isFavorite ? Glyph.HeartFill : Glyph.Heart;
         _heartIcon.Style = isFavorite ? V.Style("AccentIcon") : null;
         _heart.Tip(isFavorite ? "Remove from Favorites" : "Add to Favorites");

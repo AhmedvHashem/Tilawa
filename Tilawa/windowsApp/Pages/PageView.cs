@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using TilawaWindows.Core;
 using TilawaWindows.Ui;
@@ -83,6 +84,7 @@ public sealed partial class CatalogGate : ContentControl
 {
     private readonly Func<UIElement> _content;
     private UIElement? _built;
+    private bool _wasLoading;
 
     public CatalogGate(Func<UIElement> content)
     {
@@ -97,11 +99,31 @@ public sealed partial class CatalogGate : ContentControl
     {
         var catalog = Services.Catalog;
         if (catalog.IsLoaded)
+        {
             Content = _built ??= _content();
+            if (_wasLoading)
+            {
+                _wasLoading = false;
+                var message = catalog.Reciters.Count == 0
+                    ? "Catalogue loaded with no reciters."
+                    : $"{catalog.Reciters.Count} reciters loaded.";
+                FrameworkElementAutomationPeer.FromElement(this)?.RaiseNotificationEvent(
+                    AutomationNotificationKind.ActionCompleted,
+                    AutomationNotificationProcessing.MostRecent,
+                    message,
+                    "CatalogLoaded");
+            }
+        }
         else if (catalog.Failure != null)
+        {
+            _wasLoading = false;
             Content = V.StateMessage(Glyph.Warning, "Couldn't reach the catalogue", "Check your connection and try again.",
                 "Try Again", () => _ = catalog.LoadAsync(Services.ShutdownToken));
+        }
         else
+        {
+            _wasLoading = true;
             Content = V.Loading("Loading reciters");
+        }
     }
 }

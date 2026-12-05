@@ -29,11 +29,14 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private readonly ContentControl _title = new() { IsTabStop = false };
     private readonly ContentControl _byline = new() { IsTabStop = false };
     private readonly TextBlock _error = V.Text("", 11.5, "CriticalText");
+    private readonly Grid _leading;
+    private readonly MenuFlyout _leadingMenu;
     private readonly Button _previous;
     private readonly Button _next;
     private readonly Button _play;
     private readonly FontIcon _playIcon = V.Icon(Glyph.Play, 15);
-    private readonly ProgressRing _ring = new() { IsActive = true, Style = V.Style("OnAccentRing") };
+    private readonly ProgressRing _ring = new() { IsActive = false, Style = V.Style("OnAccentRing") };
+    private readonly ProgressRing _bufferingRing = new() { IsActive = false, Width = 14, Height = 14, MinWidth = 14, MinHeight = 14 };
     private readonly StackPanel _transport;
     private readonly Slider _seek = new()
     {
@@ -48,6 +51,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private readonly Button _retry;
     private readonly QueueToggle _queueToggle = new();
     private QueueItem? _shownItem;
+    private string? _announcedError;
     private double[] _markers = [];
     private bool _scrubbing;
     private bool _updating;
@@ -59,11 +63,12 @@ public sealed partial class PlayerBar : UserControl, IDisposable
 
         // Leading: the surah, its reciter and style.
         _title.HorizontalContentAlignment = HorizontalAlignment.Left;
+        AutomationProperties.SetLiveSetting(_error, AutomationLiveSetting.Assertive);
         var info = V.VStack(2, _title, _byline, _error);
         info.VerticalAlignment = VerticalAlignment.Center;
-        var leading = V.Columns(12, 52, "*");
-        leading.Add(_tile.At(0), info.At(1));
-        leading.ContextFlyout = V.Menu(items =>
+        _leading = V.Columns(12, 52, "*");
+        _leading.Add(_tile.At(0), info.At(1));
+        _leadingMenu = V.Menu(items =>
         {
             if (Services.NowPlaying.Current is { } item) Menus.Recording(items, item.Recording, Services.Player.Play);
         });
@@ -95,15 +100,17 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         var track = new Grid();
         track.Add(_seek, _ticks);
         _elapsed.HorizontalAlignment = HorizontalAlignment.Right;
+        _elapsed.MinWidth = 44;
+        _duration.MinWidth = 44;
         _elapsed.VerticalAlignment = _duration.VerticalAlignment = VerticalAlignment.Center;
-        var seekRow = V.Columns(10, 44, "*", 44);
+        var seekRow = V.Columns(10, "auto", "*", "auto");
         seekRow.MaxWidth = 460;
         seekRow.Add(_elapsed.At(0), track.At(1), _duration.At(2));
         var center = V.VStack(2, _transport, seekRow);
         center.VerticalAlignment = VerticalAlignment.Center;
 
         // Trailing: the āyah, buffering or a retry, then volume.
-        _buffering = V.HStack(8, new ProgressRing { IsActive = true, Width = 14, Height = 14, MinWidth = 14, MinHeight = 14 }, V.Secondary("Buffering…"));
+        _buffering = V.HStack(8, _bufferingRing, V.Secondary("Buffering…"));
         _retry = V.Button("Retry", null, Services.NowPlaying.Retry);
         var volume = new Slider { Width = 72, Minimum = 0, Maximum = 100, Value = 100, VerticalAlignment = VerticalAlignment.Center };
         volume.Named("Volume").ValueChanged += (_, e) => Services.Player.Volume = e.NewValue / 100;
@@ -111,9 +118,12 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         trailing.HorizontalAlignment = HorizontalAlignment.Right;
         AutomationProperties.SetLiveSetting(_ayah, AutomationLiveSetting.Polite);
 
-        var grid = V.Columns(16, 290, "*", 290);
-        grid.Add(leading.At(0), center.At(1), trailing.At(2));
-        Content = new Border { Style = V.Style("PlayerBarBorder"), Height = 84, Padding = new Thickness(18, 0, 18, 0), Child = grid };
+        var grid = new Grid { ColumnSpacing = 16 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 200, MaxWidth = 320 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.5, GridUnitType.Star), MinWidth = 280 });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 260 });
+        grid.Add(_leading.At(0), center.At(1), trailing.At(2));
+        Content = new Border { Style = V.Style("PlayerBarBorder"), MinHeight = 84, Padding = new Thickness(18, 8, 18, 8), Child = grid };
         AutomationProperties.SetName(this, "Player");
         AutomationProperties.SetLandmarkType(this, AutomationLandmarkType.Custom);
         AutomationProperties.SetLocalizedLandmarkType(this, "Player");
@@ -166,13 +176,22 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         _error.Text = error ?? (item == null ? "Choose a reciter to start listening" : "");
         _error.Style = V.Style(error != null ? "CriticalText" : "SecondaryText");
         _error.Visibility = _error.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (error != _announcedError)
+        {
+            _announcedError = error;
+            if (error != null)
+                FrameworkElementAutomationPeer.FromElement(_error)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        }
         _retry.Visibility = error != null ? Visibility.Visible : Visibility.Collapsed;
-        _buffering.Visibility = error == null && player.State == PlaybackState.Buffering ? Visibility.Visible : Visibility.Collapsed;
+        var isBuffering = error == null && player.State == PlaybackState.Buffering;
+        _buffering.Visibility = isBuffering ? Visibility.Visible : Visibility.Collapsed;
+        _bufferingRing.IsActive = isBuffering;
 
         _previous.IsEnabled = _next.IsEnabled = item != null;
         _play.IsEnabled = nowPlaying.CanPlay;
         _transport.Opacity = nowPlaying.CanPlay ? 1 : 0.45;
         var isBusy = error == null && (nowPlaying.IsLoading || player.State is PlaybackState.Preparing or PlaybackState.Buffering);
+        _ring.IsActive = isBusy;
         _ring.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
         _playIcon.Visibility = isBusy ? Visibility.Collapsed : Visibility.Visible;
         _playIcon.Glyph = player.IsPlaying ? Glyph.Pause : Glyph.Play;
@@ -198,6 +217,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
 
     private void ShowItem(QueueItem? item)
     {
+        _leading.ContextFlyout = item != null ? _leadingMenu : null;
         if (item == null)
         {
             var empty = new Grid();

@@ -348,6 +348,67 @@ public static class V
     }
 }
 
+/// <summary>Flows children horizontally and wraps onto new lines when width runs out.</summary>
+public sealed partial class WrapPanel : Panel
+{
+    public double HorizontalSpacing { get; set; } = 6;
+    public double VerticalSpacing { get; set; } = 8;
+
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        var maxWidth = double.IsInfinity(availableSize.Width) ? double.MaxValue : availableSize.Width;
+        double x = 0, y = 0, lineHeight = 0, width = 0;
+        foreach (var child in Children)
+        {
+            if (child.Visibility == Visibility.Collapsed) continue;
+            child.Measure(new Windows.Foundation.Size(maxWidth, double.PositiveInfinity));
+            var size = child.DesiredSize;
+            if (x > 0 && x + HorizontalSpacing + size.Width > maxWidth)
+            {
+                y += lineHeight + VerticalSpacing;
+                x = 0;
+                lineHeight = 0;
+            }
+            if (x > 0) x += HorizontalSpacing;
+            x += size.Width;
+            lineHeight = Math.Max(lineHeight, size.Height);
+            width = Math.Max(width, x);
+        }
+        return new Windows.Foundation.Size(width, y + lineHeight);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        var maxWidth = finalSize.Width;
+        double x = 0, y = 0, lineHeight = 0;
+        var line = new List<(UIElement Element, double X, Windows.Foundation.Size Size)>();
+        void Flush()
+        {
+            foreach (var (element, left, size) in line)
+                element.Arrange(new Windows.Foundation.Rect(left, y + (lineHeight - size.Height) / 2, size.Width, size.Height));
+            line.Clear();
+        }
+        foreach (var child in Children)
+        {
+            if (child.Visibility == Visibility.Collapsed) continue;
+            var size = child.DesiredSize;
+            if (x > 0 && x + HorizontalSpacing + size.Width > maxWidth)
+            {
+                Flush();
+                y += lineHeight + VerticalSpacing;
+                x = 0;
+                lineHeight = 0;
+            }
+            if (x > 0) x += HorizontalSpacing;
+            line.Add((child, x, size));
+            x += size.Width;
+            lineHeight = Math.Max(lineHeight, size.Height);
+        }
+        Flush();
+        return new Windows.Foundation.Size(finalSize.Width, y + lineHeight);
+    }
+}
+
 /// <summary>A name link: plain text, a hand cursor and an underline under the pointer.</summary>
 public sealed partial class LinkButton : Button
 {

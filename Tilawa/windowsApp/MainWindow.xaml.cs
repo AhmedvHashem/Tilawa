@@ -61,8 +61,10 @@ public sealed partial class MainWindow : Window
         router.DeleteRequested += Delete;
         Services.UserLibrary.Changed += LibraryChanged;
         Services.Preferences.Changed += ApplyTheme;
-        // System appearance follows Windows, which can change while Tilawa runs.
+        // System appearance and accent follow Windows, which can change while Tilawa runs.
         Root.ActualThemeChanged += OnActualThemeChanged;
+        ThemeService.WatchSystem(DispatcherQueue);
+        ThemeService.SystemColorsChanged += OnSystemColorsChanged;
         ThemeService.Apply(this, Root);
 
         AddShortcuts();
@@ -103,6 +105,8 @@ public sealed partial class MainWindow : Window
     private void OnActualThemeChanged(FrameworkElement sender, object args) =>
         ThemeService.ColorCaptions(this, Root.ActualTheme);
 
+    private void OnSystemColorsChanged() => ThemeService.Apply(this, Root);
+
     private void DisposeUi()
     {
         if (_uiDisposed) return;
@@ -116,6 +120,8 @@ public sealed partial class MainWindow : Window
         Services.UserLibrary.Changed -= LibraryChanged;
         Services.Preferences.Changed -= ApplyTheme;
         Root.ActualThemeChanged -= OnActualThemeChanged;
+        ThemeService.SystemColorsChanged -= OnSystemColorsChanged;
+        ThemeService.UnwatchSystem();
         if (_top != null) _top.QueryReset -= OnQueryReset;
         foreach (var stack in _stacks.Values) stack.Dispose();
         _stacks.Clear();

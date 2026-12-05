@@ -172,7 +172,7 @@ public sealed partial class SurahRow : RowItem
         _play = play;
         _name = title;
         _audioUrl = audioUrl;
-        Frame.Height = subtitle == null ? 44 : 52;
+        Frame.MinHeight = subtitle == null ? 44 : 52;
 
         _heartIcon = V.Icon(Glyph.Heart, 12);
         _heart = new Button { Style = V.Style("SubtleButton"), Width = 22, Height = 28, Content = _heartIcon };
@@ -208,7 +208,7 @@ public sealed partial class SurahRow : RowItem
         if (timeColumn) widths.AddRange(new object[] { 14, 52 });
         widths.Add(28);
         _cells = V.Columns(12, [.. widths]);
-        _cells.Padding = new Thickness(14, 0, 14, 0);
+        _cells.Padding = new Thickness(14, 6, 14, 6);
         ShareTitle(_cells, c + 2);
         if (grip) _cells.Add(V.Icon(Glyph.Grip, 12, "TertiaryIcon").Tip("Drag to reorder").At(0));
         var cells = new List<FrameworkElement> { _heart.At(c), _playButton.At(c + 1), ((FrameworkElement)titleCell).At(c + 2) };

@@ -537,22 +537,27 @@ public sealed partial class CollectionPage : PageView
 /// <summary>Settings › General: the app theme and accent colour, applied at once and kept across launches.</summary>
 public sealed partial class SettingsPage : PageView
 {
+    private readonly List<(AccentChoice Choice, Ellipse Swatch)> _swatches = [];
+
     public SettingsPage()
     {
         var preferences = Services.Preferences;
         var theme = new ComboBox { MinWidth = 200, ItemsSource = new[] { "System", "Light", "Dark" } };
         theme.SelectedIndex = (int)preferences.Appearance;
-        theme.SelectionChanged += (_, _) => preferences.Appearance = (AppearanceChoice)theme.SelectedIndex;
+        theme.SelectionChanged += (_, _) =>
+        {
+            if (theme.SelectedIndex >= 0) preferences.Appearance = (AppearanceChoice)theme.SelectedIndex;
+        };
         AutomationProperties.SetName(theme, "App theme");
 
         var accents = new RadioButtons { MaxColumns = 3 };
         foreach (var choice in Enum.GetValues<AccentChoice>())
         {
+            var swatch = new Ellipse { Width = 16, Height = 16 };
+            _swatches.Add((choice, swatch));
             accents.Items.Add(new RadioButton
             {
-                Content = V.HStack(8,
-                    new Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(ThemeService.Swatch(choice)) },
-                    new TextBlock { Text = choice.ToString() }),
+                Content = V.HStack(8, swatch, new TextBlock { Text = choice.ToString() }),
                 MinWidth = 96,
             }.Named($"{choice} accent"));
         }
@@ -569,6 +574,16 @@ public sealed partial class SettingsPage : PageView
             SettingRow("", "App theme", "System follows your Windows setting. Light and Dark apply at once.", theme),
             SettingRow("", "Accent color", "Buttons, the selected item and the player. System uses your Windows accent.", accents));
         Content = V.Scroller(page, new Thickness(32, 24, 32, 32));
+
+        ActualThemeChanged += (_, _) => UpdateSwatches();
+        Watch(h => ThemeService.SystemColorsChanged += h, h => ThemeService.SystemColorsChanged -= h, UpdateSwatches);
+        UpdateSwatches();
+    }
+
+    private void UpdateSwatches()
+    {
+        foreach (var (choice, swatch) in _swatches)
+            swatch.Fill = new SolidColorBrush(ThemeService.Swatch(choice, ActualTheme));
     }
 
     public override string Title => "Settings";

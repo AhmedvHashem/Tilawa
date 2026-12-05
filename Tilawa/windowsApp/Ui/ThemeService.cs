@@ -1,4 +1,6 @@
+using System;
 using Microsoft.UI;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Windows.UI;
 using Windows.UI.ViewManagement;
@@ -24,6 +26,37 @@ public static class ThemeService
         [Hex(0x4A3A12), Hex(0x6E571F), Hex(0x97762B), Hex(0xB08A3E), Hex(0xC49E4F), Hex(0xD8B463), Hex(0xE8CF95)];
 
     private static readonly UISettings Settings = new();
+    private static readonly AccessibilitySettings Accessibility = new();
+    private static DispatcherQueue? _dispatcher;
+    private static bool _watching;
+
+    /// <summary>Raised on the UI thread when Windows' accent color or high-contrast mode changes.</summary>
+    public static event Action? SystemColorsChanged;
+
+    /// <summary>Watches Windows accent color and high-contrast changes for the session.</summary>
+    public static void WatchSystem(DispatcherQueue dispatcher)
+    {
+        _dispatcher = dispatcher;
+        if (_watching) return;
+        _watching = true;
+        Settings.ColorValuesChanged += OnSystemColorsChanged;
+        Accessibility.HighContrastChanged += OnHighContrastChanged;
+    }
+
+    public static void UnwatchSystem()
+    {
+        if (!_watching) return;
+        _watching = false;
+        Settings.ColorValuesChanged -= OnSystemColorsChanged;
+        Accessibility.HighContrastChanged -= OnHighContrastChanged;
+        _dispatcher = null;
+    }
+
+    private static void OnSystemColorsChanged(UISettings sender, object args) =>
+        _dispatcher?.TryEnqueue(() => SystemColorsChanged?.Invoke());
+
+    private static void OnHighContrastChanged(AccessibilitySettings sender, object args) =>
+        _dispatcher?.TryEnqueue(() => SystemColorsChanged?.Invoke());
 
     /// <summary>Sets the accent ramp before any view exists, so every brush starts in it.</summary>
     public static void ApplyAccent()
@@ -65,10 +98,19 @@ public static class ThemeService
     /// The system draws the caption buttons, and with content in the title bar it drew them in
     /// Windows' theme, not the app's: white glyphs on a Light app over a Dark system. Fluent's
     /// caption colours for the app's actual theme. Glyph colours ignore alpha, so they are opaque.
+    /// High Contrast leaves the caption colours to Windows so system contrast tokens stay intact.
     /// </summary>
     public static void ColorCaptions(Window window, ElementTheme theme)
     {
         var bar = window.AppWindow.TitleBar;
+        if (Accessibility.HighContrast)
+        {
+            bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = null;
+            bar.ButtonInactiveForegroundColor = null;
+            bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = null;
+            bar.ButtonHoverBackgroundColor = bar.ButtonPressedBackgroundColor = null;
+            return;
+        }
         var dark = theme == ElementTheme.Dark;
         var ink = dark ? Hex(0xFFFFFF) : Hex(0x1B1B1B);
         bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = ink;
@@ -79,10 +121,10 @@ public static class ThemeService
     }
 
     /// <summary>The swatch colour shown in Settings for each choice.</summary>
-    public static Color Swatch(AccentChoice choice) => choice switch
+    public static Color Swatch(AccentChoice choice, ElementTheme theme = ElementTheme.Light) => choice switch
     {
-        AccentChoice.Green => Green[2],
-        AccentChoice.Gold => Gold[2],
+        AccentChoice.Green => theme == ElementTheme.Dark ? Green[5] : Green[2],
+        AccentChoice.Gold => theme == ElementTheme.Dark ? Gold[5] : Gold[2],
         _ => Settings.GetColorValue(UIColorType.Accent),
     };
 

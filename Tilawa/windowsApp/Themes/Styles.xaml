@@ -68,8 +68,8 @@
     <Style x:Key="ColumnHeaderBorder" TargetType="Border">
         <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
-        <Setter Property="Height" Value="34" />
-        <Setter Property="Padding" Value="14,0" />
+        <Setter Property="MinHeight" Value="34" />
+        <Setter Property="Padding" Value="14,6" />
     </Style>
     <Style x:Key="LayerBorder" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource LayerFillColorDefaultBrush}" />
@@ -225,8 +225,8 @@
         </Setter>
     </Style>
     <Style x:Key="FilterChip" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
-        <Setter Property="Height" Value="28" />
-        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="MinHeight" Value="28" />
+        <Setter Property="Padding" Value="12,4" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="CornerRadius" Value="{StaticResource TilawaControlCornerRadius}" />
     </Style>
