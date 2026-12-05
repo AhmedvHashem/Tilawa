@@ -330,8 +330,7 @@ public sealed partial class MainWindow : Window
         }
         // A page without its own search sends the query to the whole catalog.
         _pendingQuery = sender.Text;
-        Services.Router.Destination = Destination.Reciters;
-        Services.Router.PopToRoot();
+        Services.Router.OpenRoot(Destination.Reciters);
         if (_pendingQuery != null) Sync();
     }
 

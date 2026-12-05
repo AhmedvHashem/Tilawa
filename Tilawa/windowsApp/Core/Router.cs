@@ -69,15 +69,22 @@ public sealed class Router
 
     public bool CanGoBack => Path.Count > 0;
 
-    public void Open(Route route)
+    public void Open(Route route) => Open(route, notifyIfTop: false);
+
+    private void Open(Route route, bool notifyIfTop)
     {
         // Settings keeps no pages of its own; links from the player bar open in Home.
-        if (Destination == Destination.Settings) Destination = Destination.Home;
-        if (!_paths.TryGetValue(Destination, out var path)) _paths[Destination] = path = [];
+        var destinationChanged = _destination == Destination.Settings;
+        if (destinationChanged) _destination = Destination.Home;
+        if (!_paths.TryGetValue(_destination, out var path)) _paths[_destination] = path = [];
         var index = path.LastIndexOf(route);
         if (index >= 0)
         {
-            if (index == path.Count - 1) return;
+            if (index == path.Count - 1)
+            {
+                if (destinationChanged || notifyIfTop) Changed?.Invoke();
+                return;
+            }
             path.RemoveRange(index + 1, path.Count - index - 1);
         }
         else
@@ -91,8 +98,9 @@ public sealed class Router
 
     public void OpenRecording(EditionItem edition, int? chapterId = null)
     {
-        PendingEditionLink = chapterId is int id ? new EditionLink(Destination, edition.Provider, edition.Id, id) : null;
-        Open(new Route(Edition: edition));
+        var target = _destination == Destination.Settings ? Destination.Home : _destination;
+        PendingEditionLink = chapterId is int id ? new EditionLink(target, edition.Provider, edition.Id, id) : null;
+        Open(new Route(Edition: edition), notifyIfTop: PendingEditionLink != null);
     }
 
     /// <summary>The link the edition page should reveal, taken once.</summary>
@@ -118,6 +126,19 @@ public sealed class Router
         if (!_paths.TryGetValue(Destination, out var path) || path.Count == 0) return;
         path.Clear();
         Changed?.Invoke();
+    }
+
+    /// <summary>Switches to <paramref name="destination"/> at its root page in one step.</summary>
+    public void OpenRoot(Destination destination)
+    {
+        var changed = _destination != destination;
+        _destination = destination;
+        if (_paths.TryGetValue(destination, out var path) && path.Count > 0)
+        {
+            path.Clear();
+            changed = true;
+        }
+        if (changed) Changed?.Invoke();
     }
 
     /// <summary>Forgets a destination that no longer exists, such as a deleted collection.</summary>
