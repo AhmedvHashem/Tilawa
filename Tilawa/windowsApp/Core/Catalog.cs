@@ -24,7 +24,7 @@ public sealed class Catalog(QuranLibrary library) : IDisposable
     public IReadOnlyList<EditionItem> AllEditions { get; private set; } = [];
     public bool IsLoading { get; private set; }
     public string? Failure { get; private set; }
-    public bool IsLoaded => Reciters.Count > 0;
+    public bool IsLoaded { get; private set; }
 
     /// <summary>Loading, loaded or failed.</summary>
     public event Action? Changed;
@@ -102,6 +102,7 @@ public sealed class Catalog(QuranLibrary library) : IDisposable
             foreach (var reciter in loadedReciters) _recitersById.TryAdd((reciter.Provider, reciter.Id), reciter);
             AllEditions = loadedEditions;
             Reciters = loadedReciters;
+            IsLoaded = true;
         }
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
         {

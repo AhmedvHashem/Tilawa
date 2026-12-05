@@ -212,7 +212,7 @@ public sealed partial class EditionPage : PageView
     {
         var shown = _rows.Where((_, i) => Matches(_queue[i].Chapter)).ToList<RowItem>();
         RowItem.Replace(_list, _shown, shown);
-        _noMatch.Text = $"No surah matches “{Query}”";
+        _noMatch.Text = _queue.Count == 0 ? "No surahs available in this edition" : $"No surah matches “{Query}”";
         _noMatch.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

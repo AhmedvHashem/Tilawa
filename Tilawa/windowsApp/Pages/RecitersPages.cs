@@ -24,10 +24,16 @@ public sealed partial class HomePage : PageView
         {
             var catalog = Services.Catalog;
             var featured = catalog.Reciters.Where(r => catalog.Editions(r).Any(e => e.IsFeatured)).ToList();
-            _grid = new ReciterGrid();
-            _grid.Show(featured);
             var heading = V.Heading("Featured reciters", out var count);
             count.Text = featured.Count.ToString();
+            if (featured.Count == 0)
+            {
+                return V.Scroller(V.VStack(18, heading,
+                    V.StateMessage(Glyph.Person, "No reciters available", "No featured reciters are currently in the catalogue.")),
+                    new Thickness(32, 24, 32, 32));
+            }
+            _grid = new ReciterGrid();
+            _grid.Show(featured);
             return V.Scroller(V.VStack(18, heading, _grid), new Thickness(32, 24, 32, 32));
         });
         Content = _gate;
@@ -132,6 +138,11 @@ public sealed partial class RecitersPage : PageView
         var catalog = Services.Catalog;
         var matches = catalog.Reciters.Where(Matches).ToList();
         _count.Text = $"{matches.Count} of {catalog.Reciters.Count}";
+        if (catalog.Reciters.Count == 0)
+        {
+            _results.Content = V.StateMessage(Glyph.Person, "No reciters available", "The catalogue currently lists no reciters.");
+            return;
+        }
         if (matches.Count == 0)
         {
             _results.Content = V.StateMessage(Glyph.Search, "No reciters match", "Try another name, or clear the filters.",

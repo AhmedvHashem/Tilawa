@@ -65,13 +65,16 @@ public sealed partial class HistoryPage : PageView
         var earlier = sessions.Where(s => s != resumable && !nowPlaying.IsCurrent(s.Recording)).ToList();
         _clear.IsEnabled = sessions.Count > 0;
 
+        var activeKeys = sessions.Select(s => SurahRow.RowKey(s.Recording)).ToHashSet();
+        foreach (var gone in _rows.Keys.Where(k => !activeKeys.Contains(k)).ToList()) _rows.Remove(gone);
+
         if (continuing == null && earlier.Count == 0)
         {
             _count.Text = "";
             _empty.Content ??= V.StateMessage(Glyph.History, "Nothing played yet",
                 "Surahs you listen to appear here, newest first, so you can pick up where you stopped.");
             _continue.Content = null;
-            ShowGroups([]);
+            ShowGroups([], showEmptyMatches: false);
             return;
         }
         _empty.Content = null;
@@ -89,7 +92,7 @@ public sealed partial class HistoryPage : PageView
 
         var shown = earlier.Where(s => Matches(s.Recording)).ToList();
         _count.Text = Text.Plural(shown.Count, "session", "sessions");
-        ShowGroups(shown);
+        ShowGroups(shown, showEmptyMatches: earlier.Count > 0 || shownContinuing == null);
     }
 
     // Continue listening
@@ -173,10 +176,10 @@ public sealed partial class HistoryPage : PageView
 
     // History
 
-    private void ShowGroups(List<Session> sessions)
+    private void ShowGroups(List<Session> sessions, bool showEmptyMatches)
     {
         var groups = sessions.GroupBy(s => Text.DayGroup(s.LastPlayedAtMs)).ToList();
-        var signature = string.Join(";", groups.Select(g => g.Key + ":" + string.Join(",", g.Select(s => SurahRow.RowKey(s.Recording)))));
+        var signature = $"{showEmptyMatches}|" + string.Join(";", groups.Select(g => g.Key + ":" + string.Join(",", g.Select(s => SurahRow.RowKey(s.Recording)))));
         if (signature == _listSignature)
         {
             foreach (var session in sessions)
@@ -189,7 +192,7 @@ public sealed partial class HistoryPage : PageView
         foreach (var rows in _groupRows) rows.Clear();
         _groupRows.Clear();
         _groups.Children.Clear();
-        if (sessions.Count == 0 && Query.Trim().Length > 0)
+        if (sessions.Count == 0 && showEmptyMatches && Query.Trim().Length > 0)
             _groups.Children.Add(V.Secondary($"No session matches “{Query}”"));
         foreach (var group in groups)
         {
@@ -354,7 +357,17 @@ public sealed partial class CollectionPage : PageView
             _page.Children.Add(V.VStack(10, V.Section("Reciters", reciters.Count.ToString()), grid));
         }
 
-        if (items.Count > 0) _page.Children.Add(List(collection, items));
+        if (items.Count > 0)
+        {
+            _page.Children.Add(List(collection, items));
+        }
+        else if (reciters.Count == 0 && Query.Trim().Length > 0)
+        {
+            var noMatch = V.Secondary($"No favorite matches “{Query}”");
+            noMatch.HorizontalAlignment = HorizontalAlignment.Center;
+            noMatch.Margin = new Thickness(0, 34, 0, 34);
+            _page.Children.Add(noMatch);
+        }
     }
 
     private UIElement Hero(CollectionInfo collection, List<QueueItem> playable)
@@ -396,9 +409,11 @@ public sealed partial class CollectionPage : PageView
     {
         var isManual = !collection.IsFavorites;
         var canReorder = isManual && Query.Trim().Length == 0;
+        var validKeys = items.Select(e => RowCacheKey(collection.IsFavorites, e, canReorder)).ToHashSet();
+        foreach (var gone in _rows.Keys.Where(k => !validKeys.Contains(k)).ToList()) _rows.Remove(gone);
         foreach (var entry in items.Where(e => Matches(e.Recording)))
         {
-            var key = $"{SurahRow.RowKey(entry.Recording)}|{canReorder}";
+            var key = RowCacheKey(collection.IsFavorites, entry, canReorder);
             if (!_rows.TryGetValue(key, out var row)) _rows[key] = row = Row(collection.IsFavorites, entry, canReorder);
             row.Refresh();
             _shown.Add(row);
@@ -502,12 +517,15 @@ public sealed partial class CollectionPage : PageView
         return tile;
     }
 
+    private static string RowCacheKey(bool isFavorites, CollectionEntry entry, bool canReorder) =>
+        $"{SurahRow.RowKey(entry.Recording)}|{canReorder}|{(isFavorites ? entry.AddedAtMs : 0)}";
+
     private bool Matches(Recording recording)
     {
         var catalog = Services.Catalog;
-        if (catalog.Chapter(recording.ChapterId) is not { } chapter) return Query.Trim().Length == 0;
-        return chapter.Name.Matches(Query) || chapter.ArabicName.Matches(Query) ||
-            chapter.TranslatedName.Matches(Query) || catalog.ReciterName(recording).Matches(Query);
+        var chapter = catalog.Chapter(recording.ChapterId);
+        return catalog.ReciterName(recording).Matches(Query) ||
+            (chapter != null && (chapter.Name.Matches(Query) || chapter.ArabicName.Matches(Query) || chapter.TranslatedName.Matches(Query)));
     }
 
     private bool Matches(FavoriteReciterInfo favorite) =>
