@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using TilawaWindows.Core;
+using TilawaWindows.Ui;
+
+namespace TilawaWindows.Pages;
+
+/// <summary>
+/// One page in a destination's stack. Pages stay alive while they are in the stack, hidden when
+/// covered, so scroll positions survive; they stop listening when disposed.
+/// </summary>
+public abstract partial class PageView : UserControl, IDisposable
+{
+    private readonly List<Action> _detach = [];
+    private string _query = "";
+
+    /// <summary>The title bar's subtitle, and the back button's label on the page above.</summary>
+    public abstract string Title { get; }
+
+    /// <summary>The search box's prompt. Pages without their own search send it to Reciters.</summary>
+    public virtual string? SearchPrompt => null;
+
+    public string Query
+    {
+        get => _query;
+        set
+        {
+            if (_query == value) return;
+            _query = value;
+            OnQueryChanged();
+        }
+    }
+
+    /// <summary>The page cleared its query itself, so the search box must follow.</summary>
+    public event Action? QueryReset;
+
+    protected virtual void OnQueryChanged() { }
+
+    protected void ResetQuery()
+    {
+        Query = "";
+        QueryReset?.Invoke();
+    }
+
+    /// <summary>The page came to the top of the window.</summary>
+    public virtual void OnShown() { }
+
+    protected void Watch(Action<Action> add, Action<Action> remove, Action handler)
+    {
+        add(handler);
+        _detach.Add(() => remove(handler));
+    }
+
+    /// <summary>The queue, the current surah, or the player's observed state changed.</summary>
+    protected void WatchPlayback(Action handler)
+    {
+        Watch(h => Services.NowPlaying.Changed += h, h => Services.NowPlaying.Changed -= h, handler);
+        Watch(h => Services.Player.Changed += h, h => Services.Player.Changed -= h, handler);
+    }
+
+    protected void WatchLibrary(Action handler) =>
+        Watch(h => Services.UserLibrary.Changed += h, h => Services.UserLibrary.Changed -= h, handler);
+
+    protected void WatchCatalog(Action handler) =>
+        Watch(h => Services.Catalog.Changed += h, h => Services.Catalog.Changed -= h, handler);
+
+    protected void WatchHistory(Action handler) =>
+        Watch(h => Services.History.Changed += h, h => Services.History.Changed -= h, handler);
+
+    public void Dispose()
+    {
+        foreach (var detach in _detach) detach();
+        _detach.Clear();
+        GC.SuppressFinalize(this);
+    }
+}
+
+/// <summary>Shows a page's content once the catalog has loaded, and its loading and failure states until then.</summary>
+public sealed partial class CatalogGate : ContentControl
+{
+    private readonly Func<UIElement> _content;
+    private UIElement? _built;
+
+    public CatalogGate(Func<UIElement> content)
+    {
+        _content = content;
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        VerticalContentAlignment = VerticalAlignment.Stretch;
+        IsTabStop = false;
+        Update();
+    }
+
+    public void Update()
+    {
+        var catalog = Services.Catalog;
+        if (catalog.IsLoaded)
+            Content = _built ??= _content();
+        else if (catalog.Failure != null)
+            Content = V.StateMessage(Glyph.Warning, "Couldn't reach the catalogue", "Check your connection and try again.",
+                "Try Again", () => _ = catalog.LoadAsync(CancellationToken.None));
+        else
+            Content = V.Loading("Loading reciters");
+    }
+}

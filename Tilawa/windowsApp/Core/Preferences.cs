@@ -1,0 +1,75 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace TilawaWindows.Core;
+
+public enum AppearanceChoice { System, Light, Dark }
+
+public enum AccentChoice { System, Green, Gold }
+
+/// <summary>
+/// Settings › General, kept across launches beside the shared library documents.
+/// shortcut: a small JSON file; move it into the shared preferences document when one exists.
+/// </summary>
+public sealed class Preferences
+{
+    private static readonly string FilePath = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tilawa", "windows-preferences.json");
+
+    internal sealed record Stored(AppearanceChoice Appearance, AccentChoice Accent);
+
+    private AppearanceChoice _appearance;
+    private AccentChoice _accent;
+
+    public Preferences()
+    {
+        try
+        {
+            var stored = JsonSerializer.Deserialize(File.ReadAllText(FilePath), PreferencesJson.Default.Stored);
+            if (stored != null)
+            {
+                _appearance = Enum.IsDefined(stored.Appearance) ? stored.Appearance : AppearanceChoice.System;
+                _accent = Enum.IsDefined(stored.Accent) ? stored.Accent : AccentChoice.System;
+            }
+        }
+        catch (Exception)
+        {
+            // First launch or an unreadable file: the defaults stand.
+        }
+    }
+
+    public AppearanceChoice Appearance
+    {
+        get => _appearance;
+        set { if (_appearance != value) { _appearance = value; Save(); Changed?.Invoke(); } }
+    }
+
+    public AccentChoice Accent
+    {
+        get => _accent;
+        set { if (_accent != value) { _accent = value; Save(); Changed?.Invoke(); } }
+    }
+
+    public event Action? Changed;
+
+    private void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
+            var temporary = FilePath + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(_appearance, _accent), PreferencesJson.Default.Stored));
+            File.Move(temporary, FilePath, overwrite: true);
+        }
+        catch (Exception)
+        {
+            // A preference that can't be written applies for this session only.
+        }
+    }
+}
+
+/// <summary>The trimmed Release build disables reflection JSON, so the file's shape is generated.</summary>
+[JsonSerializable(typeof(Preferences.Stored))]
+internal sealed partial class PreferencesJson : JsonSerializerContext;

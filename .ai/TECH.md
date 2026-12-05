@@ -1,6 +1,6 @@
 # Tilawa application stack
 
-Status: authoritative target architecture. Updated 2026-12-04.
+Status: authoritative target architecture. Updated 2026-12-05.
 
 This document is the only technical architecture source of truth for Tilawa. Product behavior and features are defined in [PRODUCT.md](PRODUCT.md).
 
@@ -323,7 +323,7 @@ Each platform CI lane additionally writes a document on its real target and read
 | macOS | The redesign's five screens, sidebar, persistent player bar, queue, history and collections exist (2026-11-23) | Acceptance evidence, materials and contrast checks, and the accessibility pass |
 | Android | Compose template consumes shared Kotlin directly | Entire v1 product slice and Media3 integration |
 | iOS | SwiftUI template consumes the Kotlin framework | SKIE and the entire v1 product slice |
-| Windows | WinUI shell exists | NuGet-generated shared API, x64-only configuration and the entire v1 product slice |
+| Windows | The macOS screens, player bar, queue, history, collections and settings run on the generated NuGet API, and a signed x64 MSIX builds (2026-12-05) | The clean MSIX install, and the failure-state and Narrator checks |
 | Linux | Shell directory exists | C#/.NET Gir.Core application, generated shared-core NuGet integration and the entire v1 product slice |
 | Delivery | Local shared/macOS builds are available | Native-host CI, packaging, clean-install and parity evidence |
 
@@ -626,16 +626,31 @@ Goal: reproduce the canonical behavior with WinUI 3 and the generated shared-cor
 
 Tasks:
 
-- [ ] Remove direct shared-library calls from application UI code; use the generated NuGet API through a small C# application service.
-- [ ] Implement the canonical pages and the persistent player bar with `NavigationView`, `Frame` and adaptive WinUI layouts.
-- [ ] Use `MediaPlayer` as an application-owned service and `MediaPlaybackList` only if the v1 chapter-continuation behavior requires it.
-- [ ] Integrate System Media Transport Controls and observed buffering/failure state.
-- [ ] Handle generated wrapper disposal and cancellation deterministically.
-- [ ] Bind the library destinations to the shared durable store through the generated bindings.
-- [ ] Implement every required state from `PRODUCT.md` with keyboard and Narrator support.
-- [ ] Produce and clean-install a signed-development x64 MSIX package.
+- [x] Remove direct shared-library calls from application UI code; use the generated NuGet API through a small C# application service.
+- [x] Implement the canonical pages and the persistent player bar with `NavigationView`, `Frame` and adaptive WinUI layouts. Pages live in one page stack per destination rather than a `Frame`, so each destination keeps its own chain as on macOS.
+- [x] Use `MediaPlayer` as an application-owned service and `MediaPlaybackList` only if the v1 chapter-continuation behavior requires it. It does not: `NowPlaying` continues to the next surah.
+- [x] Integrate System Media Transport Controls and observed buffering/failure state.
+- [x] Handle generated wrapper disposal and cancellation deterministically.
+- [x] Bind the library destinations to the shared durable store through the generated bindings.
+- [ ] Implement every required state from `PRODUCT.md` with keyboard and Narrator support. The states and keyboard paths exist and every interactive control has a UI Automation name; a live Narrator pass is not yet done.
+- [ ] Produce and clean-install a signed-development x64 MSIX package. The package builds and is signed; the clean install is not yet done.
 
 Acceptance: the full v1 journey passes on a clean Windows x64 environment from the installed MSIX package.
+
+Status: active. The macOS feature set landed unpackaged on 2026-12-05.
+
+- `Core/` holds the only callers of the generated API: `Catalog` loads reciters, every edition and the chapters once; `ListeningHistory` and `UserLibrary` republish sessions and collections and dispose each generated wrapper after reading it. `Playback/` mirrors macOS: `PlaybackController` owns one `MediaPlayer` and reports only its observed state, and `NowPlaying` owns the queue, resume and session saves.
+- The screens follow the Windows boards (`design/windows/*.dc.html`) and `design/windows/TilawaTokens.xaml`. Pages are built in C#; anything that changes with theme or accent is a XAML style in `Themes/Styles.xaml`, so Light, Dark, System and the three accents switch in place. The sidebar's Library header uses its own template (`NavHeader`): the stock header shows text only and disables its content, which disabled the + button.
+- One deliberate departure from the boards, chosen by the product owner on 2026-12-05: the title bar holds Back and the sidebar toggle (Fluent's `TitleBar` places them), and the queue toggle sits in the player bar beside the volume instead of the title bar. Its icon is a play mark leading a list, like Media Player's Play queue, drawn as a `PathIcon` since Segoe Fluent Icons has no such glyph. Closing the sidebar leaves an icon rail, which hides the Library header; Ctrl+N still adds a collection.
+- Keyboard: Ctrl+F search, Ctrl+N new collection, Ctrl+Left and Ctrl+Right previous and next, Alt+Left and the mouse back button go back, Ctrl+, opens Settings, and Space toggles playback outside text fields. Enter and double-click activate a row, and rows expose Invoke to UI Automation.
+- Screen capture of WinUI 3 content is black on the verification host (a blank WinUI template app is too), so screens were checked with a temporary `RenderTargetBitmap` hook, since removed, against headless-Chrome renders of the boards, with `winapp ui` driving the app and a `GlobalSystemMediaTransportControlsSessionManager` query checking SMTC.
+- Checked in the built app on 2026-12-05: Home, Reciters with filters, count and Arabic search, Reciter detail, the edition with surah lengths, playback with seek markers, the āyah position and continuation to the next surah, the queue, History with the continue card, resume at the stored position, Pause and the empty state, Favorites with reciters and the Added column, collections (create, add from the row submenu, rename, delete with Cancel as default), drag reordering of the queue and a collection, the hover heart on reciter cards, Space on a focused row, Settings with live theme and accent, SMTC metadata and remote pause. A UI Automation sweep of Reciters, Reciter detail, the edition, History, Favorites and Settings found no unnamed interactive control.
+- Rows are their own list containers (`RowItem`). A drag reorder re-prepares the moved row as if it held data, which empties it and drops its accessibility peer, so the row restores its content and the list rebinds after the drop. `DragItemsCompleted` reports the row's content, not the row, so the collection page finds the move by comparing orders. A focused row plays and pauses on Space, which the list would otherwise swallow.
+- Packaging: Debug stays unpackaged, since CI builds it, and Release is the MSIX. `winapp package windowsApp/TilawaWindows.csproj --arch x64 --cert <pfx>` builds a trimmed package that carries .NET and depends on the Windows App Runtime 1.8 framework package. To sideload it, trust the certificate, then run `Add-AppxPackage <msix> -DependencyPath Microsoft.WindowsAppRuntime.1.8.msix`; the runtime package ships in the `Microsoft.WindowsAppSDK.Runtime` NuGet under `tools/MSIX/win10-x64`. The publisher `CN=Tilawa Dev` is a development identity, and the PFX stays out of the repository. Trimming disables reflection JSON, so `Preferences` uses a generated `JsonSerializerContext`; without it, settings silently stopped saving.
+- The trimmed Release build, run unpackaged on 2026-12-05, loaded the catalog, played a timed surah with its āyah position, paused, reported to SMTC and saved settings.
+- The catalog failure state was checked on 2026-12-05 by failing the first load with a temporary Debug switch, since removed: Home and Reciters showed "Couldn't reach the catalogue" with Try Again, History and Favorites stayed readable, and Try Again loaded the catalog on both pages without a restart. A real network outage is not yet exercised.
+- The signed MSIX installs and runs on the development machine (2026-12-05). Not yet exercised: the clean MSIX install (Windows Sandbox fails to initialize on the verification host, 0x80070780), a real network outage and a live Narrator pass.
+- Contrast: accent text uses the system accent ramp, so a dark system accent in the Dark theme falls to about 2.2:1 (measured with a dark red accent). P10's contrast check must cover it.
 
 ### T7 — Implement Linux v1
 

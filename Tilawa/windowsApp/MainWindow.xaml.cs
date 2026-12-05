@@ -1,55 +1,393 @@
 using System;
-using System.Threading;
-using System.Threading.Tasks;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
+using Microsoft.UI.Input;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Tilawa.Core.Api;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using TilawaWindows.Core;
+using TilawaWindows.Pages;
+using TilawaWindows.Shell;
+using TilawaWindows.Ui;
+using Windows.Graphics;
+using Windows.System;
 
-namespace TilawaWindows
+namespace TilawaWindows;
+
+/// <summary>
+/// The window: title bar with back and search, the navigation pane, one page stack per
+/// destination, the queue pane and the player bar.
+/// </summary>
+public sealed partial class MainWindow : Window
 {
-    public sealed partial class MainWindow : Window
+    private readonly Dictionary<Destination, PageStack> _stacks = new();
+    private readonly List<NavigationViewItemBase> _collectionItems = [];
+    private readonly NavigationViewItem _favoritesItem = new();
+    private PageView? _top;
+    private string? _pendingQuery;
+    private bool _syncingNav;
+
+    public MainWindow()
     {
-        private readonly CancellationTokenSource _closed = new();
-        private readonly QuranLibrary _library = new();
+        InitializeComponent();
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(AppTitleBar);
+        // The title bar is 48 tall with its search box; Standard caption buttons stay 32 and sit short of it.
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
+        SystemBackdrop = new MicaBackdrop();
+        SizeWindow();
 
-        public MainWindow()
+        PlayerHost.Child = new PlayerBar();
+        QueueHost.Child = new QueuePane();
+        BuildNavigation();
+
+        var router = Services.Router;
+        router.Changed += Sync;
+        router.QueueToggled += ShowQueue;
+        router.NewCollectionRequested += NewCollection;
+        router.RenameRequested += Rename;
+        router.DeleteRequested += Delete;
+        Services.UserLibrary.Changed += LibraryChanged;
+        Services.Preferences.Changed += () => ThemeService.Apply(this, Root);
+        // System appearance follows Windows, which can change while Tilawa runs.
+        Root.ActualThemeChanged += (_, _) => ThemeService.ColorCaptions(this, Root.ActualTheme);
+        ThemeService.Apply(this, Root);
+
+        AddShortcuts();
+        Root.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnSpace), false);
+        Root.PointerPressed += (_, e) =>
         {
-            InitializeComponent();
-            AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
-            Closed += OnClosed;
-            _ = LoadRecitersAsync();
+            // The mouse's back button.
+            if (e.GetCurrentPoint(Root).Properties.IsXButton1Pressed) Services.Router.GoBack();
+        };
+        AppWindow.Closing += (_, _) => Services.NowPlaying.SaveSession();
+        Closed += async (_, _) =>
+        {
+            Services.Player.Dispose();
+            await Services.Library.DisposeAsync();
+        };
+        Sync();
+        ShowQueue();
+    }
+
+    // Window
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    /// <summary>1280 × 800 at first, never smaller than 960 × 600, in effective pixels.</summary>
+    private void SizeWindow()
+    {
+        var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
+        AppWindow.Resize(new SizeInt32((int)(1280 * scale), (int)(800 * scale)));
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = (int)(960 * scale);
+            presenter.PreferredMinimumHeight = (int)(600 * scale);
+        }
+    }
+
+    // Navigation pane
+
+    private void BuildNavigation()
+    {
+        Nav.MenuItems.Add(NavItem("Home", Glyph.Home, Destination.Home));
+        Nav.MenuItems.Add(NavItem("Reciters", Glyph.Person, Destination.Reciters));
+        Nav.MenuItems.Add(NavItem("History", Glyph.History, Destination.History));
+
+        var add = V.IconButton(Glyph.Add, "New Collection (Ctrl+N)", () => Services.Router.NewCollection(), 24, 11);
+        ((FontIcon)add.Content).Style = V.Style("AccentIcon");
+        var header = V.Columns(0, "*", "auto");
+        var label = V.Text("Library", 12, "SecondaryText", semibold: true);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetHeadingLevel(label, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        header.Add(label.At(0), add.At(1));
+        Nav.MenuItems.Add(new NavigationViewItemHeader { Content = header, Style = V.Style("NavHeader") });
+        // The custom header template has no compact state, so the rail hides it; Ctrl+N still adds.
+        Nav.PaneClosing += (_, _) => header.Visibility = Visibility.Collapsed;
+        Nav.PaneOpening += (_, _) => header.Visibility = Visibility.Visible;
+
+        _favoritesItem.Icon = new FontIcon { Glyph = Glyph.Star, Style = V.Style("AccentIcon") };
+        _favoritesItem.Tag = Destination.Collection(Services.UserLibrary.Favorites.Id);
+        _favoritesItem.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        Nav.MenuItems.Add(_favoritesItem);
+        BuildCollections();
+    }
+
+    private static NavigationViewItem NavItem(string title, string glyph, Destination destination) => new()
+    {
+        Content = title,
+        Icon = new FontIcon { Glyph = glyph },
+        Tag = destination,
+    };
+
+    /// <summary>Favorites with its count, then the user's collections in their order.</summary>
+    private void BuildCollections()
+    {
+        var library = Services.UserLibrary;
+        var favorites = library.Favorites;
+        SetLabel(_favoritesItem, "Favorites", favorites.Items.Count + favorites.Reciters.Count);
+
+        foreach (var item in _collectionItems) Nav.MenuItems.Remove(item);
+        _collectionItems.Clear();
+        var collections = library.UserCollections.ToList();
+        if (collections.Count > 0) _collectionItems.Add(new NavigationViewItemSeparator());
+        for (var index = 0; index < collections.Count; index++)
+        {
+            var collection = collections[index];
+            var position = index;
+            var item = new NavigationViewItem
+            {
+                Icon = new FontIcon { Glyph = Glyph.List },
+                Tag = Destination.Collection(collection.Id),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            };
+            SetLabel(item, collection.Name, collection.Items.Count);
+            item.ContextFlyout = V.Menu(items =>
+            {
+                items.Add(V.Item("Rename…", () => Services.Router.Rename(collection)));
+                items.Add(V.Item("Delete…", () => Services.Router.Delete(collection)));
+                items.Add(new MenuFlyoutSeparator());
+                items.Add(V.Item("Move Up", () => library.Move(collection.Id, position - 1), position > 0));
+                items.Add(V.Item("Move Down", () => library.Move(collection.Id, position + 1), position < collections.Count - 1));
+            });
+            _collectionItems.Add(item);
+        }
+        foreach (var item in _collectionItems) Nav.MenuItems.Add(item);
+        SelectNav();
+    }
+
+    private static void SetLabel(NavigationViewItem item, string title, int count)
+    {
+        var grid = V.Columns(8, "*", "auto");
+        grid.Add(V.Text(title, 14).At(0));
+        if (count > 0) grid.Add(V.Secondary(count.ToString(), 11).At(1));
+        foreach (var child in grid.Children.OfType<FrameworkElement>()) child.VerticalAlignment = VerticalAlignment.Center;
+        item.Content = grid;
+        AutomationProperties.SetName(item, count > 0 ? $"{title}, {count}" : title);
+        ToolTipService.SetToolTip(item, title);
+    }
+
+    private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (_syncingNav) return;
+        if (args.IsSettingsSelected) Services.Router.Destination = Destination.Settings;
+        else if (args.SelectedItem is NavigationViewItem { Tag: Destination destination }) Services.Router.Destination = destination;
+    }
+
+    /// <summary>Choosing the destination already shown returns it to its first page.</summary>
+    private void OnNavItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
+    {
+        var destination = args.IsSettingsInvoked ? Destination.Settings : (args.InvokedItemContainer?.Tag as Destination);
+        if (destination != null && destination == Services.Router.Destination) Services.Router.PopToRoot();
+    }
+
+    private void SelectNav()
+    {
+        var destination = Services.Router.Destination;
+        _syncingNav = true;
+        Nav.SelectedItem = destination == Destination.Settings
+            ? Nav.SettingsItem
+            : Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => Equals(i.Tag, destination));
+        _syncingNav = false;
+    }
+
+    private void LibraryChanged()
+    {
+        // A deleted collection's pages go with it.
+        foreach (var destination in _stacks.Keys.Where(d => d.Kind == "collection" && Services.UserLibrary.Collection(d.CollectionId!) == null).ToList())
+        {
+            _stacks[destination].Dispose();
+            PageHost.Children.Remove(_stacks[destination].Host);
+            _stacks.Remove(destination);
+            Services.Router.Forget(destination);
+        }
+        BuildCollections();
+        UpdateChrome();
+    }
+
+    // Pages
+
+    private void Sync()
+    {
+        var destination = Services.Router.Destination;
+        if (!_stacks.TryGetValue(destination, out var stack))
+        {
+            if (RootPage(destination) is not { } root)
+            {
+                Services.Router.Destination = Destination.Home;
+                return;
+            }
+            stack = new PageStack(root);
+            _stacks[destination] = stack;
+            PageHost.Children.Add(stack.Host);
+        }
+        stack.Reconcile(Services.Router.Path, Page);
+        foreach (var other in _stacks.Values) other.Host.Visibility = other == stack ? Visibility.Visible : Visibility.Collapsed;
+
+        if (_top != stack.Top)
+        {
+            if (_top != null) _top.QueryReset -= OnQueryReset;
+            _top = stack.Top;
+            _top.QueryReset += OnQueryReset;
+        }
+        if (_pendingQuery != null && _top.SearchPrompt != null) _top.Query = _pendingQuery;
+        _pendingQuery = null;
+        UpdateChrome();
+        SelectNav();
+        _top.OnShown();
+    }
+
+    private static PageView? RootPage(Destination destination) => destination.Kind switch
+    {
+        "home" => new HomePage(),
+        "reciters" => new RecitersPage(),
+        "history" => new HistoryPage(),
+        "settings" => new SettingsPage(),
+        "collection" when Services.UserLibrary.Collection(destination.CollectionId!) != null => new CollectionPage(destination.CollectionId!),
+        _ => null,
+    };
+
+    private static PageView Page(Route route) =>
+        route.Edition is { } edition ? new EditionPage(edition) : new ReciterPage(route.Reciter!);
+
+    private void UpdateChrome()
+    {
+        if (_top == null) return;
+        AppTitleBar.Subtitle = _top.Title;
+        AppTitleBar.IsBackButtonEnabled = Services.Router.CanGoBack;
+        SearchBox.PlaceholderText = $"{_top.SearchPrompt ?? "Search reciters"} (Ctrl+F)";
+        AutomationProperties.SetName(SearchBox, _top.SearchPrompt ?? "Search reciters");
+        var text = _top.SearchPrompt != null ? _top.Query : "";
+        if (SearchBox.Text != text) SearchBox.Text = text;
+    }
+
+    private void OnBackRequested(TitleBar sender, object args) => Services.Router.GoBack();
+
+    /// <summary>Closing the pane leaves an icon rail.</summary>
+    private void OnPaneToggleRequested(TitleBar sender, object args) => Nav.IsPaneOpen = !Nav.IsPaneOpen;
+
+    private void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput || _top == null) return;
+        if (_top.SearchPrompt != null)
+        {
+            _top.Query = sender.Text;
+            return;
+        }
+        // A page without its own search sends the query to the whole catalog.
+        _pendingQuery = sender.Text;
+        Services.Router.Destination = Destination.Reciters;
+        Services.Router.PopToRoot();
+        if (_pendingQuery != null) Sync();
+    }
+
+    private void OnQueryReset() => SearchBox.Text = "";
+
+    // Queue
+
+    private void ShowQueue() =>
+        QueueHost.Visibility = Services.Router.ShowsQueue ? Visibility.Visible : Visibility.Collapsed;
+
+    // Collection dialogs
+
+    private async void NewCollection(Recording? adding)
+    {
+        var name = await Dialogs.Name(Root.XamlRoot, "New Collection", "Create");
+        if (name == null || Services.UserLibrary.Create(name) is not { } created) return;
+        // Adding from a row's menu keeps you where you are.
+        if (adding != null) Services.UserLibrary.Add(adding, created.Id);
+        else Services.Router.Destination = Destination.Collection(created.Id);
+    }
+
+    private async void Rename(CollectionInfo collection)
+    {
+        var name = await Dialogs.Name(Root.XamlRoot, "Rename Collection", "Rename", collection.Name);
+        if (name != null) Services.UserLibrary.Rename(collection.Id, name);
+    }
+
+    private async void Delete(CollectionInfo collection)
+    {
+        if (!await Dialogs.Confirm(Root.XamlRoot, $"Delete “{collection.Name}”?",
+                "The collection is removed. The recitations in it stay in the catalog.", "Delete Collection")) return;
+        if (Services.Router.Destination == Destination.Collection(collection.Id)) Services.Router.Destination = Destination.Home;
+        Services.UserLibrary.Delete(collection.Id);
+    }
+
+    // Keyboard
+
+    private void AddShortcuts()
+    {
+        Shortcut(VirtualKey.F, VirtualKeyModifiers.Control, () => SearchBox.Focus(FocusState.Keyboard), inText: true);
+        Shortcut(VirtualKey.N, VirtualKeyModifiers.Control, () => Services.Router.NewCollection(), inText: true);
+        Shortcut(VirtualKey.Left, VirtualKeyModifiers.Control, Services.NowPlaying.Previous);
+        Shortcut(VirtualKey.Right, VirtualKeyModifiers.Control, Services.NowPlaying.Next);
+        Shortcut(VirtualKey.Left, VirtualKeyModifiers.Menu, Services.Router.GoBack, inText: true);
+        Shortcut((VirtualKey)188, VirtualKeyModifiers.Control, () => Services.Router.Destination = Destination.Settings, inText: true);
+    }
+
+    private void Shortcut(VirtualKey key, VirtualKeyModifiers modifiers, Action action, bool inText = false)
+    {
+        var accelerator = new KeyboardAccelerator { Key = key, Modifiers = modifiers };
+        accelerator.Invoked += (_, args) =>
+        {
+            // Ctrl+arrows move the caret by word while typing.
+            if (!inText && IsTyping()) { args.Handled = false; return; }
+            args.Handled = true;
+            action();
+        };
+        Root.KeyboardAccelerators.Add(accelerator);
+    }
+
+    private bool IsTyping() => FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox or AutoSuggestBox or PasswordBox;
+
+    /// <summary>Space plays and pauses unless a control or text field takes it.</summary>
+    private void OnSpace(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Space || IsTyping()) return;
+        e.Handled = true;
+        Services.NowPlaying.TogglePlay();
+    }
+
+    /// <summary>A destination's pages: its first page, then the pages opened from it.</summary>
+    private sealed class PageStack(PageView root) : IDisposable
+    {
+        private readonly List<(Route? Route, PageView Page)> _pages = [(null, root)];
+
+        public Grid Host { get; } = new() { Children = { root } };
+
+        public PageView Top => _pages[^1].Page;
+
+        public void Reconcile(IReadOnlyList<Route> path, Func<Route, PageView> create)
+        {
+            var keep = 0;
+            while (keep < path.Count && keep + 1 < _pages.Count && _pages[keep + 1].Route == path[keep]) keep++;
+            while (_pages.Count > keep + 1)
+            {
+                var page = _pages[^1].Page;
+                _pages.RemoveAt(_pages.Count - 1);
+                Host.Children.Remove(page);
+                page.Dispose();
+            }
+            for (var i = keep; i < path.Count; i++)
+            {
+                var page = create(path[i]);
+                _pages.Add((path[i], page));
+                Host.Children.Add(page);
+            }
+            // Covered pages stay alive, so going back finds them where they were.
+            for (var i = 0; i < _pages.Count; i++)
+                _pages[i].Page.Visibility = i == _pages.Count - 1 ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private async Task LoadRecitersAsync()
+        public void Dispose()
         {
-            try
-            {
-                using var result = await _library.RecitersAsync(_closed.Token);
-                using var failure = result.Failure;
-                var reciters = result.Reciters;
-                try
-                {
-                    GreetingText.Text = failure?.Message ?? $"{reciters.Count} reciters available";
-                }
-                finally
-                {
-                    foreach (var reciter in reciters) reciter.Dispose();
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                // Closing the window cancels the shared coroutine.
-            }
-            catch (Exception error)
-            {
-                GreetingText.Text = $"Could not load reciters: {error.Message}";
-            }
-        }
-
-        private async void OnClosed(object sender, WindowEventArgs args)
-        {
-            _closed.Cancel();
-            _closed.Dispose();
-            await _library.DisposeAsync();
+            foreach (var (_, page) in _pages) page.Dispose();
         }
     }
 }

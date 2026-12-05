@@ -1,6 +1,6 @@
 # Tilawa product definition and features
 
-Status: authoritative product source of truth. Updated 2026-12-04.
+Status: authoritative product source of truth. Updated 2026-12-05.
 
 This document defines what Tilawa is, how it behaves and how it should feel. Platform implementation is defined in [TECH.md](TECH.md).
 
@@ -588,7 +588,7 @@ This plan turns the feature list above into product increments. Technical phase 
 | macOS | The redesign's five screens, sidebar, persistent player bar, history and collections are built (2026-11-23) | Acceptance evidence, the material and accessibility passes |
 | Android | Product UI not started | Native compact and expanded-width v1 journey |
 | iOS | Product UI not started | Native iPhone and iPad v1 journey |
-| Windows | Product UI not started | Native installed x64 v1 journey |
+| Windows | The macOS screens, player bar, queue, history and collections are built in WinUI 3, and a signed x64 MSIX builds (2026-12-05) | Acceptance evidence from a clean MSIX install, the failure-state and Narrator passes |
 | Linux | Product UI not started | Native installed GNOME x64 v1 journey |
 
 ### Product increment map

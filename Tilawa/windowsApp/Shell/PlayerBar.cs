@@ -1,0 +1,239 @@
+using System;
+using System.Linq;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Shapes;
+using TilawaWindows.Core;
+using TilawaWindows.Playback;
+using TilawaWindows.Ui;
+
+namespace TilawaWindows.Shell;
+
+/// <summary>
+/// Present on every screen. It shows the observed player state, never the last button pressed.
+/// Lives for the whole app session.
+/// </summary>
+public sealed partial class PlayerBar : UserControl
+{
+    private const double ThumbHalf = 9;
+
+    private readonly ContentControl _tile = new()
+    {
+        IsTabStop = false, Width = 52, Height = 52,
+        HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
+    };
+    private readonly ContentControl _title = new() { IsTabStop = false };
+    private readonly ContentControl _byline = new() { IsTabStop = false };
+    private readonly TextBlock _error = V.Text("", 11.5, "CriticalText");
+    private readonly Button _previous;
+    private readonly Button _next;
+    private readonly Button _play;
+    private readonly FontIcon _playIcon = V.Icon(Glyph.Play, 15);
+    private readonly ProgressRing _ring = new() { IsActive = true, Style = V.Style("OnAccentRing") };
+    private readonly StackPanel _transport;
+    private readonly Slider _seek = new()
+    {
+        Minimum = 0, Maximum = 1, StepFrequency = 0.1, SmallChange = 5, LargeChange = 30,
+        IsThumbToolTipEnabled = false, VerticalAlignment = VerticalAlignment.Center,
+    };
+    private readonly Canvas _ticks = new() { IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Stretch };
+    private readonly TextBlock _elapsed = V.Secondary("", 10.5);
+    private readonly TextBlock _duration = V.Secondary("", 10.5);
+    private readonly Border _ayah = V.Pill("");
+    private readonly StackPanel _buffering;
+    private readonly Button _retry;
+    private QueueItem? _shownItem;
+    private double[] _markers = [];
+    private bool _scrubbing;
+    private bool _updating;
+
+    public PlayerBar()
+    {
+        var nowPlaying = Services.NowPlaying;
+        var player = Services.Player;
+
+        // Leading: the surah, its reciter and style.
+        _title.HorizontalContentAlignment = HorizontalAlignment.Left;
+        var info = V.VStack(2, _title, _byline, _error);
+        info.VerticalAlignment = VerticalAlignment.Center;
+        var leading = V.Columns(12, 52, "*");
+        leading.Add(_tile.At(0), info.At(1));
+        leading.ContextFlyout = V.Menu(items =>
+        {
+            if (Services.NowPlaying.Current is { } item) Menus.Recording(items, item.Recording, Services.Player.Play);
+        });
+
+        // Centre: transport and the seek row.
+        _previous = V.IconButton(Glyph.Previous, "Previous āyah or surah (Ctrl+Left)", nowPlaying.Previous, 32, 14);
+        _next = V.IconButton(Glyph.Next, "Next āyah or surah (Ctrl+Right)", nowPlaying.Next, 32, 14);
+        var glyph = new Grid();
+        glyph.Add(_playIcon, _ring);
+        _play = new Button
+        {
+            Style = V.Style("AccentButtonStyle"), Width = 38, Height = 38, Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(19), Content = glyph,
+        };
+        _play.Click += (_, _) => Services.NowPlaying.TogglePlay();
+        _transport = V.HStack(8, _previous, _play, _next);
+        _transport.HorizontalAlignment = HorizontalAlignment.Center;
+
+        AutomationProperties.SetName(_seek, "Position");
+        _seek.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _scrubbing = true), true);
+        _seek.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => EndScrub()), true);
+        _seek.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndScrub()), true);
+        _seek.ValueChanged += (_, e) =>
+        {
+            // The keyboard seeks at once; a pointer seeks when it lets go.
+            if (!_updating && !_scrubbing) Services.Player.Seek(e.NewValue);
+        };
+        _ticks.SizeChanged += (_, _) => DrawTicks();
+        var track = new Grid();
+        track.Add(_seek, _ticks);
+        _elapsed.HorizontalAlignment = HorizontalAlignment.Right;
+        _elapsed.VerticalAlignment = _duration.VerticalAlignment = VerticalAlignment.Center;
+        var seekRow = V.Columns(10, 44, "*", 44);
+        seekRow.MaxWidth = 460;
+        seekRow.Add(_elapsed.At(0), track.At(1), _duration.At(2));
+        var center = V.VStack(2, _transport, seekRow);
+        center.VerticalAlignment = VerticalAlignment.Center;
+
+        // Trailing: the āyah, buffering or a retry, then volume.
+        _buffering = V.HStack(8, new ProgressRing { IsActive = true, Width = 14, Height = 14, MinWidth = 14, MinHeight = 14 }, V.Secondary("Buffering…"));
+        _retry = V.Button("Retry", null, Services.NowPlaying.Retry);
+        var volume = new Slider { Width = 72, Minimum = 0, Maximum = 100, Value = 100, VerticalAlignment = VerticalAlignment.Center };
+        volume.Named("Volume").ValueChanged += (_, e) => Services.Player.Volume = e.NewValue / 100;
+        var trailing = V.HStack(12, _ayah, _buffering, _retry, new QueueToggle(), V.HStack(7, V.Icon(Glyph.Volume, 12, "SecondaryIcon"), volume));
+        trailing.HorizontalAlignment = HorizontalAlignment.Right;
+        AutomationProperties.SetLiveSetting(_ayah, AutomationLiveSetting.Polite);
+
+        var grid = V.Columns(16, 290, "*", 290);
+        grid.Add(leading.At(0), center.At(1), trailing.At(2));
+        Content = new Border { Style = V.Style("PlayerBarBorder"), Height = 84, Padding = new Thickness(18, 0, 18, 0), Child = grid };
+        AutomationProperties.SetName(this, "Player");
+        AutomationProperties.SetLandmarkType(this, AutomationLandmarkType.Custom);
+        AutomationProperties.SetLocalizedLandmarkType(this, "Player");
+
+        nowPlaying.Changed += Update;
+        player.Changed += Update;
+        player.Clock.Tick += UpdateClock;
+        player.Clock.AyahChanged += UpdateAyah;
+        Services.Catalog.Changed += () => { _shownItem = null; Update(); };
+        ShowItem(null);
+        Update();
+    }
+
+    private void EndScrub()
+    {
+        if (!_scrubbing) return;
+        _scrubbing = false;
+        Services.Player.Seek(_seek.Value);
+    }
+
+    private void Update()
+    {
+        var nowPlaying = Services.NowPlaying;
+        var player = Services.Player;
+        var item = nowPlaying.Current;
+        if (!ReferenceEquals(item, _shownItem))
+        {
+            _shownItem = item;
+            ShowItem(item);
+        }
+
+        var error = nowPlaying.ErrorMessage ?? (player.State == PlaybackState.Failed ? "Couldn't play this surah" : null);
+        _error.Text = error ?? (item == null ? "Choose a reciter to start listening" : "");
+        _error.Style = V.Style(error != null ? "CriticalText" : "SecondaryText");
+        _error.Visibility = _error.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _retry.Visibility = error != null ? Visibility.Visible : Visibility.Collapsed;
+        _buffering.Visibility = error == null && player.State == PlaybackState.Buffering ? Visibility.Visible : Visibility.Collapsed;
+
+        _previous.IsEnabled = _next.IsEnabled = item != null;
+        _play.IsEnabled = nowPlaying.CanPlay;
+        _transport.Opacity = nowPlaying.CanPlay ? 1 : 0.45;
+        var isBusy = error == null && (nowPlaying.IsLoading || player.State is PlaybackState.Preparing or PlaybackState.Buffering);
+        _ring.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
+        _playIcon.Visibility = isBusy ? Visibility.Collapsed : Visibility.Visible;
+        _playIcon.Glyph = player.IsPlaying ? Glyph.Pause : Glyph.Play;
+        _play.Tip(player.IsActive ? "Pause (Space)" : "Play (Space)");
+
+        _seek.IsEnabled = item != null && player.Duration > 0;
+        _updating = true;
+        _seek.Maximum = Math.Max(player.Duration, 1);
+        _updating = false;
+        _duration.Text = item == null || player.Duration == 0 ? "" : Text.ClockTime(player.Duration);
+
+        var durationMs = player.Duration * 1000;
+        var markers = item == null || durationMs <= 0 ? [] :
+            nowPlaying.TimingStarts.Select(start => start / durationMs).Where(f => f > 0 && f < 1).ToArray();
+        if (!markers.SequenceEqual(_markers))
+        {
+            _markers = markers;
+            DrawTicks();
+        }
+        UpdateClock();
+        UpdateAyah();
+    }
+
+    private void ShowItem(QueueItem? item)
+    {
+        if (item == null)
+        {
+            var empty = new Grid();
+            empty.Add(new Rectangle { Style = V.Style("EmptyTile") }, V.Icon(Glyph.Music, 18, "TertiaryIcon"));
+            _tile.Content = empty;
+            _title.Content = V.Text("Not Playing", 13.5, "SecondaryText", semibold: true);
+            _byline.Content = null;
+            return;
+        }
+        _tile.Content = V.NumberTile(item.Chapter.Id, 52, 22);
+        var title = V.Text(item.Chapter.Name, 13.5, semibold: true);
+        _title.Content = V.Link(title, () => Services.Router.OpenRecording(item.Edition, item.Chapter.Id), item.Chapter.Name);
+        _byline.Content = V.Byline(item.Recording);
+    }
+
+    /// <summary>Five times a second: only the times and the slider move.</summary>
+    private void UpdateClock()
+    {
+        var player = Services.Player;
+        var hasItem = Services.NowPlaying.Current != null;
+        _elapsed.Text = hasItem ? Text.ClockTime(player.Elapsed) : "";
+        if (_scrubbing) return;
+        _updating = true;
+        _seek.Value = hasItem ? Math.Min(player.Elapsed, _seek.Maximum) : 0;
+        _updating = false;
+        AutomationProperties.SetItemStatus(_seek, hasItem ? $"{Text.ClockTime(player.Elapsed)} of {Text.ClockTime(player.Duration)}" : "");
+    }
+
+    private void UpdateAyah()
+    {
+        var item = Services.NowPlaying.Current;
+        var ayah = Services.Player.Clock.Ayah;
+        var show = item != null && ayah != null && Services.NowPlaying.ErrorMessage == null;
+        _ayah.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (show && _ayah.Child is TextBlock text)
+        {
+            text.Text = $"Āyah {ayah} of {item!.Chapter.VersesCount}";
+            AutomationProperties.SetName(_ayah, $"Ayah {ayah} of {item.Chapter.VersesCount}");
+        }
+    }
+
+    /// <summary>One tick per āyah boundary; none for an untimed recording or a crowded surah.</summary>
+    private void DrawTicks()
+    {
+        _ticks.Children.Clear();
+        var width = _ticks.ActualWidth - 2 * ThumbHalf;
+        if (width <= 0 || _markers.Length is 0 or >= 120) return;
+        var top = (_ticks.ActualHeight - 7) / 2;
+        foreach (var marker in _markers)
+        {
+            var tick = new Rectangle { Style = V.Style("AyahTick") };
+            Canvas.SetLeft(tick, ThumbHalf + marker * width);
+            Canvas.SetTop(tick, top);
+            _ticks.Children.Add(tick);
+        }
+    }
+}

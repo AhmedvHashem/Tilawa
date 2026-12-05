@@ -1,0 +1,1009 @@
+{
+  "packageGovernance": {
+    "totalDistinctPackages": 30,
+    "totalVersionDriftInstances": 0,
+    "targetFramework": "net10.0",
+    "packages": [
+      {
+        "name": "GirCore.Adw-1",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.Cairo-1.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.FreeType2-2.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.Gdk-4.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.GdkPixbuf-2.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.Gio-2.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.GLib-2.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.GObject-2.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.Graphene-1.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.Gsk-4.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.Gtk-4.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.HarfBuzz-0.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.Pango-1.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "GirCore.PangoCairo-1.0",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.8.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.8.1",
+            "projects": [
+              "TilawaLinux"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.NET.ILLink.Tasks",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "10.0.15",
+        "isCompatible": true,
+        "description": "NuGet package upgrade is recommended",
+        "versions": [
+          {
+            "version": "8.0.34",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": false
+          }
+        ],
+        "upgrade": {
+          "newVersion": "10.0.15"
+        }
+      },
+      {
+        "name": "Microsoft.Web.WebView2",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "1.0.3179.45",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "1.0.3179.45",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.Windows.SDK.BuildTools",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "10.0.26100.7175",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "10.0.26100.7175",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.Windows.SDK.BuildTools.MSIX",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "1.7.20250829.1",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "1.7.20250829.1",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.WindowsAppSDK",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "1.8.251106002",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "1.8.251106002",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.WindowsAppSDK.AI",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "1.8.39",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "1.8.39",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.WindowsAppSDK.Base",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "1.8.250831001",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "1.8.250831001",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.WindowsAppSDK.DWrite",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "1.8.25090401",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "1.8.25090401",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.WindowsAppSDK.Foundation",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "1.8.251104000",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "1.8.251104000",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.WindowsAppSDK.InteractiveExperiences",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "1.8.251104001",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "1.8.251104001",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.WindowsAppSDK.ML",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "1.8.2109",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "1.8.2109",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.WindowsAppSDK.Runtime",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "1.8.251106002",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "1.8.251106002",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.WindowsAppSDK.Widgets",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "1.8.250904007",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "1.8.250904007",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Microsoft.WindowsAppSDK.WinUI",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "1.8.251105000",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "1.8.251105000",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "System.Numerics.Tensors",
+        "totalProjectCount": 1,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "9.0.0",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "9.0.0",
+            "projects": [
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      },
+      {
+        "name": "Tilawa.Core",
+        "totalProjectCount": 3,
+        "distinctVersionCount": 1,
+        "recommendedVersion": "0.1.0",
+        "isCompatible": true,
+        "description": "",
+        "versions": [
+          {
+            "version": "0.1.0",
+            "projects": [
+              "InteropSmoke",
+              "TilawaLinux",
+              "TilawaWindows"
+            ],
+            "isRecommended": true
+          }
+        ]
+      }
+    ]
+  },
+  "projects": [
+    {
+      "name": "InteropSmoke",
+      "path": "interopSmoke\\InteropSmoke.csproj",
+      "isSdk": true,
+      "currentFrameworks": [
+        "net8.0"
+      ],
+      "targetFramework": "net10.0",
+      "dependencies": {
+        "packages": [
+          {
+            "name": "Tilawa.Core",
+            "version": "0.1.0",
+            "isTransitive": false,
+            "isGlobal": false,
+            "isImplicit": false,
+            "definedIn": [
+              {
+                "path": "interopSmoke\\InteropSmoke.csproj"
+              }
+            ],
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": ""
+          }
+        ],
+        "assemblies": [],
+        "projectReferences": [],
+        "frameworkReferences": []
+      }
+    },
+    {
+      "name": "TilawaLinux",
+      "path": "linuxApp\\TilawaLinux.csproj",
+      "isSdk": true,
+      "currentFrameworks": [
+        "net8.0"
+      ],
+      "targetFramework": "net10.0",
+      "dependencies": {
+        "packages": [
+          {
+            "name": "GirCore.Adw-1",
+            "version": "0.8.1",
+            "isTransitive": false,
+            "isGlobal": false,
+            "isImplicit": false,
+            "definedIn": [
+              {
+                "path": "linuxApp\\TilawaLinux.csproj"
+              }
+            ],
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": ""
+          },
+          {
+            "name": "GirCore.Cairo-1.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gtk-4.0 \u003E GirCore.Gdk-4.0 \u003E GirCore.Cairo-1.0"
+            ]
+          },
+          {
+            "name": "GirCore.FreeType2-2.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gtk-4.0 \u003E GirCore.Gdk-4.0 \u003E GirCore.Pango-1.0 \u003E GirCore.HarfBuzz-0.0 \u003E GirCore.FreeType2-2.0"
+            ]
+          },
+          {
+            "name": "GirCore.Gdk-4.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gtk-4.0 \u003E GirCore.Gdk-4.0"
+            ]
+          },
+          {
+            "name": "GirCore.GdkPixbuf-2.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gtk-4.0 \u003E GirCore.Gdk-4.0 \u003E GirCore.GdkPixbuf-2.0"
+            ]
+          },
+          {
+            "name": "GirCore.Gio-2.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gio-2.0"
+            ]
+          },
+          {
+            "name": "GirCore.GLib-2.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gio-2.0 \u003E GirCore.GObject-2.0 \u003E GirCore.GLib-2.0"
+            ]
+          },
+          {
+            "name": "GirCore.GObject-2.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gio-2.0 \u003E GirCore.GObject-2.0"
+            ]
+          },
+          {
+            "name": "GirCore.Graphene-1.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gtk-4.0 \u003E GirCore.Gsk-4.0 \u003E GirCore.Graphene-1.0"
+            ]
+          },
+          {
+            "name": "GirCore.Gsk-4.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gtk-4.0 \u003E GirCore.Gsk-4.0"
+            ]
+          },
+          {
+            "name": "GirCore.Gtk-4.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gtk-4.0"
+            ]
+          },
+          {
+            "name": "GirCore.HarfBuzz-0.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gtk-4.0 \u003E GirCore.Gdk-4.0 \u003E GirCore.Pango-1.0 \u003E GirCore.HarfBuzz-0.0"
+            ]
+          },
+          {
+            "name": "GirCore.Pango-1.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gtk-4.0 \u003E GirCore.Gdk-4.0 \u003E GirCore.Pango-1.0"
+            ]
+          },
+          {
+            "name": "GirCore.PangoCairo-1.0",
+            "version": "0.8.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "GirCore.Adw-1 \u003E GirCore.Gtk-4.0 \u003E GirCore.Gdk-4.0 \u003E GirCore.PangoCairo-1.0"
+            ]
+          },
+          {
+            "name": "Tilawa.Core",
+            "version": "0.1.0",
+            "isTransitive": false,
+            "isGlobal": false,
+            "isImplicit": false,
+            "definedIn": [
+              {
+                "path": "linuxApp\\TilawaLinux.csproj"
+              }
+            ],
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": ""
+          }
+        ],
+        "assemblies": [],
+        "projectReferences": [],
+        "frameworkReferences": []
+      }
+    },
+    {
+      "name": "TilawaWindows",
+      "path": "windowsApp\\TilawaWindows.csproj",
+      "isSdk": true,
+      "currentFrameworks": [
+        "net8.0-windows10.0.19041.0"
+      ],
+      "targetFramework": "net10.0",
+      "dependencies": {
+        "packages": [
+          {
+            "name": "Microsoft.NET.ILLink.Tasks",
+            "version": "8.0.34",
+            "isTransitive": false,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "NuGet package upgrade is recommended",
+            "compatibility": "valid",
+            "recommendedVersion": "10.0.15",
+            "upgrade": {
+              "newVersion": "10.0.15"
+            }
+          },
+          {
+            "name": "Microsoft.Web.WebView2",
+            "version": "1.0.3179.45",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "Microsoft.WindowsAppSDK \u003E Microsoft.WindowsAppSDK.WinUI \u003E Microsoft.Web.WebView2"
+            ]
+          },
+          {
+            "name": "Microsoft.Windows.SDK.BuildTools",
+            "version": "10.0.26100.7175",
+            "isTransitive": false,
+            "isGlobal": false,
+            "isImplicit": false,
+            "definedIn": [
+              {
+                "path": "windowsApp\\TilawaWindows.csproj"
+              }
+            ],
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": ""
+          },
+          {
+            "name": "Microsoft.Windows.SDK.BuildTools.MSIX",
+            "version": "1.7.20250829.1",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "Microsoft.WindowsAppSDK \u003E Microsoft.WindowsAppSDK.Base \u003E Microsoft.Windows.SDK.BuildTools.MSIX"
+            ]
+          },
+          {
+            "name": "Microsoft.WindowsAppSDK",
+            "version": "1.8.251106002",
+            "isTransitive": false,
+            "isGlobal": false,
+            "isImplicit": false,
+            "definedIn": [
+              {
+                "path": "windowsApp\\TilawaWindows.csproj"
+              }
+            ],
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": ""
+          },
+          {
+            "name": "Microsoft.WindowsAppSDK.AI",
+            "version": "1.8.39",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "Microsoft.WindowsAppSDK \u003E Microsoft.WindowsAppSDK.AI"
+            ]
+          },
+          {
+            "name": "Microsoft.WindowsAppSDK.Base",
+            "version": "1.8.250831001",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "Microsoft.WindowsAppSDK \u003E Microsoft.WindowsAppSDK.Base"
+            ]
+          },
+          {
+            "name": "Microsoft.WindowsAppSDK.DWrite",
+            "version": "1.8.25090401",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "Microsoft.WindowsAppSDK \u003E Microsoft.WindowsAppSDK.DWrite"
+            ]
+          },
+          {
+            "name": "Microsoft.WindowsAppSDK.Foundation",
+            "version": "1.8.251104000",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "Microsoft.WindowsAppSDK \u003E Microsoft.WindowsAppSDK.Foundation"
+            ]
+          },
+          {
+            "name": "Microsoft.WindowsAppSDK.InteractiveExperiences",
+            "version": "1.8.251104001",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "Microsoft.WindowsAppSDK \u003E Microsoft.WindowsAppSDK.InteractiveExperiences"
+            ]
+          },
+          {
+            "name": "Microsoft.WindowsAppSDK.ML",
+            "version": "1.8.2109",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "Microsoft.WindowsAppSDK \u003E Microsoft.WindowsAppSDK.ML"
+            ]
+          },
+          {
+            "name": "Microsoft.WindowsAppSDK.Runtime",
+            "version": "1.8.251106002",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "Microsoft.WindowsAppSDK \u003E Microsoft.WindowsAppSDK.Runtime"
+            ]
+          },
+          {
+            "name": "Microsoft.WindowsAppSDK.Widgets",
+            "version": "1.8.250904007",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "Microsoft.WindowsAppSDK \u003E Microsoft.WindowsAppSDK.Widgets"
+            ]
+          },
+          {
+            "name": "Microsoft.WindowsAppSDK.WinUI",
+            "version": "1.8.251105000",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "Microsoft.WindowsAppSDK \u003E Microsoft.WindowsAppSDK.WinUI"
+            ]
+          },
+          {
+            "name": "System.Numerics.Tensors",
+            "version": "9.0.0",
+            "isTransitive": true,
+            "isGlobal": false,
+            "isImplicit": false,
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": "",
+            "transitiveChain": [
+              "Microsoft.WindowsAppSDK \u003E Microsoft.WindowsAppSDK.ML \u003E System.Numerics.Tensors"
+            ]
+          },
+          {
+            "name": "Tilawa.Core",
+            "version": "0.1.0",
+            "isTransitive": false,
+            "isGlobal": false,
+            "isImplicit": false,
+            "definedIn": [
+              {
+                "path": "windowsApp\\TilawaWindows.csproj"
+              }
+            ],
+            "description": "",
+            "compatibility": "valid",
+            "recommendedVersion": ""
+          }
+        ],
+        "assemblies": [
+          {
+            "name": "Microsoft.Web.WebView2.Core.Projection",
+            "version": "",
+            "isTransitive": true,
+            "compatibility": "valid"
+          }
+        ],
+        "projectReferences": [],
+        "frameworkReferences": []
+      }
+    }
+  ]
+}

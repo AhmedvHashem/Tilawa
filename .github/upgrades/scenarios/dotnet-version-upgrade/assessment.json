@@ -1,0 +1,1107 @@
+{
+  "assessmentRevision": "e3dfc9a0-1f12-43af-a1d1-7141fab5c4b8",
+  "settings": {
+    "components": {
+      "code": true,
+      "binaries": false
+    },
+    "targetId": "net10.0",
+    "targetDisplayName": ".NETCoreApp,Version=v10.0"
+  },
+  "analysisStartTime": "2026-12-05T12:44:07.0908578Z",
+  "analysisEndTime": "2026-12-05T12:44:17.0250658Z",
+  "privacyModeHelpUrl": "https://go.microsoft.com/fwlink/?linkid=2270980",
+  "stats": {
+    "summary": {
+      "projects": 3,
+      "issues": 5,
+      "incidents": 35,
+      "effort": 35
+    },
+    "charts": {
+      "severity": {
+        "Mandatory": 3,
+        "Optional": 0,
+        "Potential": 31,
+        "Information": 1
+      },
+      "category": {
+        "Project": 3,
+        "NuGet": 2,
+        "Api": 30
+      }
+    }
+  },
+  "projects": [
+    {
+      "path": "interopSmoke\\InteropSmoke.csproj",
+      "startingProject": true,
+      "issues": 1,
+      "storyPoints": 1,
+      "properties": {
+        "appName": "InteropSmoke",
+        "projectKind": "DotNetCoreApp",
+        "frameworks": [
+          "net8.0"
+        ],
+        "languages": [
+          "C#"
+        ],
+        "tools": [
+          "MSBuild"
+        ],
+        "isSdkStyle": true,
+        "isTestProject": false,
+        "numberOfFiles": 2,
+        "numberOfCodeFiles": 2,
+        "linesTotal": 4811,
+        "linesOfCode": 4811,
+        "totalApiScanned": 7044,
+        "minLinesOfCodeToChange": 0,
+        "maxLinesOfCodeToChange": 0
+      },
+      "ruleInstances": [
+        {
+          "incidentId": "a0d4208c-ad83-416e-b1da-35b4de7fb2c0",
+          "ruleId": "Project.0002",
+          "projectPath": "interopSmoke\\InteropSmoke.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Current target framework: net8.0\nRecommended target framework: net10.0",
+              "protected": "Current target framework: net8.0\nRecommended target framework: net10.0"
+            },
+            "kind": "File",
+            "path": "interopSmoke\\InteropSmoke.csproj",
+            "snippet": "Current target framework: net8.0\nRecommended target framework: net10.0",
+            "protectedSnippet": "Current target framework: net8.0\nRecommended target framework: net10.0",
+            "properties": {
+              "CurrentTargetFramework": "net8.0",
+              "RecommendedTargetFramework": "net10.0"
+            }
+          }
+        }
+      ],
+      "features": []
+    },
+    {
+      "path": "linuxApp\\TilawaLinux.csproj",
+      "startingProject": true,
+      "issues": 1,
+      "storyPoints": 1,
+      "properties": {
+        "appName": "TilawaLinux",
+        "projectKind": "DotNetCoreApp",
+        "frameworks": [
+          "net8.0"
+        ],
+        "languages": [
+          "C#"
+        ],
+        "tools": [
+          "MSBuild"
+        ],
+        "isSdkStyle": true,
+        "isTestProject": false,
+        "numberOfFiles": 4,
+        "numberOfCodeFiles": 2,
+        "linesTotal": 4806,
+        "linesOfCode": 4793,
+        "totalApiScanned": 7039,
+        "minLinesOfCodeToChange": 0,
+        "maxLinesOfCodeToChange": 0
+      },
+      "ruleInstances": [
+        {
+          "incidentId": "b4e2a141-0ecd-46a8-b5d7-a83300f48bfd",
+          "ruleId": "Project.0002",
+          "projectPath": "linuxApp\\TilawaLinux.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Current target framework: net8.0\nRecommended target framework: net10.0",
+              "protected": "Current target framework: net8.0\nRecommended target framework: net10.0"
+            },
+            "kind": "File",
+            "path": "linuxApp\\TilawaLinux.csproj",
+            "snippet": "Current target framework: net8.0\nRecommended target framework: net10.0",
+            "protectedSnippet": "Current target framework: net8.0\nRecommended target framework: net10.0",
+            "properties": {
+              "CurrentTargetFramework": "net8.0",
+              "RecommendedTargetFramework": "net10.0"
+            }
+          }
+        }
+      ],
+      "features": []
+    },
+    {
+      "path": "windowsApp\\TilawaWindows.csproj",
+      "startingProject": true,
+      "issues": 5,
+      "storyPoints": 33,
+      "properties": {
+        "appName": "TilawaWindows",
+        "projectKind": "WinForms",
+        "frameworks": [
+          "net8.0-windows10.0.19041.0"
+        ],
+        "languages": [
+          "C#"
+        ],
+        "tools": [
+          "MSBuild"
+        ],
+        "isSdkStyle": true,
+        "isTestProject": false,
+        "numberOfFiles": 77,
+        "numberOfCodeFiles": 26,
+        "linesTotal": 11343,
+        "linesOfCode": 9312,
+        "totalApiScanned": 25188,
+        "minLinesOfCodeToChange": 30,
+        "maxLinesOfCodeToChange": 30
+      },
+      "ruleInstances": [
+        {
+          "incidentId": "f6237821-6b96-4090-a697-71356c64c491",
+          "ruleId": "NuGet.0002",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Microsoft.NET.ILLink.Tasks, 8.0.34\n\nRecommendation:\n\nRemove Microsoft.NET.ILLink.Tasks, and replace with new package Microsoft.NET.ILLink.Tasks 10.0.15",
+              "protected": "Microsoft.NET.ILLink.Tasks, 8.0.34\n\nRecommendation:\n\nRemove Microsoft.NET.ILLink.Tasks, and replace with new package Microsoft.NET.ILLink.Tasks 10.0.15"
+            },
+            "kind": "File",
+            "path": "windowsApp\\TilawaWindows.csproj",
+            "snippet": "Microsoft.NET.ILLink.Tasks, 8.0.34\n\nRecommendation:\n\nRemove Microsoft.NET.ILLink.Tasks, and replace with new package Microsoft.NET.ILLink.Tasks 10.0.15",
+            "protectedSnippet": "Microsoft.NET.ILLink.Tasks, 8.0.34\n\nRecommendation:\n\nRemove Microsoft.NET.ILLink.Tasks, and replace with new package Microsoft.NET.ILLink.Tasks 10.0.15",
+            "label": "Microsoft.NET.ILLink.Tasks 8.0.34",
+            "properties": {
+              "PackageId": "Microsoft.NET.ILLink.Tasks",
+              "PackageVersion": "8.0.34",
+              "PackageNewVersion": "10.0.15",
+              "PackageReplacements": null
+            }
+          }
+        },
+        {
+          "incidentId": "f45f4804-dfeb-469a-8fbd-11fffc132b5f",
+          "ruleId": "NuGet.0006",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Found 1 files matching the rule:\r\n\r\nNuGet.config\r\n",
+              "protected": "Found 1 files matching the rule:\r\n\r\nNuGet.config\r\n"
+            },
+            "kind": "File",
+            "path": "NuGet.config",
+            "snippet": "Found 1 files matching the rule:\r\n\r\nNuGet.config\r\n",
+            "protectedSnippet": "Found 1 files matching the rule:\r\n\r\nNuGet.config\r\n"
+          }
+        },
+        {
+          "incidentId": "5bd03d13-25ee-4a19-b3f7-1284a477b173",
+          "ruleId": "Project.0002",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Current target framework: net8.0-windows10.0.19041.0\nRecommended target framework: net10.0-windows10.0.22000.0",
+              "protected": "Current target framework: net8.0-windows10.0.19041.0\nRecommended target framework: net10.0-windows10.0.22000.0"
+            },
+            "kind": "File",
+            "path": "windowsApp\\TilawaWindows.csproj",
+            "snippet": "Current target framework: net8.0-windows10.0.19041.0\nRecommended target framework: net10.0-windows10.0.22000.0",
+            "protectedSnippet": "Current target framework: net8.0-windows10.0.19041.0\nRecommended target framework: net10.0-windows10.0.22000.0",
+            "properties": {
+              "CurrentTargetFramework": "net8.0-windows10.0.19041.0",
+              "RecommendedTargetFramework": "net10.0-windows10.0.22000.0"
+            }
+          }
+        },
+        {
+          "incidentId": "addd0376-a7b0-4056-82df-d58534dd6ab4",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "strokes.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(x * k, y * k, w * k, h * k) });",
+              "protected": "T:Windows.Foundation.Rect"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\Views.cs",
+            "snippet": "strokes.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(x * k, y * k, w * k, h * k) });",
+            "protectedSnippet": "T:Windows.Foundation.Rect",
+            "label": "T:Windows.Foundation.Rect",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "19063"
+            },
+            "line": 144,
+            "column": 12
+          }
+        },
+        {
+          "incidentId": "6a767b71-3b2f-4487-83ef-1524392d642d",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "strokes.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(x * k, y * k, w * k, h * k) });",
+              "protected": "M:Windows.Foundation.Rect.#ctor(System.Double,System.Double,System.Double,System.Double)"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\Views.cs",
+            "snippet": "strokes.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(x * k, y * k, w * k, h * k) });",
+            "protectedSnippet": "M:Windows.Foundation.Rect.#ctor(System.Double,System.Double,System.Double,System.Double)",
+            "label": "M:Windows.Foundation.Rect.#ctor(System.Double,System.Double,System.Double,System.Double)",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "19063"
+            },
+            "line": 144,
+            "column": 12
+          }
+        },
+        {
+          "incidentId": "1534501b-8038-439c-916e-de5462e434d9",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "strokes.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(x * k, y * k, w * k, h * k) });",
+              "protected": "T:Windows.Foundation.Rect"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\Views.cs",
+            "snippet": "strokes.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(x * k, y * k, w * k, h * k) });",
+            "protectedSnippet": "T:Windows.Foundation.Rect",
+            "label": "T:Windows.Foundation.Rect",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "19063"
+            },
+            "line": 144,
+            "column": 12
+          }
+        },
+        {
+          "incidentId": "e5dca046-c42d-419c-ae3d-bb51e4c11ba4",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "private static Color Hex(uint rgb)",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "private static Color Hex(uint rgb)",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 78,
+            "column": 4
+          }
+        },
+        {
+          "incidentId": "31edc4d0-49ee-4523-a174-b87772220a5d",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "ColorHelper.FromArgb(0xFF, (byte)(rgb \u003E\u003E 16), (byte)(rgb \u003E\u003E 8), (byte)rgb)",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "ColorHelper.FromArgb(0xFF, (byte)(rgb \u003E\u003E 16), (byte)(rgb \u003E\u003E 8), (byte)rgb)",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 78,
+            "column": 42
+          }
+        },
+        {
+          "incidentId": "907041c1-c9d5-43fd-bbc7-81a2c2fc1cea",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "private static Color[] SystemRamp()",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "private static Color[] SystemRamp()",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 70,
+            "column": 4
+          }
+        },
+        {
+          "incidentId": "e4c5fce6-f764-4ca4-88ae-7e827030c635",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Settings.GetColorValue(UIColorType.AccentLight3)",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "Settings.GetColorValue(UIColorType.AccentLight3)",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 75,
+            "column": 8
+          }
+        },
+        {
+          "incidentId": "7d04e6d6-9666-4420-8dcb-0cb9e07cbdf8",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Settings.GetColorValue(UIColorType.AccentLight2)",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "Settings.GetColorValue(UIColorType.AccentLight2)",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 74,
+            "column": 58
+          }
+        },
+        {
+          "incidentId": "c4ed6024-a628-4481-84a2-1935ad6564dc",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Settings.GetColorValue(UIColorType.AccentLight1)",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "Settings.GetColorValue(UIColorType.AccentLight1)",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 74,
+            "column": 8
+          }
+        },
+        {
+          "incidentId": "dabccadf-bb67-430f-960d-08effa16dbd2",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Settings.GetColorValue(UIColorType.Accent)",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "Settings.GetColorValue(UIColorType.Accent)",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 73,
+            "column": 57
+          }
+        },
+        {
+          "incidentId": "af2ff73d-6d79-4990-aefe-062c5e6f298d",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Settings.GetColorValue(UIColorType.AccentDark1)",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "Settings.GetColorValue(UIColorType.AccentDark1)",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 73,
+            "column": 8
+          }
+        },
+        {
+          "incidentId": "e3c00527-8712-434f-9918-552972db90e4",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Settings.GetColorValue(UIColorType.AccentDark2)",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "Settings.GetColorValue(UIColorType.AccentDark2)",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 72,
+            "column": 57
+          }
+        },
+        {
+          "incidentId": "bde72412-c6e3-466f-b8f7-a3dc3046c091",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Settings.GetColorValue(UIColorType.AccentDark3)",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "Settings.GetColorValue(UIColorType.AccentDark3)",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 72,
+            "column": 8
+          }
+        },
+        {
+          "incidentId": "53a934ae-6168-49f9-8b9d-28385038c3de",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "public static Color Swatch(AccentChoice choice)",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "public static Color Swatch(AccentChoice choice)",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 63,
+            "column": 4
+          }
+        },
+        {
+          "incidentId": "c67de340-690c-49bb-bfff-09a1e33137c2",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Settings.GetColorValue(UIColorType.Accent)",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "Settings.GetColorValue(UIColorType.Accent)",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 67,
+            "column": 13
+          }
+        },
+        {
+          "incidentId": "55e2519b-f196-4e3d-8333-4e47c92b6c6d",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Gold =\n        [Hex(0x4A3A12), Hex(0x6E571F), Hex(0x97762B), Hex(0xB08A3E), Hex(0xC49E4F), Hex(0xD8B463), Hex(0xE8CF95)]",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "Gold =\n        [Hex(0x4A3A12), Hex(0x6E571F), Hex(0x97762B), Hex(0xB08A3E), Hex(0xC49E4F), Hex(0xD8B463), Hex(0xE8CF95)]",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 22,
+            "column": 36
+          }
+        },
+        {
+          "incidentId": "e7256aae-6e53-43cd-960c-ac4e9d293b25",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "Green =\n        [Hex(0x0B3A29), Hex(0x12573F), Hex(0x1B7A5A), Hex(0x2A9A72), Hex(0x34AD81), Hex(0x3FBF8F), Hex(0x7AD9B5)]",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Ui\\ThemeService.cs",
+            "snippet": "Green =\n        [Hex(0x0B3A29), Hex(0x12573F), Hex(0x1B7A5A), Hex(0x2A9A72), Hex(0x34AD81), Hex(0x3FBF8F), Hex(0x7AD9B5)]",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "3481"
+            },
+            "line": 20,
+            "column": 36
+          }
+        },
+        {
+          "incidentId": "625c2c3e-f617-4e3b-b182-ee49ad30a1ba",
+          "ruleId": "Api.0003",
+          "description": "Breaking change: URI length limits removed ",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "global::System.Uri resourceLocator = new global::System.Uri(\u0022ms-appx:///Shell/QueueToggle.xaml\u0022);",
+              "protected": "T:System.Uri"
+            },
+            "kind": "File",
+            "path": "windowsApp\\obj\\Debug\\net8.0-windows10.0.19041.0\\win-x64\\Shell\\QueueToggle.g.i.cs",
+            "snippet": "global::System.Uri resourceLocator = new global::System.Uri(\u0022ms-appx:///Shell/QueueToggle.xaml\u0022);",
+            "protectedSnippet": "T:System.Uri",
+            "label": "T:System.Uri",
+            "properties": {
+              "CharCount": "2104"
+            },
+            "links": [
+              {
+                "title": "API documentation",
+                "url": "https://github.com/dotnet/docs/blob/main/docs/core/compatibility/networking/10.0/uri-length-limits-removed.md",
+                "isCustom": false
+              }
+            ],
+            "line": 37,
+            "column": 12
+          }
+        },
+        {
+          "incidentId": "1bc969ee-77cf-4071-b472-02cc2e271ad9",
+          "ruleId": "Api.0003",
+          "description": "Breaking change: URI length limits removed ",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "global::System.Uri resourceLocator = new global::System.Uri(\u0022ms-appx:///Shell/QueueToggle.xaml\u0022);",
+              "protected": "M:System.Uri.#ctor(System.String)"
+            },
+            "kind": "File",
+            "path": "windowsApp\\obj\\Debug\\net8.0-windows10.0.19041.0\\win-x64\\Shell\\QueueToggle.g.i.cs",
+            "snippet": "global::System.Uri resourceLocator = new global::System.Uri(\u0022ms-appx:///Shell/QueueToggle.xaml\u0022);",
+            "protectedSnippet": "M:System.Uri.#ctor(System.String)",
+            "label": "M:System.Uri.#ctor(System.String)",
+            "properties": {
+              "CharCount": "2104"
+            },
+            "links": [
+              {
+                "title": "API documentation",
+                "url": "https://github.com/dotnet/docs/blob/main/docs/core/compatibility/networking/10.0/uri-length-limits-removed.md",
+                "isCustom": false
+              }
+            ],
+            "line": 37,
+            "column": 12
+          }
+        },
+        {
+          "incidentId": "fccb00d1-1f00-4623-b630-e48c1381ed7e",
+          "ruleId": "Api.0003",
+          "description": "Breaking change: URI length limits removed ",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;",
+              "protected": "T:System.Uri"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Playback\\SurahLengths.cs",
+            "snippet": "if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;",
+            "protectedSnippet": "T:System.Uri",
+            "label": "T:System.Uri",
+            "properties": {
+              "CharCount": "1423"
+            },
+            "links": [
+              {
+                "title": "API documentation",
+                "url": "https://github.com/dotnet/docs/blob/main/docs/core/compatibility/networking/10.0/uri-length-limits-removed.md",
+                "isCustom": false
+              }
+            ],
+            "line": 22,
+            "column": 8
+          }
+        },
+        {
+          "incidentId": "a5e8fa66-0d36-47ff-ac37-059fd2697be4",
+          "ruleId": "Api.0003",
+          "description": "Breaking change: URI length limits removed ",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;",
+              "protected": "M:System.Uri.TryCreate(System.String,System.UriKind,System.Uri@)"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Playback\\SurahLengths.cs",
+            "snippet": "if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;",
+            "protectedSnippet": "M:System.Uri.TryCreate(System.String,System.UriKind,System.Uri@)",
+            "label": "M:System.Uri.TryCreate(System.String,System.UriKind,System.Uri@)",
+            "properties": {
+              "CharCount": "1423"
+            },
+            "links": [
+              {
+                "title": "API documentation",
+                "url": "https://github.com/dotnet/docs/blob/main/docs/core/compatibility/networking/10.0/uri-length-limits-removed.md",
+                "isCustom": false
+              }
+            ],
+            "line": 22,
+            "column": 8
+          }
+        },
+        {
+          "incidentId": "23d1f8d1-4cba-4992-a19a-a9cf04e0e95a",
+          "ruleId": "Api.0003",
+          "description": "Breaking change: URI length limits removed ",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "public void Load(Uri? url, PlaybackMetadata? metadata = null, double startAt = 0, bool autoplay = false)",
+              "protected": "T:System.Uri"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Playback\\PlaybackController.cs",
+            "snippet": "public void Load(Uri? url, PlaybackMetadata? metadata = null, double startAt = 0, bool autoplay = false)",
+            "protectedSnippet": "T:System.Uri",
+            "label": "T:System.Uri",
+            "properties": {
+              "CharCount": "8222"
+            },
+            "links": [
+              {
+                "title": "API documentation",
+                "url": "https://github.com/dotnet/docs/blob/main/docs/core/compatibility/networking/10.0/uri-length-limits-removed.md",
+                "isCustom": false
+              }
+            ],
+            "line": 110,
+            "column": 4
+          }
+        },
+        {
+          "incidentId": "b1b4e230-d2dc-450e-b470-614b5c850e6c",
+          "ruleId": "Api.0003",
+          "description": "Breaking change: URI length limits removed ",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "if (track == null || !Uri.TryCreate(track.TrackUrl, UriKind.Absolute, out var url))\n            {\n                ErrorMessage = failure?.Message ?? \u0022This surah can\u0027t be played right now.\u0022;\n                Changed?.Invoke();\n                return;\n            }",
+              "protected": "T:System.Uri"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Playback\\NowPlaying.cs",
+            "snippet": "if (track == null || !Uri.TryCreate(track.TrackUrl, UriKind.Absolute, out var url))\n            {\n                ErrorMessage = failure?.Message ?? \u0022This surah can\u0027t be played right now.\u0022;\n                Changed?.Invoke();\n                return;\n            }",
+            "protectedSnippet": "T:System.Uri",
+            "label": "T:System.Uri",
+            "properties": {
+              "CharCount": "9767"
+            },
+            "links": [
+              {
+                "title": "API documentation",
+                "url": "https://github.com/dotnet/docs/blob/main/docs/core/compatibility/networking/10.0/uri-length-limits-removed.md",
+                "isCustom": false
+              }
+            ],
+            "line": 164,
+            "column": 12
+          }
+        },
+        {
+          "incidentId": "fb80a5fd-0fc6-4ed2-9ece-0a70692eb14d",
+          "ruleId": "Api.0003",
+          "description": "Breaking change: URI length limits removed ",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "if (track == null || !Uri.TryCreate(track.TrackUrl, UriKind.Absolute, out var url))\n            {\n                ErrorMessage = failure?.Message ?? \u0022This surah can\u0027t be played right now.\u0022;\n                Changed?.Invoke();\n                return;\n            }",
+              "protected": "M:System.Uri.TryCreate(System.String,System.UriKind,System.Uri@)"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Playback\\NowPlaying.cs",
+            "snippet": "if (track == null || !Uri.TryCreate(track.TrackUrl, UriKind.Absolute, out var url))\n            {\n                ErrorMessage = failure?.Message ?? \u0022This surah can\u0027t be played right now.\u0022;\n                Changed?.Invoke();\n                return;\n            }",
+            "protectedSnippet": "M:System.Uri.TryCreate(System.String,System.UriKind,System.Uri@)",
+            "label": "M:System.Uri.TryCreate(System.String,System.UriKind,System.Uri@)",
+            "properties": {
+              "CharCount": "9767"
+            },
+            "links": [
+              {
+                "title": "API documentation",
+                "url": "https://github.com/dotnet/docs/blob/main/docs/core/compatibility/networking/10.0/uri-length-limits-removed.md",
+                "isCustom": false
+              }
+            ],
+            "line": 164,
+            "column": 12
+          }
+        },
+        {
+          "incidentId": "82655229-83d6-42ab-a9dd-01aa5a81ee59",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "accents.Items.Add(new RadioButton\n            {\n                Content = V.HStack(8,\n                    new Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(ThemeService.Swatch(choice)) },\n                    new TextBlock { Text = choice.ToString() }),\n                MinWidth = 96,\n            }.Named($\u0022{choice} accent\u0022));",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Pages\\LibraryPages.cs",
+            "snippet": "accents.Items.Add(new RadioButton\n            {\n                Content = V.HStack(8,\n                    new Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(ThemeService.Swatch(choice)) },\n                    new TextBlock { Text = choice.ToString() }),\n                MinWidth = 96,\n            }.Named($\u0022{choice} accent\u0022));",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "27342"
+            },
+            "line": 528,
+            "column": 12
+          }
+        },
+        {
+          "incidentId": "67050fab-da5a-43cd-ba72-328343404de3",
+          "ruleId": "Api.0002",
+          "description": "API is available in package System.Runtime.WindowsRuntime, 4.7.0. Add package reference to System.Runtime.WindowsRuntime, 4.7.0",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "accents.Items.Add(new RadioButton\n            {\n                Content = V.HStack(8,\n                    new Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(ThemeService.Swatch(choice)) },\n                    new TextBlock { Text = choice.ToString() }),\n                MinWidth = 96,\n            }.Named($\u0022{choice} accent\u0022));",
+              "protected": "T:Windows.UI.Color"
+            },
+            "kind": "File",
+            "path": "windowsApp\\Pages\\LibraryPages.cs",
+            "snippet": "accents.Items.Add(new RadioButton\n            {\n                Content = V.HStack(8,\n                    new Ellipse { Width = 16, Height = 16, Fill = new SolidColorBrush(ThemeService.Swatch(choice)) },\n                    new TextBlock { Text = choice.ToString() }),\n                MinWidth = 96,\n            }.Named($\u0022{choice} accent\u0022));",
+            "protectedSnippet": "T:Windows.UI.Color",
+            "label": "T:Windows.UI.Color",
+            "properties": {
+              "PackageId": "System.Runtime.WindowsRuntime",
+              "PackageNewVersion": "4.7.0",
+              "CharCount": "27342"
+            },
+            "line": 528,
+            "column": 12
+          }
+        },
+        {
+          "incidentId": "028f14cb-2b65-40ad-9155-beaa2ebcd71d",
+          "ruleId": "Api.0003",
+          "description": "Breaking change: URI length limits removed ",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "global::System.Uri resourceLocator = new global::System.Uri(\u0022ms-appx:///MainWindow.xaml\u0022);",
+              "protected": "T:System.Uri"
+            },
+            "kind": "File",
+            "path": "windowsApp\\obj\\Debug\\net8.0-windows10.0.19041.0\\win-x64\\MainWindow.g.i.cs",
+            "snippet": "global::System.Uri resourceLocator = new global::System.Uri(\u0022ms-appx:///MainWindow.xaml\u0022);",
+            "protectedSnippet": "T:System.Uri",
+            "label": "T:System.Uri",
+            "properties": {
+              "CharCount": "3188"
+            },
+            "links": [
+              {
+                "title": "API documentation",
+                "url": "https://github.com/dotnet/docs/blob/main/docs/core/compatibility/networking/10.0/uri-length-limits-removed.md",
+                "isCustom": false
+              }
+            ],
+            "line": 49,
+            "column": 12
+          }
+        },
+        {
+          "incidentId": "e3482970-eac7-4a6a-9967-1b9fe972f645",
+          "ruleId": "Api.0003",
+          "description": "Breaking change: URI length limits removed ",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "global::System.Uri resourceLocator = new global::System.Uri(\u0022ms-appx:///MainWindow.xaml\u0022);",
+              "protected": "M:System.Uri.#ctor(System.String)"
+            },
+            "kind": "File",
+            "path": "windowsApp\\obj\\Debug\\net8.0-windows10.0.19041.0\\win-x64\\MainWindow.g.i.cs",
+            "snippet": "global::System.Uri resourceLocator = new global::System.Uri(\u0022ms-appx:///MainWindow.xaml\u0022);",
+            "protectedSnippet": "M:System.Uri.#ctor(System.String)",
+            "label": "M:System.Uri.#ctor(System.String)",
+            "properties": {
+              "CharCount": "3188"
+            },
+            "links": [
+              {
+                "title": "API documentation",
+                "url": "https://github.com/dotnet/docs/blob/main/docs/core/compatibility/networking/10.0/uri-length-limits-removed.md",
+                "isCustom": false
+              }
+            ],
+            "line": 49,
+            "column": 12
+          }
+        },
+        {
+          "incidentId": "4f6e4461-e3b4-403d-9770-6049e913006a",
+          "ruleId": "Api.0003",
+          "description": "Breaking change: URI length limits removed ",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "global::System.Uri resourceLocator = new global::System.Uri(\u0022ms-appx:///App.xaml\u0022);",
+              "protected": "T:System.Uri"
+            },
+            "kind": "File",
+            "path": "windowsApp\\obj\\Debug\\net8.0-windows10.0.19041.0\\win-x64\\App.g.i.cs",
+            "snippet": "global::System.Uri resourceLocator = new global::System.Uri(\u0022ms-appx:///App.xaml\u0022);",
+            "protectedSnippet": "T:System.Uri",
+            "label": "T:System.Uri",
+            "properties": {
+              "CharCount": "3104"
+            },
+            "links": [
+              {
+                "title": "API documentation",
+                "url": "https://github.com/dotnet/docs/blob/main/docs/core/compatibility/networking/10.0/uri-length-limits-removed.md",
+                "isCustom": false
+              }
+            ],
+            "line": 50,
+            "column": 12
+          }
+        },
+        {
+          "incidentId": "97eb6b17-f8d3-443c-b5a1-82cdf2079777",
+          "ruleId": "Api.0003",
+          "description": "Breaking change: URI length limits removed ",
+          "projectPath": "windowsApp\\TilawaWindows.csproj",
+          "state": "Active",
+          "location": {
+            "snippetModel": {
+              "unrestricted": "global::System.Uri resourceLocator = new global::System.Uri(\u0022ms-appx:///App.xaml\u0022);",
+              "protected": "M:System.Uri.#ctor(System.String)"
+            },
+            "kind": "File",
+            "path": "windowsApp\\obj\\Debug\\net8.0-windows10.0.19041.0\\win-x64\\App.g.i.cs",
+            "snippet": "global::System.Uri resourceLocator = new global::System.Uri(\u0022ms-appx:///App.xaml\u0022);",
+            "protectedSnippet": "M:System.Uri.#ctor(System.String)",
+            "label": "M:System.Uri.#ctor(System.String)",
+            "properties": {
+              "CharCount": "3104"
+            },
+            "links": [
+              {
+                "title": "API documentation",
+                "url": "https://github.com/dotnet/docs/blob/main/docs/core/compatibility/networking/10.0/uri-length-limits-removed.md",
+                "isCustom": false
+              }
+            ],
+            "line": 50,
+            "column": 12
+          }
+        }
+      ],
+      "features": []
+    }
+  ],
+  "rules": {
+    "Project.0002": {
+      "id": "Project.0002",
+      "isFeature": false,
+      "description": "Project\u0027s target framework(s) needs to be changed to the new target framework that you selected for this upgrade.\n\nDuring upgrade target framework will be adjusted to corresponding platform when applicable. In some cases project would result in multiple target frameworks after the upgrade if it was using features that now have their own platforms in modern .NET frameworks (windows, iOS, Android etc).",
+      "label": "Project\u0027s target framework(s) needs to be changed",
+      "severity": "Mandatory",
+      "effort": 1,
+      "links": [
+        {
+          "title": "Overview of porting from .NET Framework to .NET",
+          "url": "https://go.microsoft.com/fwlink/?linkid=2265227",
+          "isCustom": false
+        },
+        {
+          "title": ".NET project SDKs",
+          "url": "https://go.microsoft.com/fwlink/?linkid=2265226",
+          "isCustom": false
+        }
+      ]
+    },
+    "NuGet.0002": {
+      "id": "NuGet.0002",
+      "isFeature": false,
+      "description": "NuGet package upgrade is recommended for selected target framework.\n\nStandard .NET packages are recommended to have versions matching version of .NET that project targets.\n\nSome other packages also are known to work better for selected target frameworks.",
+      "label": "NuGet package upgrade is recommended",
+      "severity": "Potential",
+      "effort": 1,
+      "links": [
+        {
+          "url": "https://go.microsoft.com/fwlink/?linkid=2262530",
+          "isCustom": false
+        }
+      ]
+    },
+    "NuGet.0006": {
+      "id": "NuGet.0006",
+      "isFeature": false,
+      "description": "NuGet package source mappings are recommended.\n\nWhen NuGet.config contains multiple package sources, Package Source Mapping is a tool that can be used to improve your supply chain security, especially if you use a mix of public and private package sources.\n\nBy default, NuGet will search all configured package sources when it needs to download a package. When a package exists on multiple sources, it may not be deterministic which source the package will be downloaded from. With Package Source Mapping, you can filter, per package, which source(s) NuGet will search.",
+      "label": "NuGet package source mappings are recommended",
+      "severity": "Information",
+      "effort": 1,
+      "links": [
+        {
+          "url": "https://go.microsoft.com/fwlink/?linkid=2288407",
+          "isCustom": false
+        }
+      ]
+    },
+    "Api.0002": {
+      "id": "Api.0002",
+      "isFeature": false,
+      "description": "API is source incompatible for selected .NET version: requires code changes to compile successfully when targeting a new version, such as removing obsolete APIs or changing method signatures.",
+      "label": "Source incompatible for selected .NET version",
+      "severity": "Potential",
+      "effort": 1,
+      "links": [
+        {
+          "title": "Breaking changes in .NET",
+          "url": "https://go.microsoft.com/fwlink/?linkid=2262679",
+          "isCustom": false
+        }
+      ]
+    },
+    "Api.0003": {
+      "id": "Api.0003",
+      "isFeature": false,
+      "description": "API has a behavioral change in selected .NET version: code and binaries may behave differently at runtime without needing recompilation, but the new behavior might be undesirable and require updates.",
+      "label": "Behavioral change in selected .NET version",
+      "severity": "Potential",
+      "effort": 1
+    }
+  }
+}

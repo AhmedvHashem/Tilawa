@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.22000.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>TilawaWindows</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -11,8 +11,9 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
     <WinUISDKReferences>false</WinUISDKReferences>
-    <!-- ponytail: unpackaged shell; add an MSIX packaging project (wapproj) when distribution matters -->
-    <WindowsPackageType>None</WindowsPackageType>
+    <!-- Debug runs unpackaged; Release is the MSIX (`winapp package TilawaWindows.csproj`). -->
+    <WindowsPackageType Condition="'$(Configuration)' == 'Debug'">None</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -20,6 +21,8 @@
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Generated from design/tokens.json; edit the tokens, not this file. -->
+    <Page Include="..\..\design\windows\TilawaTokens.xaml" Link="Themes\TilawaTokens.xaml" />
   </ItemGroup>
 
   <ItemGroup>

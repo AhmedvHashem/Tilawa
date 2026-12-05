@@ -1,0 +1,98 @@
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Windows.UI;
+using Windows.UI.ViewManagement;
+using TilawaWindows.Core;
+
+namespace TilawaWindows.Ui;
+
+/// <summary>
+/// Settings › General applied to the window: the app theme on the root element, and Green or
+/// Gold as overrides of the SystemAccentColor ramp that Fluent controls and the Tilawa accent
+/// tints read.
+/// </summary>
+public static class ThemeService
+{
+    private static readonly string[] Keys =
+        ["SystemAccentColorDark3", "SystemAccentColorDark2", "SystemAccentColorDark1", "SystemAccentColor",
+         "SystemAccentColorLight1", "SystemAccentColorLight2", "SystemAccentColorLight3"];
+
+    // Dark1 is the light theme's accent and Light2 the dark theme's, matching design/tokens.json.
+    private static readonly Color[] Green =
+        [Hex(0x0B3A29), Hex(0x12573F), Hex(0x1B7A5A), Hex(0x2A9A72), Hex(0x34AD81), Hex(0x3FBF8F), Hex(0x7AD9B5)];
+    private static readonly Color[] Gold =
+        [Hex(0x4A3A12), Hex(0x6E571F), Hex(0x97762B), Hex(0xB08A3E), Hex(0xC49E4F), Hex(0xD8B463), Hex(0xE8CF95)];
+
+    private static readonly UISettings Settings = new();
+
+    /// <summary>Sets the accent ramp before any view exists, so every brush starts in it.</summary>
+    public static void ApplyAccent()
+    {
+        var ramp = Services.Preferences.Accent switch
+        {
+            AccentChoice.Green => Green,
+            AccentChoice.Gold => Gold,
+            _ => SystemRamp(),
+        };
+        var resources = Application.Current.Resources;
+        for (var i = 0; i < Keys.Length; i++) resources[Keys[i]] = ramp[i];
+    }
+
+    /// <summary>Applies the theme and accent to a running window.</summary>
+    public static void Apply(Window window, FrameworkElement root)
+    {
+        ApplyAccent();
+        var theme = Services.Preferences.Appearance switch
+        {
+            AppearanceChoice.Light => ElementTheme.Light,
+            AppearanceChoice.Dark => ElementTheme.Dark,
+            _ => ElementTheme.Default,
+        };
+        // Switching away and back makes every ThemeResource re-resolve, so an accent
+        // changed at run time reaches brushes that already exist.
+        root.RequestedTheme = root.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+        root.RequestedTheme = theme;
+        window.AppWindow.TitleBar.PreferredTheme = theme switch
+        {
+            ElementTheme.Light => Microsoft.UI.Windowing.TitleBarTheme.Light,
+            ElementTheme.Dark => Microsoft.UI.Windowing.TitleBarTheme.Dark,
+            _ => Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode,
+        };
+        ColorCaptions(window, root.ActualTheme);
+    }
+
+    /// <summary>
+    /// The system draws the caption buttons, and with content in the title bar it drew them in
+    /// Windows' theme, not the app's: white glyphs on a Light app over a Dark system. Fluent's
+    /// caption colours for the app's actual theme. Glyph colours ignore alpha, so they are opaque.
+    /// </summary>
+    public static void ColorCaptions(Window window, ElementTheme theme)
+    {
+        var bar = window.AppWindow.TitleBar;
+        var dark = theme == ElementTheme.Dark;
+        var ink = dark ? Hex(0xFFFFFF) : Hex(0x1B1B1B);
+        bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = ink;
+        bar.ButtonInactiveForegroundColor = dark ? Hex(0x717171) : Hex(0xA0A0A0);
+        bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = Colors.Transparent;
+        bar.ButtonHoverBackgroundColor = dark ? ColorHelper.FromArgb(0x0F, 0xFF, 0xFF, 0xFF) : ColorHelper.FromArgb(0x09, 0, 0, 0);
+        bar.ButtonPressedBackgroundColor = dark ? ColorHelper.FromArgb(0x0A, 0xFF, 0xFF, 0xFF) : ColorHelper.FromArgb(0x06, 0, 0, 0);
+    }
+
+    /// <summary>The swatch colour shown in Settings for each choice.</summary>
+    public static Color Swatch(AccentChoice choice) => choice switch
+    {
+        AccentChoice.Green => Green[2],
+        AccentChoice.Gold => Gold[2],
+        _ => Settings.GetColorValue(UIColorType.Accent),
+    };
+
+    private static Color[] SystemRamp() =>
+    [
+        Settings.GetColorValue(UIColorType.AccentDark3), Settings.GetColorValue(UIColorType.AccentDark2),
+        Settings.GetColorValue(UIColorType.AccentDark1), Settings.GetColorValue(UIColorType.Accent),
+        Settings.GetColorValue(UIColorType.AccentLight1), Settings.GetColorValue(UIColorType.AccentLight2),
+        Settings.GetColorValue(UIColorType.AccentLight3),
+    ];
+
+    private static Color Hex(uint rgb) => ColorHelper.FromArgb(0xFF, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+}

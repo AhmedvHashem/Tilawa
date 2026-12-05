@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Tilawa's styles over the Fluent defaults. Every theme-dependent value is a ThemeResource
+    here, so code-built views pick it up by style and follow the light, dark and contrast themes.
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <FontFamily x:Key="QuranFont">Amiri Quran, Segoe UI</FontFamily>
+
+    <!-- Text -->
+    <Style x:Key="SecondaryText" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+    </Style>
+    <Style x:Key="TertiaryText" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+    </Style>
+    <Style x:Key="PrimaryText" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+    </Style>
+    <Style x:Key="AccentText" TargetType="TextBlock" BasedOn="{StaticResource PrimaryText}">
+        <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+    </Style>
+    <Style x:Key="CriticalText" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+        <Setter Property="Foreground" Value="{ThemeResource SystemFillColorCriticalBrush}" />
+    </Style>
+    <Style x:Key="ArabicText" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+        <Setter Property="FontFamily" Value="{StaticResource QuranFont}" />
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style x:Key="KickerText" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="CharacterSpacing" Value="60" />
+    </Style>
+
+    <Style x:Key="SecondaryIcon" TargetType="FontIcon">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style x:Key="TertiaryIcon" TargetType="FontIcon">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+    </Style>
+    <Style x:Key="AccentIcon" TargetType="FontIcon">
+        <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+    </Style>
+    <Style x:Key="AccentPathIcon" TargetType="PathIcon">
+        <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+    </Style>
+
+    <!-- Surfaces -->
+    <Style x:Key="CardBorder" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource TilawaCardCornerRadius}" />
+    </Style>
+    <Style x:Key="Hairline" TargetType="Rectangle">
+        <Setter Property="Fill" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="Height" Value="1" />
+    </Style>
+    <Style x:Key="ColumnHeaderBorder" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="Padding" Value="14,0" />
+    </Style>
+    <Style x:Key="LayerBorder" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource LayerFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1,0,0,0" />
+    </Style>
+    <Style x:Key="PlayerBarBorder" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource AcrylicInAppFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+    <!-- The surah in the player: an accent wash and a leading accent bar. -->
+    <Style x:Key="CurrentRowBorder" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TilawaAccentWashBrush}" />
+    </Style>
+    <Style x:Key="AccentBar" TargetType="Rectangle">
+        <Setter Property="Fill" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+        <Setter Property="Width" Value="3" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="RadiusX" Value="1.5" />
+        <Setter Property="RadiusY" Value="1.5" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
+    <Style x:Key="AyahTick" TargetType="Rectangle">
+        <Setter Property="Fill" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+        <Setter Property="Width" Value="1.5" />
+        <Setter Property="Height" Value="7" />
+    </Style>
+    <Style x:Key="OnAccentRing" TargetType="ProgressRing">
+        <Setter Property="Foreground" Value="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="MinWidth" Value="16" />
+        <Setter Property="MinHeight" Value="16" />
+    </Style>
+    <Style x:Key="EmptyTile" TargetType="Rectangle">
+        <Setter Property="Stroke" Value="{ThemeResource ControlStrongStrokeColorDefaultBrush}" />
+        <Setter Property="StrokeDashArray" Value="3,2" />
+        <Setter Property="RadiusX" Value="8" />
+        <Setter Property="RadiusY" Value="8" />
+    </Style>
+
+    <!-- Domain tiles -->
+    <Style x:Key="Tile0Border" TargetType="Border"><Setter Property="Background" Value="{ThemeResource TilawaTile0BackgroundBrush}" /></Style>
+    <Style x:Key="Tile1Border" TargetType="Border"><Setter Property="Background" Value="{ThemeResource TilawaTile1BackgroundBrush}" /></Style>
+    <Style x:Key="Tile2Border" TargetType="Border"><Setter Property="Background" Value="{ThemeResource TilawaTile2BackgroundBrush}" /></Style>
+    <Style x:Key="Tile3Border" TargetType="Border"><Setter Property="Background" Value="{ThemeResource TilawaTile3BackgroundBrush}" /></Style>
+    <Style x:Key="Tile4Border" TargetType="Border"><Setter Property="Background" Value="{ThemeResource TilawaTile4BackgroundBrush}" /></Style>
+    <Style x:Key="Tile5Border" TargetType="Border"><Setter Property="Background" Value="{ThemeResource TilawaTile5BackgroundBrush}" /></Style>
+    <Style x:Key="TileInk" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource QuranFont}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextLineBounds" Value="Tight" />
+    </Style>
+    <Style x:Key="Tile0Ink" TargetType="TextBlock" BasedOn="{StaticResource TileInk}"><Setter Property="Foreground" Value="{ThemeResource TilawaTile0InkBrush}" /></Style>
+    <Style x:Key="Tile1Ink" TargetType="TextBlock" BasedOn="{StaticResource TileInk}"><Setter Property="Foreground" Value="{ThemeResource TilawaTile1InkBrush}" /></Style>
+    <Style x:Key="Tile2Ink" TargetType="TextBlock" BasedOn="{StaticResource TileInk}"><Setter Property="Foreground" Value="{ThemeResource TilawaTile2InkBrush}" /></Style>
+    <Style x:Key="Tile3Ink" TargetType="TextBlock" BasedOn="{StaticResource TileInk}"><Setter Property="Foreground" Value="{ThemeResource TilawaTile3InkBrush}" /></Style>
+    <Style x:Key="Tile4Ink" TargetType="TextBlock" BasedOn="{StaticResource TileInk}"><Setter Property="Foreground" Value="{ThemeResource TilawaTile4InkBrush}" /></Style>
+    <Style x:Key="Tile5Ink" TargetType="TextBlock" BasedOn="{StaticResource TileInk}"><Setter Property="Foreground" Value="{ThemeResource TilawaTile5InkBrush}" /></Style>
+    <Style x:Key="NumberTileBorder" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TilawaMushafSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style x:Key="OrnamentInk" TargetType="TextBlock" BasedOn="{StaticResource TileInk}">
+        <Setter Property="Foreground" Value="{ThemeResource TilawaOrnamentBorderBrush}" />
+    </Style>
+    <Style x:Key="OrnamentTileBorder" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TilawaOrnamentSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource TilawaOrnamentBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource TilawaCardCornerRadius}" />
+        <Setter Property="Width" Value="148" />
+        <Setter Property="Height" Value="148" />
+    </Style>
+    <Style x:Key="OrnamentRule" TargetType="Rectangle">
+        <Setter Property="Fill" Value="{ThemeResource TilawaOrnamentBorderBrush}" />
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Opacity" Value="0.5" />
+    </Style>
+    <Style x:Key="FavoritesTileBorder" TargetType="Border" BasedOn="{StaticResource OrnamentTileBorder}">
+        <Setter Property="Background" Value="{ThemeResource TilawaAccentSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource TilawaAccentBorderBrush}" />
+    </Style>
+
+    <!-- Capability badges: a 4px tag, and the pill for the āyah position -->
+    <Style x:Key="TagBorder" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TilawaAccentSoftBrush}" />
+        <Setter Property="CornerRadius" Value="{StaticResource TilawaControlCornerRadius}" />
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="NeutralTagBorder" TargetType="Border" BasedOn="{StaticResource TagBorder}">
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+    </Style>
+    <Style x:Key="PillBorder" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TilawaAccentSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource TilawaAccentBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <!-- Half the pill's height: WinUI clamps an oversized radius per axis, which draws an ellipse, not a capsule. -->
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="TagText" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style x:Key="NeutralTagText" TargetType="TextBlock" BasedOn="{StaticResource TagText}">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+    <!-- Buttons -->
+    <Style x:Key="SubtleButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="{StaticResource TilawaControlCornerRadius}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+    </Style>
+    <Style x:Key="CardButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="{StaticResource TilawaCardCornerRadius}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style x:Key="HeartButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="{StaticResource TilawaControlCornerRadius}" />
+    </Style>
+    <!-- A name that opens its page: plain text that underlines under the pointer. -->
+    <Style x:Key="NameLinkStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
+                                      Content="{TemplateBinding Content}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="FilterChip" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="CornerRadius" Value="{StaticResource TilawaControlCornerRadius}" />
+    </Style>
+
+    <!-- The stock header template shows Content as text only; this one hosts "Library" and its + button. -->
+    <Style x:Key="NavHeader" TargetType="NavigationViewItemHeader">
+        <Setter Property="IsTabStop" Value="False" />
+        <!-- The built-in style disables headers, which would disable the + button too. -->
+        <Setter Property="IsEnabled" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="NavigationViewItemHeader">
+                    <ContentPresenter Margin="16,10,8,2" MinHeight="32" HorizontalContentAlignment="Stretch"
+                                      VerticalContentAlignment="Center" Content="{TemplateBinding Content}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Lists: rows fill the card, and the card draws the edges. -->
+    <Style x:Key="RowItem" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="CornerRadius" Value="0" />
+    </Style>
+    <Style x:Key="QueueItem" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="MinHeight" Value="52" />
+    </Style>
+</ResourceDictionary>

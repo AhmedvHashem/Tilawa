@@ -1,0 +1,235 @@
+using System;
+using Microsoft.UI.Dispatching;
+using Windows.Media;
+using Windows.Media.Core;
+using Windows.Media.Playback;
+
+namespace TilawaWindows.Playback;
+
+public enum PlaybackState { Idle, Preparing, Buffering, Playing, Paused, Ended, Failed }
+
+public sealed record PlaybackMetadata(string Title, string Artist, string Album);
+
+/// <summary>
+/// The playback position, which ticks five times a second, and the ayah at it. Kept apart
+/// from the controller so only the views showing the position refresh on each tick.
+/// </summary>
+public sealed class PlaybackClock
+{
+    private int? _ayah;
+
+    public double Elapsed { get; internal set; }
+
+    /// <summary>The ayah at the position; only a timed recording has one.</summary>
+    public int? Ayah
+    {
+        get => _ayah;
+        set { if (_ayah != value) { _ayah = value; AyahChanged?.Invoke(); } }
+    }
+
+    public event Action? Tick;
+    public event Action? AyahChanged;
+
+    internal void RaiseTick() => Tick?.Invoke();
+}
+
+/// <summary>
+/// The app-owned player. Its observed MediaPlayer state is the only playback truth; the
+/// system media transport controls follow it, and media keys reach it through them.
+/// </summary>
+public sealed class PlaybackController : IDisposable
+{
+    private readonly MediaPlayer _player = new() { AutoPlay = false, AudioCategory = MediaPlayerAudioCategory.Media };
+    private readonly DispatcherQueue _dispatcher;
+    private readonly DispatcherQueueTimer _timer;
+    private MediaPlaybackItem? _item;
+    private double _pendingStart;
+    private double _volume = 1;
+
+    public PlaybackController(DispatcherQueue dispatcher)
+    {
+        _dispatcher = dispatcher;
+        _timer = dispatcher.CreateTimer();
+        _timer.Interval = TimeSpan.FromMilliseconds(200);
+        _timer.Tick += (_, _) => ReadPosition();
+        _timer.Start();
+
+        _player.MediaOpened += (sender, _) => OnUi(sender, () =>
+        {
+            if (_pendingStart > 0)
+            {
+                _player.PlaybackSession.Position = TimeSpan.FromSeconds(_pendingStart);
+                _pendingStart = 0;
+            }
+            RefreshDuration();
+            RefreshState();
+        });
+        _player.MediaEnded += (sender, _) => OnUi(sender, () =>
+        {
+            Clock.Elapsed = Duration;
+            Clock.RaiseTick();
+            SetState(PlaybackState.Ended);
+            Finished?.Invoke();
+        });
+        _player.MediaFailed += (sender, args) => OnUi(sender, () =>
+        {
+            FailureMessage = string.IsNullOrWhiteSpace(args.ErrorMessage) ? "Playback failed" : args.ErrorMessage;
+            SetState(PlaybackState.Failed);
+        });
+        _player.PlaybackSession.PlaybackStateChanged += (_, _) => _dispatcher.TryEnqueue(RefreshState);
+        _player.PlaybackSession.NaturalDurationChanged += (_, _) => _dispatcher.TryEnqueue(RefreshDuration);
+
+        // Next and previous move through ayat and the queue, which the player doesn't know.
+        var commands = _player.CommandManager;
+        commands.NextBehavior.EnablingRule = MediaCommandEnablingRule.Always;
+        commands.PreviousBehavior.EnablingRule = MediaCommandEnablingRule.Always;
+        commands.NextReceived += (_, args) => { args.Handled = true; _dispatcher.TryEnqueue(() => NextRequested?.Invoke()); };
+        commands.PreviousReceived += (_, args) => { args.Handled = true; _dispatcher.TryEnqueue(() => PreviousRequested?.Invoke()); };
+    }
+
+    public PlaybackClock Clock { get; } = new();
+    public PlaybackState State { get; private set; } = PlaybackState.Idle;
+    public string? FailureMessage { get; private set; }
+    public double Duration { get; private set; }
+    public double Elapsed => Clock.Elapsed;
+    public bool IsPlaying => State == PlaybackState.Playing;
+    public bool IsActive => State is PlaybackState.Playing or PlaybackState.Buffering;
+
+    public double Volume
+    {
+        get => _volume;
+        set { _volume = Math.Clamp(value, 0, 1); _player.Volume = _volume; }
+    }
+
+    /// <summary>State or duration changed.</summary>
+    public event Action? Changed;
+    public event Action? Finished;
+    public event Action? NextRequested;
+    public event Action? PreviousRequested;
+
+    /// <summary>Loads an item; <paramref name="startAt"/> is applied once the item has opened.</summary>
+    public void Load(Uri? url, PlaybackMetadata? metadata = null, double startAt = 0, bool autoplay = false)
+    {
+        _pendingStart = startAt;
+        Clock.Elapsed = 0;
+        Duration = 0;
+        FailureMessage = null;
+        Clock.RaiseTick();
+
+        if (url == null)
+        {
+            _item = null;
+            _player.Source = null;
+            SetState(PlaybackState.Idle);
+            return;
+        }
+
+        var item = new MediaPlaybackItem(MediaSource.CreateFromUri(url));
+        if (metadata != null)
+        {
+            var properties = item.GetDisplayProperties();
+            properties.Type = MediaPlaybackType.Music;
+            properties.MusicProperties.Title = metadata.Title;
+            properties.MusicProperties.Artist = metadata.Artist;
+            properties.MusicProperties.AlbumTitle = metadata.Album;
+            item.ApplyDisplayProperties(properties);
+        }
+        _item = item;
+        _player.Source = item;
+        _player.Volume = _volume;
+        SetState(PlaybackState.Preparing);
+        if (autoplay) _player.Play();
+    }
+
+    public void Play()
+    {
+        if (_item == null) return;
+        if (State == PlaybackState.Ended) Seek(0);
+        _player.Play();
+    }
+
+    public void Pause() => _player.Pause();
+
+    public void Toggle()
+    {
+        if (IsActive) Pause(); else Play();
+    }
+
+    public void Seek(double seconds)
+    {
+        if (_item == null) return;
+        _player.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(seconds, 0));
+        ReadPosition();
+    }
+
+    public void Restart() => Seek(0);
+
+    public void Clear() => Load(null);
+
+    /// <summary>Runs MediaPlayer's worker-thread events on the UI thread, ignoring a replaced item's.</summary>
+    private void OnUi(MediaPlayer sender, Action action)
+    {
+        var item = sender.Source;
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (item != null && ReferenceEquals(item, _item)) action();
+        });
+    }
+
+    private void ReadPosition()
+    {
+        if (_item == null || State is PlaybackState.Idle or PlaybackState.Preparing or PlaybackState.Ended) return;
+        var seconds = _player.PlaybackSession.Position.TotalSeconds;
+        Clock.Elapsed = double.IsFinite(seconds) ? Math.Max(seconds, 0) : 0;
+        RefreshDuration();
+        Clock.RaiseTick();
+    }
+
+    private void RefreshDuration()
+    {
+        if (_item == null) return;
+        var seconds = _player.PlaybackSession.NaturalDuration.TotalSeconds;
+        var duration = double.IsFinite(seconds) && seconds > 0 ? seconds : 0;
+        if (Duration == duration) return;
+        Duration = duration;
+        Changed?.Invoke();
+    }
+
+    private void RefreshState()
+    {
+        if (_item == null) { SetState(PlaybackState.Idle); return; }
+        if (State is PlaybackState.Failed) return;
+        switch (_player.PlaybackSession.PlaybackState)
+        {
+            case MediaPlaybackState.Opening:
+                SetState(PlaybackState.Preparing);
+                break;
+            case MediaPlaybackState.Buffering:
+                SetState(PlaybackState.Buffering);
+                break;
+            case MediaPlaybackState.Playing:
+                SetState(PlaybackState.Playing);
+                break;
+            case MediaPlaybackState.Paused when State != PlaybackState.Ended && State != PlaybackState.Preparing:
+                SetState(PlaybackState.Paused);
+                break;
+            case MediaPlaybackState.Paused when State == PlaybackState.Preparing && Duration > 0:
+                // Opened without autoplay.
+                SetState(PlaybackState.Paused);
+                break;
+        }
+    }
+
+    private void SetState(PlaybackState state)
+    {
+        if (State == state) return;
+        State = state;
+        Changed?.Invoke();
+    }
+
+    public void Dispose()
+    {
+        _timer.Stop();
+        _player.Dispose();
+    }
+}

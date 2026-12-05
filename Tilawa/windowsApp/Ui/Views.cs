@@ -1,0 +1,422 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.UI.Input;
+using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+using TilawaWindows.Core;
+using Windows.UI.Text;
+
+namespace TilawaWindows.Ui;
+
+/// <summary>Segoe Fluent Icons code points.</summary>
+public static class Glyph
+{
+    public const string Play = "", Pause = "", Heart = "", HeartFill = "", More = "",
+        Close = "", Chevron = "", Shuffle = "", Previous = "", Next = "",
+        Volume = "", Add = "", Home = "", Person = "", History = "",
+        List = "", Star = "", Search = "", Warning = "", Music = "",
+        Playing = "", Grip = "", Folder = "";
+}
+
+/// <summary>Builders for the small views every page shares.</summary>
+public static class V
+{
+    public static Style Style(string key) => (Style)Application.Current.Resources[key];
+
+    public static TextBlock Text(string text, double size = 13, string style = "PrimaryText", bool semibold = false)
+    {
+        var block = new TextBlock { Text = text, FontSize = size, Style = Style(style) };
+        if (semibold) block.FontWeight = FontWeights.SemiBold;
+        return block;
+    }
+
+    public static TextBlock Secondary(string text, double size = 12) => Text(text, size, "SecondaryText");
+
+    public static TextBlock Arabic(string text, double size = 14) => Text(text, size, "ArabicText");
+
+    public static FontIcon Icon(string glyph, double size = 12, string? style = null)
+    {
+        var icon = new FontIcon { Glyph = glyph, FontSize = size };
+        if (style != null) icon.Style = Style(style);
+        return icon;
+    }
+
+    public static StackPanel HStack(double spacing, params UIElement?[] children) => Stack(Orientation.Horizontal, spacing, children);
+
+    public static StackPanel VStack(double spacing, params UIElement?[] children) => Stack(Orientation.Vertical, spacing, children);
+
+    private static StackPanel Stack(Orientation orientation, double spacing, UIElement?[] children)
+    {
+        var stack = new StackPanel { Orientation = orientation, Spacing = spacing };
+        foreach (var child in children)
+            if (child != null) stack.Children.Add(child);
+        if (orientation == Orientation.Horizontal) stack.VerticalAlignment = VerticalAlignment.Center;
+        return stack;
+    }
+
+    /// <summary>A grid with the given column widths: a number is pixels, "*" fills, "auto" sizes to content.</summary>
+    public static Grid Columns(double spacing, params object[] widths)
+    {
+        var grid = new Grid { ColumnSpacing = spacing };
+        foreach (var width in widths)
+            grid.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = width switch
+                {
+                    "*" => new GridLength(1, GridUnitType.Star),
+                    "auto" => GridLength.Auto,
+                    double d => new GridLength(d),
+                    int i => new GridLength(i),
+                    _ => GridLength.Auto,
+                },
+            });
+        return grid;
+    }
+
+    public static T At<T>(this T element, int column, int row = 0) where T : FrameworkElement
+    {
+        Grid.SetColumn(element, column);
+        Grid.SetRow(element, row);
+        return element;
+    }
+
+    public static void Add(this Panel panel, params UIElement?[] children)
+    {
+        foreach (var child in children)
+            if (child != null) panel.Children.Add(child);
+    }
+
+    public static T Named<T>(this T element, string name) where T : DependencyObject
+    {
+        AutomationProperties.SetName(element, name);
+        return element;
+    }
+
+    public static T Tip<T>(this T element, string tip) where T : DependencyObject
+    {
+        ToolTipService.SetToolTip(element, tip);
+        AutomationProperties.SetName(element, tip);
+        return element;
+    }
+
+    public static Button IconButton(string glyph, string label, Action click, double size = 32, double glyphSize = 12)
+    {
+        var button = new Button { Style = Style("SubtleButton"), Width = size, Height = size, Content = Icon(glyph, glyphSize) };
+        button.Tip(label).Click += (_, _) => click();
+        return button;
+    }
+
+    public static Button Button(string title, string? glyph, Action click, bool accent = false)
+    {
+        var button = new Button
+        {
+            Content = glyph == null ? title : HStack(8, Icon(glyph, 12), new TextBlock { Text = title }),
+        };
+        if (accent) button.Style = Style("AccentButtonStyle");
+        button.Named(title).Click += (_, _) => click();
+        return button;
+    }
+
+    /// <summary>A 4px capability tag: Verse Sync in the accent, Full Audio neutral.</summary>
+    public static Border Tag(string text, bool accent = true, UIElement? icon = null)
+    {
+        var label = new TextBlock { Text = text, Style = Style(accent ? "TagText" : "NeutralTagText") };
+        UIElement child = icon == null ? label : HStack(5, icon, label);
+        return new Border { Style = Style(accent ? "TagBorder" : "NeutralTagBorder"), Child = child };
+    }
+
+    /// <summary>The pill for the āyah position and verified timing.</summary>
+    public static Border Pill(string text) =>
+        new() { Style = Style("PillBorder"), Child = new TextBlock { Text = text, Style = Style("TagText") } };
+
+    /// <summary>The design's Verse Sync waveform, which Segoe Fluent Icons lacks: five round-capped strokes on a 12-unit grid.</summary>
+    public static PathIcon Waveform(double size, string? style = null)
+    {
+        var k = size / 12;
+        var strokes = new GeometryGroup();
+        foreach (var (x, y, w, h) in new[] { (0.4, 5.4, 2.2, 1.2), (2.9, 2.4, 1.2, 7.2), (5.4, 0.6, 1.2, 10.8), (7.9, 2.8, 1.2, 6.4), (9.4, 5.4, 2.2, 1.2) })
+            strokes.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(x * k, y * k, w * k, h * k) });
+        var icon = new PathIcon { Data = strokes, Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
+        if (style != null) icon.Style = Style(style);
+        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
+        return icon;
+    }
+
+    public static Border LetterTile(string letter, int seed, double fontSize, double? size = null, double radius = 0)
+    {
+        var index = Math.Abs(seed % 6);
+        var tile = new Border
+        {
+            Style = Style($"Tile{index}Border"),
+            CornerRadius = new CornerRadius(radius),
+            Child = new TextBlock { Text = letter, FontSize = fontSize, Style = Style($"Tile{index}Ink"), Opacity = 0.9 },
+        };
+        if (size is double side) { tile.Width = side; tile.Height = side; }
+        AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
+        return tile;
+    }
+
+    public static Border NumberTile(int number, double size, double fontSize, double radius = 8)
+    {
+        var tile = new Border
+        {
+            Style = Style("NumberTileBorder"),
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(radius),
+            Child = new TextBlock { Text = Core.Text.ArabicIndic(number), FontSize = fontSize, Style = Style("OrnamentInk") },
+        };
+        AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
+        return tile;
+    }
+
+    /// <summary>The edition and collection hero tile: a centred glyph over a short rule.</summary>
+    public static Border OrnamentTile(UIElement glyph, bool favorites = false)
+    {
+        var grid = new Grid();
+        grid.Children.Add(glyph);
+        // Favorites shows its star alone; an edition or collection sits over the ornament rule.
+        if (!favorites)
+            grid.Children.Add(new Rectangle
+            {
+                Style = Style("OrnamentRule"),
+                Width = 44,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, 26),
+            });
+        var tile = new Border { Style = Style(favorites ? "FavoritesTileBorder" : "OrnamentTileBorder"), Child = grid };
+        AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
+        return tile;
+    }
+
+    /// <summary>A centred status: loading, empty, no results, failure.</summary>
+    public static FrameworkElement StateMessage(string glyph, string title, string? message = null, string? action = null, Action? onAction = null)
+    {
+        var stack = VStack(6,
+            Icon(glyph, 32, "TertiaryIcon"),
+            Text(title, 15, semibold: true),
+            message == null ? null : new TextBlock
+            {
+                Text = message, Style = Style("SecondaryText"), TextWrapping = TextWrapping.Wrap, MaxWidth = 300,
+                TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+            },
+            action == null || onAction == null ? null : Button(action, null, onAction, accent: true));
+        foreach (var child in stack.Children.OfType<FrameworkElement>()) child.HorizontalAlignment = HorizontalAlignment.Center;
+        if (stack.Children.Count > 1) ((FrameworkElement)stack.Children[1]).Margin = new Thickness(0, 6, 0, 0);
+        if (action != null) ((FrameworkElement)stack.Children[^1]).Margin = new Thickness(0, 8, 0, 0);
+        stack.HorizontalAlignment = HorizontalAlignment.Center;
+        stack.VerticalAlignment = VerticalAlignment.Center;
+        stack.Padding = new Thickness(24, 40, 24, 40);
+        AutomationProperties.SetLiveSetting(stack, AutomationLiveSetting.Polite);
+        return stack;
+    }
+
+    public static FrameworkElement Loading(string title)
+    {
+        var stack = VStack(10, new ProgressRing { IsActive = true, Width = 24, Height = 24 }, Secondary(title));
+        foreach (var child in stack.Children.OfType<FrameworkElement>()) child.HorizontalAlignment = HorizontalAlignment.Center;
+        stack.HorizontalAlignment = HorizontalAlignment.Center;
+        stack.VerticalAlignment = VerticalAlignment.Center;
+        return stack;
+    }
+
+    /// <summary>A page heading: the 24px title, a quiet count, and trailing actions.</summary>
+    public static Grid Heading(string title, out TextBlock detail, UIElement? trailing = null)
+    {
+        var grid = Columns(10, "auto", "auto", "*", "auto");
+        var heading = Text(title, 24, semibold: true);
+        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
+        detail = Secondary("");
+        detail.VerticalAlignment = VerticalAlignment.Bottom;
+        detail.Margin = new Thickness(0, 0, 0, 5);
+        grid.Add(heading.At(0), detail.At(1));
+        if (trailing is FrameworkElement element) grid.Add(element.At(3));
+        return grid;
+    }
+
+    public static StackPanel Section(string title, string? detail = null)
+    {
+        var heading = Text(title, 14, semibold: true);
+        AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+        return HStack(8, heading, detail == null ? null : Secondary(detail));
+    }
+
+    public static Border Card(UIElement child) => new() { Style = Style("CardBorder"), Child = child };
+
+    public static ScrollViewer Scroller(UIElement content, Thickness padding) => new()
+    {
+        Content = new Border { Padding = padding, Child = content },
+        HorizontalScrollMode = ScrollMode.Disabled,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+    };
+
+    /// <summary>A surah's names, English then Arabic on one line.</summary>
+    public static StackPanel SurahTitle(string title, string? arabic, out TextBlock english, double size = 13, double arabicSize = 14)
+    {
+        english = Text(title, size);
+        return HStack(8, english, arabic == null ? null : Arabic(arabic, arabicSize));
+    }
+
+    /// <summary>A name that opens its page, underlined under the pointer.</summary>
+    public static LinkButton Link(UIElement content, Action open, string name) => new(content, open, name);
+
+    public static LinkButton Link(string text, Action open, double size = 12, string style = "SecondaryText") =>
+        new(Text(text, size, style), open, text);
+
+    /// <summary>
+    /// "Reciter · Style", each linking to its page. In a narrow cell the reciter's name trims;
+    /// a left-aligned grid sizes its star column to the content until space runs out.
+    /// </summary>
+    public static Grid Byline(Recording recording, bool showsRiwayah = false, double size = 11.5, bool unavailable = false)
+    {
+        var catalog = Services.Catalog;
+        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
+        void Place(FrameworkElement element, bool trims)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = trims ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+            grid.Add(element.At(grid.ColumnDefinitions.Count - 1));
+        }
+        void Add(FrameworkElement part, bool trims = false)
+        {
+            if (grid.Children.Count > 0)
+            {
+                // A margin, not spaces: a TextBlock drops trailing whitespace.
+                var dot = Secondary("·", size);
+                dot.Margin = new Thickness(4, 0, 4, 0);
+                Place(dot, false);
+            }
+            Place(part, trims);
+        }
+        if (unavailable) Add(Secondary("Unavailable", size));
+        Add(catalog.Reciter(recording) is { } reciter
+            ? Link(reciter.Name, () => Services.Router.OpenReciter(reciter), size)
+            : Secondary(recording.ReciterName, size), trims: true);
+        Add(catalog.Edition(recording) is { } edition
+            ? Link(edition.Style, () => Services.Router.OpenRecording(edition), size)
+            : Secondary(recording.Style, size));
+        if (showsRiwayah) Add(Secondary(recording.RiwayahShortName, size));
+        return grid;
+    }
+
+    public static T? Ancestor<T>(DependencyObject? element) where T : DependencyObject
+    {
+        while (element != null && element is not T) element = VisualTreeHelper.GetParent(element);
+        return element as T;
+    }
+
+    /// <summary>A menu rebuilt each time it opens, so its labels follow the library.</summary>
+    public static MenuFlyout Menu(Action<IList<MenuFlyoutItemBase>> build)
+    {
+        var flyout = new MenuFlyout();
+        build(flyout.Items);
+        flyout.Opening += (_, _) =>
+        {
+            flyout.Items.Clear();
+            build(flyout.Items);
+        };
+        return flyout;
+    }
+
+    public static MenuFlyoutItem Item(string text, Action? click, bool enabled = true)
+    {
+        var item = new MenuFlyoutItem { Text = text, IsEnabled = enabled && click != null };
+        if (click != null) item.Click += (_, _) => click();
+        return item;
+    }
+
+    /// <summary>The ⋯ button that opens a row's menu.</summary>
+    public static Button MoreButton(MenuFlyout menu, string label)
+    {
+        var button = IconButton(Glyph.More, label, () => { }, 28, 14);
+        ToolTipService.SetToolTip(button, "More actions");
+        button.Flyout = menu;
+        return button;
+    }
+
+    public static bool IsInsideButton(object? source, DependencyObject stop)
+    {
+        for (var element = source as DependencyObject; element != null && element != stop; element = VisualTreeHelper.GetParent(element))
+            if (element is ButtonBase) return true;
+        return false;
+    }
+}
+
+/// <summary>A name link: plain text, a hand cursor and an underline under the pointer.</summary>
+public sealed partial class LinkButton : Button
+{
+    public LinkButton(UIElement content, Action open, string name)
+    {
+        Style = V.Style("NameLinkStyle");
+        Content = content;
+        ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.Hand);
+        AutomationProperties.SetName(this, name);
+        PointerEntered += (_, _) => Underline(true);
+        PointerExited += (_, _) => Underline(false);
+        Click += (_, _) => open();
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new LinkPeer(this);
+
+    /// <summary>Narrator reads a name link as a link, not a button.</summary>
+    private sealed partial class LinkPeer(Button owner) : ButtonAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Hyperlink;
+    }
+
+    private void Underline(bool on)
+    {
+        var decoration = on ? TextDecorations.Underline : TextDecorations.None;
+        if (Content is TextBlock text) text.TextDecorations = decoration;
+        else if (Content is Panel panel)
+            foreach (var block in panel.Children.OfType<TextBlock>()) block.TextDecorations = decoration;
+    }
+}
+
+/// <summary>What can be done with one recording, wherever it is listed.</summary>
+public static class Menus
+{
+    public static void Recording(IList<MenuFlyoutItemBase> items, Recording recording, Action? play,
+        string? collectionId = null, bool queueInsertion = true)
+    {
+        var catalog = Services.Catalog;
+        var library = Services.UserLibrary;
+        var router = Services.Router;
+        var item = catalog.Item(recording);
+        var reciter = catalog.Reciter(recording);
+        var edition = catalog.Edition(recording);
+
+        items.Add(V.Item("Play", play));
+        if (queueInsertion)
+        {
+            items.Add(V.Item("Play Next", item == null ? null : () => Services.NowPlaying.Enqueue(item, next: true)));
+            items.Add(V.Item("Add to Queue", item == null ? null : () => Services.NowPlaying.Enqueue(item)));
+        }
+        items.Add(new MenuFlyoutSeparator());
+        items.Add(V.Item("Go to Reciter", reciter == null ? null : () => router.OpenReciter(reciter)));
+        items.Add(V.Item("Go to Recording", edition == null ? null : () => router.OpenRecording(edition, recording.ChapterId)));
+        items.Add(new MenuFlyoutSeparator());
+        items.Add(V.Item(library.IsFavorite(recording) ? "Remove from Favorites" : "Add to Favorites",
+            () => library.ToggleFavorite(recording)));
+        var collections = new MenuFlyoutSubItem { Text = "Add to Collection" };
+        foreach (var collection in library.UserCollections)
+        {
+            var id = collection.Id;
+            collections.Items.Add(V.Item(collection.Name, () => library.Add(recording, id), !library.Contains(recording, id)));
+        }
+        if (collections.Items.Count > 0) collections.Items.Add(new MenuFlyoutSeparator());
+        collections.Items.Add(V.Item("New Collection…", () => router.NewCollection(recording)));
+        items.Add(collections);
+        if (collectionId != null && collectionId != library.Favorites.Id)
+        {
+            items.Add(new MenuFlyoutSeparator());
+            items.Add(V.Item("Remove from Collection", () => library.Remove(recording, collectionId)));
+        }
+    }
+}
