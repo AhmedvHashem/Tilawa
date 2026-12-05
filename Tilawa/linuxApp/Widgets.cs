@@ -1,0 +1,257 @@
+using System.Runtime.InteropServices;
+
+namespace Tilawa.Linux;
+
+internal static class Widgets
+{
+    public static Gtk.Box Vertical(int spacing = 0) => Gtk.Box.New(Gtk.Orientation.Vertical, spacing);
+    public static Gtk.Box Horizontal(int spacing = 0) => Gtk.Box.New(Gtk.Orientation.Horizontal, spacing);
+
+    public static T Pad<T>(T widget, int vertical, int horizontal) where T : Gtk.Widget
+    {
+        widget.MarginTop = widget.MarginBottom = vertical;
+        widget.MarginStart = widget.MarginEnd = horizontal;
+        return widget;
+    }
+
+    public static Gtk.Label Label(string text, string? style = null, bool wrap = false)
+    {
+        var label = Gtk.Label.New(text);
+        label.Xalign = 0;
+        if (wrap)
+        {
+            label.Wrap = true;
+            label.WrapMode = Pango.WrapMode.WordChar;
+        }
+        else label.Ellipsize = Pango.EllipsizeMode.End;
+        if (style != null) label.AddCssClass(style);
+        return label;
+    }
+
+    [DllImport("libgtk-4.so.1", EntryPoint = "gtk_accessible_update_property_value")]
+    private static extern void UpdateAccessibleProperty(IntPtr widget, int length, ref Gtk.AccessibleProperty property,
+        GObject.Internal.ValueHandle value);
+
+    public static void AccessibleName(Gtk.Widget widget, string name) => AccessibleText(widget, Gtk.AccessibleProperty.Label, name);
+
+    public static void AccessibleText(Gtk.Widget widget, Gtk.AccessibleProperty property, string text)
+    {
+        using var value = new GObject.Value(text);
+        UpdateAccessibleProperty(widget.Handle.DangerousGetHandle(), 1, ref property, value.Handle);
+    }
+
+    public static Gtk.Label ArabicLabel(string text, string? style = null)
+    {
+        var label = Label(text, style);
+        label.AddCssClass("tilawa-arabic");
+        return label;
+    }
+
+    public static Gtk.Button Button(string text, Action action, bool suggested = false)
+    {
+        var button = Gtk.Button.NewWithLabel(text);
+        button.AddCssClass("pill");
+        if (suggested) button.AddCssClass("suggested-action");
+        button.OnClicked += (_, _) => action();
+        return button;
+    }
+
+    public static Gtk.Button Icon(string icon, string title, Action action)
+    {
+        var button = Gtk.Button.NewFromIconName(icon);
+        button.TooltipText = title;
+        button.AddCssClass("flat");
+        button.OnClicked += (_, _) => action();
+        return button;
+    }
+
+    public static Gtk.Button Link(string text, Action action)
+    {
+        var button = Gtk.Button.New();
+        button.Child = Label(text, "accent");
+        button.AddCssClass("flat");
+        button.AddCssClass("tilawa-link");
+        button.OnClicked += (_, _) => action();
+        return button;
+    }
+
+    public static Gtk.ScrolledWindow Scroll(Gtk.Widget child)
+    {
+        var scroll = Gtk.ScrolledWindow.New();
+        scroll.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        scroll.Child = child;
+        scroll.Vexpand = true;
+        return scroll;
+    }
+
+    public static Gtk.ListBox List(bool selectable = true)
+    {
+        var list = Gtk.ListBox.New();
+        list.AddCssClass("boxed-list");
+        list.SelectionMode = selectable ? Gtk.SelectionMode.Single : Gtk.SelectionMode.None;
+        list.ActivateOnSingleClick = false;
+        return list;
+    }
+
+    public static Adw.ActionRow Row(string title, string? subtitle = null)
+    {
+        var row = Adw.ActionRow.New();
+        row.UseMarkup = false;
+        row.Title = title;
+        if (subtitle != null) row.Subtitle = subtitle;
+        return row;
+    }
+
+    public static void SetRowAction(Gtk.ListBoxRow row, Action? run)
+    {
+        row.Activatable = run != null;
+        if (run == null) return;
+        var actions = Gio.SimpleActionGroup.New();
+        var activate = Gio.SimpleAction.New("activate", null);
+        activate.OnActivate += (_, _) => run();
+        actions.AddAction(activate);
+        row.InsertActionGroup("row", actions);
+        row.ActionName = "row.activate";
+    }
+
+    public static Gtk.Widget Status(string icon, string title, string description, Gtk.Widget? action = null)
+    {
+        var status = Adw.StatusPage.New();
+        status.IconName = icon;
+        status.Title = title;
+        status.Description = description;
+        status.Child = action;
+        status.Vexpand = true;
+        return status;
+    }
+
+    public static Gtk.Label Avatar(ReciterInfo reciter, int size, bool wide = false)
+    {
+        var label = Tile(reciter.Initial, wide ? -1 : size, size, "tilawa-avatar");
+        label.AddCssClass("tilawa-arabic");
+        label.AddCssClass($"tilawa-tile-{(uint)reciter.Key.Id % 6}");
+        if (size < 60) label.AddCssClass("compact");
+        return label;
+    }
+
+    public static Gtk.Label Tile(string text, int width, int height, params string[] classes)
+    {
+        var label = Gtk.Label.New(text);
+        label.SetSizeRequest(width, height);
+        foreach (var css in classes) label.AddCssClass(css);
+        label.Valign = Gtk.Align.Center;
+        return label;
+    }
+
+    public static Gtk.Label NumberTile(int number) => Tile(Names.Number(number), 34, 34, "tilawa-mushaf-tile");
+
+    public static Gtk.MenuButton MenuButton(Gtk.Widget owner, string icon, string label, Action<Gio.Menu, Action<Gio.Menu, string, Action>> populate)
+    {
+        var actions = Gio.SimpleActionGroup.New();
+        var model = Gio.Menu.New();
+        var index = 0;
+        populate(model, (menu, name, run) =>
+        {
+            var id = $"item{++index}";
+            var action = Gio.SimpleAction.New(id, null);
+            action.OnActivate += (_, _) => run();
+            actions.AddAction(action);
+            menu.Append(name, "local." + id);
+        });
+
+        var button = Gtk.MenuButton.New();
+        button.IconName = icon;
+        button.TooltipText = label;
+        button.MenuModel = model;
+        button.AddCssClass("flat");
+        button.Valign = Gtk.Align.Center;
+        if (button.Popover is { } popover) popover.OnMap += (_, _) => NameMenuItems(popover);
+        owner.InsertActionGroup("local", actions);
+        return button;
+    }
+
+    private static void NameMenuItems(Gtk.Widget widget)
+    {
+        // GTK 4.20 gives the relation to a presentation label priority over the name.
+        if (widget.GetAccessibleRole() == Gtk.AccessibleRole.MenuItem && MenuCaption(widget) is { } name)
+        {
+            widget.ResetRelation(Gtk.AccessibleRelation.LabelledBy);
+            AccessibleName(widget, name);
+        }
+        for (var child = widget.GetFirstChild(); child != null; child = child.GetNextSibling())
+            NameMenuItems(child);
+    }
+
+    private static string? MenuCaption(Gtk.Widget widget)
+    {
+        if (widget is Gtk.Label label && !string.IsNullOrWhiteSpace(label.GetText())) return label.GetText();
+        for (var child = widget.GetFirstChild(); child != null; child = child.GetNextSibling())
+            if (MenuCaption(child) is { } caption) return caption;
+        return null;
+    }
+
+    public static void Context(Gtk.Widget owner, Gtk.MenuButton button)
+    {
+        var click = Gtk.GestureClick.New();
+        click.Button = 3;
+        click.OnPressed += (_, _) => button.Popup();
+        owner.AddController(click);
+        var keys = Gtk.EventControllerKey.New();
+        keys.OnKeyPressed += (_, args) =>
+        {
+            if (args.Keyval != 0xff67 && !(args.Keyval == 0xffc7 && args.State.HasFlag(Gdk.ModifierType.ShiftMask))) return false;
+            button.Popup();
+            return true;
+        };
+        owner.AddController(keys);
+    }
+
+    public static void DragRow(Gtk.ListBox list, Gtk.ListBoxRow row, string scope, string id, Action<string> drop)
+    {
+        var drag = Gtk.DragSource.New();
+        drag.Actions = Gdk.DragAction.Move;
+        drag.PropagationPhase = Gtk.PropagationPhase.Capture;
+        using var contents = new GObject.Value(scope + ":" + id);
+        drag.Content = Gdk.ContentProvider.NewForValue(contents);
+        drag.OnDragBegin += (_, _) =>
+        {
+            list.SelectRow(row);
+            row.AddCssClass("tilawa-dragging");
+            drag.SetIcon(Gtk.WidgetPaintable.New(row), 20, row.GetHeight() / 2);
+        };
+        drag.OnDragEnd += (_, _) => row.RemoveCssClass("tilawa-dragging");
+        row.AddController(drag);
+
+        var target = Gtk.DropTarget.New(GObject.Type.String, Gdk.DragAction.Move);
+        target.Preload = true;
+        bool Accept(string? value) => value?.StartsWith(scope + ":", StringComparison.Ordinal) == true && value != scope + ":" + id;
+        target.OnMotion += (_, _) =>
+        {
+            var value = target.Value?.GetString();
+            var valid = value == null || Accept(value);
+            if (valid) row.AddCssClass("tilawa-drop");
+            return valid ? Gdk.DragAction.Move : 0;
+        };
+        target.OnLeave += (_, _) => row.RemoveCssClass("tilawa-drop");
+        target.OnDrop += (_, args) =>
+        {
+            row.RemoveCssClass("tilawa-drop");
+            var value = args.Value.GetString();
+            if (value == null || !Accept(value)) return false;
+            // Rebuilding a list during the drop callback can dispose its controller.
+            GLib.Functions.IdleAdd(200, () => { drop(value[(scope.Length + 1)..]); return false; });
+            return true;
+        };
+        row.AddController(target);
+    }
+}
+
+internal static class DialogExtensions
+{
+    public static Adw.AlertDialog WithClose(this Adw.AlertDialog dialog)
+    {
+        dialog.AddResponse("close", "Close");
+        dialog.CloseResponse = dialog.DefaultResponse = "close";
+        return dialog;
+    }
+}

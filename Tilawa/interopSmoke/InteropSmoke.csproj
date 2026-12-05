@@ -8,6 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Using Include="Tilawa.Core.Domain.Model" />
-    <PackageReference Include="Tilawa.Core" Version="0.1.0" />
+    <PackageReference Include="Tilawa.Core" Version="0.2.0" />
   </ItemGroup>
 </Project>

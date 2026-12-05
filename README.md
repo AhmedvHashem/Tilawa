@@ -125,8 +125,8 @@ Tilawa targets **functional parity, not pixel parity** ([design/DESIGN_SYSTEM.md
 | **macOS** | `macosArm64` (Apple Silicon) | SwiftUI + AppKit (Liquid Glass on macOS 26+) | `AVPlayer` + Now Playing &amp; media keys | XCFramework + [SKIE](https://skie.touchlab.co/) | **Canonical v1 built** (accessibility &amp; offline polish ongoing) |
 | **Android** | Kotlin/JVM (`minSdk` 30) | Jetpack Compose + Material 3 Adaptive | Media3 `ExoPlayer` + `MediaSessionService` | Direct Kotlin/JVM | Interop proved; v1 product UI upcoming |
 | **iOS** | `iosArm64`, `iosSimulatorArm64` | SwiftUI (`NavigationSplitView` / `NavigationStack`) | `AVPlayer` + `AVAudioSession` + Control Center | XCFramework + SKIE | Interop proved; v1 product UI upcoming |
-| **Windows** | `win-x64` (`mingwX64`) | C# (.NET 8) + WinUI 3 / Windows App SDK | `Windows.Media.Playback.MediaPlayer` + SMTC | `kotlin-native-nuget` DLL | Interop proved &amp; Fluent 2 design bundle ready; v1 UI upcoming |
-| **Linux** | `linux-x64` (`linuxX64`) | C# (.NET 8) + [Gir.Core](https://github.com/gircore/gir.core) (GTK 4 + libadwaita) | GStreamer + MPRIS (D-Bus) | `kotlin-native-nuget` `.so` | Interop proved &amp; GNOME design bundle ready; v1 UI upcoming |
+| **Windows** | `win-x64` (`mingwX64`) | C# (.NET 10) + WinUI 3 / Windows App SDK | `Windows.Media.Playback.MediaPlayer` + SMTC | `kotlin-native-nuget` DLL | Native v1 app and signed x64 MSIX build |
+| **Linux** | `linux-x64` (`linuxX64`) | C# (.NET 10) + [Gir.Core](https://github.com/gircore/gir.core) (GTK 4 + libadwaita) | GStreamer + MPRIS (D-Bus) | `kotlin-native-nuget` `.so` | Native v1 app and Flatpak build |
 
 ---
 
@@ -175,8 +175,8 @@ flowchart LR
     ├── macosApp/                # Canonical macOS SwiftUI/AppKit app (SwiftPM)
     ├── androidApp/              # Android Jetpack Compose shell
     ├── iosApp/                  # iOS SwiftUI Xcode project
-    ├── windowsApp/              # Windows x64 WinUI 3 C# shell
-    ├── linuxApp/                # Linux x64 Gir.Core (GTK 4 + libadwaita) C# shell
+    ├── windowsApp/              # Windows x64 WinUI 3 application and MSIX
+    ├── linuxApp/                # Linux x64 Gir.Core (GTK 4 + libadwaita) application and Flatpak
     ├── interopSmoke/            # .NET runtime smoke tests for Windows & Linux NuGet bindings
     └── scripts/                 # Content integrity check & design token generator
 ```
@@ -189,7 +189,7 @@ flowchart LR
 
 - **All platforms**: JDK 21, Python 3
 - **Apple (macOS / iOS / Android)**: Xcode 26+, Android SDK (compileSdk 37)
-- **Desktop (.NET shells)**: .NET 8 SDK (`win-x64` for WinUI 3; `linux-x64` with GTK 4 / libadwaita / GStreamer for GNOME)
+- **Desktop (.NET shells)**: .NET 10 SDK (`win-x64` for WinUI 3; `linux-x64` with GTK 4 / libadwaita / GStreamer for GNOME)
 
 ### Verify, Build, and Run
 
@@ -227,7 +227,7 @@ flowchart LR
 
    # Linux (x64 host)
    ./gradlew :shared:linuxX64Test :shared:packNuget
-   dotnet build linuxApp/TilawaLinux.csproj
+   dotnet run --project linuxApp/TilawaLinux.csproj
    ```
 
 5. **Regenerate cross-platform design tokens or inspect the design boards locally**:
@@ -237,13 +237,27 @@ flowchart LR
    python3 -m http.server -d design 8080
    ```
 
+### Linux Flatpak
+
+The native build uses GTK 4.20, libadwaita 1.8, GStreamer with MP3 playback, Fontconfig, and `glib-compile-resources`. The Flatpak uses the GNOME 49 runtime. After building the shared NuGet package, run from `Tilawa/` on an x64 Linux host with Flatpak Builder and elfutils installed.
+
+```sh
+flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flathub org.gnome.Platform//49 org.gnome.Sdk//49
+linuxApp/flatpak/build.sh
+flatpak install --user --bundle linuxApp/bin/flatpak/com.hashem.Tilawa.flatpak
+flatpak run com.hashem.Tilawa
+```
+
+The Linux app bundles Noto Naskh Arabic 2.021 for Arabic labels and Arabic-Indic numerals. The pinned font has SHA-256 `6f0a92031367b2f5a2078fe9d24f3433122b61a0bad57c423aad8f3c39aa2e6e`. [Upstream release](https://github.com/notofonts/arabic/releases/tag/NotoNaskhArabic-v2.021) · [SIL Open Font License](Tilawa/linuxApp/fonts/OFL.txt).
+
 ---
 
 ## Roadmap
 
 Version 1 ships the streaming audio experience and local library across all five platforms first ([`.ai/PRODUCT.md`](.ai/PRODUCT.md)). Planned post-v1 milestones include:
 
-- Full v1 native UI parity on **Android**, **iOS**, **Windows**, and **Linux**
+- Full v1 native UI parity on **Android** and **iOS**
 - **Offline downloads** with per-reciter storage budgets and background transfer reconciliation
 - **Read-along Quran reader** with accessible reflowing Unicode text, focus mode, and independent text sizing
 - **Ayah bookmarks**, repeat modes (surah, ayah, range), and verified seamless cross-surah transitions

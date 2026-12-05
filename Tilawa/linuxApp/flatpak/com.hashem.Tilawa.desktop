@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Tilawa
+Comment=Listen to Quran recitations
+Exec=tilawa
+Icon=com.hashem.Tilawa
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Player;
+Keywords=Quran;Recitation;Surah;تلاوة;القرآن;
+StartupNotify=true

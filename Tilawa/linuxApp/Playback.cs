@@ -1,0 +1,471 @@
+using System.Diagnostics;
+
+namespace Tilawa.Linux;
+
+internal enum PlaybackState { Idle, Preparing, Buffering, Playing, Paused, Interrupted, Ended, Failed }
+internal sealed record QueueEntry(Guid Id, Track Track)
+{
+    public QueueEntry(Track track) : this(Guid.NewGuid(), track) { }
+}
+
+internal sealed class Playback : IDisposable
+{
+    private readonly Library library;
+    private readonly List<QueueEntry> queue = [];
+    private readonly uint timer;
+    private CancellationTokenSource? request;
+    private int index = -1;
+    private long resumeAt;
+    private bool prepared;
+    private bool playRequested;
+    private long lastSaved;
+    private double volume = 1;
+    private bool disposed;
+
+    private const long NanosecondsPerMillisecond = 1_000_000;
+    private Gst.Element? pipeline;
+    private Gst.Bus? bus;
+    private uint busWatch;
+    private bool buffering;
+    private bool interrupted;
+    private long activityAt;
+
+    public Playback(Library library)
+    {
+        this.library = library;
+        timer = GLib.Functions.TimeoutAdd(0, 200, UpdateClock);
+    }
+
+    public event Action? Changed;
+    public event Action? ClockChanged;
+    public event Action<long>? Seeked;
+    public PlaybackState State { get; private set; }
+    public string? Error { get; private set; }
+    public bool Retryable { get; private set; }
+    public long Position { get; private set; }
+    public long Duration { get; private set; }
+    public int? Ayah { get; private set; }
+    public IReadOnlyList<VerseTiming> Timing { get; private set; } = [];
+    public QueueEntry? Current => index >= 0 ? queue[index] : null;
+    public IEnumerable<QueueEntry> Upcoming => queue.Skip(index + 1);
+    public bool CanPlay => Current != null || queue.Count > 0;
+    public bool CanSeek => prepared && Duration > 0 && State != PlaybackState.Failed;
+    public bool CanNext => Timing.Any(mark => mark.StartMs > Position + 50) || index + 1 < queue.Count;
+    public bool CanPrevious => CanSeek || index > 0;
+    public bool WantsPlayback => playRequested;
+    public double Volume
+    {
+        get => volume;
+        set
+        {
+            var adjusted = Math.Clamp(value, 0, 1);
+            if (volume == adjusted) return;
+            volume = adjusted;
+            ApplyVolume();
+            Changed?.Invoke();
+        }
+    }
+
+    public bool IsCurrent(Recording recording) => Current?.Track.Recording.Key == recording.Key;
+
+    public void PlayTracks(IEnumerable<Track> tracks, int start = 0, long position = 0)
+    {
+        var entries = tracks.Select(track => new QueueEntry(track)).ToArray();
+        if (start < 0 || start >= entries.Length) return;
+        Save();
+        queue.Clear();
+        queue.AddRange(entries);
+        Open(start, position, save: false);
+    }
+
+    public void Shuffle(IEnumerable<Track> tracks)
+    {
+        var shuffled = tracks.ToArray();
+        Random.Shared.Shuffle(shuffled);
+        PlayTracks(shuffled);
+    }
+
+    public void Enqueue(Track track, bool next)
+    {
+        queue.Insert(next ? index + 1 : queue.Count, new(track));
+        Changed?.Invoke();
+    }
+
+    public void PlayQueued(Guid id)
+    {
+        var target = IndexOfUpcoming(id);
+        if (target >= 0) Open(target);
+    }
+
+    public void MoveQueued(Guid id, Guid target)
+    {
+        var from = IndexOfUpcoming(id);
+        var to = IndexOfUpcoming(target);
+        if (from < 0 || to < 0 || from == to) return;
+        var entry = queue[from];
+        queue.RemoveAt(from);
+        queue.Insert(to, entry);
+        Changed?.Invoke();
+    }
+
+    public void RemoveQueued(Guid id)
+    {
+        var position = IndexOfUpcoming(id);
+        if (position < 0) return;
+        queue.RemoveAt(position);
+        Changed?.Invoke();
+    }
+
+    public void ClearUpcoming()
+    {
+        queue.RemoveRange(index + 1, queue.Count - index - 1);
+        Changed?.Invoke();
+    }
+
+    private int IndexOfUpcoming(Guid id) => queue.FindIndex(index + 1, entry => entry.Id == id);
+
+    public void Toggle()
+    {
+        if (playRequested) Pause();
+        else Play();
+    }
+
+    public void Play()
+    {
+        if (index < 0 || State == PlaybackState.Ended)
+        {
+            if (queue.Count > 0) Open(Math.Max(0, index));
+            return;
+        }
+        if (State == PlaybackState.Failed)
+        {
+            if (Retryable) Open(index, Math.Max(Position, resumeAt));
+            return;
+        }
+        playRequested = true;
+        ApplyPlaybackRequest();
+        Changed?.Invoke();
+    }
+
+    public void Pause()
+    {
+        playRequested = false;
+        ApplyPlaybackRequest();
+        Save();
+        Changed?.Invoke();
+    }
+
+    public void Stop()
+    {
+        Save();
+        CancelLoad();
+        ResetPipeline();
+        playRequested = false;
+        index = -1;
+        queue.Clear();
+        Position = Duration = 0;
+        SetState(PlaybackState.Idle);
+    }
+
+    public void Next()
+    {
+        if (CanSeek && Timing.FirstOrDefault(mark => mark.StartMs > Position + 50) is { } next)
+            Seek(next.StartMs);
+        else Advance();
+    }
+
+    public void Advance()
+    {
+        if (index + 1 < queue.Count) Open(index + 1);
+    }
+
+    public void Previous()
+    {
+        if (CanSeek && Position > 2_000 && Timing.LastOrDefault(mark => mark.StartMs <= Position) is { } mark)
+            Seek(mark.StartMs);
+        else if (index > 0) Open(index - 1);
+        else Seek(0);
+    }
+
+    public void Seek(long position)
+    {
+        if (!CanSeek) return;
+        SeekPipeline(position);
+    }
+
+    private void Open(int target, long position = 0, bool save = true)
+    {
+        if (save) Save();
+        CancelLoad();
+        ResetPipeline();
+        index = target;
+        resumeAt = position;
+        Position = Duration = 0;
+        lastSaved = Stopwatch.GetTimestamp();
+        playRequested = true;
+        Error = null;
+        Retryable = true;
+        SetState(PlaybackState.Preparing);
+        request = new CancellationTokenSource();
+        _ = Load(queue[index].Track, request.Token);
+    }
+
+    private void ApplyPlaybackRequest()
+    {
+        if (playRequested) interrupted = false;
+        if (prepared && (!playRequested || !buffering))
+            pipeline?.SetState(playRequested ? Gst.State.Playing : Gst.State.Paused);
+    }
+
+    private void SeekPipeline(long position)
+    {
+        var target = Math.Clamp(position, 0, Duration > 0 ? Duration : long.MaxValue / NanosecondsPerMillisecond);
+        if (pipeline?.SeekSimple(Gst.Format.Time, Gst.SeekFlags.Flush | Gst.SeekFlags.Accurate, target * NanosecondsPerMillisecond) == true)
+            UpdateSeekPosition(target);
+    }
+
+    private async Task Load(Track track, CancellationToken token)
+    {
+        try
+        {
+            var result = await library.Stream(track, token);
+            if (token.IsCancellationRequested) return;
+            if (result.Url == null)
+            {
+                Fail(result.Error ?? "This surah could not be loaded.", result.Retryable);
+                return;
+            }
+
+            pipeline = Gst.ElementFactory.Make("playbin", null);
+            if (pipeline == null)
+            {
+                Fail("The GStreamer playback plugin is unavailable.", false);
+                return;
+            }
+            using var uri = new GObject.Value(result.Url);
+            pipeline.SetProperty("uri", uri);
+            ApplyVolume();
+            bus = pipeline.GetBus() ?? throw new InvalidOperationException("GStreamer playbin has no message bus.");
+            busWatch = bus.AddWatch(0, OnBus);
+            activityAt = Stopwatch.GetTimestamp();
+            if (pipeline.SetState(Gst.State.Paused) == Gst.StateChangeReturn.Failure)
+            {
+                Fail("This surah could not be opened.", true);
+                return;
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+        catch (Exception error)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                Console.Error.WriteLine(error);
+                Fail("This surah could not be opened. Check your connection and try again.", true);
+            }
+            return;
+        }
+
+        await LoadTiming(track, token);
+    }
+
+    private bool OnBus(Gst.Bus _, Gst.Message message)
+    {
+        // The callback owns the pipeline at entry. Starting another track can replace it.
+        var activePipeline = pipeline;
+        switch (message.Type)
+        {
+            case Gst.MessageType.Error:
+                Fail("Playback failed. Check your connection or audio output and try again.", true);
+                break;
+            case Gst.MessageType.Eos:
+                Position = Duration;
+                Save();
+                if (index + 1 < queue.Count) Open(index + 1, save: false);
+                else
+                {
+                    pipeline?.SetState(Gst.State.Paused);
+                    playRequested = false;
+                    SetState(PlaybackState.Ended);
+                }
+                break;
+            case Gst.MessageType.Buffering:
+                message.ParseBuffering(out var percent);
+                if (percent != LastBufferPercent) activityAt = Stopwatch.GetTimestamp();
+                LastBufferPercent = percent;
+                if (buffering == (percent < 100)) break;
+                buffering = percent < 100;
+                if (prepared) pipeline?.SetState(playRequested && !buffering ? Gst.State.Playing : Gst.State.Paused);
+                PublishObservedState();
+                break;
+            case Gst.MessageType.AsyncDone:
+                if (pipeline == null || prepared) break;
+                prepared = true;
+                activityAt = Stopwatch.GetTimestamp();
+                ReadClock();
+                if (resumeAt > 0)
+                {
+                    SeekPipeline(resumeAt);
+                    resumeAt = 0;
+                }
+                if (playRequested && !buffering) pipeline.SetState(Gst.State.Playing);
+                PublishObservedState();
+                break;
+            case Gst.MessageType.StateChanged:
+                PublishObservedState();
+                break;
+            case Gst.MessageType.ClockLost when pipeline != null && prepared && playRequested && !buffering:
+                // GStreamer selects a new clock on the next transition to Playing.
+                if (pipeline.SetState(Gst.State.Paused) == Gst.StateChangeReturn.Failure
+                    || pipeline.SetState(Gst.State.Playing) == Gst.StateChangeReturn.Failure)
+                    Fail("The audio output was interrupted. Choose an output and try again.", true);
+                break;
+            case Gst.MessageType.RequestState:
+                message.ParseRequestState(out var requested);
+                if (requested != Gst.State.Paused || !playRequested) break;
+                interrupted = true;
+                playRequested = false;
+                pipeline?.SetState(Gst.State.Paused);
+                Save();
+                PublishObservedState();
+                break;
+        }
+        return ReferenceEquals(activePipeline, pipeline) && pipeline != null;
+    }
+
+    private int LastBufferPercent { get; set; } = -1;
+
+    private void PublishObservedState()
+    {
+        if (pipeline == null || State == PlaybackState.Ended) return;
+        pipeline.GetState(out var state, out _, 0);
+        var observed = !prepared
+            ? buffering && playRequested ? PlaybackState.Buffering : PlaybackState.Preparing
+            : state == Gst.State.Playing ? PlaybackState.Playing
+            : interrupted ? PlaybackState.Interrupted
+            : buffering && playRequested ? PlaybackState.Buffering
+            : playRequested ? PlaybackState.Preparing : PlaybackState.Paused;
+        if (observed == State) return;
+        if (observed == PlaybackState.Paused) Save();
+        SetState(observed);
+    }
+
+    private bool UpdateClock()
+    {
+        if (pipeline != null && State is PlaybackState.Preparing or PlaybackState.Buffering
+            && Stopwatch.GetElapsedTime(activityAt) > TimeSpan.FromSeconds(35))
+        {
+            Fail("Playback timed out. Check your connection and try again.", true);
+        }
+        if (prepared && State is not (PlaybackState.Ended or PlaybackState.Failed))
+        {
+            ReadClock();
+            ReadAyah();
+            if (State == PlaybackState.Playing && Stopwatch.GetElapsedTime(lastSaved) > TimeSpan.FromSeconds(10))
+                Save();
+            ClockChanged?.Invoke();
+        }
+        return true;
+    }
+
+    private void ReadClock()
+    {
+        if (pipeline?.QueryPosition(Gst.Format.Time, out var position) == true && position >= 0)
+            Position = position / NanosecondsPerMillisecond;
+        if (pipeline?.QueryDuration(Gst.Format.Time, out var duration) == true && duration > 0)
+            Duration = duration / NanosecondsPerMillisecond;
+    }
+
+    private void ApplyVolume()
+    {
+        if (pipeline == null) return;
+        using var value = new GObject.Value(volume);
+        pipeline.SetProperty("volume", value);
+    }
+
+    private async Task LoadTiming(Track track, CancellationToken token)
+    {
+        if (!track.Edition.Timed) return;
+        try
+        {
+            var marks = await library.Timing(track, token);
+            if (token.IsCancellationRequested)
+            {
+                foreach (var mark in marks) mark.Dispose();
+                return;
+            }
+            Timing = marks;
+            ReadAyah();
+            Changed?.Invoke();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error) { Console.Error.WriteLine(error); }
+    }
+
+    private void UpdateSeekPosition(long target)
+    {
+        Position = target;
+        ReadAyah();
+        ClockChanged?.Invoke();
+        Seeked?.Invoke(target);
+    }
+
+    private void ReadAyah() => Ayah = Timing.Count == 0 ? null : library.AyahAt(Position, Timing);
+
+    private void Save()
+    {
+        if (Current is not { } entry || Duration <= 0 || Position <= 0) return;
+        lastSaved = Stopwatch.GetTimestamp();
+        try { library.SaveSession(entry.Track.Recording, Position, Duration, Ayah); }
+        catch (Exception error) { Console.Error.WriteLine(error); }
+    }
+
+    private void SetState(PlaybackState state)
+    {
+        State = state;
+        Changed?.Invoke();
+        ClockChanged?.Invoke();
+    }
+
+    private void Fail(string error, bool retryable)
+    {
+        Save();
+        CancelLoad();
+        ResetPipeline();
+        Error = error;
+        Retryable = retryable;
+        playRequested = false;
+        SetState(PlaybackState.Failed);
+    }
+
+    private void CancelLoad()
+    {
+        request?.Cancel();
+        request?.Dispose();
+        request = null;
+    }
+
+    private void ResetPipeline()
+    {
+        if (busWatch != 0) GLib.Source.Remove(busWatch);
+        busWatch = 0;
+        pipeline?.SetState(Gst.State.Null);
+        bus = null;
+        pipeline = null;
+        buffering = interrupted = false;
+        LastBufferPercent = -1;
+        prepared = false;
+        foreach (var mark in Timing) mark.Dispose();
+        Timing = [];
+        Ayah = null;
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        Save();
+        GLib.Source.Remove(timer);
+        CancelLoad();
+        ResetPipeline();
+    }
+}

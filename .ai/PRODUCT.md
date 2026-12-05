@@ -589,7 +589,7 @@ This plan turns the feature list above into product increments. Technical phase 
 | Android | Product UI not started | Native compact and expanded-width v1 journey |
 | iOS | Product UI not started | Native iPhone and iPad v1 journey |
 | Windows | The macOS screens, player bar, queue, history and collections are built in WinUI 3, and a signed x64 MSIX builds (2026-12-05) | Acceptance evidence from a clean MSIX install, the failure-state and Narrator passes |
-| Linux | Product UI not started | Native installed GNOME x64 v1 journey |
+| Linux | Native GTK/libadwaita v1 implemented and verified from the installed x64 Flatpak | Five-platform release comparison |
 
 ### Product increment map
 
@@ -907,7 +907,7 @@ Tasks:
 - [ ] Verify equivalent Android behavior on compact and expanded widths.
 - [ ] Verify equivalent iOS behavior on iPhone and iPad layouts.
 - [ ] Verify equivalent Windows behavior from the installed x64 package.
-- [ ] Verify equivalent Linux behavior from the installed x64 Flatpak.
+- [x] Verify equivalent Linux behavior from the installed x64 Flatpak.
 - [ ] Compare labels, catalog ordering, content identity, selected edition, capability badges and error meanings across platforms.
 - [ ] Verify that history and collections survive restart on every platform.
 - [ ] Verify each platform uses native navigation and controls rather than macOS-shaped replacements.

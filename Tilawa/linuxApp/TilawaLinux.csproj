@@ -11,7 +11,17 @@
   <ItemGroup>
     <Using Include="Tilawa.Core.Domain.Model" />
     <PackageReference Include="GirCore.Adw-1" Version="0.8.1" />
-    <PackageReference Include="Tilawa.Core" Version="0.1.0" />
-    <Content Include="icons\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="GirCore.GstPbutils-1.0" Version="0.8.1" />
+    <PackageReference Include="Tilawa.Core" Version="0.2.0" />
+    <Content Include="icons\**\*;fonts\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(IntermediateOutputPath)tilawa.gresource" TargetPath="tilawa.gresource" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <ThemeSource Include="../../design/linux/style.css;../../design/linux/style-dark.css;../../design/linux/style-hc.css" />
   </ItemGroup>
+
+  <Target Name="CompileGResource" BeforeTargets="PrepareForBuild"
+          Inputs="tilawa.gresource.xml;layout.css;@(ThemeSource)"
+          Outputs="$(IntermediateOutputPath)tilawa.gresource">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="glib-compile-resources --sourcedir=. --sourcedir=../../design/linux --target=&quot;$(IntermediateOutputPath)tilawa.gresource&quot; tilawa.gresource.xml" />
+  </Target>
 </Project>

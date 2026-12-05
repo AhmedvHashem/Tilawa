@@ -324,7 +324,7 @@ Each platform CI lane additionally writes a document on its real target and read
 | Android | Compose template consumes shared Kotlin directly | Entire v1 product slice and Media3 integration |
 | iOS | SwiftUI template consumes the Kotlin framework | SKIE and the entire v1 product slice |
 | Windows | The macOS screens, player bar, queue, history, collections and settings run on the generated NuGet API, and a signed x64 MSIX builds (2026-12-05) | The clean MSIX install, and the failure-state and Narrator checks |
-| Linux | Shell directory exists | C#/.NET Gir.Core application, generated shared-core NuGet integration and the entire v1 product slice |
+| Linux | Native C#/.NET Gir.Core v1 app with GStreamer, MPRIS and shared library storage. Installed Flatpak verified on GNOME Wayland and X11. | Five-platform release comparison |
 | Delivery | Local shared/macOS builds are available | Native-host CI, packaging, clean-install and parity evidence |
 
 ### Phase dependency
@@ -658,15 +658,19 @@ Goal: reproduce the canonical behavior with C#, Gir.Core, GTK 4 and libadwaita.
 
 Tasks:
 
-- [ ] Use one C#/.NET application project referencing the Tilawa core package and required Gir.Core packages.
-- [ ] Implement an `Adw.Application` with the canonical navigation and the persistent player bar.
-- [ ] Coordinate asynchronous state updates with the GLib main context.
-- [ ] Implement application-owned GStreamer playback through Gir.Core.
-- [ ] Export playback state and controls through MPRIS.
-- [ ] Bundle or runtime-provide the required GTK/libadwaita/GStreamer native libraries.
-- [ ] Bind the library destinations to the shared durable store through the generated bindings.
-- [ ] Implement every required state from `PRODUCT.md` with keyboard and Orca support.
-- [ ] Produce and clean-install an x64 Flatpak.
+- [x] Use one C#/.NET application project referencing the Tilawa core package and required Gir.Core packages.
+- [x] Implement an `Adw.Application` with the canonical navigation and the persistent player bar.
+- [x] Coordinate asynchronous state updates with the GLib main context.
+- [x] Implement application-owned GStreamer playback through Gir.Core.
+- [x] Export playback state and controls through MPRIS.
+- [x] Bundle or runtime-provide the required GTK/libadwaita/GStreamer native libraries.
+- [x] Bind the library destinations to the shared durable store through the generated bindings.
+- [x] Implement every required state from `PRODUCT.md` with keyboard and Orca support.
+- [x] Produce and clean-install an x64 Flatpak.
+
+The installed x64 Flatpak passed the v1 journey in emulated GNOME Wayland and X11 sessions. Verification covered catalog search and combined filters, edition selection, timed and untimed playback, navigation during playback, queue and library actions, native GNOME media controls, and resume at the saved position after restart. Single-click selection and double-click or Enter playback worked. Empty and unavailable library states were exercised with saved-data fixtures. A successful empty catalog was verified with a catalog fixture.
+
+Orca spoke catalog completion, elapsed and total seek times, menu actions, interruption, end of playback, and failures. Keyboard Retry restored playback after network failure. Stopping and restarting the test desktop audio service recovered the same recording through Retry. GStreamer event tests verified that buffering and interruption freeze the clock, clock loss preserves the selected recording, and playback can restart after end of stream. Rapid selection kept the latest surah playing. F6 and Shift+F6 moved focus between areas in LTR and RTL. The compact edition and retry screens remained operable with high contrast and a larger GTK font.
 
 Acceptance: the full v1 journey passes from the Flatpak on a clean supported GNOME environment, including MPRIS and a resumed session after restart.
 

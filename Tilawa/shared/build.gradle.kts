@@ -51,6 +51,9 @@ kotlin {
     linuxX64 {
         binaries.sharedLib {
             baseName = "Shared"
+            // Drop unused native dependencies, including the legacy libcrypt.so.1 absent from GNOME 49.
+            // Keep the bundled Curl/OpenSSL symbols private when the host loads its own TLS stack.
+            linkerOpts("--as-needed", "--exclude-libs=ALL")
         }
     }
 
@@ -99,7 +102,7 @@ kotlin {
 nuget {
     publish {
         packageId = "Tilawa.Core"
-        version = "0.1.0"
+        version = "0.2.0"
         authors = "Tilawa"
         description = "Tilawa shared Quran catalog and playback-domain core"
         rootPackage = "com.hashem.tilawa"

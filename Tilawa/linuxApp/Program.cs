@@ -1,43 +1,32 @@
-using Tilawa.Core.Api;
+using System.Runtime.InteropServices;
+using Tilawa.Linux;
 
-using var closed = new CancellationTokenSource();
+var arabicFont = Path.Combine(AppContext.BaseDirectory, "fonts", "NotoNaskhArabic-Regular.ttf");
+if (AddApplicationFont(IntPtr.Zero, arabicFont) == 0)
+    Console.Error.WriteLine("The bundled Arabic font could not be loaded.");
+
+Gio.Module.Initialize();
+Adw.Module.Initialize();
+Gst.Module.Initialize();
+string[]? gstArgs = [];
+Gst.Functions.Init(ref gstArgs);
+GstPbutils.Module.Initialize();
+GstPbutils.Functions.PbUtilsInit();
+
+using var resources = Gio.Resource.Load(Path.Combine(AppContext.BaseDirectory, "tilawa.gresource"));
+resources.Register();
 var application = Adw.Application.New("com.hashem.Tilawa", Gio.ApplicationFlags.FlagsNone);
-
-application.OnShutdown += (_, _) => closed.Cancel();
-application.OnActivate += async (sender, _) =>
+MainWindow? window = null;
+application.OnActivate += (_, _) =>
 {
-    var window = Adw.ApplicationWindow.New((Adw.Application)sender);
-    Gtk.IconTheme.GetForDisplay(window.GetDisplay()).AddSearchPath(Path.Combine(AppContext.BaseDirectory, "icons"));
-    window.IconName = "com.hashem.Tilawa";
-    var status = Gtk.Label.New("Loading reciters…");
-    window.Title = "Tilawa";
-    window.SetDefaultSize(960, 640);
-    window.Content = status;
-    window.Show();
-
-    await using var library = new QuranLibrary();
-    try
-    {
-        using var result = await library.RecitersAsync(closed.Token);
-        using var failure = result.Failure;
-        var reciters = result.Reciters;
-        try
-        {
-            status.Label_ = failure?.Message ?? $"{reciters.Count} reciters available";
-        }
-        finally
-        {
-            foreach (var reciter in reciters) reciter.Dispose();
-        }
-    }
-    catch (OperationCanceledException)
-    {
-        // Application shutdown cancels the shared coroutine.
-    }
-    catch (Exception error)
-    {
-        status.Label_ = $"Could not load reciters: {error.Message}";
-    }
+    window ??= new MainWindow(application);
+    window.Present();
 };
+application.OnShutdown += (_, _) => window?.Shutdown();
+var exitCode = application.RunWithSynchronizationContext(args);
+if (window != null) await window.DisposeLibraryAsync();
+resources.Unregister();
+return exitCode;
 
-return application.RunWithSynchronizationContext(args);
+[DllImport("libfontconfig.so.1", EntryPoint = "FcConfigAppFontAddFile")]
+static extern int AddApplicationFont(IntPtr config, [MarshalAs(UnmanagedType.LPUTF8Str)] string file);

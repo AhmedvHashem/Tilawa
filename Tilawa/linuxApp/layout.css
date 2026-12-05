@@ -1,0 +1,39 @@
+.tilawa-reciter-grid > flowboxchild {
+  background: none;
+}
+.tilawa-card {
+  padding: 0;
+  border-radius: 12px;
+}
+.tilawa-avatar {
+  border-radius: 12px;
+  font-weight: bold;
+  font-size: 32px;
+}
+.tilawa-avatar.compact { font-size: 18px; border-radius: 8px; }
+.tilawa-card .tilawa-avatar { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.tilawa-card-action { opacity: 0; }
+.tilawa-card:hover .tilawa-card-action,
+.tilawa-card:focus-within .tilawa-card-action,
+.tilawa-card-action.accent { opacity: 1; }
+.tilawa-duration { font-variant-numeric: tabular-nums; }
+.tilawa-drop { outline: 2px solid var(--accent-color); outline-offset: -2px; }
+.tilawa-dragging { background: var(--card-bg-color); box-shadow: 0 2px 6px alpha(black, 0.24); }
+.tilawa-link {
+  padding: 0 3px;
+  min-height: 22px;
+  min-width: 0;
+}
+.tilawa-link:hover label { text-decoration: underline; }
+.tilawa-player-surface {
+  background-color: var(--headerbar-bg-color);
+  border-top: 1px solid var(--border-color);
+}
+.tilawa-player-surface .tilawa-player-bar { border-top: none; }
+
+.tilawa-arabic,
+.tilawa-mushaf-tile,
+.tilawa-ornament-tile {
+  font-family: "Noto Naskh Arabic", sans-serif;
+}
+.tilawa-ornament-tile { font-size: 34px; }
