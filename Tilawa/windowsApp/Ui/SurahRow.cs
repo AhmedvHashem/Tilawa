@@ -311,8 +311,15 @@ public sealed partial class SurahRow : RowItem
 
     private async void LoadLength(string url)
     {
-        var seconds = await SurahLengths.SecondsAsync(url);
-        _length.Text = seconds is double value ? Text.ClockTime(value) : "";
-        if (seconds == null) _lengthRequested = false;
+        try
+        {
+            var seconds = await SurahLengths.SecondsAsync(url);
+            _length.Text = seconds is double value ? Text.ClockTime(value) : "";
+            if (seconds == null) _lengthRequested = false;
+        }
+        catch (Exception)
+        {
+            _lengthRequested = false;
+        }
     }
 }

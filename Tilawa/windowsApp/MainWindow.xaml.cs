@@ -134,15 +134,26 @@ public sealed partial class MainWindow : Window
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
 
-    /// <summary>1280 × 800 at first, never smaller than 960 × 600, in effective pixels.</summary>
+    /// <summary>1280 × 800 at first (clamped to the display work area), never smaller than 960 × 600, in effective pixels.</summary>
     private void SizeWindow()
     {
-        var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
-        AppWindow.Resize(new SizeInt32((int)(1280 * scale), (int)(800 * scale)));
+        var dpi = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        var scale = (dpi == 0 ? 96 : dpi) / 96.0;
+        var width = (int)(1280 * scale);
+        var height = (int)(800 * scale);
+        var workArea = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        if (workArea.Width > 0 && workArea.Height > 0)
+        {
+            width = Math.Min(width, workArea.Width);
+            height = Math.Min(height, workArea.Height);
+        }
+        AppWindow.Resize(new SizeInt32(width, height));
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
-            presenter.PreferredMinimumWidth = (int)(960 * scale);
-            presenter.PreferredMinimumHeight = (int)(600 * scale);
+            var minWidth = (int)(960 * scale);
+            var minHeight = (int)(600 * scale);
+            presenter.PreferredMinimumWidth = workArea.Width > 0 ? Math.Min(minWidth, workArea.Width) : minWidth;
+            presenter.PreferredMinimumHeight = workArea.Height > 0 ? Math.Min(minHeight, workArea.Height) : minHeight;
         }
     }
 
@@ -351,25 +362,47 @@ public sealed partial class MainWindow : Window
 
     private async void NewCollection(Recording? adding)
     {
-        var name = await Dialogs.Name(Root.XamlRoot, "New Collection", "Create");
-        if (name == null || Services.UserLibrary.Create(name) is not { } created) return;
-        // Adding from a row's menu keeps you where you are.
-        if (adding != null) Services.UserLibrary.Add(adding, created.Id);
-        else Services.Router.Destination = Destination.Collection(created.Id);
+        try
+        {
+            var name = await Dialogs.Name(Root.XamlRoot, "New Collection", "Create");
+            if (_uiDisposed || name == null || Services.UserLibrary.Create(name) is not { } created) return;
+            // Adding from a row's menu keeps you where you are.
+            if (adding != null) Services.UserLibrary.Add(adding, created.Id);
+            else Services.Router.Destination = Destination.Collection(created.Id);
+        }
+        catch (Exception)
+        {
+            // Window closed while dialog was open.
+        }
     }
 
     private async void Rename(CollectionInfo collection)
     {
-        var name = await Dialogs.Name(Root.XamlRoot, "Rename Collection", "Rename", collection.Name);
-        if (name != null) Services.UserLibrary.Rename(collection.Id, name);
+        try
+        {
+            var name = await Dialogs.Name(Root.XamlRoot, "Rename Collection", "Rename", collection.Name);
+            if (!_uiDisposed && name != null) Services.UserLibrary.Rename(collection.Id, name);
+        }
+        catch (Exception)
+        {
+            // Window closed while dialog was open.
+        }
     }
 
     private async void Delete(CollectionInfo collection)
     {
-        if (!await Dialogs.Confirm(Root.XamlRoot, $"Delete “{collection.Name}”?",
-                "The collection is removed. The recitations in it stay in the catalog.", "Delete Collection")) return;
-        if (Services.Router.Destination == Destination.Collection(collection.Id)) Services.Router.Destination = Destination.Home;
-        Services.UserLibrary.Delete(collection.Id);
+        try
+        {
+            if (!await Dialogs.Confirm(Root.XamlRoot, $"Delete “{collection.Name}”?",
+                    "The collection is removed. The recitations in it stay in the catalog.", "Delete Collection")) return;
+            if (_uiDisposed) return;
+            if (Services.Router.Destination == Destination.Collection(collection.Id)) Services.Router.Destination = Destination.Home;
+            Services.UserLibrary.Delete(collection.Id);
+        }
+        catch (Exception)
+        {
+            // Window closed while dialog was open.
+        }
     }
 
     // Keyboard
@@ -397,7 +430,7 @@ public sealed partial class MainWindow : Window
         Root.KeyboardAccelerators.Add(accelerator);
     }
 
-    private bool IsTyping() => FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox or AutoSuggestBox or PasswordBox;
+    private bool IsTyping() => Root.XamlRoot != null && FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox or AutoSuggestBox or PasswordBox;
 
     /// <summary>Space plays and pauses unless a control or text field takes it.</summary>
     private void OnSpace(object sender, KeyRoutedEventArgs e)

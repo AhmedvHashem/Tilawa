@@ -10,8 +10,9 @@ public static class Dialogs
 {
     private static bool _isOpen;
 
-    public static async Task<bool> Confirm(XamlRoot root, string title, string message, string primary)
+    public static async Task<bool> Confirm(XamlRoot? root, string title, string message, string primary)
     {
+        if (root == null) return false;
         var dialog = Dialog(root, title, primary);
         dialog.Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap };
         dialog.DefaultButton = ContentDialogButton.Close;
@@ -19,8 +20,9 @@ public static class Dialogs
     }
 
     /// <summary>Asks for a collection name; null when cancelled.</summary>
-    public static async Task<string?> Name(XamlRoot root, string title, string primary, string initial = "")
+    public static async Task<string?> Name(XamlRoot? root, string title, string primary, string initial = "")
     {
+        if (root == null) return null;
         var box = new TextBox { Header = "Name", Text = initial, PlaceholderText = "Collection name" };
         var dialog = Dialog(root, title, primary);
         dialog.Content = box;
@@ -47,6 +49,7 @@ public static class Dialogs
         if (_isOpen) return ContentDialogResult.None;
         _isOpen = true;
         try { return await dialog.ShowAsync(); }
+        catch (Exception) { return ContentDialogResult.None; }
         finally { _isOpen = false; }
     }
 }

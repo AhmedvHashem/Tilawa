@@ -235,8 +235,15 @@ public sealed partial class HistoryPage : PageView
 
     private async void ConfirmClear()
     {
-        if (await Dialogs.Confirm(XamlRoot, "Clear all listening history?", "Every resume point on this PC is removed.", "Clear History"))
-            Services.History.Clear();
+        try
+        {
+            if (await Dialogs.Confirm(XamlRoot, "Clear all listening history?", "Every resume point on this PC is removed.", "Clear History"))
+                Services.History.Clear();
+        }
+        catch (Exception)
+        {
+            // Window closed while dialog was open.
+        }
     }
 
     /// <summary>A session in the list: its texts change as the history is saved.</summary>

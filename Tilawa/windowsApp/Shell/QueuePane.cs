@@ -186,8 +186,15 @@ public sealed partial class QueuePane : UserControl, IDisposable
 
         private static async void LoadLength(TextBlock target, string url)
         {
-            var seconds = await SurahLengths.SecondsAsync(url);
-            target.Text = seconds is double value ? Text.ClockTime(value) : "";
+            try
+            {
+                var seconds = await SurahLengths.SecondsAsync(url);
+                target.Text = seconds is double value ? Text.ClockTime(value) : "";
+            }
+            catch (Exception)
+            {
+                // Shutdown or detached text block.
+            }
         }
     }
 }

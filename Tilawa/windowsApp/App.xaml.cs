@@ -20,7 +20,9 @@ public partial class App : Application
             // Kept beside the library documents, so a failure in the field can be read back.
             try
             {
-                var log = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tilawa", "windows-errors.log");
+                var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tilawa");
+                Directory.CreateDirectory(directory);
+                var log = Path.Combine(directory, "windows-errors.log");
                 File.AppendAllText(log, $"{DateTime.Now:O} {e.Exception}\n\n");
             }
             catch (Exception)

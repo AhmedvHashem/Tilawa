@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using TilawaWindows.Core;
 using Windows.Media.Core;
 
 namespace TilawaWindows.Playback;
@@ -12,32 +14,58 @@ namespace TilawaWindows.Playback;
 /// </summary>
 public static class SurahLengths
 {
+    private static readonly TimeSpan OpenTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan FailureCooldown = TimeSpan.FromSeconds(30);
+
     // shortcut: kept for the session only; persist it if re-reading on launch shows up.
-    private static readonly ConcurrentDictionary<string, Task<double?>> Known = new();
+    private static readonly ConcurrentDictionary<string, Lazy<Task<double?>>> Known = new();
+    private static readonly ConcurrentDictionary<string, DateTime> FailedUntil = new();
     private static readonly SemaphoreSlim Readers = new(4);
 
-    public static Task<double?> SecondsAsync(string url) => Known.GetOrAdd(url, ReadAsync);
+    public static Task<double?> SecondsAsync(string url)
+    {
+        if (FailedUntil.TryGetValue(url, out var until))
+        {
+            if (DateTime.UtcNow < until) return Task.FromResult<double?>(null);
+            FailedUntil.TryRemove(url, out _);
+        }
+        Lazy<Task<double?>> entry = null!;
+        entry = Known.GetOrAdd(url, key => new Lazy<Task<double?>>(() => ReadAsync(key, entry)));
+        return entry.Value;
+    }
 
-    private static async Task<double?> ReadAsync(string url)
+    private static async Task<double?> ReadAsync(string url, Lazy<Task<double?>> entry)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
-        await Readers.WaitAsync();
+        var acquired = false;
         try
         {
+            using var timeout = new CancellationTokenSource(OpenTimeout);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token, Services.ShutdownToken);
+            await Readers.WaitAsync(linked.Token);
+            acquired = true;
             using var source = MediaSource.CreateFromUri(uri);
-            await source.OpenAsync();
+            await source.OpenAsync().AsTask(linked.Token);
             var seconds = source.Duration?.TotalSeconds;
-            return seconds > 0 ? seconds : null;
+            if (seconds > 0) return seconds;
+            MarkFailed(url, entry);
+            return null;
         }
         catch (Exception)
         {
-            // Offline or unreadable: the length stays blank, and a later row may try again.
-            Known.TryRemove(url, out _);
+            // Offline, timed out or unreadable: stay blank and avoid retrying on every scroll tick.
+            MarkFailed(url, entry);
             return null;
         }
         finally
         {
-            Readers.Release();
+            if (acquired) Readers.Release();
         }
+    }
+
+    private static void MarkFailed(string url, Lazy<Task<double?>> entry)
+    {
+        FailedUntil[url] = DateTime.UtcNow + FailureCooldown;
+        Known.TryRemove(new KeyValuePair<string, Lazy<Task<double?>>>(url, entry));
     }
 }
