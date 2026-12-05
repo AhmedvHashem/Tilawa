@@ -29,8 +29,12 @@ public static class SurahLengths
             if (DateTime.UtcNow < until) return Task.FromResult<double?>(null);
             FailedUntil.TryRemove(url, out _);
         }
-        Lazy<Task<double?>> entry = null!;
-        entry = Known.GetOrAdd(url, key => new Lazy<Task<double?>>(() => ReadAsync(key, entry)));
+        var entry = Known.GetOrAdd(url, static key =>
+        {
+            Lazy<Task<double?>>? self = null;
+            self = new Lazy<Task<double?>>(() => ReadAsync(key, self!));
+            return self;
+        });
         return entry.Value;
     }
 
