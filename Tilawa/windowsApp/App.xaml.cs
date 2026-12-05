@@ -37,6 +37,6 @@ public partial class App : Application
         ThemeService.ApplyAccent();
         _window = new MainWindow();
         _window.Activate();
-        _ = Services.Catalog.LoadAsync(CancellationToken.None);
+        _ = Services.Catalog.LoadAsync(Services.ShutdownToken);
     }
 }

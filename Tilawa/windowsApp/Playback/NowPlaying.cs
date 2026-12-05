@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Tilawa.Core.Api;
 using TilawaWindows.Core;
@@ -11,16 +12,18 @@ namespace TilawaWindows.Playback;
 /// The queue the player works through and the surah it holds. Lives for the whole app
 /// session, so playback survives every navigation.
 /// </summary>
-public sealed class NowPlaying
+public sealed class NowPlaying : IDisposable
 {
     private readonly QuranLibrary _library;
     private readonly ListeningHistory _history;
     private readonly List<QueueEntry> _queue = [];
     private int? _index;
-    // Kept for the shared position-to-ayah resolver; disposed when the surah changes.
+    // Kept for the shared position-to-ayah resolver; disposed when the surah changes or on shutdown.
     private IReadOnlyList<VerseTiming>? _timingHandles;
+    private CancellationTokenSource? _loadCts;
     private int _loadGeneration;
     private DateTime _lastSaved = DateTime.MinValue;
+    private bool _disposed;
 
     public NowPlaying(QuranLibrary library, PlaybackController player, ListeningHistory history)
     {
@@ -30,13 +33,15 @@ public sealed class NowPlaying
 
         player.Clock.Tick += ElapsedChanged;
         // A pause and the end of a surah are natural resume points.
-        player.Changed += () =>
-        {
-            if (player.State is PlaybackState.Paused or PlaybackState.Ended) SaveSession();
-        };
+        player.Changed += OnPlayerChanged;
         player.Finished += Advance;
         player.NextRequested += Next;
         player.PreviousRequested += Previous;
+    }
+
+    private void OnPlayerChanged()
+    {
+        if (!_disposed && Player.State is PlaybackState.Paused or PlaybackState.Ended) SaveSession();
     }
 
     public PlaybackController Player { get; }
@@ -133,10 +138,13 @@ public sealed class NowPlaying
     /// <summary>Saves where the current surah stopped, then loads <paramref name="newIndex"/>.</summary>
     private void Open(int newIndex, List<QueueEntry>? items = null, long positionMs = 0)
     {
+        if (_disposed) return;
         var source = items ?? _queue;
         if (newIndex < 0 || newIndex >= source.Count) return;
         SaveSession();
+        CancelPendingLoad();
         var generation = ++_loadGeneration;
+        var cts = _loadCts = new CancellationTokenSource();
         Player.Clear();
         if (items != null)
         {
@@ -150,15 +158,26 @@ public sealed class NowPlaying
         IsLoading = true;
         Changed?.Invoke();
 
-        _ = LoadAsync(_queue[newIndex].Item, generation, positionMs);
+        _ = LoadAsync(_queue[newIndex].Item, generation, positionMs, cts.Token);
     }
 
-    private async Task LoadAsync(QueueItem item, int generation, long positionMs)
+    private void CancelPendingLoad()
+    {
+        if (_loadCts == null) return;
+        try { _loadCts.Cancel(); }
+        finally
+        {
+            _loadCts.Dispose();
+            _loadCts = null;
+        }
+    }
+
+    private async Task LoadAsync(QueueItem item, int generation, long positionMs, CancellationToken cancellation)
     {
         try
         {
-            using var result = await _library.SurahStreamAsync(item.Chapter.Id, item.Edition.Id);
-            if (generation != _loadGeneration) return;
+            using var result = await _library.SurahStreamAsync(item.Chapter.Id, item.Edition.Id, cancellation);
+            if (_disposed || generation != _loadGeneration || cancellation.IsCancellationRequested) return;
             IsLoading = false;
             using var failure = result.Failure;
             using var track = result.Track;
@@ -178,9 +197,9 @@ public sealed class NowPlaying
             {
                 // Timing comes after the audio has started, so it never delays playback.
                 IReadOnlyList<VerseTiming> fetched;
-                try { fetched = await _library.SurahTimingAsync(item.Chapter.Id, item.Edition.Id); }
+                try { fetched = await _library.SurahTimingAsync(item.Chapter.Id, item.Edition.Id, cancellation); }
                 catch (Exception) { return; } // Untimed playback is the fallback.
-                if (generation != _loadGeneration || fetched.Count == 0)
+                if (_disposed || generation != _loadGeneration || cancellation.IsCancellationRequested || fetched.Count == 0)
                 {
                     foreach (var timing in fetched) timing.Dispose();
                     return;
@@ -195,7 +214,7 @@ public sealed class NowPlaying
         }
         catch (Exception error)
         {
-            if (generation != _loadGeneration) return;
+            if (_disposed || generation != _loadGeneration) return;
             IsLoading = false;
             ErrorMessage = error.Message;
             Changed?.Invoke();
@@ -251,6 +270,7 @@ public sealed class NowPlaying
 
     private void ElapsedChanged()
     {
+        if (_disposed) return;
         int? number = null;
         if (_timingHandles != null && _library.VerseAt((long)(Player.Elapsed * 1000), _timingHandles) is int verse && verse > 0)
             number = verse;
@@ -260,8 +280,22 @@ public sealed class NowPlaying
 
     public void SaveSession()
     {
-        if (Current is not QueueItem item || Player.Duration <= 0 || Player.Elapsed <= 1) return;
+        if (_disposed || Current is not QueueItem item || Player.Duration <= 0 || Player.Elapsed <= 1) return;
         _lastSaved = DateTime.Now;
         _history.Record(item.Recording, (long)(Player.Elapsed * 1000), (long)(Player.Duration * 1000), Ayah);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _loadGeneration++;
+        CancelPendingLoad();
+        Player.Clock.Tick -= ElapsedChanged;
+        Player.Changed -= OnPlayerChanged;
+        Player.Finished -= Advance;
+        Player.NextRequested -= Next;
+        Player.PreviousRequested -= Previous;
+        SetTiming(null);
     }
 }

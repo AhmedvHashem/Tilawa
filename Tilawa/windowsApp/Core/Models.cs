@@ -29,10 +29,11 @@ public sealed class ReciterItem
 }
 
 /// <summary>One recording edition: a reciter's riwayah and style.</summary>
-public sealed class EditionItem
+public sealed class EditionItem : IDisposable
 {
     private readonly RecitationEdition _native;
     private readonly Dictionary<int, string> _audioUrls = new();
+    private bool _disposed;
 
     internal EditionItem(RecitationEdition native)
     {
@@ -67,6 +68,7 @@ public sealed class EditionItem
     {
         if (!_audioUrls.TryGetValue(chapterId, out var url))
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             url = _native.AudioUrl(chapterId);
             _audioUrls[chapterId] = url;
         }
@@ -76,8 +78,16 @@ public sealed class EditionItem
     /// <summary>A provider- and revision-scoped snapshot for history and collections.</summary>
     public Recording Recording(int chapterId, string reciterName)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         using var native = _native.Recording(chapterId, reciterName);
         return Core.Recording.From(native);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _native.Dispose();
     }
 }
 
@@ -146,10 +156,12 @@ public sealed record CollectionInfo(
 {
     internal static CollectionInfo From(RecitationCollection native)
     {
-        var items = native.Items;
-        var reciters = native.Reciters;
+        IReadOnlyList<CollectionItem>? items = null;
+        IReadOnlyList<FavoriteReciter>? reciters = null;
         try
         {
+            items = native.Items;
+            reciters = native.Reciters;
             return new CollectionInfo(
                 native.Id,
                 native.Name,
@@ -164,8 +176,8 @@ public sealed record CollectionInfo(
         }
         finally
         {
-            foreach (var item in items) item.Dispose();
-            foreach (var reciter in reciters) reciter.Dispose();
+            if (items != null) foreach (var item in items) item.Dispose();
+            if (reciters != null) foreach (var reciter in reciters) reciter.Dispose();
         }
     }
 }

@@ -27,9 +27,14 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<Destination, PageStack> _stacks = new();
     private readonly List<NavigationViewItemBase> _collectionItems = [];
     private readonly NavigationViewItem _favoritesItem = new();
+    private readonly PlayerBar _playerBar;
+    private readonly QueuePane _queuePane;
     private PageView? _top;
     private string? _pendingQuery;
     private bool _syncingNav;
+    private bool _closing;
+    private bool _closedCleanly;
+    private bool _uiDisposed;
 
     public MainWindow()
     {
@@ -42,8 +47,10 @@ public sealed partial class MainWindow : Window
         SystemBackdrop = new MicaBackdrop();
         SizeWindow();
 
-        PlayerHost.Child = new PlayerBar();
-        QueueHost.Child = new QueuePane();
+        _playerBar = new PlayerBar();
+        _queuePane = new QueuePane();
+        PlayerHost.Child = _playerBar;
+        QueueHost.Child = _queuePane;
         BuildNavigation();
 
         var router = Services.Router;
@@ -53,9 +60,9 @@ public sealed partial class MainWindow : Window
         router.RenameRequested += Rename;
         router.DeleteRequested += Delete;
         Services.UserLibrary.Changed += LibraryChanged;
-        Services.Preferences.Changed += () => ThemeService.Apply(this, Root);
+        Services.Preferences.Changed += ApplyTheme;
         // System appearance follows Windows, which can change while Tilawa runs.
-        Root.ActualThemeChanged += (_, _) => ThemeService.ColorCaptions(this, Root.ActualTheme);
+        Root.ActualThemeChanged += OnActualThemeChanged;
         ThemeService.Apply(this, Root);
 
         AddShortcuts();
@@ -65,14 +72,55 @@ public sealed partial class MainWindow : Window
             // The mouse's back button.
             if (e.GetCurrentPoint(Root).Properties.IsXButton1Pressed) Services.Router.GoBack();
         };
-        AppWindow.Closing += (_, _) => Services.NowPlaying.SaveSession();
-        Closed += async (_, _) =>
+        AppWindow.Closing += async (_, args) =>
         {
-            Services.Player.Dispose();
-            await Services.Library.DisposeAsync();
+            if (_closedCleanly) return;
+            args.Cancel = true;
+            if (_closing) return;
+            _closing = true;
+            try
+            {
+                DisposeUi();
+                await Services.ShutdownAsync();
+            }
+            finally
+            {
+                _closedCleanly = true;
+                Close();
+            }
+        };
+        Closed += (_, _) =>
+        {
+            DisposeUi();
+            Services.ShutdownSync();
         };
         Sync();
         ShowQueue();
+    }
+
+    private void ApplyTheme() => ThemeService.Apply(this, Root);
+
+    private void OnActualThemeChanged(FrameworkElement sender, object args) =>
+        ThemeService.ColorCaptions(this, Root.ActualTheme);
+
+    private void DisposeUi()
+    {
+        if (_uiDisposed) return;
+        _uiDisposed = true;
+        var router = Services.Router;
+        router.Changed -= Sync;
+        router.QueueToggled -= ShowQueue;
+        router.NewCollectionRequested -= NewCollection;
+        router.RenameRequested -= Rename;
+        router.DeleteRequested -= Delete;
+        Services.UserLibrary.Changed -= LibraryChanged;
+        Services.Preferences.Changed -= ApplyTheme;
+        Root.ActualThemeChanged -= OnActualThemeChanged;
+        if (_top != null) _top.QueryReset -= OnQueryReset;
+        foreach (var stack in _stacks.Values) stack.Dispose();
+        _stacks.Clear();
+        _playerBar.Dispose();
+        _queuePane.Dispose();
     }
 
     // Window

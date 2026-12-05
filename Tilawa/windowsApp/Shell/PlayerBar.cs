@@ -17,7 +17,7 @@ namespace TilawaWindows.Shell;
 /// Present on every screen. It shows the observed player state, never the last button pressed.
 /// Lives for the whole app session.
 /// </summary>
-public sealed partial class PlayerBar : UserControl
+public sealed partial class PlayerBar : UserControl, IDisposable
 {
     private const double ThumbHalf = 9;
 
@@ -46,6 +46,7 @@ public sealed partial class PlayerBar : UserControl
     private readonly Border _ayah = V.Pill("");
     private readonly StackPanel _buffering;
     private readonly Button _retry;
+    private readonly QueueToggle _queueToggle = new();
     private QueueItem? _shownItem;
     private double[] _markers = [];
     private bool _scrubbing;
@@ -106,7 +107,7 @@ public sealed partial class PlayerBar : UserControl
         _retry = V.Button("Retry", null, Services.NowPlaying.Retry);
         var volume = new Slider { Width = 72, Minimum = 0, Maximum = 100, Value = 100, VerticalAlignment = VerticalAlignment.Center };
         volume.Named("Volume").ValueChanged += (_, e) => Services.Player.Volume = e.NewValue / 100;
-        var trailing = V.HStack(12, _ayah, _buffering, _retry, new QueueToggle(), V.HStack(7, V.Icon(Glyph.Volume, 12, "SecondaryIcon"), volume));
+        var trailing = V.HStack(12, _ayah, _buffering, _retry, _queueToggle, V.HStack(7, V.Icon(Glyph.Volume, 12, "SecondaryIcon"), volume));
         trailing.HorizontalAlignment = HorizontalAlignment.Right;
         AutomationProperties.SetLiveSetting(_ayah, AutomationLiveSetting.Polite);
 
@@ -121,9 +122,25 @@ public sealed partial class PlayerBar : UserControl
         player.Changed += Update;
         player.Clock.Tick += UpdateClock;
         player.Clock.AyahChanged += UpdateAyah;
-        Services.Catalog.Changed += () => { _shownItem = null; Update(); };
+        Services.Catalog.Changed += OnCatalogChanged;
         ShowItem(null);
         Update();
+    }
+
+    private void OnCatalogChanged()
+    {
+        _shownItem = null;
+        Update();
+    }
+
+    public void Dispose()
+    {
+        Services.NowPlaying.Changed -= Update;
+        Services.Player.Changed -= Update;
+        Services.Player.Clock.Tick -= UpdateClock;
+        Services.Player.Clock.AyahChanged -= UpdateAyah;
+        Services.Catalog.Changed -= OnCatalogChanged;
+        _queueToggle.Dispose();
     }
 
     private void EndScrub()

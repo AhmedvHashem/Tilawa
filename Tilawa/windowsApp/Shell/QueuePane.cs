@@ -17,7 +17,7 @@ namespace TilawaWindows.Shell;
 /// The queue pane beside the page: Now Playing, then the upcoming surahs in playback order.
 /// Upcoming rows reorder by dragging or with Move Up and Move Down.
 /// </summary>
-public sealed partial class QueuePane : UserControl
+public sealed partial class QueuePane : UserControl, IDisposable
 {
     private readonly ContentControl _now = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
     private readonly ObservableCollection<RowItem> _rows = [];
@@ -69,6 +69,12 @@ public sealed partial class QueuePane : UserControl
         Services.NowPlaying.Changed += Update;
         Services.Player.Changed += RefreshCurrent;
         Update();
+    }
+
+    public void Dispose()
+    {
+        Services.NowPlaying.Changed -= Update;
+        Services.Player.Changed -= RefreshCurrent;
     }
 
     private void Update()

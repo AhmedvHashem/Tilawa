@@ -11,11 +11,13 @@ namespace TilawaWindows.Core;
 /// The reciter catalog, loaded once for the whole app: every screen and the library
 /// destinations resolve reciters, editions and surahs through it.
 /// </summary>
-public sealed class Catalog(QuranLibrary library)
+public sealed class Catalog(QuranLibrary library) : IDisposable
 {
     private readonly Dictionary<(string, int), List<EditionItem>> _editionsByReciter = new();
     private readonly Dictionary<(string, int), ReciterItem> _recitersById = new();
     private readonly Dictionary<(string, int), EditionItem> _editionsById = new();
+    private readonly CancellationTokenSource _shutdown = new();
+    private bool _disposed;
 
     public IReadOnlyList<ReciterItem> Reciters { get; private set; } = [];
     public IReadOnlyList<ChapterItem> Chapters { get; private set; } = [];
@@ -27,21 +29,24 @@ public sealed class Catalog(QuranLibrary library)
     /// <summary>Loading, loaded or failed.</summary>
     public event Action? Changed;
 
-    public async Task LoadAsync(CancellationToken cancellation)
+    public async Task LoadAsync(CancellationToken cancellation = default)
     {
-        if (IsLoaded || IsLoading) return;
+        if (IsLoaded || IsLoading || _disposed) return;
         IsLoading = true;
         Failure = null;
         Changed?.Invoke();
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, _shutdown.Token);
+        var token = linked.Token;
         try
         {
             if (Chapters.Count == 0)
             {
-                var chapters = await library.ChaptersAsync(cancellation);
-                Chapters = chapters.Select(c => { using (c) return ChapterItem.From(c); }).ToList();
+                var chapters = await library.ChaptersAsync(token);
+                try { Chapters = chapters.Select(ChapterItem.From).ToList(); }
+                finally { foreach (var chapter in chapters) chapter.Dispose(); }
             }
 
-            using var reciters = await library.RecitersAsync(cancellation);
+            using var reciters = await library.RecitersAsync(token);
             using var reciterFailure = reciters.Failure;
             var reciterHandles = reciters.Reciters;
             List<ReciterItem> loadedReciters;
@@ -55,17 +60,37 @@ public sealed class Catalog(QuranLibrary library)
                 foreach (var reciter in reciterHandles) reciter.Dispose();
             }
 
-            using var editions = await library.AllEditionsAsync(cancellation);
+            using var editions = await library.AllEditionsAsync(token);
             using var editionFailure = editions.Failure;
             // Editions are kept for the session: each one builds its surahs' URLs and recordings.
             var editionHandles = editions.Editions;
-            if (editionFailure != null)
+            if (editionFailure != null || _disposed)
             {
                 foreach (var edition in editionHandles) edition.Dispose();
-                Failure = editionFailure.Message;
+                if (!_disposed && editionFailure != null) Failure = editionFailure.Message;
                 return;
             }
-            var loadedEditions = editionHandles.Select(e => new EditionItem(e)).ToList();
+            var loadedEditions = new List<EditionItem>(editionHandles.Count);
+            var wrapped = 0;
+            try
+            {
+                foreach (var handle in editionHandles)
+                {
+                    loadedEditions.Add(new EditionItem(handle));
+                    wrapped++;
+                }
+            }
+            catch
+            {
+                foreach (var item in loadedEditions) item.Dispose();
+                for (var i = wrapped; i < editionHandles.Count; i++) editionHandles[i].Dispose();
+                throw;
+            }
+
+            foreach (var previous in AllEditions) previous.Dispose();
+            _editionsByReciter.Clear();
+            _editionsById.Clear();
+            _recitersById.Clear();
 
             foreach (var edition in loadedEditions)
             {
@@ -78,19 +103,36 @@ public sealed class Catalog(QuranLibrary library)
             AllEditions = loadedEditions;
             Reciters = loadedReciters;
         }
+        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+        {
+            // Closing the window cancels any in-flight catalog request.
+        }
         catch (OperationCanceledException)
         {
             throw;
         }
         catch (Exception error)
         {
-            Failure = error.Message;
+            if (!_disposed) Failure = error.Message;
         }
         finally
         {
             IsLoading = false;
-            Changed?.Invoke();
+            if (!_disposed) Changed?.Invoke();
         }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _shutdown.Cancel();
+        _shutdown.Dispose();
+        foreach (var edition in AllEditions) edition.Dispose();
+        AllEditions = [];
+        _editionsByReciter.Clear();
+        _editionsById.Clear();
+        _recitersById.Clear();
     }
 
     public IReadOnlyList<EditionItem> Editions(ReciterItem reciter) =>

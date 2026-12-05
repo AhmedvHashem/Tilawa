@@ -42,9 +42,11 @@ public sealed class PlaybackController : IDisposable
     private readonly MediaPlayer _player = new() { AutoPlay = false, AudioCategory = MediaPlayerAudioCategory.Media };
     private readonly DispatcherQueue _dispatcher;
     private readonly DispatcherQueueTimer _timer;
+    private MediaSource? _source;
     private MediaPlaybackItem? _item;
     private double _pendingStart;
     private double _volume = 1;
+    private bool _disposed;
 
     public PlaybackController(DispatcherQueue dispatcher)
     {
@@ -83,8 +85,8 @@ public sealed class PlaybackController : IDisposable
         var commands = _player.CommandManager;
         commands.NextBehavior.EnablingRule = MediaCommandEnablingRule.Always;
         commands.PreviousBehavior.EnablingRule = MediaCommandEnablingRule.Always;
-        commands.NextReceived += (_, args) => { args.Handled = true; _dispatcher.TryEnqueue(() => NextRequested?.Invoke()); };
-        commands.PreviousReceived += (_, args) => { args.Handled = true; _dispatcher.TryEnqueue(() => PreviousRequested?.Invoke()); };
+        commands.NextReceived += (_, args) => { args.Handled = true; _dispatcher.TryEnqueue(() => { if (!_disposed) NextRequested?.Invoke(); }); };
+        commands.PreviousReceived += (_, args) => { args.Handled = true; _dispatcher.TryEnqueue(() => { if (!_disposed) PreviousRequested?.Invoke(); }); };
     }
 
     public PlaybackClock Clock { get; } = new();
@@ -98,7 +100,11 @@ public sealed class PlaybackController : IDisposable
     public double Volume
     {
         get => _volume;
-        set { _volume = Math.Clamp(value, 0, 1); _player.Volume = _volume; }
+        set
+        {
+            _volume = Math.Clamp(value, 0, 1);
+            if (!_disposed) _player.Volume = _volume;
+        }
     }
 
     /// <summary>State or duration changed.</summary>
@@ -110,21 +116,27 @@ public sealed class PlaybackController : IDisposable
     /// <summary>Loads an item; <paramref name="startAt"/> is applied once the item has opened.</summary>
     public void Load(Uri? url, PlaybackMetadata? metadata = null, double startAt = 0, bool autoplay = false)
     {
+        if (_disposed) return;
         _pendingStart = startAt;
         Clock.Elapsed = 0;
         Duration = 0;
         FailureMessage = null;
         Clock.RaiseTick();
 
+        var previousSource = _source;
+        _source = null;
+        _item = null;
+        _player.Source = null;
+        previousSource?.Dispose();
+
         if (url == null)
         {
-            _item = null;
-            _player.Source = null;
             SetState(PlaybackState.Idle);
             return;
         }
 
-        var item = new MediaPlaybackItem(MediaSource.CreateFromUri(url));
+        var source = MediaSource.CreateFromUri(url);
+        var item = new MediaPlaybackItem(source);
         if (metadata != null)
         {
             var properties = item.GetDisplayProperties();
@@ -134,6 +146,7 @@ public sealed class PlaybackController : IDisposable
             properties.MusicProperties.AlbumTitle = metadata.Album;
             item.ApplyDisplayProperties(properties);
         }
+        _source = source;
         _item = item;
         _player.Source = item;
         _player.Volume = _volume;
@@ -143,12 +156,15 @@ public sealed class PlaybackController : IDisposable
 
     public void Play()
     {
-        if (_item == null) return;
+        if (_disposed || _item == null) return;
         if (State == PlaybackState.Ended) Seek(0);
         _player.Play();
     }
 
-    public void Pause() => _player.Pause();
+    public void Pause()
+    {
+        if (!_disposed) _player.Pause();
+    }
 
     public void Toggle()
     {
@@ -157,7 +173,7 @@ public sealed class PlaybackController : IDisposable
 
     public void Seek(double seconds)
     {
-        if (_item == null) return;
+        if (_disposed || _item == null) return;
         _player.PlaybackSession.Position = TimeSpan.FromSeconds(Math.Max(seconds, 0));
         ReadPosition();
     }
@@ -169,16 +185,17 @@ public sealed class PlaybackController : IDisposable
     /// <summary>Runs MediaPlayer's worker-thread events on the UI thread, ignoring a replaced item's.</summary>
     private void OnUi(MediaPlayer sender, Action action)
     {
+        if (_disposed) return;
         var item = sender.Source;
         _dispatcher.TryEnqueue(() =>
         {
-            if (item != null && ReferenceEquals(item, _item)) action();
+            if (!_disposed && item != null && ReferenceEquals(item, _item)) action();
         });
     }
 
     private void ReadPosition()
     {
-        if (_item == null || State is PlaybackState.Idle or PlaybackState.Preparing or PlaybackState.Ended) return;
+        if (_disposed || _item == null || State is PlaybackState.Idle or PlaybackState.Preparing or PlaybackState.Ended) return;
         var seconds = _player.PlaybackSession.Position.TotalSeconds;
         Clock.Elapsed = double.IsFinite(seconds) ? Math.Max(seconds, 0) : 0;
         RefreshDuration();
@@ -187,7 +204,7 @@ public sealed class PlaybackController : IDisposable
 
     private void RefreshDuration()
     {
-        if (_item == null) return;
+        if (_disposed || _item == null) return;
         var seconds = _player.PlaybackSession.NaturalDuration.TotalSeconds;
         var duration = double.IsFinite(seconds) && seconds > 0 ? seconds : 0;
         if (Duration == duration) return;
@@ -197,6 +214,7 @@ public sealed class PlaybackController : IDisposable
 
     private void RefreshState()
     {
+        if (_disposed) return;
         if (_item == null) { SetState(PlaybackState.Idle); return; }
         if (State is PlaybackState.Failed) return;
         switch (_player.PlaybackSession.PlaybackState)
@@ -229,7 +247,14 @@ public sealed class PlaybackController : IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _timer.Stop();
+        var source = _source;
+        _source = null;
+        _item = null;
+        _player.Source = null;
+        source?.Dispose();
         _player.Dispose();
     }
 }

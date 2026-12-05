@@ -100,7 +100,7 @@ public sealed partial class CatalogGate : ContentControl
             Content = _built ??= _content();
         else if (catalog.Failure != null)
             Content = V.StateMessage(Glyph.Warning, "Couldn't reach the catalogue", "Check your connection and try again.",
-                "Try Again", () => _ = catalog.LoadAsync(CancellationToken.None));
+                "Try Again", () => _ = catalog.LoadAsync(Services.ShutdownToken));
         else
             Content = V.Loading("Loading reciters");
     }
