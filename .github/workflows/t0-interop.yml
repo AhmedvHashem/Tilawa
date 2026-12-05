@@ -38,7 +38,7 @@ jobs:
           java-version: 21
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
       - run: .\gradlew.bat :shared:mingwX64Test :shared:packNuget
       - run: dotnet build windowsApp/TilawaWindows.csproj
       - run: dotnet run --project interopSmoke/InteropSmoke.csproj -r win-x64
@@ -53,7 +53,7 @@ jobs:
           java-version: 21
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
       - run: ./gradlew :shared:linuxX64Test :shared:packNuget
       - run: dotnet build linuxApp/TilawaLinux.csproj
       - run: dotnet run --project interopSmoke/InteropSmoke.csproj -r linux-x64
