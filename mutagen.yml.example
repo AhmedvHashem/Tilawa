@@ -1,0 +1,37 @@
+# Copy to `mutagen.yml` (gitignored) and replace the SSH hostnames / remote paths.
+# Run from the repository root on macOS:
+#   mutagen project start
+#   mutagen project list
+#   mutagen project terminate
+#
+# macOS is the single source of truth (`one-way-replica`): edits, renames, and
+# deletions mirror cleanly to Windows and Ubuntu with zero merge conflicts, while
+# each machine keeps its own native build directories untouched.
+
+sync:
+  defaults:
+    mode: "one-way-replica"
+    ignore:
+      vcs: true
+      paths:
+        - "mutagen.yml"
+        - "**/.gradle/"
+        - "**/build/"
+        - "**/.build/"
+        - "**/.swiftpm/"
+        - "**/bin/"
+        - "**/obj/"
+        - "**/.vs/"
+        - "**/.idea/"
+        - "**/.DS_Store"
+        - "*.nupkg"
+        - "*.msix"
+        - "*.flatpak"
+
+  windows:
+    alpha: "."
+    beta: "win-dev:C:/Code/Tilawa"
+
+  ubuntu:
+    alpha: "."
+    beta: "ubuntu-dev:~/Code/Tilawa"

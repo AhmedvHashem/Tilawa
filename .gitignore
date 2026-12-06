@@ -102,3 +102,4 @@ QuranMac/.build/
 QuranMac/.swiftpm/
 Tilawa/macosApp/.build/
 .claude/settings.local.json
+mutagen.yml
