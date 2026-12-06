@@ -10,5 +10,25 @@ internal fun List<VerseTiming>?.validatedTiming(verseCount: Int): List<VerseTimi
     return segments
 }
 
-internal fun verseNumberAt(positionMs: Long, timing: List<VerseTiming>): Int? =
-    timing.firstOrNull { positionMs >= it.startMs && positionMs < it.endMs }?.verseNumber?.takeIf { it > 0 }
+internal fun verseNumberAt(positionMs: Long, timing: List<VerseTiming>): Int? {
+    if (timing.isEmpty()) return null
+    var low = 0
+    var high = timing.size - 1
+    var candidate = -1
+    while (low <= high) {
+        val mid = (low + high) ushr 1
+        if (timing[mid].startMs <= positionMs) {
+            candidate = mid
+            low = mid + 1
+        } else {
+            high = mid - 1
+        }
+    }
+    if (candidate >= 0) {
+        val segment = timing[candidate]
+        if (positionMs >= segment.startMs && positionMs < segment.endMs) {
+            return segment.verseNumber.takeIf { it > 0 }
+        }
+    }
+    return null
+}

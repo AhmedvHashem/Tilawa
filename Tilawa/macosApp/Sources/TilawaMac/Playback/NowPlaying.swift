@@ -16,12 +16,13 @@ final class NowPlaying: ObservableObject {
 
     @Published private var queue: [QueueEntry] = []
     @Published private var index: Int?
-    @Published private(set) var timing: [VerseTiming]?
+    @Published private(set) var markers: [Double] = []
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
 
     private let library: QuranLibrary
     private let history: ListeningHistory
+    private var timingStarts: [Int64] = []
     private var subscriptions: Set<AnyCancellable> = []
     private var loadGeneration = 0
     private var lastSaved = Date.distantPast
@@ -33,6 +34,9 @@ final class NowPlaying: ObservableObject {
 
         player.clock.$elapsed
             .sink { [weak self] elapsed in self?.elapsedChanged(elapsed) }
+            .store(in: &subscriptions)
+        player.$duration
+            .sink { [weak self] duration in self?.refreshMarkers(duration: duration) }
             .store(in: &subscriptions)
         // A pause and the end of a surah are natural resume points.
         player.$state
@@ -61,7 +65,7 @@ final class NowPlaying: ObservableObject {
     /// The ayah at the media position; only a timed recording has one.
     var ayah: Int32? { player.clock.ayah }
 
-    var hasTiming: Bool { !(timing?.isEmpty ?? true) }
+    var hasTiming: Bool { !timingStarts.isEmpty }
 
     var volume: Float {
         get { player.volume }
@@ -128,7 +132,7 @@ final class NowPlaying: ObservableObject {
         player.clear()
         if let items { queue = items }
         index = newIndex
-        timing = nil
+        setTiming(nil)
         player.clock.ayah = nil
         errorMessage = nil
         isLoading = true
@@ -148,7 +152,7 @@ final class NowPlaying: ObservableObject {
                 errorMessage = result.failure?.message ?? "This surah can't be played right now."
                 return
             }
-            timing = track.timing
+            setTiming(track.timing)
             player.load(
                 url,
                 metadata: PlaybackMetadata(
@@ -159,10 +163,10 @@ final class NowPlaying: ObservableObject {
                 startAt: Double(positionMs) / 1000,
                 autoplay: true
             )
-            if timing == nil, item.edition.hasTiming,
+            if !hasTiming, item.edition.hasTiming,
                let fetched = try? await library.surahTiming(chapterId: item.chapter.id, editionId: item.edition.id),
                generation == loadGeneration, !fetched.isEmpty {
-                timing = fetched
+                setTiming(fetched)
                 elapsedChanged(player.elapsed)
             }
         } catch is CancellationError {
@@ -189,9 +193,15 @@ final class NowPlaying: ObservableObject {
 
     /// The next ayah in a timed surah, otherwise the next surah.
     func next() {
-        let elapsedMs = Int64(player.elapsed * 1000)
-        if let next = timing?.first(where: { $0.startMs > elapsedMs + 50 }) {
-            player.seek(to: Double(next.startMs) / 1000)
+        let target = Int64(player.elapsed * 1000) + 50
+        var low = 0
+        var high = timingStarts.count
+        while low < high {
+            let mid = low + (high - low) / 2
+            if timingStarts[mid] <= target { low = mid + 1 } else { high = mid }
+        }
+        if low < timingStarts.count {
+            player.seek(to: Double(timingStarts[low]) / 1000)
         } else {
             advance()
         }
@@ -199,10 +209,20 @@ final class NowPlaying: ObservableObject {
 
     /// The start of this ayah, otherwise the previous surah.
     func previous() {
-        let elapsedMs = Int64(player.elapsed * 1000)
-        if player.elapsed > 2, let current = timing?.last(where: { $0.startMs <= elapsedMs }) {
-            player.seek(to: Double(current.startMs) / 1000)
-        } else if let index, index > 0 {
+        if player.elapsed > 2, !timingStarts.isEmpty {
+            let elapsedMs = Int64(player.elapsed * 1000)
+            var low = 0
+            var high = timingStarts.count
+            while low < high {
+                let mid = low + (high - low) / 2
+                if timingStarts[mid] <= elapsedMs { low = mid + 1 } else { high = mid }
+            }
+            if low > 0 {
+                player.seek(to: Double(timingStarts[low - 1]) / 1000)
+                return
+            }
+        }
+        if let index, index > 0 {
             open(at: index - 1)
         } else {
             player.restart()
@@ -214,12 +234,39 @@ final class NowPlaying: ObservableObject {
         player.seek(to: fraction * player.duration)
     }
 
+    private func setTiming(_ segments: [VerseTiming]?) {
+        guard let segments, !segments.isEmpty else {
+            timingStarts = []
+            if !markers.isEmpty { markers = [] }
+            return
+        }
+        timingStarts = segments.map(\.startMs)
+        refreshMarkers(duration: player.duration)
+    }
+
+    private func refreshMarkers(duration: Double) {
+        guard !timingStarts.isEmpty, duration > 0 else {
+            if !markers.isEmpty { markers = [] }
+            return
+        }
+        let durationMs = duration * 1000
+        markers = timingStarts.compactMap { startMs in
+            let fraction = Double(startMs) / durationMs
+            return (fraction > 0 && fraction < 1) ? fraction : nil
+        }
+    }
+
     // MARK: - History
 
     private func elapsedChanged(_ elapsed: Double) {
         var number: Int32?
-        if let timing, !timing.isEmpty,
-           let verse = library.verseAt(positionMs: Int64(elapsed * 1000), timing: timing)?.int32Value, verse > 0 {
+        if hasTiming, let item = current,
+           let verse = library.ayahAt(
+               editionId: item.edition.id,
+               chapterId: item.chapter.id,
+               positionMs: Int64(elapsed * 1000)
+           )?.int32Value,
+           verse > 0 {
             number = verse
         }
         if player.clock.ayah != number { player.clock.ayah = number }

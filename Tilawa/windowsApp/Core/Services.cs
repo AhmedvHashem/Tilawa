@@ -11,9 +11,11 @@ namespace TilawaWindows.Core;
 public static class Services
 {
     private static CancellationTokenSource _shutdown = new();
+    private static Task<QuranLibrary>? _libraryTask;
+    private static QuranLibrary? _library;
     private static int _shutdownStarted;
 
-    public static QuranLibrary Library { get; private set; } = null!;
+    public static QuranLibrary? Library => _library;
     public static Catalog Catalog { get; private set; } = null!;
     public static ListeningHistory History { get; private set; } = null!;
     public static UserLibrary UserLibrary { get; private set; } = null!;
@@ -27,12 +29,30 @@ public static class Services
     {
         _shutdown = new CancellationTokenSource();
         _shutdownStarted = 0;
-        Library = new QuranLibrary();
-        Catalog = new Catalog(Library);
-        History = new ListeningHistory(Library);
-        UserLibrary = new UserLibrary(Library);
+        _library = null;
+        History = new ListeningHistory(dispatcher);
+        UserLibrary = new UserLibrary(dispatcher);
+        Catalog = new Catalog(GetLibraryAsync, dispatcher);
         Player = new PlaybackController(dispatcher);
-        NowPlaying = new NowPlaying(Library, Player, History);
+        NowPlaying = new NowPlaying(GetLibraryAsync, Player, History);
+
+        // Load Shared.dll, Kotlin/Native runtime, and durable stores off the UI thread so the
+        // window paints immediately instead of blocking OnLaunched for ~450 ms.
+        _libraryTask = Task.Run(() =>
+        {
+            var library = new QuranLibrary();
+            _library = library;
+            History.Attach(library);
+            UserLibrary.Attach(library);
+            return library;
+        });
+    }
+
+    public static Task<QuranLibrary> GetLibraryAsync(CancellationToken cancellation = default)
+    {
+        if (_library is { } ready) return Task.FromResult(ready);
+        var task = _libraryTask ?? throw new InvalidOperationException("Services.Start has not run.");
+        return cancellation.CanBeCanceled ? task.WaitAsync(cancellation) : task;
     }
 
     /// <summary>
@@ -43,22 +63,25 @@ public static class Services
     {
         if (Interlocked.Exchange(ref _shutdownStarted, 1) != 0) return;
         try { NowPlaying.SaveSession(); } catch (Exception) { }
+        History.Flush();
         try { _shutdown.Cancel(); } catch (Exception) { }
         NowPlaying.Dispose();
         Player.Dispose();
         Catalog.Dispose();
-        try
+        var library = _library;
+        if (library == null && _libraryTask is { IsCompletedSuccessfully: true } done) library = done.Result;
+        if (library != null)
         {
-            await Library.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(3));
+            try
+            {
+                await library.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            catch (Exception)
+            {
+                library.Dispose();
+            }
         }
-        catch (Exception)
-        {
-            Library.Dispose();
-        }
-        finally
-        {
-            _shutdown.Dispose();
-        }
+        _shutdown.Dispose();
     }
 
     /// <summary>Synchronous fallback when the window closes without going through AppWindow.Closing.</summary>
@@ -66,11 +89,14 @@ public static class Services
     {
         if (Interlocked.Exchange(ref _shutdownStarted, 1) != 0) return;
         try { NowPlaying.SaveSession(); } catch (Exception) { }
+        History.Flush();
         try { _shutdown.Cancel(); } catch (Exception) { }
         NowPlaying.Dispose();
         Player.Dispose();
         Catalog.Dispose();
-        Library.Dispose();
+        var library = _library;
+        if (library == null && _libraryTask is { IsCompletedSuccessfully: true } done) library = done.Result;
+        library?.Dispose();
         _shutdown.Dispose();
     }
 }

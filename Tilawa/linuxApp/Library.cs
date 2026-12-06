@@ -1,4 +1,6 @@
+using System.Collections;
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 using Tilawa.Core.Api;
 
@@ -6,12 +8,57 @@ namespace Tilawa.Linux;
 
 internal readonly record struct CatalogKey(string Provider, int Id);
 
-internal sealed record ReciterInfo(CatalogKey Key, string Name, string Arabic)
+internal readonly struct SurahBitSet : IReadOnlySet<int>
 {
-    public string Initial => StringInfo.GetNextTextElement(Arabic.Length > 0 ? Arabic : Name);
+    private readonly ulong low;
+    private readonly ulong high;
+
+    public SurahBitSet(ulong low, ulong high)
+    {
+        this.low = low;
+        this.high = high;
+        Count = BitOperations.PopCount(low) + BitOperations.PopCount(high);
+    }
+
+    public int Count { get; }
+
+    public bool Contains(int item)
+    {
+        if ((uint)(item - 1) >= 114u) return false;
+        var bit = item - 1;
+        return bit < 64 ? (low & (1UL << bit)) != 0 : (high & (1UL << (bit - 64))) != 0;
+    }
+
+    public IEnumerator<int> GetEnumerator()
+    {
+        for (var bit = 0; bit < 64; bit++)
+            if ((low & (1UL << bit)) != 0) yield return bit + 1;
+        for (var bit = 0; bit < 50; bit++)
+            if ((high & (1UL << bit)) != 0) yield return bit + 65;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    public bool IsProperSubsetOf(IEnumerable<int> other) => new HashSet<int>(this).IsProperSubsetOf(other);
+    public bool IsProperSupersetOf(IEnumerable<int> other) => new HashSet<int>(this).IsProperSupersetOf(other);
+    public bool IsSubsetOf(IEnumerable<int> other) => new HashSet<int>(this).IsSubsetOf(other);
+    public bool IsSupersetOf(IEnumerable<int> other) => new HashSet<int>(this).IsSupersetOf(other);
+    public bool Overlaps(IEnumerable<int> other) => other.Any(Contains);
+    public bool SetEquals(IEnumerable<int> other) => new HashSet<int>(this).SetEquals(other);
 }
 
-internal sealed record ChapterInfo(int Id, string Name, string Translation, string Arabic, int Ayahs);
+internal sealed record ReciterInfo(CatalogKey Key, string Name, string Arabic)
+{
+    public string Initial { get; } = StringInfo.GetNextTextElement(Arabic.Length > 0 ? Arabic : Name);
+    public string NameKey { get; } = Names.SearchKey(Name);
+    public string ArabicKey { get; } = Names.SearchKey(Arabic);
+}
+
+internal sealed record ChapterInfo(int Id, string Name, string Translation, string Arabic, int Ayahs)
+{
+    public string NameKey { get; } = Names.SearchKey(Name);
+    public string TranslationKey { get; } = Names.SearchKey(Translation);
+    public string ArabicKey { get; } = Names.SearchKey(Arabic);
+}
 
 internal sealed record EditionInfo(
     CatalogKey Key, CatalogKey Reciter, string Riwayah, string Style, string Revision,
@@ -47,10 +94,18 @@ internal sealed class Library : IAsyncDisposable
     private Dictionary<CatalogKey, ReciterInfo> reciterById = [];
     private Dictionary<CatalogKey, EditionInfo> editionById = [];
     private ILookup<CatalogKey, EditionInfo> editionsByReciter = Array.Empty<EditionInfo>().ToLookup(e => e.Reciter);
+    private Dictionary<CatalogKey, EditionInfo> preferredByReciter = [];
+    private Dictionary<CatalogKey, string> stylesByReciter = [];
+    private HashSet<CatalogKey> timedReciters = [];
+    private Dictionary<CatalogKey, Track[]> queueByEdition = [];
     private Dictionary<int, ChapterInfo> chapterById = [];
+    private HashSet<CatalogKey> favoriteReciters = [];
+    private HashSet<(CatalogKey Edition, int Chapter)> favoriteTracks = [];
 
     public ReciterInfo[] Reciters { get; private set; } = [];
     public ChapterInfo[] Chapters { get; private set; } = [];
+    public string[] DistinctRiwayat { get; private set; } = [];
+    public string[] DistinctStyles { get; private set; } = [];
     public Collection[] Collections { get; private set; } = [];
     public Session[] Sessions { get; private set; } = [];
     public Collection Favorites => Collections[0];
@@ -75,48 +130,112 @@ internal sealed class Library : IAsyncDisposable
         CatalogChanged?.Invoke();
         try
         {
-            if (Chapters.Length == 0)
+            var needChapters = Chapters.Length == 0;
+            var chaptersTask = needChapters ? core.ChaptersAsync(token) : Task.FromResult<IReadOnlyList<Chapter>>([]);
+            var recitersTask = core.RecitersAsync(token);
+            var editionsTask = core.AllEditionsAsync(token);
+            await Task.WhenAll(chaptersTask, recitersTask, editionsTask);
+
+            var rawChapters = await chaptersTask;
+            using var recitersResult = await recitersTask;
+            using var editionsResult = await editionsTask;
+
+            if (needChapters)
             {
-                Chapters = Copy(await core.ChaptersAsync(token), c => new ChapterInfo(c.Id, c.Name, c.TranslatedName, c.ArabicName, c.VersesCount));
-                chapterById = Chapters.ToDictionary(c => c.Id);
+                var loadedChapters = await Task.Run(
+                    () => Copy(rawChapters, c => new ChapterInfo(c.Id, c.Name, c.TranslatedName, c.ArabicName, c.VersesCount)),
+                    token);
+                Chapters = loadedChapters;
+                chapterById = loadedChapters.ToDictionary(c => c.Id);
             }
 
-            using var recitersResult = await core.RecitersAsync(token);
             using var reciterFailure = recitersResult.Failure;
             if (reciterFailure != null)
             {
                 Failure = reciterFailure.Message;
                 return;
             }
-            var reciters = Copy(recitersResult.Reciters, r => new ReciterInfo(new(r.Provider, r.Id), r.Name, r.ArabicName));
-
-            using var editionsResult = await core.AllEditionsAsync(token);
             using var editionFailure = editionsResult.Failure;
             if (editionFailure != null)
             {
                 Failure = editionFailure.Message;
                 return;
             }
-            var editions = editionsResult.Editions;
-            try
+
+            var marshalled = await Task.Run(() =>
             {
-                var entries = editions.Select(e =>
+                var reciters = Copy(recitersResult.Reciters, r => new ReciterInfo(new(r.Provider, r.Id), r.Name, r.ArabicName));
+                var editions = editionsResult.Editions;
+                var entries = new Dictionary<CatalogKey, EditionInfo>(editions.Count);
+                try
                 {
-                    using var riwayah = e.Riwayah;
-                    return new EditionInfo(new(e.Provider, e.Id), new(e.Provider, e.ReciterId), riwayah.Name,
-                        e.Style, e.Revision, e.AvailableSurahs, e.HasTiming, e.IsFeatured, e);
-                }).ToDictionary(edition => edition.Key);
-                reciterById = reciters.ToDictionary(r => r.Key);
-                editionsByReciter = entries.Values.ToLookup(e => e.Reciter);
-                editionById = entries;
-                Reciters = reciters;
-                Loaded = true;
-            }
-            finally
-            {
-                if (!Loaded)
+                    foreach (var e in editions)
+                    {
+                        using var riwayah = e.Riwayah;
+                        var key = new CatalogKey(e.Provider, e.Id);
+                        var info = new EditionInfo(
+                            key, new(e.Provider, e.ReciterId), riwayah.Name, e.Style, e.Revision,
+                            new SurahBitSet((ulong)e.AvailableSurahsLow, (ulong)e.AvailableSurahsHigh),
+                            e.HasTiming, e.IsFeatured, e);
+                        entries[key] = info;
+                    }
+                }
+                catch
+                {
                     foreach (var edition in editions) edition.Dispose();
-            }
+                    throw;
+                }
+
+                var byReciter = entries.Values.ToLookup(e => e.Reciter);
+                var preferred = new Dictionary<CatalogKey, EditionInfo>(reciters.Length);
+                var styles = new Dictionary<CatalogKey, string>(reciters.Length);
+                var timed = new HashSet<CatalogKey>();
+                var riwayatSet = new HashSet<string>();
+                var styleSet = new HashSet<string>();
+
+                foreach (var group in byReciter)
+                {
+                    EditionInfo? best = null;
+                    List<string>? uniqueStyles = null;
+                    foreach (var ed in group)
+                    {
+                        riwayatSet.Add(ed.Riwayah);
+                        styleSet.Add(ed.Style);
+                        if (ed.Timed) timed.Add(group.Key);
+                        if (ed.Available.Count > 0 && (best == null
+                            || (ed.Featured && !best.Featured)
+                            || (ed.Featured == best.Featured && ed.Available.Count > best.Available.Count)))
+                            best = ed;
+                        uniqueStyles ??= [];
+                        if (!uniqueStyles.Contains(ed.Style)) uniqueStyles.Add(ed.Style);
+                    }
+                    if (best != null) preferred[group.Key] = best;
+                    styles[group.Key] = uniqueStyles == null ? "" : string.Join(" · ", uniqueStyles);
+                }
+
+                return (
+                    Reciters: reciters,
+                    ReciterById: reciters.ToDictionary(r => r.Key),
+                    EditionById: entries,
+                    EditionsByReciter: byReciter,
+                    PreferredByReciter: preferred,
+                    StylesByReciter: styles,
+                    TimedReciters: timed,
+                    DistinctRiwayat: riwayatSet.Order(StringComparer.CurrentCulture).ToArray(),
+                    DistinctStyles: styleSet.Order(StringComparer.CurrentCulture).ToArray());
+            }, token);
+
+            reciterById = marshalled.ReciterById;
+            editionsByReciter = marshalled.EditionsByReciter;
+            editionById = marshalled.EditionById;
+            preferredByReciter = marshalled.PreferredByReciter;
+            stylesByReciter = marshalled.StylesByReciter;
+            timedReciters = marshalled.TimedReciters;
+            DistinctRiwayat = marshalled.DistinctRiwayat;
+            DistinctStyles = marshalled.DistinctStyles;
+            queueByEdition = [];
+            Reciters = marshalled.Reciters;
+            Loaded = true;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error)
@@ -135,16 +254,22 @@ internal sealed class Library : IAsyncDisposable
     public EditionInfo? Edition(CatalogKey key) => editionById.GetValueOrDefault(key);
     public ChapterInfo? Chapter(int id) => chapterById.GetValueOrDefault(id);
     public IEnumerable<EditionInfo> Editions(CatalogKey reciter) => editionsByReciter[reciter];
+    public string ReciterStyles(CatalogKey reciter) => stylesByReciter.GetValueOrDefault(reciter, "");
+    public bool ReciterHasTiming(CatalogKey reciter) => timedReciters.Contains(reciter);
 
-    public EditionInfo? PreferredEdition(CatalogKey reciter) => Editions(reciter)
-        .Where(edition => edition.Available.Count > 0)
-        .OrderByDescending(edition => edition.Featured)
-        .ThenByDescending(edition => edition.Available.Count)
-        .FirstOrDefault();
+    public EditionInfo? PreferredEdition(CatalogKey reciter) => preferredByReciter.GetValueOrDefault(reciter);
 
-    public Track[] Queue(EditionInfo edition) => Reciter(edition.Reciter) is { } reciter
-        ? Chapters.Where(c => edition.Available.Contains(c.Id)).Select(c => new Track(edition, c, reciter)).ToArray()
-        : [];
+    public Track[] Queue(EditionInfo edition)
+    {
+        if (queueByEdition.TryGetValue(edition.Key, out var cached)) return cached;
+        if (Reciter(edition.Reciter) is not { } reciter) return [];
+        var list = new List<Track>(edition.Available.Count);
+        foreach (var chapter in Chapters)
+            if (edition.Available.Contains(chapter.Id)) list.Add(new Track(edition, chapter, reciter));
+        var tracks = list.ToArray();
+        queueByEdition[edition.Key] = tracks;
+        return tracks;
+    }
 
     public Track? Resolve(Recording saved) =>
         Edition(saved.Edition) is { } edition && edition.Available.Contains(saved.ChapterId)
@@ -162,7 +287,7 @@ internal sealed class Library : IAsyncDisposable
     public Task<IReadOnlyList<VerseTiming>> Timing(Track track, CancellationToken token) =>
         core.SurahTimingAsync(track.Chapter.Id, track.Edition.Key.Id, token);
 
-    public int? AyahAt(long position, IReadOnlyList<VerseTiming> timing) => core.VerseAt(position, timing);
+    public int? AyahAt(int editionId, int chapterId, long position) => core.AyahAt(editionId, chapterId, position);
 
     public long ResumePosition(Session session, Track track)
     {
@@ -191,8 +316,8 @@ internal sealed class Library : IAsyncDisposable
         ReadSessions();
     }
 
-    public bool IsFavorite(CatalogKey reciter) => Favorites.Reciters.Any(r => r.Key == reciter);
-    public bool IsFavorite(Recording recording) => Favorites.Items.Any(i => i.Recording.Key == recording.Key);
+    public bool IsFavorite(CatalogKey reciter) => favoriteReciters.Contains(reciter);
+    public bool IsFavorite(Recording recording) => favoriteTracks.Contains(recording.Key);
 
     public void ToggleFavorite(ReciterInfo reciter)
     {
@@ -250,14 +375,21 @@ internal sealed class Library : IAsyncDisposable
         CollectionsChanged?.Invoke();
     }
 
-    private void ReadCollections() => Collections = Copy(core.Collections(), collection => new Collection(
-        collection.Id, collection.Name, collection.UpdatedAtMs,
-        Copy(collection.Items, item =>
-        {
-            using var recording = item.Recording;
-            return new SavedTrack(Recording.Read(recording), item.AddedAtMs);
-        }),
-        Copy(collection.Reciters, reciter => new SavedReciter(new(reciter.Provider, reciter.ReciterId), reciter.Name)).Reverse().ToArray()));
+    private void ReadCollections()
+    {
+        Collections = Copy(core.Collections(), collection => new Collection(
+            collection.Id, collection.Name, collection.UpdatedAtMs,
+            Copy(collection.Items, item =>
+            {
+                using var recording = item.Recording;
+                return new SavedTrack(Recording.Read(recording), item.AddedAtMs);
+            }),
+            Copy(collection.Reciters, reciter => new SavedReciter(new(reciter.Provider, reciter.ReciterId), reciter.Name)).Reverse().ToArray()));
+
+        var favorites = Collections.Length > 0 ? Collections[0] : null;
+        favoriteReciters = favorites == null ? [] : favorites.Reciters.Select(r => r.Key).ToHashSet();
+        favoriteTracks = favorites == null ? [] : favorites.Items.Select(i => i.Recording.Key).ToHashSet();
+    }
 
     private void ReadSessions() => Sessions = Copy(core.Sessions(), session =>
     {
@@ -283,8 +415,21 @@ internal sealed class Library : IAsyncDisposable
 
 internal static class Names
 {
+    private static readonly string[] ArabicIndicTable = BuildArabicIndicTable();
+
+    private static string[] BuildArabicIndicTable()
+    {
+        var table = new string[115];
+        for (var i = 0; i < table.Length; i++) table[i] = FormatArabicIndic(i);
+        return table;
+    }
+
+    private static string FormatArabicIndic(int value) =>
+        new(value.ToString(CultureInfo.InvariantCulture).Select(c => (char)('٠' + c - '0')).ToArray());
+
     public static string SearchKey(string value)
     {
+        if (value.Length == 0) return "";
         var result = new StringBuilder(value.Length);
         foreach (var rune in value.Normalize(NormalizationForm.FormKD).EnumerateRunes())
         {
@@ -299,7 +444,23 @@ internal static class Names
     public static bool Matches(string query, params string[] fields) =>
         query.Length == 0 || fields.Any(field => SearchKey(field).Contains(query, StringComparison.Ordinal));
 
-    public static string ShortRiwayah(string name) => name.Split([" ʿan ", " A'n "], 2, StringSplitOptions.None)[0];
+    public static bool MatchesPrecomputed(string query, string key1, string key2) =>
+        query.Length == 0
+        || key1.Contains(query, StringComparison.Ordinal)
+        || key2.Contains(query, StringComparison.Ordinal);
+
+    public static bool MatchesPrecomputed(string query, string key1, string key2, string key3) =>
+        query.Length == 0
+        || key1.Contains(query, StringComparison.Ordinal)
+        || key2.Contains(query, StringComparison.Ordinal)
+        || key3.Contains(query, StringComparison.Ordinal);
+
+    public static string ShortRiwayah(string name)
+    {
+        var cut = name.IndexOf(" ʿan ", StringComparison.Ordinal);
+        if (cut < 0) cut = name.IndexOf(" A'n ", StringComparison.Ordinal);
+        return cut >= 0 ? name[..cut] : name;
+    }
 
     public static string ArabicStyle(string style) => style switch
     {
@@ -309,7 +470,9 @@ internal static class Names
         _ => ""
     };
 
-    public static string Number(int value) => new(value.ToString(CultureInfo.InvariantCulture).Select(c => (char)('٠' + c - '0')).ToArray());
+    public static string Number(int value) =>
+        (uint)value < (uint)ArabicIndicTable.Length ? ArabicIndicTable[value] : FormatArabicIndic(value);
+
     public static string Time(long milliseconds)
     {
         var time = TimeSpan.FromMilliseconds(Math.Max(0, milliseconds));

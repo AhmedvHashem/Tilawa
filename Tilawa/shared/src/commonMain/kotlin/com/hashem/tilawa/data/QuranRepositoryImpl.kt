@@ -5,7 +5,6 @@ import com.hashem.tilawa.data.remote.Mp3QuranApi
 import com.hashem.tilawa.data.remote.Mp3QuranAyahTimingDto
 import com.hashem.tilawa.data.remote.Mp3QuranMoshafDto
 import com.hashem.tilawa.data.remote.Mp3QuranReciterDto
-import com.hashem.tilawa.data.remote.Mp3QuranTimedReadDto
 import com.hashem.tilawa.domain.QuranRepository
 import com.hashem.tilawa.domain.model.Chapter
 import com.hashem.tilawa.domain.model.DEFAULT_PROVIDER
@@ -22,28 +21,42 @@ import com.hashem.tilawa.domain.model.surahAudioUrl
 import com.hashem.tilawa.domain.model.Verse
 import com.hashem.tilawa.domain.model.VerseTiming
 import com.hashem.tilawa.domain.model.validatedTiming
+import com.hashem.tilawa.domain.model.verseNumberAt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
 
 internal class QuranRepositoryImpl(
     private val api: Mp3QuranApi,
     private val localTextSource: LocalQuranTextSource = LocalQuranTextSource(),
     private val downloadStore: DownloadStore,
 ) : QuranRepository {
-    private val mutex = Mutex()
+    private class CatalogSnapshot(
+        val english: List<Mp3QuranReciterDto>,
+        val arabic: List<Mp3QuranReciterDto>,
+        val editionById: Map<Int, Pair<Int, Mp3QuranMoshafDto>>,
+        val availableSurahsByEdition: Map<Int, Set<Int>>,
+    )
+
+    private val recitersMutex = Mutex()
+    private val riwayatMutex = Mutex()
+    private val timedReadsMutex = Mutex()
     private val timingMutex = Mutex()
-    private var cachedReciters: Pair<List<Mp3QuranReciterDto>, List<Mp3QuranReciterDto>>? = null
+    private var cachedReciters: CatalogSnapshot? = null
     private var cachedRiwayat: Map<Int, String>? = null
-    private var cachedTimedReads: List<Mp3QuranTimedReadDto>? = null
-    private val cachedTimings = mutableMapOf<Pair<Int, Int>, List<VerseTiming>>()
+    private var cachedTimedReads: Map<Int, Set<String>>? = null
+    @Volatile
+    private var cachedTimings: Map<Pair<Int, Int>, List<VerseTiming>> = emptyMap()
 
     companion object {
         private const val PROVIDER = DEFAULT_PROVIDER
         private val FEATURED_RECITER_ORDER = listOf(123, 54, 31, 118, 112, 51, 30, 74, 102, 92)
+        private val FEATURED_RANK = FEATURED_RECITER_ORDER.withIndex().associate { (index, id) -> id to index }
         private val FEATURED_EDITION_IDS = setOf(123, 54, 31, 118, 112, 51, 30, 74, 102, 92)
+        private val REWAYAT_PREFIX_REGEX = Regex("^Rewayat\\s+", RegexOption.IGNORE_CASE)
 
         /**
          * MP3Quran's read 74 (Ali Al-Huthaify, Ḥafṣ Murattal) omits the final ayah on
@@ -95,27 +108,35 @@ internal class QuranRepositoryImpl(
     }
 
     override suspend fun reciters(): List<Reciter> {
-        val (english, arabic) = loadRecitersData()
-        val arabicNames = arabic.associate { it.id to it.name }
-        return english.sortedWith(compareBy {
-            FEATURED_RECITER_ORDER.indexOf(it.id).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE
+        val snapshot = loadRecitersData()
+        val arabicNames = snapshot.arabic.associate { it.id to it.name }
+        return snapshot.english.sortedWith(compareBy {
+            FEATURED_RANK[it.id] ?: Int.MAX_VALUE
         }).map {
             Reciter(it.id, FEATURED_NAMES[it.id] ?: it.name, arabicNames[it.id] ?: it.name, PROVIDER)
         }
     }
 
-    override suspend fun editions(reciterId: Int): List<RecitationEdition> {
-        val reciter = loadRecitersData().first.find { it.id == reciterId } ?: return emptyList()
-        val riwayat = loadRiwayat()
-        val timedReads = loadTimedReads()
-        return reciter.moshaf.map { it.toEdition(reciterId, riwayat, timedReads) }
+    override suspend fun editions(reciterId: Int): List<RecitationEdition> = coroutineScope {
+        val snapshotDeferred = async { loadRecitersData() }
+        val riwayatDeferred = async { loadRiwayat() }
+        val timedReadsDeferred = async { loadTimedReads() }
+        val snapshot = snapshotDeferred.await()
+        val reciter = snapshot.english.find { it.id == reciterId } ?: return@coroutineScope emptyList()
+        val riwayat = riwayatDeferred.await()
+        val timedReads = timedReadsDeferred.await()
+        reciter.moshaf.map { it.toEdition(reciterId, riwayat, timedReads, snapshot.availableSurahsByEdition[it.id]) }
     }
 
-    override suspend fun allEditions(): List<RecitationEdition> {
-        val riwayat = loadRiwayat()
-        val timedReads = loadTimedReads()
-        return loadRecitersData().first.flatMap { reciter ->
-            reciter.moshaf.map { it.toEdition(reciter.id, riwayat, timedReads) }
+    override suspend fun allEditions(): List<RecitationEdition> = coroutineScope {
+        val snapshotDeferred = async { loadRecitersData() }
+        val riwayatDeferred = async { loadRiwayat() }
+        val timedReadsDeferred = async { loadTimedReads() }
+        val snapshot = snapshotDeferred.await()
+        val riwayat = riwayatDeferred.await()
+        val timedReads = timedReadsDeferred.await()
+        snapshot.english.flatMap { reciter ->
+            reciter.moshaf.map { it.toEdition(reciter.id, riwayat, timedReads, snapshot.availableSurahsByEdition[it.id]) }
         }
     }
 
@@ -125,38 +146,57 @@ internal class QuranRepositoryImpl(
 
     override suspend fun playbackStream(chapterId: Int, editionId: Int): PlaybackTrack {
         validateChapterId(chapterId)
-        downloadedTrack(chapterId, editionId)?.let { return it }
-        return resolveEditionTrack(chapterId, editionId).second
+        downloadedTrack(chapterId, editionId, includeVerses = false)?.let { track ->
+            cacheTimingIfPresent(editionId, chapterId, track.timing)
+            return track
+        }
+        return resolveEditionTrack(chapterId, editionId, includeVerses = false).second
     }
 
     override suspend fun timing(chapterId: Int, editionId: Int): List<VerseTiming>? {
         validateChapterId(chapterId)
-        downloadedTrack(chapterId, editionId)?.let { return it.timing }
-        val (moshaf, track) = resolveEditionTrack(chapterId, editionId)
+        downloadedTrack(chapterId, editionId, includeVerses = false)?.let { downloaded ->
+            cacheTimingIfPresent(editionId, chapterId, downloaded.timing)
+            return downloaded.timing
+        }
+        val (moshaf, track) = resolveEditionTrack(chapterId, editionId, includeVerses = false)
         if (track.textAvailability != TextAvailability.VERIFIED) return null
         track.timing?.let { return it }
         if (!moshaf.matchesTiming(loadTimedReads())) return null
 
         val resolved = try {
-            val verseCount = track.verses.size
+            val verseCount = localTextSource.chapters().getOrNull(chapterId - 1)?.versesCount
+                ?: localTextSource.verses(chapterId).size
             remote { api.timing(chapterId, editionId) }
                 .map { it.toVerseTiming(verseCount) }
                 .validatedTiming(verseCount)
         } catch (_: QuranException) {
             null
         }
-        if (resolved != null) {
-            timingMutex.withLock { cachedTimings[editionId to chapterId] = resolved }
-        }
+        cacheTimingIfPresent(editionId, chapterId, resolved)
         return resolved
+    }
+
+    override fun cachedVerseAt(editionId: Int, chapterId: Int, positionMs: Long): Int? {
+        val timing = cachedTimings[editionId to chapterId] ?: return null
+        return verseNumberAt(positionMs, timing)
     }
 
     override suspend fun playbackTrack(chapterId: Int, editionId: Int): PlaybackTrack {
         validateChapterId(chapterId)
-        downloadedTrack(chapterId, editionId)?.let { return it }
-        val stream = playbackStream(chapterId, editionId)
+        downloadedTrack(chapterId, editionId, includeVerses = true)?.let { track ->
+            cacheTimingIfPresent(editionId, chapterId, track.timing)
+            return track
+        }
+        val stream = resolveEditionTrack(chapterId, editionId, includeVerses = true).second
         if (stream.timing != null || stream.textAvailability != TextAvailability.VERIFIED) return stream
         return stream.copy(timing = timing(chapterId, editionId))
+    }
+
+    private suspend fun cacheTimingIfPresent(editionId: Int, chapterId: Int, timing: List<VerseTiming>?) {
+        if (timing != null) {
+            timingMutex.withLock { cachedTimings = cachedTimings + ((editionId to chapterId) to timing) }
+        }
     }
 
     private fun validateChapterId(chapterId: Int) {
@@ -165,19 +205,22 @@ internal class QuranRepositoryImpl(
         }
     }
 
-    private fun downloadedTrack(chapterId: Int, editionId: Int): PlaybackTrack? {
+    private fun downloadedTrack(chapterId: Int, editionId: Int, includeVerses: Boolean): PlaybackTrack? {
         val downloaded = downloadStore.record(editionId = editionId, chapterId = chapterId, provider = PROVIDER)
         if (!downloaded.hasCompleteMetadata()) return null
         val identity = checkNotNull(downloaded.identity)
         val compatible = downloaded.textEditionId == localTextSource.manifest.textEditionId &&
             isTextCompatible(identity)
-        val verses = if (compatible) localTextSource.verses(chapterId) else emptyList()
+        val verses = if (compatible && includeVerses) localTextSource.verses(chapterId) else emptyList()
+        val verseCount = if (compatible) {
+            localTextSource.chapters().getOrNull(chapterId - 1)?.versesCount ?: verses.size
+        } else 0
         return PlaybackTrack(
             identity = identity,
             chapterId = chapterId,
             trackUrl = checkNotNull(downloaded.localPath),
             verses = verses,
-            timing = if (compatible) downloaded.timing.validatedTiming(verses.size) else null,
+            timing = if (compatible) downloaded.timing.validatedTiming(verseCount) else null,
             textAvailability = if (compatible) TextAvailability.VERIFIED else TextAvailability.AUDIO_ONLY,
         )
     }
@@ -185,11 +228,12 @@ internal class QuranRepositoryImpl(
     private suspend fun resolveEditionTrack(
         chapterId: Int,
         editionId: Int,
+        includeVerses: Boolean,
     ): Pair<Mp3QuranMoshafDto, PlaybackTrack> {
-        val reciter = loadRecitersData().first.firstOrNull { item -> item.moshaf.any { it.id == editionId } }
+        val snapshot = loadRecitersData()
+        val (reciterId, moshaf) = snapshot.editionById[editionId]
             ?: throw QuranException(QuranErrorCode.EDITION_NOT_FOUND, false, "Recording edition $editionId was not found")
-        val moshaf = reciter.moshaf.first { it.id == editionId }
-        val availableSurahs = moshaf.availableSurahs()
+        val availableSurahs = snapshot.availableSurahsByEdition[editionId] ?: moshaf.availableSurahs()
         if (chapterId !in availableSurahs) {
             throw QuranException(
                 QuranErrorCode.SURAH_UNAVAILABLE,
@@ -203,14 +247,14 @@ internal class QuranRepositoryImpl(
         val identity = RecordingIdentity(
             provider = PROVIDER,
             editionId = editionId,
-            reciterId = reciter.id,
+            reciterId = reciterId,
             riwayahId = riwayah.id,
             style = style,
             revision = defaultRecordingRevision(PROVIDER, editionId, baseUrl),
         )
         val compatible = isTextCompatible(identity)
-        val verses = if (compatible) localTextSource.verses(chapterId) else emptyList()
-        val cachedTiming = if (compatible) timingMutex.withLock { cachedTimings[editionId to chapterId] } else null
+        val verses = if (compatible && includeVerses) localTextSource.verses(chapterId) else emptyList()
+        val cachedTiming = if (compatible) cachedTimings[editionId to chapterId] else null
         return moshaf to PlaybackTrack(
             identity = identity,
             chapterId = chapterId,
@@ -224,32 +268,51 @@ internal class QuranRepositoryImpl(
     private fun isTextCompatible(identity: RecordingIdentity): Boolean =
         localTextSource.manifest.isVerified && identity.riwayahId in localTextSource.manifest.supportedRiwayahIds
 
-    private suspend fun loadRecitersData(): Pair<List<Mp3QuranReciterDto>, List<Mp3QuranReciterDto>> = mutex.withLock {
+    private suspend fun loadRecitersData(): CatalogSnapshot = recitersMutex.withLock {
         cachedReciters?.let { return@withLock it }
-        val loaded = remote {
+        val (english, arabic) = remote {
             coroutineScope {
-                val english = async { api.reciters("eng") }
-                val arabic = async { api.reciters("ar") }
-                english.await() to arabic.await()
+                val englishReq = async { api.reciters("eng") }
+                val arabicReq = async { api.reciters("ar") }
+                englishReq.await() to arabicReq.await()
             }
         }
-        cachedReciters = loaded
-        loaded
+        val editionById = HashMap<Int, Pair<Int, Mp3QuranMoshafDto>>()
+        val availableSurahsByEdition = HashMap<Int, Set<Int>>()
+        for (reciter in english) {
+            for (moshaf in reciter.moshaf) {
+                editionById.putIfAbsentCompat(moshaf.id, reciter.id to moshaf)
+                availableSurahsByEdition.putIfAbsentCompat(moshaf.id, moshaf.availableSurahs())
+            }
+        }
+        val snapshot = CatalogSnapshot(english, arabic, editionById, availableSurahsByEdition)
+        cachedReciters = snapshot
+        snapshot
     }
 
-    private suspend fun loadRiwayat(): Map<Int, String> = mutex.withLock {
+    private fun <K, V> MutableMap<K, V>.putIfAbsentCompat(key: K, value: V) {
+        if (!containsKey(key)) put(key, value)
+    }
+
+    private suspend fun loadRiwayat(): Map<Int, String> = riwayatMutex.withLock {
         cachedRiwayat?.let { return@withLock it }
         remote { api.riwayat("eng") }.associate { it.id to it.name }.also { cachedRiwayat = it }
     }
 
-    private suspend fun loadTimedReads(): List<Mp3QuranTimedReadDto> = try {
-        mutex.withLock {
+    private suspend fun loadTimedReads(): Map<Int, Set<String>> = try {
+        timedReadsMutex.withLock {
             cachedTimedReads?.let { return@withLock it }
-            remote { api.timedReads() }.also { cachedTimedReads = it }
+            val reads = remote { api.timedReads() }
+            val index = HashMap<Int, MutableSet<String>>(reads.size)
+            for (read in reads) {
+                val folder = read.folderUrl?.trimEnd('/') ?: continue
+                index.getOrPut(read.id) { HashSet() }.add(folder)
+            }
+            index.also { cachedTimedReads = it }
         }
     } catch (_: QuranException) {
         // Timing is optional; do not cache an outage as a successful empty response.
-        emptyList()
+        emptyMap()
     }
 
     private suspend fun <T> remote(block: suspend () -> T): T = try {
@@ -285,7 +348,8 @@ internal class QuranRepositoryImpl(
     private fun Mp3QuranMoshafDto.toEdition(
         reciterId: Int,
         riwayatMap: Map<Int, String>,
-        timedReads: List<Mp3QuranTimedReadDto>,
+        timedReads: Map<Int, Set<String>>,
+        parsedSurahs: Set<Int>?,
     ): RecitationEdition {
         val (riwayah, style) = deriveRiwayahAndStyle(this, riwayatMap)
         val baseUrl = server.withTrailingSlash()
@@ -295,7 +359,7 @@ internal class QuranRepositoryImpl(
             riwayah = riwayah,
             style = style,
             serverBaseUrl = baseUrl,
-            availableSurahs = availableSurahs(),
+            availableSurahs = parsedSurahs ?: availableSurahs(),
             hasTiming = riwayah.id in localTextSource.manifest.supportedRiwayahIds &&
                 localTextSource.manifest.isVerified && matchesTiming(timedReads),
             isFeatured = id in FEATURED_EDITION_IDS,
@@ -304,12 +368,24 @@ internal class QuranRepositoryImpl(
         )
     }
 
-    private fun Mp3QuranMoshafDto.availableSurahs(): Set<Int> =
-        surahList.split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it in 1..114 }.toSet()
+    private fun Mp3QuranMoshafDto.availableSurahs(): Set<Int> {
+        if (surahList.isBlank()) return emptySet()
+        val result = LinkedHashSet<Int>(114)
+        var start = 0
+        val length = surahList.length
+        while (start < length) {
+            var end = surahList.indexOf(',', start)
+            if (end < 0) end = length
+            val value = surahList.substring(start, end).trim().toIntOrNull()
+            if (value != null && value in 1..114) result.add(value)
+            start = end + 1
+        }
+        return result
+    }
 
-    private fun Mp3QuranMoshafDto.matchesTiming(reads: List<Mp3QuranTimedReadDto>): Boolean =
+    private fun Mp3QuranMoshafDto.matchesTiming(reads: Map<Int, Set<String>>): Boolean =
         id !in EXCLUDED_TIMED_EDITION_IDS &&
-            reads.any { it.id == id && it.folderUrl?.trimEnd('/') == server.trimEnd('/') }
+            reads[id]?.contains(server.trimEnd('/')) == true
 
     /**
      * MP3Quran marks trailing closing/silence segments after the final verse with
@@ -325,13 +401,13 @@ internal class QuranRepositoryImpl(
     private fun displayName(id: Int, cleaned: String) = RIWAYAH_NAMES[id] ?: cleaned
 
     private fun cleanRiwayahName(rawName: String) =
-        rawName.replace(Regex("^Rewayat\\s+", RegexOption.IGNORE_CASE), "").trim()
+        rawName.replace(REWAYAT_PREFIX_REGEX, "").trim()
 
     private fun extractStyle(moshafName: String, canonicalName: String, cleanedName: String): String =
         moshafName
             .replace(canonicalName, "", ignoreCase = true)
             .replace(cleanedName, "", ignoreCase = true)
-            .replace(Regex("^Rewayat\\s+", RegexOption.IGNORE_CASE), "")
+            .replace(REWAYAT_PREFIX_REGEX, "")
             .trim().trim('-', '/', '–').trim()
             .ifBlank { "Murattal" }
             .let { PROVIDER_STYLES[it] ?: it }

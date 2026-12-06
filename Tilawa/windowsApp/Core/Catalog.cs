@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.UI.Dispatching;
 using Tilawa.Core.Api;
 
 namespace TilawaWindows.Core;
@@ -11,17 +12,22 @@ namespace TilawaWindows.Core;
 /// The reciter catalog, loaded once for the whole app: every screen and the library
 /// destinations resolve reciters, editions and surahs through it.
 /// </summary>
-public sealed class Catalog(QuranLibrary library) : IDisposable
+public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibrary, DispatcherQueue dispatcher) : IDisposable
 {
-    private readonly Dictionary<(string, int), List<EditionItem>> _editionsByReciter = new();
-    private readonly Dictionary<(string, int), ReciterItem> _recitersById = new();
-    private readonly Dictionary<(string, int), EditionItem> _editionsById = new();
+    private Dictionary<(string, int), List<EditionItem>> _editionsByReciter = new();
+    private Dictionary<(string, int), ReciterItem> _recitersById = new();
+    private Dictionary<(string, int), EditionItem> _editionsById = new();
+    private Dictionary<(string, int), string> _stylesByReciter = new();
+    private HashSet<(string, int)> _hasSyncByReciter = [];
+    private Dictionary<(string, int), EditionItem> _preferredByReciter = new();
     private readonly CancellationTokenSource _shutdown = new();
     private bool _disposed;
 
     public IReadOnlyList<ReciterItem> Reciters { get; private set; } = [];
     public IReadOnlyList<ChapterItem> Chapters { get; private set; } = [];
     public IReadOnlyList<EditionItem> AllEditions { get; private set; } = [];
+    public IReadOnlyList<(int? Id, string Label)> TopRiwayat { get; private set; } = [];
+    public IReadOnlyList<string> TopStyles { get; private set; } = [];
     public bool IsLoading { get; private set; }
     public string? Failure { get; private set; }
     public bool IsLoaded { get; private set; }
@@ -39,70 +45,59 @@ public sealed class Catalog(QuranLibrary library) : IDisposable
         var token = linked.Token;
         try
         {
-            if (Chapters.Count == 0)
+            var result = await Task.Run(() => FetchAndMarshalAsync(token), token).ConfigureAwait(false);
+            if (_disposed)
             {
-                var chapters = await library.ChaptersAsync(token);
-                try { Chapters = chapters.Select(ChapterItem.From).ToList(); }
-                finally { foreach (var chapter in chapters) chapter.Dispose(); }
-            }
-
-            using var reciters = await library.RecitersAsync(token);
-            using var reciterFailure = reciters.Failure;
-            var reciterHandles = reciters.Reciters;
-            List<ReciterItem> loadedReciters;
-            try
-            {
-                if (reciterFailure != null) { Fail(reciterFailure); return; }
-                loadedReciters = reciterHandles.Select(ReciterItem.From).ToList();
-            }
-            finally
-            {
-                foreach (var reciter in reciterHandles) reciter.Dispose();
-            }
-
-            using var editions = await library.AllEditionsAsync(token);
-            using var editionFailure = editions.Failure;
-            // Editions are kept for the session: each one builds its surahs' URLs and recordings.
-            var editionHandles = editions.Editions;
-            if (editionFailure != null || _disposed)
-            {
-                foreach (var edition in editionHandles) edition.Dispose();
-                if (!_disposed && editionFailure != null) Fail(editionFailure);
+                if (result.Editions != null)
+                    foreach (var edition in result.Editions) edition.Dispose();
                 return;
             }
-            var loadedEditions = new List<EditionItem>(editionHandles.Count);
-            var wrapped = 0;
-            try
+
+            var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!dispatcher.TryEnqueue(() =>
             {
-                foreach (var handle in editionHandles)
+                try
                 {
-                    loadedEditions.Add(new EditionItem(handle));
-                    wrapped++;
+                    if (_disposed)
+                    {
+                        if (result.Editions != null)
+                            foreach (var edition in result.Editions) edition.Dispose();
+                        return;
+                    }
+                    if (result.Chapters != null) Chapters = result.Chapters;
+                    if (result.Failure != null)
+                    {
+                        Failure = result.Failure;
+                    }
+                    else if (result.Reciters != null && result.Editions != null)
+                    {
+                        foreach (var previous in AllEditions) previous.Dispose();
+                        _editionsByReciter = result.EditionsByReciter!;
+                        _editionsById = result.EditionsById!;
+                        _recitersById = result.RecitersById!;
+                        _stylesByReciter = result.StylesByReciter!;
+                        _hasSyncByReciter = result.HasSyncByReciter!;
+                        _preferredByReciter = result.PreferredByReciter!;
+                        TopRiwayat = result.TopRiwayat!;
+                        TopStyles = result.TopStyles!;
+                        AllEditions = result.Editions;
+                        Reciters = result.Reciters;
+                        IsLoaded = true;
+                    }
                 }
-            }
-            catch
+                finally
+                {
+                    IsLoading = false;
+                    if (!_disposed) Changed?.Invoke();
+                    applied.TrySetResult();
+                }
+            }))
             {
-                foreach (var item in loadedEditions) item.Dispose();
-                for (var i = wrapped; i < editionHandles.Count; i++) editionHandles[i].Dispose();
-                throw;
+                if (result.Editions != null)
+                    foreach (var edition in result.Editions) edition.Dispose();
+                applied.TrySetResult();
             }
-
-            foreach (var previous in AllEditions) previous.Dispose();
-            _editionsByReciter.Clear();
-            _editionsById.Clear();
-            _recitersById.Clear();
-
-            foreach (var edition in loadedEditions)
-            {
-                var key = (edition.Provider, edition.ReciterId);
-                if (!_editionsByReciter.TryGetValue(key, out var list)) _editionsByReciter[key] = list = [];
-                list.Add(edition);
-                _editionsById.TryAdd((edition.Provider, edition.Id), edition);
-            }
-            foreach (var reciter in loadedReciters) _recitersById.TryAdd((reciter.Provider, reciter.Id), reciter);
-            AllEditions = loadedEditions;
-            Reciters = loadedReciters;
-            IsLoaded = true;
+            await applied.Task.ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
         {
@@ -110,24 +105,204 @@ public sealed class Catalog(QuranLibrary library) : IDisposable
         }
         catch (OperationCanceledException)
         {
+            dispatcher.TryEnqueue(() => { IsLoading = false; if (!_disposed) Changed?.Invoke(); });
             throw;
         }
         catch (Exception error)
         {
             Diagnostics.Log($"Catalog failed to load: {error.GetType().Name}");
-            if (!_disposed) Failure = error.Message;
-        }
-        finally
-        {
-            IsLoading = false;
-            if (!_disposed) Changed?.Invoke();
+            dispatcher.TryEnqueue(() =>
+            {
+                if (!_disposed)
+                {
+                    Failure = error.Message;
+                    IsLoading = false;
+                    Changed?.Invoke();
+                }
+            });
         }
     }
 
-    private void Fail(QuranFailure failure)
+    private sealed class LoadResult
     {
-        Diagnostics.Log($"Catalog failed: {failure.Code}");
-        Failure = failure.Message;
+        public List<ChapterItem>? Chapters;
+        public List<ReciterItem>? Reciters;
+        public List<EditionItem>? Editions;
+        public Dictionary<(string, int), List<EditionItem>>? EditionsByReciter;
+        public Dictionary<(string, int), EditionItem>? EditionsById;
+        public Dictionary<(string, int), ReciterItem>? RecitersById;
+        public Dictionary<(string, int), string>? StylesByReciter;
+        public HashSet<(string, int)>? HasSyncByReciter;
+        public Dictionary<(string, int), EditionItem>? PreferredByReciter;
+        public List<(int? Id, string Label)>? TopRiwayat;
+        public List<string>? TopStyles;
+        public string? Failure;
+    }
+
+    private async Task<LoadResult> FetchAndMarshalAsync(CancellationToken token)
+    {
+        var library = await getLibrary(token).ConfigureAwait(false);
+
+        // Fetch chapters, reciters, and all editions in parallel; shared core coalesces the
+        // reciters endpoint and fetches eng, ar, riwayat, and timedReads concurrently.
+        var chaptersTask = Chapters.Count == 0 ? library.ChaptersAsync(token) : null;
+        var recitersTask = library.RecitersAsync(token);
+        var editionsTask = library.AllEditionsAsync(token);
+
+        List<ChapterItem>? loadedChapters = null;
+        if (chaptersTask != null)
+        {
+            var chapterHandles = await chaptersTask.ConfigureAwait(false);
+            try { loadedChapters = chapterHandles.Select(ChapterItem.From).ToList(); }
+            finally { foreach (var chapter in chapterHandles) chapter.Dispose(); }
+        }
+
+        using var reciters = await recitersTask.ConfigureAwait(false);
+        using var reciterFailure = reciters.Failure;
+        var reciterHandles = reciters.Reciters;
+        List<ReciterItem> loadedReciters;
+        try
+        {
+            if (reciterFailure != null)
+            {
+                Diagnostics.Log($"Catalog failed: {reciterFailure.Code}");
+                // Ensure the sibling editions handles are cleaned up cleanly if it completes.
+                _ = DisposeEditionsTaskAsync(editionsTask);
+                return new LoadResult { Chapters = loadedChapters, Failure = reciterFailure.Message };
+            }
+            loadedReciters = new List<ReciterItem>(reciterHandles.Count);
+            foreach (var handle in reciterHandles) loadedReciters.Add(ReciterItem.From(handle));
+        }
+        finally
+        {
+            foreach (var reciter in reciterHandles) reciter.Dispose();
+        }
+
+        using var editions = await editionsTask.ConfigureAwait(false);
+        using var editionFailure = editions.Failure;
+        var editionHandles = editions.Editions;
+        if (editionFailure != null || _disposed)
+        {
+            foreach (var edition in editionHandles) edition.Dispose();
+            if (!_disposed && editionFailure != null)
+            {
+                Diagnostics.Log($"Catalog failed: {editionFailure.Code}");
+                return new LoadResult { Chapters = loadedChapters, Failure = editionFailure.Message };
+            }
+            return new LoadResult { Chapters = loadedChapters };
+        }
+
+        var loadedEditions = new List<EditionItem>(editionHandles.Count);
+        var wrapped = 0;
+        try
+        {
+            foreach (var handle in editionHandles)
+            {
+                loadedEditions.Add(new EditionItem(handle));
+                wrapped++;
+            }
+        }
+        catch
+        {
+            foreach (var item in loadedEditions) item.Dispose();
+            for (var i = wrapped; i < editionHandles.Count; i++) editionHandles[i].Dispose();
+            throw;
+        }
+
+        var editionsByReciter = new Dictionary<(string, int), List<EditionItem>>(loadedReciters.Count);
+        var editionsById = new Dictionary<(string, int), EditionItem>(loadedEditions.Count);
+        var recitersById = new Dictionary<(string, int), ReciterItem>(loadedReciters.Count);
+
+        foreach (var edition in loadedEditions)
+        {
+            var key = (edition.Provider, edition.ReciterId);
+            if (!editionsByReciter.TryGetValue(key, out var list)) editionsByReciter[key] = list = [];
+            list.Add(edition);
+            editionsById.TryAdd((edition.Provider, edition.Id), edition);
+        }
+        foreach (var reciter in loadedReciters) recitersById.TryAdd((reciter.Provider, reciter.Id), reciter);
+
+        // Precompute per-reciter summaries and top filter chips once off the UI thread.
+        var stylesByReciter = new Dictionary<(string, int), string>(editionsByReciter.Count);
+        var hasSyncByReciter = new HashSet<(string, int)>();
+        var preferredByReciter = new Dictionary<(string, int), EditionItem>(editionsByReciter.Count);
+        var riwayahCounts = new Dictionary<int, int>();
+        var riwayahShortNames = new Dictionary<int, string>();
+        var styleCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        foreach (var (key, list) in editionsByReciter)
+        {
+            EditionItem? preferred = null;
+            var distinctStyles = new List<string>(list.Count);
+            var seenRiwayat = new HashSet<int>();
+            var seenStyles = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var e in list)
+            {
+                if (e.HasTiming) hasSyncByReciter.Add(key);
+                if (preferred == null ||
+                    (e.IsFeatured && !preferred.IsFeatured) ||
+                    (e.IsFeatured == preferred.IsFeatured && e.AvailableSurahs.Count > preferred.AvailableSurahs.Count))
+                {
+                    preferred = e;
+                }
+                if (seenStyles.Add(e.Style))
+                {
+                    distinctStyles.Add(e.Style);
+                    styleCounts[e.Style] = styleCounts.GetValueOrDefault(e.Style) + 1;
+                }
+                if (e.RiwayahId is int rid && seenRiwayat.Add(rid))
+                {
+                    riwayahCounts[rid] = riwayahCounts.GetValueOrDefault(rid) + 1;
+                    riwayahShortNames.TryAdd(rid, e.RiwayahShortName);
+                }
+            }
+            if (preferred != null) preferredByReciter[key] = preferred;
+            distinctStyles.Sort((a, b) => StyleRank(a).CompareTo(StyleRank(b)));
+            stylesByReciter[key] = string.Join(" · ", distinctStyles.Take(3));
+        }
+
+        var topRiwayat = riwayahCounts
+            .OrderByDescending(kv => kv.Value)
+            .ThenBy(kv => kv.Key.ToString(), StringComparer.Ordinal)
+            .Take(4)
+            .Select(kv => ((int?)kv.Key, riwayahShortNames[kv.Key]))
+            .ToList();
+
+        var topStyles = styleCounts
+            .OrderByDescending(kv => kv.Value)
+            .ThenBy(kv => kv.Key, StringComparer.Ordinal)
+            .Take(3)
+            .Select(kv => kv.Key)
+            .ToList();
+
+        return new LoadResult
+        {
+            Chapters = loadedChapters,
+            Reciters = loadedReciters,
+            Editions = loadedEditions,
+            EditionsByReciter = editionsByReciter,
+            EditionsById = editionsById,
+            RecitersById = recitersById,
+            StylesByReciter = stylesByReciter,
+            HasSyncByReciter = hasSyncByReciter,
+            PreferredByReciter = preferredByReciter,
+            TopRiwayat = topRiwayat,
+            TopStyles = topStyles,
+        };
+    }
+
+    private static int StyleRank(string style) =>
+        Array.IndexOf(Text.StyleOrder, style) is var i && i >= 0 ? i : int.MaxValue;
+
+    private static async Task DisposeEditionsTaskAsync(Task<EditionsResult> task)
+    {
+        try
+        {
+            using var result = await task.ConfigureAwait(false);
+            using var failure = result.Failure;
+            foreach (var edition in result.Editions) edition.Dispose();
+        }
+        catch (Exception) { }
     }
 
     public void Dispose()
@@ -141,12 +316,17 @@ public sealed class Catalog(QuranLibrary library) : IDisposable
         _editionsByReciter.Clear();
         _editionsById.Clear();
         _recitersById.Clear();
+        _stylesByReciter.Clear();
+        _hasSyncByReciter.Clear();
+        _preferredByReciter.Clear();
     }
 
     public IReadOnlyList<EditionItem> Editions(ReciterItem reciter) =>
         _editionsByReciter.TryGetValue((reciter.Provider, reciter.Id), out var list) ? list : [];
 
     public IEnumerable<IReadOnlyList<EditionItem>> EditionsByReciter => _editionsByReciter.Values;
+
+    public bool HasSync(ReciterItem reciter) => _hasSyncByReciter.Contains((reciter.Provider, reciter.Id));
 
     /// <summary>The catalog's current name for a saved recording's reciter, else the saved snapshot.</summary>
     public string ReciterName(Recording recording) => Reciter(recording)?.Name ?? recording.ReciterName;
@@ -167,10 +347,7 @@ public sealed class Catalog(QuranLibrary library) : IDisposable
 
     /// <summary>The edition a reciter's shortcuts play: the curated one, else the most complete.</summary>
     public EditionItem? PreferredEdition(ReciterItem reciter) =>
-        Editions(reciter)
-            .OrderByDescending(e => e.IsFeatured)
-            .ThenByDescending(e => e.AvailableSurahs.Count)
-            .FirstOrDefault();
+        _preferredByReciter.GetValueOrDefault((reciter.Provider, reciter.Id));
 
     /// <summary>The edition's surahs in muṣḥaf order. Unavailable surahs are never listed.</summary>
     public List<ChapterItem> ChaptersIn(EditionItem edition) =>
@@ -195,7 +372,9 @@ public sealed class Catalog(QuranLibrary library) : IDisposable
 
     /// <summary>"Murattal · Mujawwad · Muʿallim": a reciter's styles in the design's order.</summary>
     public string Styles(ReciterItem reciter, int limit = 3) =>
-        string.Join(" · ", Editions(reciter).Select(e => e.Style).Uniqued()
-            .OrderBy(s => Array.IndexOf(Text.StyleOrder, s) is var i && i >= 0 ? i : int.MaxValue)
-            .Take(limit));
+        limit == 3 && _stylesByReciter.TryGetValue((reciter.Provider, reciter.Id), out var cached)
+            ? cached
+            : string.Join(" · ", Editions(reciter).Select(e => e.Style).Uniqued()
+                .OrderBy(StyleRank)
+                .Take(limit));
 }

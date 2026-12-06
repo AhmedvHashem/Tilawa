@@ -28,7 +28,10 @@ public static class Glyph
 /// <summary>Builders for the small views every page shares.</summary>
 public static class V
 {
-    public static Style Style(string key) => (Style)Application.Current.Resources[key];
+    private static readonly Dictionary<string, Style> Styles = new(StringComparer.Ordinal);
+
+    public static Style Style(string key) =>
+        Styles.TryGetValue(key, out var style) ? style : Styles[key] = (Style)Application.Current.Resources[key];
 
     public static TextBlock Text(string text, double size = 13, string style = "PrimaryText", bool semibold = false)
     {
@@ -311,11 +314,10 @@ public static class V
         return element as T;
     }
 
-    /// <summary>A menu rebuilt each time it opens, so its labels follow the library.</summary>
+    /// <summary>A menu built lazily each time it opens, so unopened rows allocate no menu items.</summary>
     public static MenuFlyout Menu(Action<IList<MenuFlyoutItemBase>> build)
     {
         var flyout = new MenuFlyout();
-        build(flyout.Items);
         flyout.Opening += (_, _) =>
         {
             flyout.Items.Clear();
@@ -412,11 +414,13 @@ public sealed partial class WrapPanel : Panel
 /// <summary>A name link: plain text, a hand cursor and an underline under the pointer.</summary>
 public sealed partial class LinkButton : Button
 {
+    private static InputSystemCursor? _handCursor;
+
     public LinkButton(UIElement content, Action open, string name)
     {
         Style = V.Style("NameLinkStyle");
         Content = content;
-        ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.Hand);
+        ProtectedCursor = _handCursor ??= InputSystemCursor.Create(InputSystemCursorShape.Hand);
         AutomationProperties.SetName(this, name);
         PointerEntered += (_, _) => Underline(true);
         PointerExited += (_, _) => Underline(false);

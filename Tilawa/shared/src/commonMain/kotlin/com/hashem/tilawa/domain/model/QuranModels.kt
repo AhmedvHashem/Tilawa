@@ -37,6 +37,26 @@ data class RecitationEdition(
     val provider: String = DEFAULT_PROVIDER,
     val revision: String = defaultRecordingRevision(provider, id, serverBaseUrl),
 ) {
+    /** Bitmask of available surahs 1..64 (bit `id - 1`) for compact FFI transfer. */
+    val availableSurahsLow: Long
+        get() {
+            var mask = 0L
+            for (chapterId in availableSurahs) {
+                if (chapterId in 1..64) mask = mask or (1L shl (chapterId - 1))
+            }
+            return mask
+        }
+
+    /** Bitmask of available surahs 65..114 (bit `id - 65`) for compact FFI transfer. */
+    val availableSurahsHigh: Long
+        get() {
+            var mask = 0L
+            for (chapterId in availableSurahs) {
+                if (chapterId in 65..114) mask = mask or (1L shl (chapterId - 65))
+            }
+            return mask
+        }
+
     /** The continuous audio file of one surah in this edition. */
     fun audioUrl(chapterId: Int): String = surahAudioUrl(serverBaseUrl, chapterId)
 

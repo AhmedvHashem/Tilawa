@@ -46,12 +46,12 @@ internal sealed class Playback : IDisposable
     public long Position { get; private set; }
     public long Duration { get; private set; }
     public int? Ayah { get; private set; }
-    public IReadOnlyList<VerseTiming> Timing { get; private set; } = [];
+    public long[] TimingStarts { get; private set; } = [];
     public QueueEntry? Current => index >= 0 ? queue[index] : null;
     public IEnumerable<QueueEntry> Upcoming => queue.Skip(index + 1);
     public bool CanPlay => Current != null || queue.Count > 0;
     public bool CanSeek => prepared && Duration > 0 && State != PlaybackState.Failed;
-    public bool CanNext => Timing.Any(mark => mark.StartMs > Position + 50) || index + 1 < queue.Count;
+    public bool CanNext => (TimingStarts.Length > 0 && TimingStarts[^1] > Position + 50) || index + 1 < queue.Count;
     public bool CanPrevious => CanSeek || index > 0;
     public bool WantsPlayback => playRequested;
     public double Volume
@@ -170,9 +170,24 @@ internal sealed class Playback : IDisposable
 
     public void Next()
     {
-        if (CanSeek && Timing.FirstOrDefault(mark => mark.StartMs > Position + 50) is { } next)
-            Seek(next.StartMs);
-        else Advance();
+        if (CanSeek && TimingStarts.Length > 0)
+        {
+            var target = Position + 50;
+            var low = 0;
+            var high = TimingStarts.Length;
+            while (low < high)
+            {
+                var mid = low + ((high - low) >> 1);
+                if (TimingStarts[mid] <= target) low = mid + 1;
+                else high = mid;
+            }
+            if (low < TimingStarts.Length)
+            {
+                Seek(TimingStarts[low]);
+                return;
+            }
+        }
+        Advance();
     }
 
     public void Advance()
@@ -182,9 +197,23 @@ internal sealed class Playback : IDisposable
 
     public void Previous()
     {
-        if (CanSeek && Position > 2_000 && Timing.LastOrDefault(mark => mark.StartMs <= Position) is { } mark)
-            Seek(mark.StartMs);
-        else if (index > 0) Open(index - 1);
+        if (CanSeek && Position > 2_000 && TimingStarts.Length > 0)
+        {
+            var low = 0;
+            var high = TimingStarts.Length;
+            while (low < high)
+            {
+                var mid = low + ((high - low) >> 1);
+                if (TimingStarts[mid] <= Position) low = mid + 1;
+                else high = mid;
+            }
+            if (low > 0)
+            {
+                Seek(TimingStarts[low - 1]);
+                return;
+            }
+        }
+        if (index > 0) Open(index - 1);
         else Seek(0);
     }
 
@@ -361,11 +390,11 @@ internal sealed class Playback : IDisposable
         {
             Fail("Playback timed out. Check your connection and try again.", true);
         }
-        if (prepared && State is not (PlaybackState.Ended or PlaybackState.Failed))
+        if (prepared && State == PlaybackState.Playing)
         {
             ReadClock();
             ReadAyah();
-            if (State == PlaybackState.Playing && Stopwatch.GetElapsedTime(lastSaved) > TimeSpan.FromSeconds(10))
+            if (Stopwatch.GetElapsedTime(lastSaved) > TimeSpan.FromSeconds(10))
                 Save();
             ClockChanged?.Invoke();
         }
@@ -393,12 +422,18 @@ internal sealed class Playback : IDisposable
         try
         {
             var marks = await library.Timing(track, token);
-            if (token.IsCancellationRequested)
+            long[] starts;
+            try
+            {
+                if (token.IsCancellationRequested) return;
+                starts = new long[marks.Count];
+                for (var i = 0; i < marks.Count; i++) starts[i] = marks[i].StartMs;
+            }
+            finally
             {
                 foreach (var mark in marks) mark.Dispose();
-                return;
             }
-            Timing = marks;
+            TimingStarts = starts;
             ReadAyah();
             Changed?.Invoke();
         }
@@ -414,7 +449,10 @@ internal sealed class Playback : IDisposable
         Seeked?.Invoke(target);
     }
 
-    private void ReadAyah() => Ayah = Timing.Count == 0 ? null : library.AyahAt(Position, Timing);
+    private void ReadAyah() =>
+        Ayah = TimingStarts.Length > 0 && Current is { } entry
+            ? library.AyahAt(entry.Track.Edition.Key.Id, entry.Track.Chapter.Id, Position)
+            : null;
 
     private void Save()
     {
@@ -465,8 +503,7 @@ internal sealed class Playback : IDisposable
         firstAudio = null;
         LastBufferPercent = -1;
         prepared = false;
-        foreach (var mark in Timing) mark.Dispose();
-        Timing = [];
+        TimingStarts = [];
         Ayah = null;
     }
 

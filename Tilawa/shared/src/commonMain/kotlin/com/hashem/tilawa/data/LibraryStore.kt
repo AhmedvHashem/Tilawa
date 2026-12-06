@@ -26,14 +26,15 @@ internal class LibraryStore(
         encodeDefaults = true
     }
 
-    private var sessions: List<ListeningSession> = sessionsDocument.decode<List<ListeningSession>>().orEmpty()
+    private var sessions: List<ListeningSession> =
+        sessionsDocument.decode<List<ListeningSession>>().orEmpty().sortedByDescending { it.lastPlayedAtMs }
 
     private var collections: List<RecitationCollection> =
         collectionsDocument.decode<List<RecitationCollection>>().orEmpty().withFavoritesFirst()
 
     // MARK: history
 
-    fun sessions(): List<ListeningSession> = sessions.sortedByDescending { it.lastPlayedAtMs }
+    fun sessions(): List<ListeningSession> = sessions
 
     /** Replaying a surah updates its one session instead of adding another. */
     fun recordSession(recording: SurahRecording, positionMs: Long, durationMs: Long, ayah: Int?, playedAtMs: Long) {
@@ -54,23 +55,33 @@ internal class LibraryStore(
             recording
         }
         val session = ListeningSession(mergedRecording, position, durationMs, ayah, heard.coerceIn(0.0, 1.0), playedAtMs)
-        sessions = sessions.filterNot { it.recording.sameTrack(recording) } + session
-        sessionsDocument.write(json.encodeToString(sessions))
-    }
-
-    fun removeSession(recording: SurahRecording) {
-        sessions = sessions.filterNot { it.recording.sameTrack(recording) }
-        sessionsDocument.write(json.encodeToString(sessions))
-    }
-
-    fun removeSession(editionId: Int, chapterId: Int, provider: String = DEFAULT_PROVIDER) {
-        sessions = sessions.filterNot {
-            it.recording.provider == provider && it.recording.editionId == editionId && it.recording.chapterId == chapterId
+        val remaining = sessions.filterNot { it.recording.sameTrack(recording) }
+        sessions = if (remaining.isEmpty() || playedAtMs >= remaining.first().lastPlayedAtMs) {
+            listOf(session) + remaining
+        } else {
+            (remaining + session).sortedByDescending { it.lastPlayedAtMs }
         }
         sessionsDocument.write(json.encodeToString(sessions))
     }
 
+    fun removeSession(recording: SurahRecording) {
+        val next = sessions.filterNot { it.recording.sameTrack(recording) }
+        if (next.size == sessions.size) return
+        sessions = next
+        sessionsDocument.write(json.encodeToString(sessions))
+    }
+
+    fun removeSession(editionId: Int, chapterId: Int, provider: String = DEFAULT_PROVIDER) {
+        val next = sessions.filterNot {
+            it.recording.provider == provider && it.recording.editionId == editionId && it.recording.chapterId == chapterId
+        }
+        if (next.size == sessions.size) return
+        sessions = next
+        sessionsDocument.write(json.encodeToString(sessions))
+    }
+
     fun clearHistory() {
+        if (sessions.isEmpty()) return
         sessions = emptyList()
         sessionsDocument.write(json.encodeToString(sessions))
     }
@@ -175,7 +186,9 @@ internal class LibraryStore(
     ): Boolean {
         if (userOnly && id == FAVORITES_ID) return false
         val current = collections.firstOrNull { it.id == id } ?: return false
-        save(collections.map { if (it.id == id) change(current) else it })
+        val updated = change(current)
+        if (updated == current) return true
+        save(collections.map { if (it.id == id) updated else it })
         return true
     }
 

@@ -521,6 +521,10 @@ class QuranRepositoryImplTest {
         assertEquals(7, fetched?.size)
         assertEquals(1, reads.attempts)
         assertEquals(1, segments.attempts)
+        assertEquals(1, repo.cachedVerseAt(editionId = 101, chapterId = 1, positionMs = 0))
+        assertEquals(2, repo.cachedVerseAt(editionId = 101, chapterId = 1, positionMs = 4000))
+        assertEquals(7, repo.cachedVerseAt(editionId = 101, chapterId = 1, positionMs = 35999))
+        assertNull(repo.cachedVerseAt(editionId = 101, chapterId = 1, positionMs = 36000))
 
         val cached = repo.playbackStream(chapterId = 1, editionId = 101)
         assertEquals(fetched, cached.timing)

@@ -14,20 +14,19 @@ namespace TilawaWindows.Playback;
 /// </summary>
 public sealed class NowPlaying : IDisposable
 {
-    private readonly QuranLibrary _library;
+    private readonly Func<CancellationToken, Task<QuranLibrary>> _getLibrary;
     private readonly ListeningHistory _history;
     private readonly List<QueueEntry> _queue = [];
+    private QuranLibrary? _library;
     private int? _index;
-    // Kept for the shared position-to-ayah resolver; disposed when the surah changes or on shutdown.
-    private IReadOnlyList<VerseTiming>? _timingHandles;
     private CancellationTokenSource? _loadCts;
     private int _loadGeneration;
     private DateTime _lastSaved = DateTime.MinValue;
     private bool _disposed;
 
-    public NowPlaying(QuranLibrary library, PlaybackController player, ListeningHistory history)
+    public NowPlaying(Func<CancellationToken, Task<QuranLibrary>> getLibrary, PlaybackController player, ListeningHistory history)
     {
-        _library = library;
+        _getLibrary = getLibrary;
         Player = player;
         _history = history;
 
@@ -49,7 +48,7 @@ public sealed class NowPlaying : IDisposable
     public PlaybackController Player { get; }
 
     /// <summary>The ayah start times of the current surah; empty when untimed.</summary>
-    public IReadOnlyList<long> TimingStarts { get; private set; } = [];
+    public long[] TimingStarts { get; private set; } = [];
     public bool IsLoading { get; private set; }
     public string? ErrorMessage { get; private set; }
 
@@ -67,7 +66,7 @@ public sealed class NowPlaying : IDisposable
     /// <summary>The ayah at the media position; only a timed recording has one.</summary>
     public int? Ayah => Player.Clock.Ayah;
 
-    public bool HasTiming => TimingStarts.Count > 0;
+    public bool HasTiming => TimingStarts.Length > 0;
 
     public double Progress => Player.Duration > 0 ? Math.Clamp(Player.Elapsed / Player.Duration, 0, 1) : 0;
 
@@ -79,9 +78,13 @@ public sealed class NowPlaying : IDisposable
     public void Play(IReadOnlyList<QueueItem> items, int start = 0, long positionMs = 0) =>
         Open(start, items.Select(i => new QueueEntry(i)).ToList(), positionMs);
 
-    public void Shuffle(IReadOnlyList<QueueItem> items) =>
+    public void Shuffle(IReadOnlyList<QueueItem> items)
+    {
         // shortcut: system shuffle; P0 still has to define the shuffle rule.
-        Play(items.OrderBy(_ => Random.Shared.Next()).ToList());
+        var shuffled = items.ToArray();
+        Random.Shared.Shuffle(shuffled);
+        Play(shuffled);
+    }
 
     public void Retry()
     {
@@ -147,14 +150,14 @@ public sealed class NowPlaying : IDisposable
         CancelPendingLoad();
         var generation = ++_loadGeneration;
         var cts = _loadCts = new CancellationTokenSource();
-        Player.Clear();
+        Player.Clear(notify: false);
         if (items != null)
         {
             _queue.Clear();
             _queue.AddRange(items);
         }
         _index = newIndex;
-        SetTiming(null);
+        TimingStarts = [];
         Player.Clock.Ayah = null;
         ErrorMessage = null;
         IsLoading = true;
@@ -178,7 +181,8 @@ public sealed class NowPlaying : IDisposable
     {
         try
         {
-            using var result = await _library.SurahStreamAsync(item.Chapter.Id, item.Edition.Id, cancellation);
+            var library = _library ??= await _getLibrary(cancellation);
+            using var result = await library.SurahStreamAsync(item.Chapter.Id, item.Edition.Id, cancellation);
             if (_disposed || generation != _loadGeneration || cancellation.IsCancellationRequested) return;
             IsLoading = false;
             using var failure = result.Failure;
@@ -200,7 +204,7 @@ public sealed class NowPlaying : IDisposable
             {
                 // Timing comes after the audio has started, so it never delays playback.
                 IReadOnlyList<VerseTiming> fetched;
-                try { fetched = await _library.SurahTimingAsync(item.Chapter.Id, item.Edition.Id, cancellation); }
+                try { fetched = await library.SurahTimingAsync(item.Chapter.Id, item.Edition.Id, cancellation); }
                 catch (Exception) { return; } // Untimed playback is the fallback.
                 if (_disposed || generation != _loadGeneration || cancellation.IsCancellationRequested || fetched.Count == 0)
                 {
@@ -227,10 +231,22 @@ public sealed class NowPlaying : IDisposable
 
     private void SetTiming(IReadOnlyList<VerseTiming>? timing)
     {
-        if (_timingHandles != null)
-            foreach (var handle in _timingHandles) handle.Dispose();
-        _timingHandles = timing is { Count: > 0 } ? timing : null;
-        TimingStarts = _timingHandles?.Select(t => t.StartMs).ToList() ?? [];
+        if (timing is not { Count: > 0 })
+        {
+            TimingStarts = [];
+            return;
+        }
+        var starts = new long[timing.Count];
+        try
+        {
+            for (var i = 0; i < timing.Count; i++) starts[i] = timing[i].StartMs;
+        }
+        finally
+        {
+            // Shared core holds the validated timing in its lock-free cache; dispose FFI handles at once.
+            foreach (var handle in timing) handle.Dispose();
+        }
+        TimingStarts = starts;
     }
 
     /// <summary>Continues to the next queued surah, or stops at the end of the queue.</summary>
@@ -251,9 +267,11 @@ public sealed class NowPlaying : IDisposable
     /// <summary>The next ayah in a timed surah, otherwise the next surah.</summary>
     public void Next()
     {
-        var elapsedMs = (long)(Player.Elapsed * 1000);
-        var next = TimingStarts.Where(start => start > elapsedMs + 50).Cast<long?>().FirstOrDefault();
-        if (next is long start) Player.Seek(start / 1000.0);
+        var targetMs = (long)(Player.Elapsed * 1000) + 51;
+        var starts = TimingStarts;
+        var idx = Array.BinarySearch(starts, targetMs);
+        if (idx < 0) idx = ~idx;
+        if (idx < starts.Length) Player.Seek(starts[idx] / 1000.0);
         else Advance();
     }
 
@@ -262,12 +280,8 @@ public sealed class NowPlaying : IDisposable
     {
         var elapsedMs = (long)(Player.Elapsed * 1000);
         var starts = TimingStarts;
-        var currentIndex = -1;
-        for (var i = 0; i < starts.Count; i++)
-        {
-            if (starts[i] <= elapsedMs) currentIndex = i;
-            else break;
-        }
+        var idx = Array.BinarySearch(starts, elapsedMs);
+        var currentIndex = idx >= 0 ? idx : (~idx) - 1;
         if (currentIndex >= 0)
         {
             if (elapsedMs - starts[currentIndex] > 2000)
@@ -301,8 +315,11 @@ public sealed class NowPlaying : IDisposable
     {
         if (_disposed) return;
         int? number = null;
-        if (_timingHandles != null && _library.VerseAt((long)(Player.Elapsed * 1000), _timingHandles) is int verse && verse > 0)
+        if (HasTiming && Current is { } item && _library is { } library &&
+            library.AyahAt(item.Edition.Id, item.Chapter.Id, (long)(Player.Elapsed * 1000)) is int verse && verse > 0)
+        {
             number = verse;
+        }
         Player.Clock.Ayah = number;
         if (Player.IsPlaying && DateTime.Now - _lastSaved > TimeSpan.FromSeconds(10)) SaveSession();
     }
@@ -325,6 +342,6 @@ public sealed class NowPlaying : IDisposable
         Player.Finished -= OnPlayerFinished;
         Player.NextRequested -= Next;
         Player.PreviousRequested -= Previous;
-        SetTiming(null);
+        TimingStarts = [];
     }
 }

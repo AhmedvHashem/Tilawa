@@ -62,7 +62,7 @@ struct ReciterGridView: View {
     private var riwayahPicker: some View {
         FilterChips(
             title: "Riwayah",
-            options: [(Int32?.none, "All riwayat")] + riwayahOptions.map { (Int32?.some($0.id), $0.name) },
+            options: [(Int32?.none, "All riwayat")] + catalog.riwayahOptions.map { (Int32?.some($0.id), $0.name) },
             selection: $riwayahId
         )
     }
@@ -71,7 +71,7 @@ struct ReciterGridView: View {
     private var otherFilters: some View {
         FilterChips(
             title: "Recitation style",
-            options: [(String?.none, "All recordings")] + styleOptions.map { (String?.some($0), $0) },
+            options: [(String?.none, "All recordings")] + catalog.styleOptions.map { (String?.some($0), $0) },
             selection: $style
         )
 
@@ -84,29 +84,6 @@ struct ReciterGridView: View {
             .buttonStyle(.borderless)
             .fixedSize()
             .disabled(!isFiltering)
-    }
-
-    /// The four riwayat most reciters record in.
-    private var riwayahOptions: [(id: Int32, name: String)] {
-        // ponytail: top four as segments, like the design; a menu if users need the long tail.
-        topValues(4) { $0.riwayah.id?.int32Value }
-            .compactMap { id in
-                catalog.editionsByReciter.values.lazy.flatMap { $0 }
-                    .first { $0.riwayah.id?.int32Value == id }
-                    .map { (id, $0.riwayah.shortName) }
-            }
-    }
-
-    private var styleOptions: [String] { topValues(3) { $0.style } }
-
-    /// The most common values across reciters, counting each reciter once.
-    private func topValues<Value: Hashable>(_ limit: Int, of key: (RecitationEdition) -> Value?) -> [Value] {
-        var counts: [Value: Int] = [:]
-        for editions in catalog.editionsByReciter.values {
-            for value in Set(editions.compactMap(key)) { counts[value, default: 0] += 1 }
-        }
-        // Ties break by value so the chips never reorder between renders.
-        return counts.sorted { ($0.value, "\($1.key)") > ($1.value, "\($0.key)") }.prefix(limit).map(\.key)
     }
 
     private var isFiltering: Bool { riwayahId != nil || style != nil || syncOnly }
@@ -140,18 +117,14 @@ struct ReciterGrid: View {
     @EnvironmentObject private var nowPlaying: NowPlaying
 
     private let columns = [GridItem(.adaptive(minimum: 200, maximum: 280), spacing: 20)]
-    private let styleOrder = ["Murattal", "Mujawwad", "Muʿallim"]
 
     var body: some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
             ForEach(reciters, id: \.self) { reciter in
-                let editions = catalog.editions(of: reciter)
                 ReciterCard(
                     reciter: reciter,
-                    styles: editions.map(\.style).uniqued
-                        .sorted { (styleOrder.firstIndex(of: $0) ?? .max) < (styleOrder.firstIndex(of: $1) ?? .max) }
-                        .prefix(3).joined(separator: " · "),
-                    hasSync: editions.contains(where: \.hasTiming),
+                    styles: catalog.styles(of: reciter),
+                    hasSync: catalog.hasSync(of: reciter),
                     open: { router.open(.reciter(reciter)) }
                 )
                 .contextMenu {

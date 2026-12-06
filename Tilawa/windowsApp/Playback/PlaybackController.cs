@@ -57,7 +57,6 @@ public sealed class PlaybackController : IDisposable
         _timer = dispatcher.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(200);
         _timer.Tick += (_, _) => ReadPosition();
-        _timer.Start();
 
         _player.MediaOpened += (sender, _) => OnUi(sender, () =>
         {
@@ -212,7 +211,24 @@ public sealed class PlaybackController : IDisposable
 
     public void Restart() => Seek(0);
 
-    public void Clear() => Load(null);
+    public void Clear(bool notify = true)
+    {
+        if (notify) { Load(null); return; }
+        if (_disposed) return;
+        _pendingStart = 0;
+        _pendingAutoplay = false;
+        Clock.Elapsed = 0;
+        Duration = 0;
+        FailureMessage = null;
+        _firstAudio = null;
+        var previousSource = _source;
+        _source = null;
+        _item = null;
+        _player.Source = null;
+        previousSource?.Dispose();
+        State = PlaybackState.Idle;
+        _timer.Stop();
+    }
 
     /// <summary>Runs MediaPlayer's worker-thread events on the UI thread, ignoring a replaced item's.</summary>
     private void OnUi(MediaPlayer sender, Action action)
@@ -227,7 +243,7 @@ public sealed class PlaybackController : IDisposable
 
     private void ReadPosition()
     {
-        if (_disposed || _item == null || State is PlaybackState.Idle or PlaybackState.Preparing or PlaybackState.Ended) return;
+        if (_disposed || _item == null || State is not (PlaybackState.Playing or PlaybackState.Buffering)) return;
         var seconds = _player.PlaybackSession.Position.TotalSeconds;
         Clock.Elapsed = double.IsFinite(seconds) ? Math.Max(seconds, 0) : 0;
         RefreshDuration();
@@ -274,6 +290,14 @@ public sealed class PlaybackController : IDisposable
     {
         if (State == state) return;
         State = state;
+        if (state is PlaybackState.Playing or PlaybackState.Buffering)
+        {
+            if (!_timer.IsRunning) _timer.Start();
+        }
+        else if (_timer.IsRunning)
+        {
+            _timer.Stop();
+        }
         if (state == PlaybackState.Playing)
         {
             _firstAudio?.End();

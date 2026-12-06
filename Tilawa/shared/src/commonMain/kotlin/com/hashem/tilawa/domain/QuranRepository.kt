@@ -19,6 +19,7 @@ internal interface QuranRepository {
     suspend fun verses(chapterId: Int): List<Verse>
     suspend fun playbackStream(chapterId: Int, editionId: Int): PlaybackTrack
     suspend fun timing(chapterId: Int, editionId: Int): List<VerseTiming>?
+    fun cachedVerseAt(editionId: Int, chapterId: Int, positionMs: Long): Int? = null
     suspend fun playbackTrack(chapterId: Int, editionId: Int): PlaybackTrack {
         val stream = playbackStream(chapterId, editionId)
         if (stream.timing != null) return stream

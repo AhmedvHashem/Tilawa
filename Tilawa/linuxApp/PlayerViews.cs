@@ -19,7 +19,7 @@ internal sealed partial class MainWindow
     private readonly Gtk.Label playerState = Label("", "dimmed", wrap: true);
     private readonly Gtk.Box playerStatusLine = Horizontal(8);
     private Guid? playerIdentity;
-    private IReadOnlyList<VerseTiming>? markedTiming;
+    private long[]? markedTiming;
     private long markedDuration;
     private bool updatingSeek;
     private Gtk.ScrolledWindow? queueScroll;
@@ -183,15 +183,25 @@ internal sealed partial class MainWindow
         updatingSeek = true;
         seek.SetValue(playback.Duration == 0 ? 0 : Math.Clamp((double)playback.Position / playback.Duration, 0, 1));
         updatingSeek = false;
-        if (markedDuration != playback.Duration || !ReferenceEquals(markedTiming, playback.Timing))
+        if (markedDuration != playback.Duration || !ReferenceEquals(markedTiming, playback.TimingStarts))
         {
             seek.ClearMarks();
             markedDuration = playback.Duration;
-            markedTiming = playback.Timing;
-            var marks = markedTiming.Where(mark => mark.StartMs > 0 && mark.StartMs < markedDuration).Take(120).ToArray();
-            if (marks.Length < 120)
-                foreach (var mark in marks)
-                    seek.AddMark((double)mark.StartMs / markedDuration, Gtk.PositionType.Bottom, null);
+            markedTiming = playback.TimingStarts;
+            if (markedDuration > 0 && markedTiming.Length > 0)
+            {
+                var visibleCount = 0;
+                foreach (var start in markedTiming)
+                {
+                    if (start > 0 && start < markedDuration && ++visibleCount >= 120) break;
+                }
+                if (visibleCount > 0 && visibleCount < 120)
+                {
+                    foreach (var start in markedTiming)
+                        if (start > 0 && start < markedDuration)
+                            seek.AddMark((double)start / markedDuration, Gtk.PositionType.Bottom, null);
+                }
+            }
         }
 
         var verse = playback.Ayah;

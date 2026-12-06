@@ -29,8 +29,11 @@ public sealed partial class MainWindow : Window
     private readonly NavigationViewItem _favoritesItem = new();
     private readonly PlayerBar _playerBar;
     private readonly QueuePane _queuePane;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _searchDebounce;
     private PageView? _top;
+    private TextBox? _searchTextBox;
     private string? _pendingQuery;
+    private string? _debouncedText;
     private bool _syncingNav;
     private bool _closing;
     private bool _closedCleanly;
@@ -46,6 +49,12 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         SystemBackdrop = new MicaBackdrop();
         SizeWindow();
+
+        _searchDebounce = DispatcherQueue.CreateTimer();
+        _searchDebounce.Interval = TimeSpan.FromMilliseconds(120);
+        _searchDebounce.IsRepeating = false;
+        _searchDebounce.Tick += (_, _) => ApplyDebouncedSearch();
+        SearchBox.Loaded += (_, _) => SyncSearchBoxAutomationName();
 
         _playerBar = new PlayerBar();
         _queuePane = new QueuePane();
@@ -132,7 +141,12 @@ public sealed partial class MainWindow : Window
         Root.ActualThemeChanged -= OnActualThemeChanged;
         ThemeService.SystemColorsChanged -= OnSystemColorsChanged;
         ThemeService.UnwatchSystem();
-        if (_top != null) _top.QueryReset -= OnQueryReset;
+        if (_top != null)
+        {
+            _top.SetPageVisible(false);
+            _top.QueryReset -= OnQueryReset;
+        }
+        _searchDebounce.Stop();
         foreach (var stack in _stacks.Values) stack.Dispose();
         _stacks.Clear();
         _playerBar.Dispose();
@@ -305,17 +319,26 @@ public sealed partial class MainWindow : Window
         stack.Reconcile(Services.Router.Path, Page);
         foreach (var other in _stacks.Values) other.Host.Visibility = other == stack ? Visibility.Visible : Visibility.Collapsed;
 
-        if (_top != stack.Top)
+        var top = stack.Top;
+        var pageChanged = _top != top;
+        if (pageChanged)
         {
-            if (_top != null) _top.QueryReset -= OnQueryReset;
-            _top = stack.Top;
-            _top.QueryReset += OnQueryReset;
+            _searchDebounce.Stop();
+            _debouncedText = null;
+            if (_top != null)
+            {
+                _top.SetPageVisible(false);
+                _top.QueryReset -= OnQueryReset;
+            }
+            _top = top;
+            top.QueryReset += OnQueryReset;
         }
-        if (_pendingQuery != null && _top.SearchPrompt != null) _top.Query = _pendingQuery;
+        if (_pendingQuery != null && top.SearchPrompt != null) top.Query = _pendingQuery;
         _pendingQuery = null;
         UpdateChrome();
         SelectNav();
-        _top.OnShown();
+        if (pageChanged) top.SetPageVisible(true);
+        else top.OnShown();
     }
 
     private static PageView? RootPage(Destination destination) => destination.Kind switch
@@ -336,10 +359,31 @@ public sealed partial class MainWindow : Window
         if (_top == null) return;
         AppTitleBar.Subtitle = _top.Title;
         AppTitleBar.IsBackButtonEnabled = Services.Router.CanGoBack;
-        SearchBox.PlaceholderText = $"{_top.SearchPrompt ?? "Search reciters"} (Ctrl+F)";
-        AutomationProperties.SetName(SearchBox, _top.SearchPrompt ?? "Search reciters");
+        var prompt = _top.SearchPrompt ?? "Search reciters";
+        SearchBox.PlaceholderText = $"{prompt} (Ctrl+F)";
+        AutomationProperties.SetName(SearchBox, prompt);
+        SyncSearchBoxAutomationName();
         var text = _top.SearchPrompt != null ? _top.Query : "";
         if (SearchBox.Text != text) SearchBox.Text = text;
+    }
+
+    private void SyncSearchBoxAutomationName()
+    {
+        var prompt = _top?.SearchPrompt ?? "Search reciters";
+        _searchTextBox ??= FindDescendant<TextBox>(SearchBox);
+        if (_searchTextBox != null) AutomationProperties.SetName(_searchTextBox, prompt);
+    }
+
+    private static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) return match;
+            if (FindDescendant<T>(child) is { } nested) return nested;
+        }
+        return null;
     }
 
     private void OnBackRequested(TitleBar sender, object args) => Services.Router.GoBack();
@@ -352,7 +396,17 @@ public sealed partial class MainWindow : Window
         if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput || _top == null) return;
         if (_top.SearchPrompt != null)
         {
-            _top.Query = sender.Text;
+            var text = sender.Text;
+            if (text.Length == 0)
+            {
+                _searchDebounce.Stop();
+                _debouncedText = null;
+                _top.Query = "";
+                return;
+            }
+            _debouncedText = text;
+            _searchDebounce.Stop();
+            _searchDebounce.Start();
             return;
         }
         // A page without its own search sends the query to the whole catalog.
@@ -361,7 +415,19 @@ public sealed partial class MainWindow : Window
         if (_pendingQuery != null) Sync();
     }
 
-    private void OnQueryReset() => SearchBox.Text = "";
+    private void ApplyDebouncedSearch()
+    {
+        if (_debouncedText is not { } text || _top?.SearchPrompt == null) return;
+        _debouncedText = null;
+        _top.Query = text;
+    }
+
+    private void OnQueryReset()
+    {
+        _searchDebounce.Stop();
+        _debouncedText = null;
+        SearchBox.Text = "";
+    }
 
     // Queue
 

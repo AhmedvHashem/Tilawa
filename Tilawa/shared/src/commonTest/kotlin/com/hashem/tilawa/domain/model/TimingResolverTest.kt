@@ -36,4 +36,19 @@ class TimingResolverTest {
         assertEquals(timing, timing.validatedTiming(2))
     }
 
+    @Test
+    fun `edition surah bitmasks cover boundaries 1 64 65 and 114`() {
+        val edition = RecitationEdition(
+            id = 1,
+            reciterId = 1,
+            riwayah = Riwayah(1, "Hafs"),
+            style = "Murattal",
+            serverBaseUrl = "https://example.com/",
+            availableSurahs = setOf(1, 64, 65, 114),
+            hasTiming = false,
+        )
+        assertEquals((1L shl 0) or (1L shl 63), edition.availableSurahsLow)
+        assertEquals((1L shl 0) or (1L shl 49), edition.availableSurahsHigh)
+    }
+
 }

@@ -81,7 +81,7 @@ struct ReciterDetailView: View {
     /// Ḥafṣ first, then the riwayat with the most styles; featured editions lead each group.
     private func groups(_ editions: [RecitationEdition]) -> [[RecitationEdition]] {
         Dictionary(grouping: editions, by: \.riwayah.name).values
-            .map { $0.sorted { ($0.isFeatured ? 1 : 0, $0.availableSurahs.count) > ($1.isFeatured ? 1 : 0, $1.availableSurahs.count) } }
+            .map { $0.sorted { ($0.isFeatured ? 1 : 0, $0.availableSurahCount) > ($1.isFeatured ? 1 : 0, $1.availableSurahCount) } }
             .sorted { lhs, rhs in
                 let lhsHafs = lhs[0].riwayah.id?.int32Value == 1, rhsHafs = rhs[0].riwayah.id?.int32Value == 1
                 if lhsHafs != rhsHafs { return lhsHafs }
@@ -125,7 +125,7 @@ private struct EditionRow: View {
                         Text(edition.style).font(.system(size: 14, weight: .semibold))
                         if edition.isFeatured { Tag(title: "FEATURED") }
                     }
-                    Text("\(edition.availableSurahs.count) surahs · \(edition.hasTiming ? "Verse Sync verified for this recording" : "continuous audio, no timing map")")
+                    Text("\(edition.availableSurahCount) surahs · \(edition.hasTiming ? "Verse Sync verified for this recording" : "continuous audio, no timing map")")
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.labelSecondary)
                 }
@@ -146,7 +146,7 @@ private struct EditionRow: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .accessibilityLabel("\(edition.style), \(edition.availableSurahs.count) surahs, \(edition.hasTiming ? "Verse Sync" : "Full Audio")")
+        .accessibilityLabel("\(edition.style), \(edition.availableSurahCount) surahs, \(edition.hasTiming ? "Verse Sync" : "Full Audio")")
         .accessibilityHint("Show the surahs in this edition")
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -122,37 +123,77 @@ public sealed partial class ReciterPage : PageView
     }
 }
 
-/// <summary>Every surah inside one recording edition, in muṣḥaf order.</summary>
+/// <summary>Every surah inside one recording edition, natively virtualized in muṣḥaf order.</summary>
 public sealed partial class EditionPage : PageView
 {
     private readonly EditionItem _edition;
     private readonly List<QueueItem> _queue;
-    private readonly List<SurahRow> _rows;
-    private readonly ObservableCollection<RowItem> _shown = [];
-    private readonly ListView _list;
+    private readonly List<SurahRowModel> _models;
+    private readonly VirtualListView _list;
     private readonly TextBlock _noMatch = V.Secondary("");
+    private CancellationTokenSource _visibleCts = new();
+    private bool _refreshDirty;
 
     public EditionPage(EditionItem edition)
     {
         _edition = edition;
         var catalog = Services.Catalog;
         _queue = catalog.Queue(edition);
-        _rows = _queue.Select((item, index) =>
+        _models = new List<SurahRowModel>(_queue.Count);
+        for (var i = 0; i < _queue.Count; i++)
         {
+            var index = i;
+            var item = _queue[i];
             Action play = () => Services.NowPlaying.Play(_queue, index);
-            return new SurahRow(item.Recording, item.Chapter.Name, item.Chapter.ArabicName, item.AudioUrl, play,
-                V.Secondary($"{item.Chapter.VersesCount} āyāt", 11.5),
-                items => Menus.Recording(items, item.Recording, play));
-        }).ToList();
-        _list = RowItem.List($"Surahs in {edition.Style}", _shown);
+            _models.Add(new SurahRowModel(
+                item.Recording,
+                item.Chapter.Name,
+                item.Chapter.ArabicName,
+                item.AudioUrl,
+                play,
+                detailText: $"{item.Chapter.VersesCount} āyāt",
+                createDetail: null,
+                menu: items => Menus.Recording(items, item.Recording, play)));
+        }
+
         _noMatch.HorizontalAlignment = HorizontalAlignment.Center;
         _noMatch.Margin = new Thickness(0, 34, 0, 34);
-        Filter();
 
-        var card = V.Card(V.VStack(0, SurahRow.Header("Āyāt"), _noMatch, _list));
-        Content = V.Scroller(V.VStack(24, Hero(), card), new Thickness(32, 26, 32, 32));
-        WatchPlayback(Refresh);
-        WatchLibrary(Refresh);
+        var headerCard = new Border
+        {
+            Style = V.Style("CardHeaderBorder"),
+            Child = V.VStack(0, SurahRow.Header("Āyāt"), _noMatch),
+        };
+        var header = new Border
+        {
+            Padding = new Thickness(32, 26, 32, 0),
+            Child = V.VStack(24, Hero(), headerCard),
+        };
+        var footer = new Border
+        {
+            Style = V.Style("CardFooterBorder"),
+            Height = 6,
+            Margin = new Thickness(32, 0, 32, 32),
+        };
+
+        _list = new VirtualListView(
+            $"Surahs in {edition.Style}",
+            "VirtualSurahRowTemplate",
+            "RowItem",
+            (container, root, item, showsDivider) => ((VirtualSurahRow)root).Bind(container, (SurahRowModel)item, showsDivider, _visibleCts.Token),
+            root => ((VirtualSurahRow)root).Unbind())
+        {
+            Header = header,
+            Footer = footer,
+        };
+        ScrollViewer.SetHorizontalScrollMode(_list, ScrollMode.Disabled);
+        ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
+
+        Filter();
+        Content = _list;
+        WatchPlayback(OnStateChanged);
+        WatchLibrary(OnStateChanged);
+        OnDispose(CancelVisibleProbes);
     }
 
     public override string Title => $"{_edition.Style} · {_edition.RiwayahShortName}";
@@ -161,16 +202,36 @@ public sealed partial class EditionPage : PageView
 
     protected override void OnQueryChanged() => Filter();
 
-    /// <summary>A link from elsewhere names a surah: select it and bring it into view.</summary>
+    public override void OnHidden()
+    {
+        CancelVisibleProbes();
+    }
+
+    /// <summary>Refreshes realized rows if needed and reveals any linked surah.</summary>
     public override void OnShown()
     {
+        if (_visibleCts.IsCancellationRequested)
+        {
+            _visibleCts.Dispose();
+            _visibleCts = new CancellationTokenSource();
+        }
+        if (_refreshDirty)
+        {
+            _refreshDirty = false;
+            RefreshRealized();
+        }
         if (Services.Router.TakeEditionLink(_edition) is not { } link) return;
-        var row = _rows.FirstOrDefault(r => r.Recording.ChapterId == link.ChapterId);
-        if (row == null) return;
-        if (!_shown.Contains(row)) ResetQuery();
-        _list.SelectedItem = row;
+        var model = _models.FirstOrDefault(m => m.Recording.ChapterId == link.ChapterId);
+        if (model == null) return;
+        if (_list.ItemsSource is IList<SurahRowModel> current && !current.Contains(model)) ResetQuery();
+        _list.SelectedItem = model;
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-            row.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = false }));
+            _list.ScrollIntoView(model, ScrollIntoViewAlignment.Default));
+    }
+
+    private void CancelVisibleProbes()
+    {
+        try { _visibleCts.Cancel(); } catch (ObjectDisposedException) { }
     }
 
     private UIElement Hero()
@@ -210,18 +271,44 @@ public sealed partial class EditionPage : PageView
 
     private void Filter()
     {
-        var shown = _rows.Where((_, i) => Matches(_queue[i].Chapter)).ToList<RowItem>();
-        RowItem.Replace(_list, _shown, shown);
+        var selected = _list.SelectedItem as SurahRowModel;
+        var trimmed = Query.Trim();
+        List<SurahRowModel> shown;
+        if (trimmed.Length == 0)
+        {
+            shown = _models;
+        }
+        else
+        {
+            shown = new List<SurahRowModel>(_models.Count);
+            var hasNumber = int.TryParse(trimmed, out var number);
+            for (var i = 0; i < _models.Count; i++)
+            {
+                var chapter = _queue[i].Chapter;
+                if ((hasNumber && chapter.Id == number) ||
+                    chapter.Name.MatchesTrimmed(trimmed) ||
+                    chapter.TranslatedName.MatchesTrimmed(trimmed) ||
+                    chapter.ArabicName.MatchesTrimmed(trimmed))
+                {
+                    shown.Add(_models[i]);
+                }
+            }
+        }
+        _list.ItemsSource = shown;
+        if (selected != null && shown.Contains(selected)) _list.SelectedItem = selected;
         _noMatch.Text = _queue.Count == 0 ? "No surahs available in this edition" : $"No surah matches “{Query}”";
         _noMatch.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private bool Matches(ChapterItem chapter) =>
-        Query.Trim() == chapter.Id.ToString() ||
-        chapter.Name.Matches(Query) || chapter.TranslatedName.Matches(Query) || chapter.ArabicName.Matches(Query);
-
-    private void Refresh()
+    private void OnStateChanged()
     {
-        foreach (var row in _rows) row.Refresh();
+        if (IsPageVisible) RefreshRealized();
+        else _refreshDirty = true;
+    }
+
+    private void RefreshRealized()
+    {
+        foreach (var row in _list.RealizedRows)
+            if (row is VirtualSurahRow surahRow) surahRow.Refresh();
     }
 }

@@ -93,14 +93,83 @@ struct SurahLength: View {
 /// part-way can be off by a few seconds.
 actor SurahLengths {
     static let shared = SurahLengths()
+    private let maxConcurrent = 3
+    private var active = 0
+    private var waiters: [(id: UUID, continuation: CheckedContinuation<Bool, Never>)] = []
     // ponytail: kept for the session only; persist it if re-reading on launch shows up.
     private var known: [URL: Double] = [:]
+    private var inFlight: [URL: Task<Double?, Never>] = [:]
 
     func seconds(for url: URL) async -> Double? {
         if let seconds = known[url] { return seconds }
-        guard let time = try? await AVURLAsset(url: url).load(.duration), time.isNumeric else { return nil }
-        known[url] = time.seconds
-        return time.seconds
+        if let existing = inFlight[url] { return await existing.value }
+
+        guard await acquireSlot() else { return nil }
+        if Task.isCancelled {
+            releaseSlot()
+            return nil
+        }
+        if let seconds = known[url] {
+            releaseSlot()
+            return seconds
+        }
+        if let existing = inFlight[url] {
+            releaseSlot()
+            return await existing.value
+        }
+
+        let task = Task<Double?, Never> {
+            guard let time = try? await AVURLAsset(url: url).load(.duration), time.isNumeric else { return nil }
+            return time.seconds
+        }
+        inFlight[url] = task
+        let result = await task.value
+        inFlight[url] = nil
+        releaseSlot()
+        if let result { known[url] = result }
+        return result
+    }
+
+    private func acquireSlot() async -> Bool {
+        if Task.isCancelled { return false }
+        if active < maxConcurrent {
+            active += 1
+            return true
+        }
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await self.enqueueWaiter(id)
+        } onCancel: {
+            Task { await self.cancelWaiter(id) }
+        }
+    }
+
+    private func enqueueWaiter(_ id: UUID) async -> Bool {
+        await withCheckedContinuation { continuation in
+            if Task.isCancelled {
+                continuation.resume(returning: false)
+            } else if active < maxConcurrent {
+                active += 1
+                continuation.resume(returning: true)
+            } else {
+                waiters.append((id, continuation))
+            }
+        }
+    }
+
+    private func cancelWaiter(_ id: UUID) {
+        guard let index = waiters.firstIndex(where: { $0.id == id }) else { return }
+        let waiter = waiters.remove(at: index)
+        waiter.continuation.resume(returning: false)
+    }
+
+    private func releaseSlot() {
+        if !waiters.isEmpty {
+            let next = waiters.removeFirst()
+            next.continuation.resume(returning: true)
+        } else {
+            active = max(0, active - 1)
+        }
     }
 }
 

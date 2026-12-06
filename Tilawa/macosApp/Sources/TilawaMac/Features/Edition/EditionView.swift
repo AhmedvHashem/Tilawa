@@ -15,7 +15,10 @@ struct EditionView: View {
 
     var body: some View {
         let queue = catalog.queue(edition)
-        let shown = queue.indices.filter { matches(queue[$0].chapter) }
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        let shown = trimmed.isEmpty
+            ? Array(queue.indices)
+            : queue.indices.filter { matches(queue[$0].chapter, trimmed: trimmed) }
 
         ScrollViewReader { scroll in
             scrollContent(queue, shown: shown)
@@ -24,7 +27,7 @@ struct EditionView: View {
                           link.provider == edition.provider, link.editionId == edition.id,
                           let chapter = queue.first(where: { $0.chapter.id == link.chapterId })?.chapter else { return }
                     selectedChapter = chapter.id
-                    if !matches(chapter) {
+                    if !matches(chapter, trimmed: query.trimmingCharacters(in: .whitespaces)) {
                         query = ""
                         await Task.yield()
                     }
@@ -159,8 +162,8 @@ struct EditionView: View {
         ["Murattal": "مرتل", "Mujawwad": "مجود", "Muʿallim": "معلم"][edition.style]
     }
 
-    private func matches(_ chapter: Chapter) -> Bool {
-        query.trimmingCharacters(in: .whitespaces) == "\(chapter.id)" ||
-            chapter.name.matches(query) || chapter.translatedName.matches(query) || chapter.arabicName.matches(query)
+    private func matches(_ chapter: Chapter, trimmed: String) -> Bool {
+        trimmed == "\(chapter.id)" ||
+            chapter.name.matches(trimmed) || chapter.translatedName.matches(trimmed) || chapter.arabicName.matches(trimmed)
     }
 }

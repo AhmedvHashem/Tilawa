@@ -147,26 +147,28 @@ internal static class Widgets
 
     public static Gtk.MenuButton MenuButton(Gtk.Widget owner, string icon, string label, Action<Gio.Menu, Action<Gio.Menu, string, Action>> populate)
     {
-        var actions = Gio.SimpleActionGroup.New();
-        var model = Gio.Menu.New();
-        var index = 0;
-        populate(model, (menu, name, run) =>
-        {
-            var id = $"item{++index}";
-            var action = Gio.SimpleAction.New(id, null);
-            action.OnActivate += (_, _) => run();
-            actions.AddAction(action);
-            menu.Append(name, "local." + id);
-        });
-
         var button = Gtk.MenuButton.New();
-        button.IconName = icon;
+        if (icon != null) button.IconName = icon;
         button.TooltipText = label;
-        button.MenuModel = model;
         button.AddCssClass("flat");
         button.Valign = Gtk.Align.Center;
-        if (button.Popover is { } popover) popover.OnMap += (_, _) => NameMenuItems(popover);
-        owner.InsertActionGroup("local", actions);
+        button.SetCreatePopupFunc(_ =>
+        {
+            var actions = Gio.SimpleActionGroup.New();
+            var model = Gio.Menu.New();
+            var index = 0;
+            populate(model, (menu, name, run) =>
+            {
+                var id = $"item{++index}";
+                var action = Gio.SimpleAction.New(id, null);
+                action.OnActivate += (_, _) => run();
+                actions.AddAction(action);
+                menu.Append(name, "local." + id);
+            });
+            owner.InsertActionGroup("local", actions);
+            button.MenuModel = model;
+            if (button.Popover is { } popover) popover.OnMap += (_, _) => NameMenuItems(popover);
+        });
         return button;
     }
 

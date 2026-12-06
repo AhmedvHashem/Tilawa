@@ -1,8 +1,54 @@
 using System;
+using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 
 namespace TilawaWindows.Core;
+
+/// <summary>Compact 114-bit surah availability set: O(1) Contains and Count with zero per-surah FFI marshalling.</summary>
+public sealed class SurahBitSet(ulong low, ulong high) : IReadOnlySet<int>
+{
+    private readonly ulong _low = low;
+    private readonly ulong _high = high;
+
+    public int Count { get; } = BitOperations.PopCount(low) + BitOperations.PopCount(high);
+
+    public bool Contains(int item) => item switch
+    {
+        >= 1 and <= 64 => ((_low >> (item - 1)) & 1UL) != 0,
+        >= 65 and <= 114 => ((_high >> (item - 65)) & 1UL) != 0,
+        _ => false,
+    };
+
+    public IEnumerator<int> GetEnumerator()
+    {
+        var low = _low;
+        while (low != 0)
+        {
+            var bit = BitOperations.TrailingZeroCount(low);
+            yield return bit + 1;
+            low &= low - 1;
+        }
+        var high = _high;
+        while (high != 0)
+        {
+            var bit = BitOperations.TrailingZeroCount(high);
+            yield return bit + 65;
+            high &= high - 1;
+        }
+    }
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public bool IsProperSubsetOf(IEnumerable<int> other) => new HashSet<int>(this).IsProperSubsetOf(other);
+    public bool IsProperSupersetOf(IEnumerable<int> other) => new HashSet<int>(this).IsProperSupersetOf(other);
+    public bool IsSubsetOf(IEnumerable<int> other) => new HashSet<int>(this).IsSubsetOf(other);
+    public bool IsSupersetOf(IEnumerable<int> other) => new HashSet<int>(this).IsSupersetOf(other);
+    public bool Overlaps(IEnumerable<int> other) => other.Any(Contains);
+    public bool SetEquals(IEnumerable<int> other) => new HashSet<int>(this).SetEquals(other);
+}
 
 // The generated bindings hand out native handles with no finalizer. The app keeps the
 // catalog's handles for the session and copies everything else into these plain values,
@@ -32,7 +78,7 @@ public sealed class ReciterItem
 public sealed class EditionItem : IDisposable
 {
     private readonly RecitationEdition _native;
-    private readonly Dictionary<int, string> _audioUrls = new();
+    private readonly ConcurrentDictionary<int, string> _audioUrls = new();
     private bool _disposed;
 
     internal EditionItem(RecitationEdition native)
@@ -43,8 +89,9 @@ public sealed class EditionItem : IDisposable
         using var riwayah = native.Riwayah;
         RiwayahId = riwayah.Id;
         RiwayahName = riwayah.Name;
+        RiwayahShortName = Text.ShortRiwayah(RiwayahName);
         Style = native.Style;
-        AvailableSurahs = new HashSet<int>(native.AvailableSurahs);
+        AvailableSurahs = new SurahBitSet((ulong)native.AvailableSurahsLow, (ulong)native.AvailableSurahsHigh);
         HasTiming = native.HasTiming;
         IsFeatured = native.IsFeatured;
         Provider = native.Provider;
@@ -55,7 +102,7 @@ public sealed class EditionItem : IDisposable
     public int ReciterId { get; }
     public int? RiwayahId { get; }
     public string RiwayahName { get; }
-    public string RiwayahShortName => Text.ShortRiwayah(RiwayahName);
+    public string RiwayahShortName { get; }
     public string Style { get; }
     public IReadOnlySet<int> AvailableSurahs { get; }
     public bool HasTiming { get; }

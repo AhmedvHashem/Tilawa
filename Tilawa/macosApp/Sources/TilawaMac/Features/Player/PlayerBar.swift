@@ -145,7 +145,7 @@ struct PlayerBar: View {
                 .frame(width: 44, alignment: .trailing)
             SeekBar(
                 progress: nowPlaying.progress,
-                markers: markers,
+                markers: nowPlaying.markers,
                 onScrub: nowPlaying.seek(toFraction:)
             )
             .frame(height: 14)
@@ -155,13 +155,6 @@ struct PlayerBar: View {
         }
         .font(.system(size: 10).monospacedDigit())
         .foregroundStyle(Theme.labelSecondary)
-    }
-
-    /// Ayah boundaries as fractions of the surah; none for an untimed recording.
-    private var markers: [Double] {
-        guard nowPlaying.hasTiming, let timing = nowPlaying.timing, player.duration > 0 else { return [] }
-        let durationMs = player.duration * 1000
-        return timing.map { Double($0.startMs) / durationMs }.filter { $0 > 0 && $0 < 1 }
     }
 
     private var trailing: some View {

@@ -9,8 +9,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 private class MemoryDocument(private var text: String? = null) : Document {
+    var writes = 0
     override fun read(): String? = text
     override fun write(text: String) {
+        writes++
         this.text = text
     }
 }
@@ -178,5 +180,25 @@ class LibraryStoreTest {
 
         store().removeFavoriteReciter(11, 5, provider = "mp3quran.net")
         assertEquals(listOf("itqan.dev"), store().collections().first().reciters.map { it.provider })
+    }
+
+    @Test
+    fun `no-op mutations skip redundant document writes`() {
+        val store = store()
+        val id = store.createCollection("Daily", 1)!!.id
+        val rec = recording(1)
+        assertTrue(store.addToCollection(id, rec, 2))
+        val writesAfterAdd = collections.writes
+        assertTrue(store.addToCollection(id, rec, 3))
+        assertEquals(writesAfterAdd, collections.writes)
+
+        assertTrue(store.addFavoriteReciter(123, "Alafasy", 4))
+        val writesAfterFav = collections.writes
+        assertTrue(store.addFavoriteReciter(123, "Alafasy", 5))
+        assertEquals(writesAfterFav, collections.writes)
+
+        val sessionWrites = sessions.writes
+        store.clearHistory()
+        assertEquals(sessionWrites, sessions.writes)
     }
 }

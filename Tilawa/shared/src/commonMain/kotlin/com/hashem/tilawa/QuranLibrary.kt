@@ -33,13 +33,15 @@ class QuranLibrary {
     }
 
     private val localTextSource = LocalQuranTextSource()
-    private val downloadStore = defaultDownloadStore()
+    private val downloadStore by lazy { defaultDownloadStore() }
     private val libraryStore = LibraryStore()
-    private val repository = QuranRepositoryImpl(
-        Mp3QuranApi(Mp3QuranApi.defaultClient()),
-        localTextSource,
-        downloadStore,
-    )
+    private val repository by lazy {
+        QuranRepositoryImpl(
+            Mp3QuranApi(Mp3QuranApi.defaultClient()),
+            localTextSource,
+            downloadStore,
+        )
+    }
 
     fun contentManifest(): ContentManifest = localTextSource.manifest
 
@@ -86,6 +88,10 @@ class QuranLibrary {
 
     fun verseAt(positionMs: Long, timing: List<VerseTiming>): Int? =
         verseNumberAt(positionMs, timing)
+
+    /** Resolves the active ayah for a cached timed surah without marshalling timing lists across FFI. */
+    fun ayahAt(editionId: Int, chapterId: Int, positionMs: Long): Int? =
+        repository.cachedVerseAt(editionId, chapterId, positionMs)
 
     fun download(provider: String, editionId: Int, chapterId: Int): DownloadRecord =
         downloadStore.record(editionId, chapterId, provider)

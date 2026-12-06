@@ -39,8 +39,9 @@ public static class ThemeService
         _dispatcher = dispatcher;
         if (_watching) return;
         _watching = true;
+        // UISettings.ColorValuesChanged also fires on High Contrast changes; AccessibilitySettings.HighContrastChanged
+        // requires a UWP CoreWindow and throws COMException (0x80070490) in WinUI 3 desktop apps.
         Settings.ColorValuesChanged += OnSystemColorsChanged;
-        Accessibility.HighContrastChanged += OnHighContrastChanged;
     }
 
     public static void UnwatchSystem()
@@ -48,14 +49,10 @@ public static class ThemeService
         if (!_watching) return;
         _watching = false;
         Settings.ColorValuesChanged -= OnSystemColorsChanged;
-        Accessibility.HighContrastChanged -= OnHighContrastChanged;
         _dispatcher = null;
     }
 
     private static void OnSystemColorsChanged(UISettings sender, object args) =>
-        _dispatcher?.TryEnqueue(() => SystemColorsChanged?.Invoke());
-
-    private static void OnHighContrastChanged(AccessibilitySettings sender, object args) =>
         _dispatcher?.TryEnqueue(() => SystemColorsChanged?.Invoke());
 
     /// <summary>Sets the accent ramp before any view exists, so every brush starts in it.</summary>

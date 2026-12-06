@@ -46,8 +46,22 @@ public abstract partial class PageView : UserControl, IDisposable
         QueryReset?.Invoke();
     }
 
+    /// <summary>True while this page is the active top page of the window.</summary>
+    protected bool IsPageVisible { get; private set; }
+
+    internal void SetPageVisible(bool visible)
+    {
+        if (IsPageVisible == visible) return;
+        IsPageVisible = visible;
+        if (visible) OnShown();
+        else OnHidden();
+    }
+
     /// <summary>The page came to the top of the window.</summary>
     public virtual void OnShown() { }
+
+    /// <summary>Another page or destination covered this page.</summary>
+    public virtual void OnHidden() { }
 
     protected void Watch(Action<Action> add, Action<Action> remove, Action handler)
     {
@@ -70,6 +84,8 @@ public abstract partial class PageView : UserControl, IDisposable
 
     protected void WatchHistory(Action handler) =>
         Watch(h => Services.History.Changed += h, h => Services.History.Changed -= h, handler);
+
+    protected void OnDispose(Action cleanup) => _detach.Add(cleanup);
 
     public void Dispose()
     {

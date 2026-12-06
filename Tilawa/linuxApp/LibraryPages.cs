@@ -22,7 +22,7 @@ internal sealed partial class MainWindow
         var filtering = riwayah != null || style != null || timed;
         var reciters = library.Reciters.Where(reciter => featured
             ? library.Editions(reciter.Key).Any(e => e.Featured)
-            : Names.Matches(query, reciter.Name, reciter.Arabic) && (!filtering || library.Editions(reciter.Key).Any(e =>
+            : Names.MatchesPrecomputed(query, reciter.NameKey, reciter.ArabicKey) && (!filtering || library.Editions(reciter.Key).Any(e =>
                 (riwayah == null || e.Riwayah == riwayah) && (style == null || e.Style == style) && (!timed || e.Timed))))
             .ToArray();
         body.Append(Section(featured ? "Featured Reciters" : "All Reciters", featured ? reciters.Length.ToString() :
@@ -48,10 +48,9 @@ internal sealed partial class MainWindow
 
     private Gtk.Widget FilterChips(string? focusFilter)
     {
-        var editions = library.Reciters.SelectMany(r => library.Editions(r.Key)).ToArray();
         var chips = WrapControls();
-        AddFilter("Riwayah", riwayah, editions.Select(e => e.Riwayah), Names.ShortRiwayah, value => riwayah = value);
-        AddFilter("Style", style, editions.Select(e => e.Style), value => value, value => style = value);
+        AddFilter("Riwayah", riwayah, library.DistinctRiwayat, Names.ShortRiwayah, value => riwayah = value);
+        AddFilter("Style", style, library.DistinctStyles, value => value, value => style = value);
         var sync = Gtk.ToggleButton.NewWithLabel("Verse Sync");
         sync.Active = timed;
         sync.AddCssClass("pill");
@@ -66,13 +65,13 @@ internal sealed partial class MainWindow
         }
         return chips;
 
-        void AddFilter(string name, string? selected, IEnumerable<string> options, Func<string, string> shortName, Action<string?> choose)
+        void AddFilter(string name, string? selected, string[] options, Func<string, string> shortName, Action<string?> choose)
         {
             var holder = Horizontal();
             var filter = MenuButton(holder, null!, $"Filter by {name}", (menu, item) =>
             {
                 item(menu, "All " + name, () => { choose(null); RenderBody(false, focusFilter: name); });
-                foreach (var option in options.Distinct().Order(StringComparer.CurrentCulture))
+                foreach (var option in options)
                     item(menu, option, () => { choose(option); RenderBody(false, focusFilter: name); });
             });
             filter.Label = selected == null ? name : shortName(selected);
@@ -99,7 +98,6 @@ internal sealed partial class MainWindow
 
     private Gtk.Widget ReciterCard(ReciterInfo reciter)
     {
-        var editions = library.Editions(reciter.Key).ToArray();
         var overlay = Gtk.Overlay.New();
         overlay.AddCssClass("tilawa-card");
         var button = Gtk.Button.New();
@@ -120,11 +118,11 @@ internal sealed partial class MainWindow
             captions.Append(arabic);
         }
         var tags = Horizontal(6);
-        var styles = Label(string.Join(" · ", editions.Select(e => e.Style).Distinct()), "dimmed");
+        var styles = Label(library.ReciterStyles(reciter.Key), "dimmed");
         styles.MaxWidthChars = 9;
         styles.Hexpand = true;
         tags.Append(styles);
-        if (editions.Any(e => e.Timed)) tags.Append(Label("Verse Sync", "tilawa-sync-tag"));
+        if (library.ReciterHasTiming(reciter.Key)) tags.Append(Label("Verse Sync", "tilawa-sync-tag"));
         captions.Append(tags);
         contents.Append(Pad(captions, 10, 10));
         button.Child = contents;
@@ -236,17 +234,18 @@ internal sealed partial class MainWindow
         body.Append(Hero(Tile(arabic.Length > 0 ? arabic[..1] : "م", 102, 102, "tilawa-avatar", "tilawa-ornament-tile"), details));
 
         var query = Query;
-        var shown = tracks.Where(track => MatchesChapter(track.Chapter, query)).ToArray();
-        if (shown.Length == 0)
+        var shown = new List<(Track Track, int Index)>(tracks.Length);
+        for (var i = 0; i < tracks.Length; i++)
+            if (MatchesChapter(tracks[i].Chapter, query)) shown.Add((tracks[i], i));
+        if (shown.Count == 0)
         {
             body.Append(tracks.Length == 0 ? Unavailable("This edition has no available surahs.") : NoMatches("Surahs"));
             return;
         }
-        body.Append(Section("Surahs", shown.Length.ToString()));
+        body.Append(Section("Surahs", shown.Count.ToString()));
         var list = List();
-        foreach (var track in shown)
+        foreach (var (track, index) in shown)
         {
-            var index = Array.IndexOf(tracks, track);
             var recording = track.Recording;
             var row = SurahRow(recording, track.Chapter,
                 $"{track.Chapter.Ayahs} {Plural(track.Chapter.Ayahs, "āyah", "āyāt")}",
@@ -315,12 +314,22 @@ internal sealed partial class MainWindow
     private static Gtk.Widget NoMatches(string what) => Status("system-search-symbolic", $"No Matching {what}", "Try another search.");
     private static bool MatchesChapter(ChapterInfo chapter, string query)
     {
-        if (query.Length > 0 && query.All(char.IsDigit))
+        if (query.Length == 0) return true;
+        var allDigits = true;
+        var parsed = 0;
+        foreach (var c in query)
         {
-            var digits = string.Concat(query.Select(c => char.GetNumericValue(c).ToString(System.Globalization.CultureInfo.InvariantCulture)));
-            return int.TryParse(digits, out var number) && chapter.Id == number;
+            var digit = char.GetNumericValue(c);
+            if (!char.IsDigit(c) || digit < 0 || digit > 9)
+            {
+                allDigits = false;
+                break;
+            }
+            parsed = parsed * 10 + (int)digit;
+            if (parsed > 999) { allDigits = false; break; }
         }
-        return Names.Matches(query, chapter.Name, chapter.Arabic, chapter.Translation);
+        if (allDigits) return chapter.Id == parsed;
+        return Names.MatchesPrecomputed(query, chapter.NameKey, chapter.ArabicKey, chapter.TranslationKey);
     }
     private static string Plural(int count, string singular, string? plural = null) => count == 1 ? singular : plural ?? singular + "s";
 }

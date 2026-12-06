@@ -32,9 +32,17 @@ final class Catalog: ObservableObject {
     @Published private(set) var failure: String?
 
     private(set) var editionsByReciter: [CatalogKey: [RecitationEdition]] = [:]
+    private(set) var riwayahOptions: [(id: Int32, name: String)] = []
+    private(set) var styleOptions: [String] = []
     private var recitersById: [CatalogKey: Reciter] = [:]
     private var editionsById: [CatalogKey: RecitationEdition] = [:]
+    private var stylesByReciter: [CatalogKey: String] = [:]
+    private var hasSyncByReciter: [CatalogKey: Bool] = [:]
+    private var preferredEditionByReciter: [CatalogKey: RecitationEdition] = [:]
+    private var queueByEdition: [CatalogKey: [QueueItem]] = [:]
     private let library: QuranLibrary
+
+    private static let styleOrder = ["Murattal", "Mujawwad", "Muʿallim"]
 
     init(library: QuranLibrary) { self.library = library }
 
@@ -46,13 +54,17 @@ final class Catalog: ObservableObject {
         failure = nil
         defer { isLoading = false }
         do {
-            if chapters.isEmpty { chapters = try await library.chapters() }
-            let reciters = try await library.reciters()
+            async let loadedChapters = loadChaptersIfNeeded()
+            async let recitersResult = library.reciters()
+            async let editionsResult = library.allEditions()
+
+            let (resolvedChapters, reciters, editions) = try await (loadedChapters, recitersResult, editionsResult)
+            if chapters.isEmpty { chapters = resolvedChapters }
             if let failure = reciters.failure { return fail(failure) }
-            let editions = try await library.allEditions()
             if let failure = editions.failure { return fail(failure) }
 
-            editionsByReciter = Dictionary(grouping: editions.editions) { CatalogKey(provider: $0.provider, id: $0.reciterId) }
+            let grouped = Dictionary(grouping: editions.editions) { CatalogKey(provider: $0.provider, id: $0.reciterId) }
+            editionsByReciter = grouped
             editionsById = Dictionary(
                 editions.editions.map { (CatalogKey(provider: $0.provider, id: $0.id), $0) },
                 uniquingKeysWith: { first, _ in first }
@@ -61,11 +73,63 @@ final class Catalog: ObservableObject {
                 reciters.reciters.map { (CatalogKey(provider: $0.provider, id: $0.id), $0) },
                 uniquingKeysWith: { first, _ in first }
             )
+            queueByEdition = [:]
+            rebuildDerivedCaches(from: grouped)
             self.reciters = reciters.reciters
         } catch {
             Diagnostics.log.error("Catalog failed to load: \(error.localizedDescription)")
             failure = error.localizedDescription
         }
+    }
+
+    private func rebuildDerivedCaches(from grouped: [CatalogKey: [RecitationEdition]]) {
+        var styles: [CatalogKey: String] = [:]
+        var syncFlags: [CatalogKey: Bool] = [:]
+        var preferred: [CatalogKey: RecitationEdition] = [:]
+        var riwayahCounts: [Int32: Int] = [:]
+        var riwayahNames: [Int32: String] = [:]
+        var styleCounts: [String: Int] = [:]
+
+        for (key, list) in grouped {
+            var seenStyles = Set<String>()
+            let uniqueStyles = list.map(\.style).filter { seenStyles.insert($0).inserted }
+            styles[key] = uniqueStyles
+                .sorted { (Self.styleOrder.firstIndex(of: $0) ?? .max) < (Self.styleOrder.firstIndex(of: $1) ?? .max) }
+                .prefix(3)
+                .joined(separator: " · ")
+            syncFlags[key] = list.contains(where: \.hasTiming)
+            if let best = list.max(by: { lhs, rhs in
+                (lhs.isFeatured ? 1 : 0, lhs.availableSurahCount) < (rhs.isFeatured ? 1 : 0, rhs.availableSurahCount)
+            }) {
+                preferred[key] = best
+            }
+
+            var seenRiwayat = Set<Int32>()
+            for edition in list {
+                if let id = edition.riwayah.id?.int32Value {
+                    if riwayahNames[id] == nil { riwayahNames[id] = edition.riwayah.shortName }
+                    if seenRiwayat.insert(id).inserted { riwayahCounts[id, default: 0] += 1 }
+                }
+            }
+            for style in seenStyles { styleCounts[style, default: 0] += 1 }
+        }
+
+        stylesByReciter = styles
+        hasSyncByReciter = syncFlags
+        preferredEditionByReciter = preferred
+        // Ties break by value so the chips never reorder between renders.
+        riwayahOptions = riwayahCounts
+            .sorted { ($0.value, "\($1.key)") > ($1.value, "\($0.key)") }
+            .prefix(4)
+            .compactMap { id, _ in riwayahNames[id].map { (id: id, name: $0) } }
+        styleOptions = styleCounts
+            .sorted { ($0.value, $1.key) > ($0.value, $0.key) }
+            .prefix(3)
+            .map(\.key)
+    }
+
+    private func loadChaptersIfNeeded() async throws -> [Chapter] {
+        chapters.isEmpty ? try await library.chapters() : chapters
     }
 
     private func fail(_ failure: QuranFailure) {
@@ -75,6 +139,14 @@ final class Catalog: ObservableObject {
 
     func editions(of reciter: Reciter) -> [RecitationEdition] {
         editionsByReciter[CatalogKey(provider: reciter.provider, id: reciter.id)] ?? []
+    }
+
+    func styles(of reciter: Reciter) -> String {
+        stylesByReciter[CatalogKey(provider: reciter.provider, id: reciter.id)] ?? ""
+    }
+
+    func hasSync(of reciter: Reciter) -> Bool {
+        hasSyncByReciter[CatalogKey(provider: reciter.provider, id: reciter.id)] ?? false
     }
 
     /// The catalog's current name for a saved recording's reciter, else the saved snapshot.
@@ -104,28 +176,28 @@ final class Catalog: ObservableObject {
 
     /// The edition a reciter's shortcuts play: the curated one, else the most complete.
     func preferredEdition(of reciter: Reciter) -> RecitationEdition? {
-        editions(of: reciter).max { lhs, rhs in
-            (lhs.isFeatured ? 1 : 0, lhs.availableSurahs.count) < (rhs.isFeatured ? 1 : 0, rhs.availableSurahs.count)
-        }
+        preferredEditionByReciter[CatalogKey(provider: reciter.provider, id: reciter.id)]
     }
 
     /// The edition's surahs in muṣḥaf order. Unavailable surahs are never listed.
     func chapters(in edition: RecitationEdition) -> [Chapter] {
-        // Bridged from Kotlin once: each access copies the whole set.
-        let available = edition.availableSurahs
-        return chapters.filter { available.contains(KotlinInt(int: $0.id)) }
+        chapters.filter { edition.hasSurah($0.id) }
     }
 
     /// Every available surah of an edition, as a queue.
     func queue(_ edition: RecitationEdition) -> [QueueItem] {
+        let key = CatalogKey(provider: edition.provider, id: edition.id)
+        if let cached = queueByEdition[key] { return cached }
         guard let reciter = reciter(of: edition) else { return [] }
-        return chapters(in: edition).map { QueueItem(reciter: reciter, edition: edition, chapter: $0) }
+        let items = chapters(in: edition).map { QueueItem(reciter: reciter, edition: edition, chapter: $0) }
+        queueByEdition[key] = items
+        return items
     }
 
     /// A saved recording, or nil when it has left the catalog.
     func item(for recording: SurahRecording) -> QueueItem? {
         guard let edition = edition(of: recording),
-              edition.availableSurahs.contains(KotlinInt(int: recording.chapterId)),
+              edition.hasSurah(recording.chapterId),
               let reciter = reciter(of: edition),
               let chapter = chapter(recording.chapterId) else { return nil }
         return QueueItem(reciter: reciter, edition: edition, chapter: chapter)
@@ -135,6 +207,21 @@ final class Catalog: ObservableObject {
 extension RecitationEdition {
     /// The short riwayah name, for chips and narrow columns.
     var riwayahShortName: String { riwayah.shortName }
+
+    /// Bitmask test over `availableSurahsLow`/`availableSurahsHigh` to avoid bridging Kotlin `Set<Int>`.
+    func hasSurah(_ chapterId: Int32) -> Bool {
+        guard chapterId >= 1, chapterId <= 114 else { return false }
+        let bit = Int(chapterId - 1)
+        if bit < 64 {
+            return (UInt64(bitPattern: availableSurahsLow) & (UInt64(1) << bit)) != 0
+        }
+        return (UInt64(bitPattern: availableSurahsHigh) & (UInt64(1) << (bit - 64))) != 0
+    }
+
+    var availableSurahCount: Int {
+        UInt64(bitPattern: availableSurahsLow).nonzeroBitCount +
+            UInt64(bitPattern: availableSurahsHigh).nonzeroBitCount
+    }
 }
 
 extension Riwayah {
@@ -147,5 +234,8 @@ extension SurahRecording {
 
 /// `Ḥafṣ` from `Ḥafṣ ʿan ʿĀṣim`; also reads names saved before the formal spelling (`Hafs A'n Assem`).
 private func shortRiwayah(_ name: String) -> String {
-    name.components(separatedBy: " ʿan ")[0].components(separatedBy: " A'n ")[0]
+    var slice = name[...]
+    if let idx = slice.range(of: " ʿan ")?.lowerBound { slice = slice[..<idx] }
+    if let idx = slice.range(of: " A'n ")?.lowerBound { slice = slice[..<idx] }
+    return String(slice)
 }

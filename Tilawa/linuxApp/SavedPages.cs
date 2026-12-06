@@ -159,7 +159,8 @@ internal sealed partial class MainWindow
 
         var query = Query;
         var favorites = collection.Reciters.Where(saved => library.Reciter(saved.Key) is { } reciter
-            ? Names.Matches(query, reciter.Name, reciter.Arabic) : Names.Matches(query, saved.Name)).ToArray();
+            ? Names.MatchesPrecomputed(query, reciter.NameKey, reciter.ArabicKey)
+            : Names.Matches(query, saved.Name)).ToArray();
         if (favorites.Length > 0)
         {
             body.Append(Section("Reciters", favorites.Length.ToString()));
@@ -179,7 +180,17 @@ internal sealed partial class MainWindow
             body.Append(reciterList);
         }
 
-        var shown = ordered.Where(i => MatchesRecording(i.Recording, query)).ToArray();
+        var shown = new List<(SavedTrack Item, int OriginalIndex)>(collection.Items.Length);
+        if (collection.IsFavorites)
+        {
+            for (var i = collection.Items.Length - 1; i >= 0; i--)
+                if (MatchesRecording(collection.Items[i].Recording, query)) shown.Add((collection.Items[i], i));
+        }
+        else
+        {
+            for (var i = 0; i < collection.Items.Length; i++)
+                if (MatchesRecording(collection.Items[i].Recording, query)) shown.Add((collection.Items[i], i));
+        }
         if (collection.Items.Length == 0 && collection.Reciters.Length == 0)
         {
             body.Append(collection.IsFavorites
@@ -192,18 +203,22 @@ internal sealed partial class MainWindow
             if (favorites.Length == 0) body.Append(NoMatches("Reciters"));
             return;
         }
-        body.Append(Section("Recitations", shown.Length.ToString()));
-        if (shown.Length == 0)
+        body.Append(Section("Recitations", shown.Count.ToString()));
+        if (shown.Count == 0)
         {
             if (favorites.Length == 0) body.Append(NoMatches("Recitations"));
             return;
         }
 
+        var playableIndices = new Dictionary<(CatalogKey Edition, int Chapter), int>(tracks.Length);
+        for (var i = 0; i < tracks.Length; i++) playableIndices.TryAdd(tracks[i].Recording.Key, i);
+
         var list = List();
-        foreach (var item in shown)
+        Gtk.ListBoxRow? rowToFocus = null;
+        foreach (var (item, originalIndex) in shown)
         {
-            var index = Array.IndexOf(collection.Items, item);
-            var playableIndex = Array.FindIndex(tracks, t => t.Recording.Key == item.Recording.Key);
+            var index = originalIndex;
+            var playableIndex = playableIndices.GetValueOrDefault(item.Recording.Key, -1);
             var favorite = collection.IsFavorites ? Icon("tilawa-heart-filled-symbolic", $"Remove {ChapterName(item.Recording)} from Favorites",
                 () => ChangeLibrary(() => library.RemoveFromCollection(collection.Id, item.Recording))) : null;
             favorite?.AddCssClass("accent");
@@ -227,14 +242,13 @@ internal sealed partial class MainWindow
             if (selectedCollectionItem == index)
             {
                 list.SelectRow(row);
-                row.GrabFocus();
+                rowToFocus = row;
             }
         }
         body.Append(list);
-        if (selectedCollectionItem is { } selected)
+        if (selectedCollectionItem != null)
         {
-            var row = shown.Select((item, index) => (item, index)).FirstOrDefault(pair => Array.IndexOf(collection.Items, pair.item) == selected);
-            if (row.item != null) list.GetRowAtIndex(row.index)?.GrabFocus();
+            rowToFocus?.GrabFocus();
             selectedCollectionItem = null;
         }
 
@@ -257,10 +271,18 @@ internal sealed partial class MainWindow
 
     private string AvailabilityLabel => library.Loaded ? "Unavailable" : library.Loading ? "Waiting for catalog" : "Offline";
 
-    private bool MatchesRecording(Recording recording, string query) =>
-        Names.Matches(query, library.Reciter(recording.Reciter)?.Name ?? recording.ReciterName,
-            library.Reciter(recording.Reciter)?.Arabic ?? "", recording.Style, recording.Riwayah)
-        || library.Chapter(recording.ChapterId) is { } chapter && MatchesChapter(chapter, query);
+    private bool MatchesRecording(Recording recording, string query)
+    {
+        if (query.Length == 0) return true;
+        if (library.Reciter(recording.Reciter) is { } reciter)
+        {
+            if (Names.MatchesPrecomputed(query, reciter.NameKey, reciter.ArabicKey)) return true;
+        }
+        else if (Names.Matches(query, recording.ReciterName)) return true;
+
+        if (Names.Matches(query, recording.Style, recording.Riwayah)) return true;
+        return library.Chapter(recording.ChapterId) is { } chapter && MatchesChapter(chapter, query);
+    }
 
     private string ChapterName(Recording recording) => library.Chapter(recording.ChapterId)?.Name ?? $"Surah {recording.ChapterId}";
 

@@ -38,16 +38,49 @@ final class ListeningHistory: ObservableObject {
     }
 }
 
+private struct TrackKey: Hashable {
+    let provider: String
+    let editionId: Int32
+    let chapterId: Int32
+
+    init(_ recording: SurahRecording) {
+        self.provider = recording.provider
+        self.editionId = recording.editionId
+        self.chapterId = recording.chapterId
+    }
+}
+
 /// Favorites and the user's collections, republished for SwiftUI after every change.
 @MainActor
 final class UserLibrary: ObservableObject {
     @Published private(set) var collections: [RecitationCollection] = []
 
     private let library: QuranLibrary
+    private var collectionsById: [String: RecitationCollection] = [:]
+    private var trackKeysByCollection: [String: Set<TrackKey>] = [:]
+    private var favoriteReciters: Set<CatalogKey> = []
 
     init(library: QuranLibrary) {
         self.library = library
-        collections = library.collections()
+        reload()
+    }
+
+    private func reload() {
+        let updated = library.collections()
+        var byId: [String: RecitationCollection] = [:]
+        var tracks: [String: Set<TrackKey>] = [:]
+        byId.reserveCapacity(updated.count)
+        tracks.reserveCapacity(updated.count)
+        for collection in updated {
+            byId[collection.id] = collection
+            tracks[collection.id] = Set(collection.items.map { TrackKey($0.recording) })
+        }
+        collectionsById = byId
+        trackKeysByCollection = tracks
+        favoriteReciters = Set((updated.first?.reciters ?? []).map {
+            CatalogKey(provider: $0.provider, id: $0.reciterId)
+        })
+        collections = updated
     }
 
     private var nowMs: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
@@ -55,12 +88,10 @@ final class UserLibrary: ObservableObject {
     var favorites: RecitationCollection { collections[0] }
     var userCollections: ArraySlice<RecitationCollection> { collections.dropFirst() }
 
-    func collection(_ id: String) -> RecitationCollection? { collections.first { $0.id == id } }
+    func collection(_ id: String) -> RecitationCollection? { collectionsById[id] }
 
     func contains(_ recording: SurahRecording, in collectionId: String) -> Bool {
-        collection(collectionId)?.items.contains {
-            $0.recording.sameTrack(other: recording)
-        } ?? false
+        trackKeysByCollection[collectionId]?.contains(TrackKey(recording)) ?? false
     }
 
     func isFavorite(_ recording: SurahRecording) -> Bool { contains(recording, in: favorites.id) }
@@ -71,7 +102,7 @@ final class UserLibrary: ObservableObject {
 
     /// Favorites also keeps reciters.
     func isFavorite(_ reciter: Reciter) -> Bool {
-        favorites.reciters.contains { $0.provider == reciter.provider && $0.reciterId == reciter.id }
+        favoriteReciters.contains(CatalogKey(provider: reciter.provider, id: reciter.id))
     }
 
     func toggleFavorite(_ reciter: Reciter) {
@@ -80,48 +111,48 @@ final class UserLibrary: ObservableObject {
         } else {
             library.addFavoriteReciter(provider: reciter.provider, reciterId: reciter.id, name: reciter.name, nowMs: nowMs)
         }
-        collections = library.collections()
+        reload()
     }
 
     /// Removes by provider and id, which works for a reciter that has left the catalog too.
     func removeFavoriteReciter(_ favorite: FavoriteReciter) {
         library.removeFavoriteReciter(provider: favorite.provider, reciterId: favorite.reciterId, nowMs: nowMs)
-        collections = library.collections()
+        reload()
     }
 
     @discardableResult
     func create(named name: String) -> RecitationCollection? {
-        defer { collections = library.collections() }
+        defer { reload() }
         return library.createCollection(name: name, nowMs: nowMs)
     }
 
     func rename(_ id: String, to name: String) {
         library.renameCollection(id: id, name: name, nowMs: nowMs)
-        collections = library.collections()
+        reload()
     }
 
     func delete(_ id: String) {
         library.deleteCollection(id: id)
-        collections = library.collections()
+        reload()
     }
 
     func move(_ id: String, toIndex index: Int) {
         library.moveCollection(id: id, toIndex: Int32(index))
-        collections = library.collections()
+        reload()
     }
 
     func add(_ recording: SurahRecording, to id: String) {
         library.addToCollection(id: id, recording: recording, nowMs: nowMs)
-        collections = library.collections()
+        reload()
     }
 
     func remove(_ recording: SurahRecording, from id: String) {
         library.removeFromCollection(id: id, recording: recording, nowMs: nowMs)
-        collections = library.collections()
+        reload()
     }
 
     func moveItem(in id: String, from: Int, to: Int) {
         library.moveCollectionItem(id: id, fromIndex: Int32(from), toIndex: Int32(to), nowMs: nowMs)
-        collections = library.collections()
+        reload()
     }
 }

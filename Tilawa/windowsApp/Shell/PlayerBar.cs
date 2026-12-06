@@ -52,7 +52,11 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private readonly QueueToggle _queueToggle = new();
     private QueueItem? _shownItem;
     private string? _announcedError;
+    private long[]? _lastTimingStarts;
+    private double _lastMarkerDuration;
     private double[] _markers = [];
+    private long _lastElapsedSec = -1;
+    private long _lastDurationSec = -1;
     private bool _scrubbing;
     private bool _updating;
 
@@ -203,13 +207,33 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         _updating = false;
         _duration.Text = item == null || player.Duration == 0 ? "" : Text.ClockTime(player.Duration);
 
-        var durationMs = player.Duration * 1000;
-        var markers = item == null || durationMs <= 0 ? [] :
-            nowPlaying.TimingStarts.Select(start => start / durationMs).Where(f => f > 0 && f < 1).ToArray();
-        if (!markers.SequenceEqual(_markers))
+        var duration = player.Duration;
+        var timingStarts = nowPlaying.TimingStarts;
+        if (!ReferenceEquals(timingStarts, _lastTimingStarts) || Math.Abs(duration - _lastMarkerDuration) > 0.01)
         {
-            _markers = markers;
-            DrawTicks();
+            _lastTimingStarts = timingStarts;
+            _lastMarkerDuration = duration;
+            var durationMs = duration * 1000;
+            double[] markers;
+            if (item == null || durationMs <= 0 || timingStarts.Length == 0 || timingStarts.Length >= 120)
+            {
+                markers = [];
+            }
+            else
+            {
+                var list = new System.Collections.Generic.List<double>(timingStarts.Length);
+                foreach (var start in timingStarts)
+                {
+                    var f = start / durationMs;
+                    if (f > 0 && f < 1) list.Add(f);
+                }
+                markers = [.. list];
+            }
+            if (!markers.SequenceEqual(_markers))
+            {
+                _markers = markers;
+                DrawTicks();
+            }
         }
         UpdateClock();
         UpdateAyah();
@@ -233,17 +257,25 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         _byline.Content = V.Byline(item.Recording);
     }
 
-    /// <summary>Five times a second: only the times and the slider move.</summary>
+    /// <summary>Five times a second while playing: slider moves smoothly, text/UIA update once per second.</summary>
     private void UpdateClock()
     {
         var player = Services.Player;
         var hasItem = Services.NowPlaying.Current != null;
-        _elapsed.Text = hasItem ? Text.ClockTime(player.Elapsed) : "";
+        var elapsedSec = hasItem ? (long)Math.Max(player.Elapsed, 0) : -1;
+        var durationSec = hasItem ? (long)Math.Max(player.Duration, 0) : -1;
+        if (elapsedSec != _lastElapsedSec || durationSec != _lastDurationSec)
+        {
+            _lastElapsedSec = elapsedSec;
+            _lastDurationSec = durationSec;
+            var elapsedText = hasItem ? Text.ClockTime(player.Elapsed) : "";
+            _elapsed.Text = elapsedText;
+            AutomationProperties.SetItemStatus(_seek, hasItem ? $"{elapsedText} of {Text.ClockTime(player.Duration)}" : "");
+        }
         if (_scrubbing) return;
         _updating = true;
         _seek.Value = hasItem ? Math.Min(player.Elapsed, _seek.Maximum) : 0;
         _updating = false;
-        AutomationProperties.SetItemStatus(_seek, hasItem ? $"{Text.ClockTime(player.Elapsed)} of {Text.ClockTime(player.Duration)}" : "");
     }
 
     private void UpdateAyah()

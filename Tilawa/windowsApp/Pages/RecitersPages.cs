@@ -18,6 +18,7 @@ public sealed partial class HomePage : PageView
 {
     private readonly CatalogGate _gate;
     private ReciterGrid? _grid;
+    private bool _libraryDirty;
 
     public HomePage()
     {
@@ -39,10 +40,23 @@ public sealed partial class HomePage : PageView
         });
         Content = _gate;
         WatchCatalog(_gate.Update);
-        WatchLibrary(() => _grid?.Refresh());
+        WatchLibrary(() =>
+        {
+            if (IsPageVisible) _grid?.Refresh();
+            else _libraryDirty = true;
+        });
     }
 
     public override string Title => "Home";
+
+    public override void OnShown()
+    {
+        if (_libraryDirty)
+        {
+            _libraryDirty = false;
+            _grid?.Refresh();
+        }
+    }
 }
 
 /// <summary>The whole catalog, with search and filters. Featured reciters keep their order at the top.</summary>
@@ -62,6 +76,7 @@ public sealed partial class RecitersPage : PageView
     private TextBlock _count = null!;
     private int? _riwayahId;
     private string? _styleFilter;
+    private bool _libraryDirty;
 
     public RecitersPage()
     {
@@ -70,12 +85,25 @@ public sealed partial class RecitersPage : PageView
         _gate = new CatalogGate(Build);
         Content = _gate;
         WatchCatalog(_gate.Update);
-        WatchLibrary(_grid.Refresh);
+        WatchLibrary(() =>
+        {
+            if (IsPageVisible) _grid.Refresh();
+            else _libraryDirty = true;
+        });
     }
 
     public override string Title => "Reciters";
 
     public override string? SearchPrompt => "Search reciters";
+
+    public override void OnShown()
+    {
+        if (_libraryDirty)
+        {
+            _libraryDirty = false;
+            _grid.Refresh();
+        }
+    }
 
     protected override void OnQueryChanged() => Filter();
 
@@ -86,7 +114,7 @@ public sealed partial class RecitersPage : PageView
         var heading = V.Heading("All reciters", out _count);
 
         var riwayat = new WrapPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
-        foreach (var (id, label) in RiwayahOptions().Prepend((null, "All riwayat")))
+        foreach (var (id, label) in Services.Catalog.TopRiwayat.Prepend(((int?)null, "All riwayat")))
         {
             var chip = Chip(label, () => { _riwayahId = id; Filter(); });
             _riwayahChips.Add((id, chip));
@@ -95,7 +123,7 @@ public sealed partial class RecitersPage : PageView
         AutomationProperties.SetName(riwayat, "Riwayah");
 
         var styles = new WrapPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
-        foreach (var style in TopValues(3, e => e.Style).Cast<string?>().Prepend(null))
+        foreach (var style in Services.Catalog.TopStyles.Cast<string?>().Prepend(null))
         {
             var chip = Chip(style ?? "All recordings", () => { _styleFilter = style; Filter(); });
             _styleChips.Add((style, chip));
@@ -143,7 +171,22 @@ public sealed partial class RecitersPage : PageView
         _clear.IsEnabled = IsFiltering;
 
         var catalog = Services.Catalog;
-        var matches = catalog.Reciters.Where(Matches).ToList();
+        var trimmed = Query.Trim();
+        var filtering = IsFiltering;
+        var syncOnly = _syncChip.IsChecked == true;
+        List<ReciterItem> matches;
+        if (trimmed.Length == 0 && !filtering)
+        {
+            matches = catalog.Reciters as List<ReciterItem> ?? catalog.Reciters.ToList();
+        }
+        else
+        {
+            matches = new List<ReciterItem>(catalog.Reciters.Count);
+            foreach (var reciter in catalog.Reciters)
+            {
+                if (Matches(reciter, trimmed, filtering, syncOnly)) matches.Add(reciter);
+            }
+        }
         _count.Text = $"{matches.Count} of {catalog.Reciters.Count}";
         if (catalog.Reciters.Count == 0)
         {
@@ -170,111 +213,127 @@ public sealed partial class RecitersPage : PageView
     }
 
     /// <summary>Filters combine: a reciter matches when one edition satisfies all of them.</summary>
-    private bool Matches(ReciterItem reciter)
+    private bool Matches(ReciterItem reciter, string trimmedQuery, bool filtering, bool syncOnly)
     {
-        if (!reciter.Name.Matches(Query) && !reciter.ArabicName.Matches(Query)) return false;
-        if (!IsFiltering) return true;
-        var syncOnly = _syncChip.IsChecked == true;
-        return Services.Catalog.Editions(reciter).Any(e =>
-            (_riwayahId == null || e.RiwayahId == _riwayahId) &&
-            (_styleFilter == null || e.Style == _styleFilter) &&
-            (!syncOnly || e.HasTiming));
+        if (trimmedQuery.Length > 0 && !reciter.Name.MatchesTrimmed(trimmedQuery) && !reciter.ArabicName.MatchesTrimmed(trimmedQuery))
+            return false;
+        if (!filtering) return true;
+        foreach (var e in Services.Catalog.Editions(reciter))
+        {
+            if ((_riwayahId == null || e.RiwayahId == _riwayahId) &&
+                (_styleFilter == null || e.Style == _styleFilter) &&
+                (!syncOnly || e.HasTiming))
+                return true;
+        }
+        return false;
     }
-
-    /// <summary>The four riwayat most reciters record in.</summary>
-    private static IEnumerable<(int?, string)> RiwayahOptions()
-    {
-        // shortcut: top four as chips, like the design; a menu if users need the long tail.
-        var editions = Services.Catalog.AllEditions;
-        return TopValues(4, e => e.RiwayahId)
-            .Select(id => (id, editions.First(e => e.RiwayahId == id).RiwayahShortName));
-    }
-
-    /// <summary>The most common values across reciters, counting each reciter once. Ties break by value.</summary>
-    private static List<T> TopValues<T>(int limit, Func<EditionItem, T> key) =>
-        Services.Catalog.EditionsByReciter
-            .SelectMany(editions => editions.Select(key).OfType<T>().Distinct())
-            .GroupBy(value => value!)
-            .OrderByDescending(group => group.Count())
-            .ThenBy(group => group.Key!.ToString(), StringComparer.Ordinal)
-            .Take(limit)
-            .Select(group => group.Key)
-            .ToList();
 }
 
-/// <summary>Reciter cards, four across at the default window width.</summary>
+/// <summary>Virtualized reciter cards using ItemsRepeater element recycling (~16–24 realized cards instead of 244).</summary>
 public sealed partial class ReciterGrid : UserControl
 {
-    private readonly ItemsRepeater _repeater = new()
-    {
-        Layout = new UniformGridLayout
-        {
-            MinItemWidth = 200,
-            MinColumnSpacing = 16,
-            MinRowSpacing = 16,
-            ItemsStretch = UniformGridLayoutItemsStretch.Fill,
-        },
-    };
-    private readonly Dictionary<ReciterItem, ReciterCard> _cards = new();
+    private readonly ReciterCardFactory _factory = new();
+    private readonly ItemsRepeater _repeater;
 
     public ReciterGrid()
     {
+        _repeater = new ItemsRepeater
+        {
+            ItemTemplate = _factory,
+            VerticalCacheLength = 0.5,
+            Layout = new UniformGridLayout
+            {
+                MinItemWidth = 200,
+                MinColumnSpacing = 16,
+                MinRowSpacing = 16,
+                ItemsStretch = UniformGridLayoutItemsStretch.Fill,
+            },
+        };
         Content = _repeater;
         IsTabStop = false;
     }
 
     public void Show(IReadOnlyList<ReciterItem> reciters)
     {
-        _repeater.ItemsSource = reciters.Select(r => _cards.TryGetValue(r, out var card) ? card : _cards[r] = new ReciterCard(r)).ToList();
+        _repeater.ItemsSource = reciters;
     }
 
     public void Refresh()
     {
-        foreach (var card in _cards.Values) card.Refresh();
+        foreach (var card in _factory.ActiveCards) card.Refresh();
     }
 }
 
-/// <summary>A reciter's card: opens their page. The heart shows on hover and stays while they are a favorite.</summary>
+internal sealed partial class ReciterCardFactory : IElementFactory
+{
+    private readonly Stack<ReciterCard> _pool = [];
+
+    public HashSet<ReciterCard> ActiveCards { get; } = [];
+
+    public UIElement GetElement(ElementFactoryGetArgs args)
+    {
+        var card = _pool.Count > 0 ? _pool.Pop() : new ReciterCard();
+        if (args.Data is ReciterItem reciter) card.Bind(reciter);
+        ActiveCards.Add(card);
+        return card;
+    }
+
+    public void RecycleElement(ElementFactoryRecycleArgs args)
+    {
+        if (args.Element is ReciterCard card)
+        {
+            ActiveCards.Remove(card);
+            card.Reset();
+            _pool.Push(card);
+        }
+    }
+}
+
+/// <summary>A recyclable reciter card: opens their page. The heart shows on hover and stays while they are a favorite.</summary>
 public sealed partial class ReciterCard : Grid
 {
-    private readonly ReciterItem _reciter;
+    private readonly Border _tile;
+    private readonly TextBlock _tileLetter;
+    private readonly TextBlock _nameText = V.Text("", 13.5, semibold: true);
+    private readonly TextBlock _arabicText = V.Arabic("", 14);
+    private readonly TextBlock _stylesText = V.Secondary("", 11);
+    private readonly Border _syncTag = V.Tag("Sync");
+    private readonly Button _cardButton;
     private readonly Button _heart;
     private readonly FontIcon _heartIcon = V.Icon(Glyph.Heart, 13);
+    private ReciterItem? _reciter;
     private bool _isHovered;
     private bool _hasFocus;
+    private bool _wasFavorite;
+    private bool _wasVisible;
+    private bool _hasRefreshed;
 
-    public ReciterCard(ReciterItem reciter)
+    public ReciterCard()
     {
-        _reciter = reciter;
-        var catalog = Services.Catalog;
-        var styles = catalog.Styles(reciter);
-        var hasSync = catalog.Editions(reciter).Any(e => e.HasTiming);
+        _tileLetter = new TextBlock { FontSize = 58, Opacity = 0.9 };
+        _tile = new Border
+        {
+            Height = 150,
+            CornerRadius = new CornerRadius(7, 7, 0, 0),
+            Child = _tileLetter,
+        };
+        AutomationProperties.SetAccessibilityView(_tile, AccessibilityView.Raw);
 
-        var tile = V.LetterTile(reciter.Initial, reciter.Id, 58);
-        tile.Height = 150;
-        tile.CornerRadius = new CornerRadius(7, 7, 0, 0);
-        // The styles trim before the Sync tag does.
-        var stylesText = V.Secondary(styles, 11);
-        stylesText.TextTrimming = TextTrimming.CharacterEllipsis;
-        stylesText.VerticalAlignment = VerticalAlignment.Center;
+        _stylesText.TextTrimming = TextTrimming.CharacterEllipsis;
+        _stylesText.VerticalAlignment = VerticalAlignment.Center;
         var meta = V.Columns(6, "auto", "auto");
         meta.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
         meta.HorizontalAlignment = HorizontalAlignment.Left;
-        meta.Add(stylesText.At(0));
-        if (hasSync) meta.Add(V.Tag("Sync").At(1));
-        var info = V.VStack(3,
-            V.Text(reciter.Name, 13.5, semibold: true),
-            V.Arabic(reciter.ArabicName, 14),
-            meta);
+        meta.Add(_stylesText.At(0), _syncTag.At(1));
+        var info = V.VStack(3, _nameText, _arabicText, meta);
         info.Padding = new Thickness(12, 11, 12, 12);
 
-        var card = new Button
+        _cardButton = new Button
         {
             Style = V.Style("CardButton"),
-            Content = V.VStack(0, tile, new Rectangle { Style = V.Style("Hairline") }, info),
+            Content = V.VStack(0, _tile, new Rectangle { Style = V.Style("Hairline") }, info),
         };
-        card.Named($"{reciter.Name}, {reciter.ArabicName}").Click += (_, _) => Services.Router.OpenReciter(reciter);
-        AutomationProperties.SetHelpText(card, hasSync ? $"{styles}, Verse Sync. Shows riwayat and recording styles" : $"{styles}. Shows riwayat and recording styles");
+        _cardButton.Click += (_, _) => { if (_reciter != null) Services.Router.OpenReciter(_reciter); };
 
         _heart = new Button
         {
@@ -284,9 +343,9 @@ public sealed partial class ReciterCard : Grid
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(8),
         };
-        _heart.Click += (_, _) => Services.UserLibrary.ToggleFavorite(reciter);
+        _heart.Click += (_, _) => { if (_reciter != null) Services.UserLibrary.ToggleFavorite(_reciter); };
 
-        Children.Add(card);
+        Children.Add(_cardButton);
         Children.Add(_heart);
         PointerEntered += (_, _) => { _isHovered = true; Refresh(); };
         PointerExited += (_, _) => { _isHovered = false; Refresh(); };
@@ -299,6 +358,7 @@ public sealed partial class ReciterCard : Grid
         };
         ContextFlyout = V.Menu(items =>
         {
+            if (_reciter is not { } reciter) return;
             var library = Services.UserLibrary;
             items.Add(V.Item(library.IsFavorite(reciter) ? "Remove from Favorites" : "Add to Favorites",
                 () => library.ToggleFavorite(reciter)));
@@ -309,16 +369,59 @@ public sealed partial class ReciterCard : Grid
                 items.Add(V.Item("Shuffle Surahs", () => Services.NowPlaying.Shuffle(Services.Catalog.Queue(edition))));
             }
         });
+    }
+
+    public void Bind(ReciterItem reciter)
+    {
+        _reciter = reciter;
+        _isHovered = false;
+        _hasFocus = false;
+        _hasRefreshed = false;
+
+        var catalog = Services.Catalog;
+        var styles = catalog.Styles(reciter);
+        var hasSync = catalog.HasSync(reciter);
+        var index = Math.Abs(reciter.Id % 6);
+
+        _tile.Style = V.Style($"Tile{index}Border");
+        _tileLetter.Style = V.Style($"Tile{index}Ink");
+        _tileLetter.Text = reciter.Initial;
+        _nameText.Text = reciter.Name;
+        _arabicText.Text = reciter.ArabicName;
+        _stylesText.Text = styles;
+        _syncTag.Visibility = hasSync ? Visibility.Visible : Visibility.Collapsed;
+
+        _cardButton.Named($"{reciter.Name}, {reciter.ArabicName}");
+        AutomationProperties.SetHelpText(_cardButton, hasSync
+            ? $"{styles}, Verse Sync. Shows riwayat and recording styles"
+            : $"{styles}. Shows riwayat and recording styles");
+
         Refresh();
+    }
+
+    public void Reset()
+    {
+        _reciter = null;
+        _isHovered = false;
+        _hasFocus = false;
+        _hasRefreshed = false;
     }
 
     public void Refresh()
     {
-        var isFavorite = Services.UserLibrary.IsFavorite(_reciter);
-        _heart.Visibility = _isHovered || _hasFocus || isFavorite ? Visibility.Visible : Visibility.Collapsed;
+        if (_reciter is not { } reciter) return;
+        var isFavorite = Services.UserLibrary.IsFavorite(reciter);
+        var visible = _isHovered || _hasFocus || isFavorite;
+        if (_hasRefreshed && isFavorite == _wasFavorite && visible == _wasVisible) return;
+
+        _hasRefreshed = true;
+        _wasFavorite = isFavorite;
+        _wasVisible = visible;
+
+        _heart.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         _heartIcon.Glyph = isFavorite ? Glyph.HeartFill : Glyph.Heart;
         _heartIcon.Style = isFavorite ? V.Style("AccentIcon") : null;
         _heart.Tip(isFavorite ? "Remove from Favorites" : "Add to Favorites");
-        AutomationProperties.SetName(_heart, isFavorite ? $"Remove {_reciter.Name} from Favorites" : $"Add {_reciter.Name} to Favorites");
+        AutomationProperties.SetName(_heart, isFavorite ? $"Remove {reciter.Name} from Favorites" : $"Add {reciter.Name} to Favorites");
     }
 }

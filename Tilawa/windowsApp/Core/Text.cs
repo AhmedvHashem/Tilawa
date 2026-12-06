@@ -9,26 +9,40 @@ namespace TilawaWindows.Core;
 public static class Text
 {
     private static readonly CompareInfo Compare = CultureInfo.InvariantCulture.CompareInfo;
+    private static readonly string[] ArabicIndicTable = Enumerable.Range(0, 115)
+        .Select(static v => FormatArabicIndic(v)).ToArray();
 
     /// <summary>
     /// Case-, mark- and width-insensitive matching, never for display: folds Latin diacritics
     /// and Arabic harakat and hamza seats alike, like the macOS app's searchKey.
     /// shortcut: Foundation-style folding; switch to the shared core's normalization once T1 adds it.
     /// </summary>
-    public static bool Matches(this string text, string query)
-    {
-        var key = query.Trim();
-        return key.Length == 0 || Compare.IndexOf(text, key,
+    public static bool Matches(this string text, string query) => MatchesTrimmed(text, query.Trim());
+
+    public static bool MatchesTrimmed(this string text, string trimmedQuery) =>
+        trimmedQuery.Length == 0 || Compare.IndexOf(text, trimmedQuery,
             CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreWidth | CompareOptions.IgnoreKanaType) >= 0;
-    }
 
     /// <summary><c>Ḥafṣ</c> from <c>Ḥafṣ ʿan ʿĀṣim</c>; also reads names saved before the formal spelling.</summary>
-    public static string ShortRiwayah(string name) =>
-        name.Split(" ʿan ")[0].Split(" A'n ")[0];
+    public static string ShortRiwayah(string name)
+    {
+        var cut = name.IndexOf(" ʿan ", StringComparison.Ordinal);
+        if (cut < 0) cut = name.IndexOf(" A'n ", StringComparison.Ordinal);
+        return cut >= 0 ? name[..cut] : name;
+    }
 
     /// <summary>Arabic-Indic digits, for surah numbers.</summary>
     public static string ArabicIndic(int value) =>
-        new(value.ToString(CultureInfo.InvariantCulture).Select(c => (char)(c - '0' + 0x0660)).ToArray());
+        (uint)value < (uint)ArabicIndicTable.Length ? ArabicIndicTable[value] : FormatArabicIndic(value);
+
+    private static string FormatArabicIndic(int value)
+    {
+        var digits = value.ToString(CultureInfo.InvariantCulture);
+        return string.Create(digits.Length, digits, static (span, src) =>
+        {
+            for (var i = 0; i < src.Length; i++) span[i] = (char)(src[i] - '0' + 0x0660);
+        });
+    }
 
     /// <summary><c>0:22</c>, <c>2:12:40</c>, or <c>--:--</c> while an item is still loading.</summary>
     public static string ClockTime(double seconds)

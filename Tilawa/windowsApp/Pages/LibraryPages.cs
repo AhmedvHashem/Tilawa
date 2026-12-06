@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -26,8 +27,12 @@ public sealed partial class HistoryPage : PageView
     private readonly Dictionary<string, HistoryRow> _rows = new();
     private readonly List<ObservableCollection<RowItem>> _groupRows = [];
     private TextBlock? _position;
+    private string _lastPositionText = "";
     private string _continueSignature = "";
     private string _listSignature = "";
+    private bool _tickAttached;
+    private bool _dirty = true;
+    private bool _libraryDirty;
 
     public HistoryPage()
     {
@@ -35,17 +40,71 @@ public sealed partial class HistoryPage : PageView
         _page.Children.Add(V.Heading("History", out _count, _clear));
         _page.Add(_empty, _continue, _groups);
         Content = V.Scroller(_page, new Thickness(32, 24, 32, 32));
-        WatchHistory(Update);
-        WatchPlayback(Update);
-        WatchCatalog(() => { _rows.Clear(); _listSignature = _continueSignature = ""; Update(); });
-        WatchLibrary(() => { foreach (var row in _rows.Values) row.Row.Refresh(); });
-        Watch(h => Services.Player.Clock.Tick += h, h => Services.Player.Clock.Tick -= h, UpdatePosition);
-        Update();
+        WatchHistory(OnDataChanged);
+        WatchPlayback(OnDataChanged);
+        WatchCatalog(() => { _rows.Clear(); _listSignature = _continueSignature = ""; OnDataChanged(); });
+        WatchLibrary(() =>
+        {
+            if (IsPageVisible)
+            {
+                foreach (var row in _rows.Values) row.Row.Refresh();
+            }
+            else
+            {
+                _libraryDirty = true;
+            }
+        });
+        OnDispose(DetachTick);
     }
 
     public override string Title => "History";
 
     public override string? SearchPrompt => "Search history";
+
+    public override void OnShown()
+    {
+        AttachTick();
+        if (_dirty)
+        {
+            _dirty = false;
+            _libraryDirty = false;
+            Update();
+        }
+        else
+        {
+            if (_libraryDirty)
+            {
+                _libraryDirty = false;
+                foreach (var row in _rows.Values) row.Row.Refresh();
+            }
+            UpdatePosition();
+        }
+    }
+
+    public override void OnHidden()
+    {
+        DetachTick();
+    }
+
+    private void AttachTick()
+    {
+        if (_tickAttached) return;
+        _tickAttached = true;
+        Services.Player.Clock.Tick += UpdatePosition;
+    }
+
+    private void DetachTick()
+    {
+        if (!_tickAttached) return;
+        _tickAttached = false;
+        Services.Player.Clock.Tick -= UpdatePosition;
+    }
+
+    private void OnDataChanged()
+    {
+        if (IsPageVisible) Update();
+        else _dirty = true;
+    }
 
     protected override void OnQueryChanged()
     {
@@ -74,23 +133,26 @@ public sealed partial class HistoryPage : PageView
             _empty.Content ??= V.StateMessage(Glyph.History, "Nothing played yet",
                 "Surahs you listen to appear here, newest first, so you can pick up where you stopped.");
             _continue.Content = null;
+            _continueSignature = "";
             ShowGroups([], showEmptyMatches: false);
             return;
         }
         _empty.Content = null;
 
-        var shownContinuing = continuing != null && Matches(continuing) ? continuing : null;
+        var trimmed = Query.Trim();
+        var shownContinuing = continuing != null && Matches(continuing, trimmed) ? continuing : null;
         var isActive = Services.Player.IsActive;
         var signature = shownContinuing == null ? "" :
             $"{SurahRow.RowKey(shownContinuing)}|{current != null}|{isActive}|{Services.Catalog.Item(shownContinuing) != null}";
         if (signature != _continueSignature)
         {
             _continueSignature = signature;
+            _lastPositionText = "";
             _continue.Content = shownContinuing == null ? null : ContinueCard(shownContinuing, resumable);
         }
         UpdatePosition(resumable);
 
-        var shown = earlier.Where(s => Matches(s.Recording)).ToList();
+        var shown = trimmed.Length == 0 ? earlier : earlier.Where(s => Matches(s.Recording, trimmed)).ToList();
         _count.Text = Text.Plural(shown.Count, "session", "sessions");
         ShowGroups(shown, showEmptyMatches: earlier.Count > 0 || shownContinuing == null);
     }
@@ -166,12 +228,15 @@ public sealed partial class HistoryPage : PageView
             verses = Services.Catalog.Chapter(stored.Recording.ChapterId)?.VersesCount;
             isStopped = true;
         }
-        var parts = new List<string>
+        var lead = ayah is int a && verses is int v
+            ? $"Āyah {a} of {v}"
+            : isStopped ? $"Stopped at {Text.ClockTime(elapsed)}" : Text.ClockTime(elapsed);
+        var formatted = duration > elapsed ? $"{lead} · {Text.ClockTime(duration - elapsed)} left" : lead;
+        if (formatted != _lastPositionText)
         {
-            ayah is int a && verses is int v ? $"Āyah {a} of {v}" : isStopped ? $"Stopped at {Text.ClockTime(elapsed)}" : Text.ClockTime(elapsed),
-        };
-        if (duration > elapsed) parts.Add($"{Text.ClockTime(duration - elapsed)} left");
-        _position.Text = string.Join(" · ", parts);
+            _lastPositionText = formatted;
+            _position.Text = formatted;
+        }
     }
 
     // History
@@ -217,20 +282,19 @@ public sealed partial class HistoryPage : PageView
         var nowPlaying = Services.NowPlaying;
         if (nowPlaying.IsCurrent(session.Recording)) { Services.Player.Play(); return; }
         if (Services.Catalog.Item(session.Recording) is not { } item) return;
-        // The latest saved position, which playback updates every 10 seconds.
         var latest = Services.History.Sessions.FirstOrDefault(s => s.Recording.SameTrack(session.Recording)) ?? session;
         var queue = Services.Catalog.Queue(item.Edition);
         var start = Math.Max(queue.FindIndex(q => q.Chapter.Id == item.Chapter.Id), 0);
-        // From the top when heard to completion, or if the edition's audio master changed.
         nowPlaying.Play(queue, start, latest.ResumePositionMs(item.Edition.Revision));
     }
 
-    private bool Matches(Recording recording)
+    private static bool Matches(Recording recording, string trimmedQuery)
     {
+        if (trimmedQuery.Length == 0) return true;
         var catalog = Services.Catalog;
         var chapter = catalog.Chapter(recording.ChapterId);
-        return catalog.ReciterName(recording).Matches(Query) ||
-            (chapter != null && (chapter.Name.Matches(Query) || chapter.ArabicName.Matches(Query) || chapter.TranslatedName.Matches(Query)));
+        return catalog.ReciterName(recording).MatchesTrimmed(trimmedQuery) ||
+            (chapter != null && (chapter.Name.MatchesTrimmed(trimmedQuery) || chapter.ArabicName.MatchesTrimmed(trimmedQuery) || chapter.TranslatedName.MatchesTrimmed(trimmedQuery)));
     }
 
     private async void ConfirmClear()
@@ -269,7 +333,6 @@ public sealed partial class HistoryPage : PageView
             _when.TextAlignment = TextAlignment.Right;
             _when.VerticalAlignment = VerticalAlignment.Center;
             var remove = V.IconButton(Glyph.Close, "Remove from History", () => Services.History.Remove(_session), 28, 10);
-            // The riwayah and heard share sit beside the time, as on the board.
             var detail = V.HStack(12, isAvailable ? V.Tag(recording.RiwayahShortName, accent: false) : V.Secondary("Unavailable", 11.5), _heard);
             detail.HorizontalAlignment = HorizontalAlignment.Right;
             Row = new SurahRow(recording, title, chapter?.ArabicName, null, play, detail,
@@ -290,68 +353,231 @@ public sealed partial class HistoryPage : PageView
         public void Update(Session session)
         {
             _session = session;
-            _heard.Text = $"{Math.Round(session.HeardFraction * 100)}% heard";
-            _when.Text = Text.HistoryTime(session.LastPlayedAtMs);
-            AutomationProperties.SetItemStatus(Row, $"{_heard.Text}, {_when.Text}");
+            var heard = $"{Math.Round(session.HeardFraction * 100)}% heard";
+            var when = Text.HistoryTime(session.LastPlayedAtMs);
+            if (_heard.Text != heard) _heard.Text = heard;
+            if (_when.Text != when) _when.Text = when;
+            AutomationProperties.SetItemStatus(Row, $"{heard}, {when}");
         }
     }
 }
 
 /// <summary>
-/// Favorites and user collections. Favorites lists newest first; a user collection keeps its
-/// manual order, which dragging a row or Move Up and Move Down change.
+/// Favorites and user collections, natively virtualized and incrementally filtered so
+/// typing in search never tears down the hero, reciters, or ListView.
 /// </summary>
 public sealed partial class CollectionPage : PageView
 {
     private readonly string _id;
-    private readonly StackPanel _page = V.VStack(24);
-    private readonly Dictionary<string, SurahRow> _rows = new();
-    private ObservableCollection<RowItem> _shown = [];
+    private readonly bool _isFavorites;
+    private readonly ContentControl _heroHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
+    private readonly ContentControl _emptyHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
+    private readonly ContentControl _recitersHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
+    private readonly ContentControl _recitationsSectionHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
+    private readonly Border _tableHeaderCard;
+    private readonly ContentControl _columnHeaderHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
+    private readonly TextBlock _noMatch = V.Secondary("");
+    private readonly Border _footer;
+    private readonly ObservableCollection<SurahRowModel> _shown = [];
+    private readonly VirtualListView _list;
+    private readonly List<SurahRowModel> _allModels = [];
+    private CancellationTokenSource _visibleCts = new();
+    private bool _lastCanReorder;
+    private bool _dirty = true;
+    private bool _playbackDirty;
 
     public CollectionPage(string id)
     {
         _id = id;
-        Content = V.Scroller(_page, new Thickness(32, 26, 32, 32));
-        WatchLibrary(Rebuild);
-        WatchCatalog(() => { _rows.Clear(); Rebuild(); });
-        WatchPlayback(() => { foreach (var row in _rows.Values) row.Refresh(); });
-        Rebuild();
+        _isFavorites = id == RecitationCollection.FavoritesId;
+        _noMatch.HorizontalAlignment = HorizontalAlignment.Center;
+        _noMatch.Margin = new Thickness(0, 34, 0, 34);
+
+        _tableHeaderCard = new Border
+        {
+            Style = V.Style("CardHeaderBorder"),
+            Child = V.VStack(0, _columnHeaderHost, _noMatch),
+        };
+        var headerStack = V.VStack(24, _heroHost, _emptyHost, _recitersHost,
+            V.VStack(10, _recitationsSectionHost, _tableHeaderCard));
+        var header = new Border
+        {
+            Padding = new Thickness(32, 26, 32, 0),
+            Child = headerStack,
+        };
+        _footer = new Border
+        {
+            Style = V.Style("CardFooterBorder"),
+            Height = 6,
+            Margin = new Thickness(32, 0, 32, 32),
+        };
+
+        _list = new VirtualListView(
+            Collection?.Name ?? "Collection",
+            "VirtualSurahRowTemplate",
+            "RowItem",
+            (container, root, item, showsDivider) => ((VirtualSurahRow)root).Bind(container, (SurahRowModel)item, showsDivider, _visibleCts.Token),
+            root => ((VirtualSurahRow)root).Unbind(),
+            reorderable: !_isFavorites)
+        {
+            Header = header,
+            Footer = _footer,
+            ItemsSource = _shown,
+        };
+        ScrollViewer.SetHorizontalScrollMode(_list, ScrollMode.Disabled);
+        ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
+        _list.DragItemsCompleted += OnDragCompleted;
+
+        Content = _list;
+        WatchLibrary(OnDataChanged);
+        WatchCatalog(OnDataChanged);
+        WatchPlayback(() =>
+        {
+            if (IsPageVisible) RefreshRealized();
+            else _playbackDirty = true;
+        });
+        OnDispose(CancelVisibleProbes);
     }
 
     private CollectionInfo? Collection => Services.UserLibrary.Collection(_id);
 
     public override string Title => Collection?.Name ?? "Collection";
 
-    public override string? SearchPrompt => Collection?.IsFavorites == true ? "Search favorites" : "Filter in collection";
+    public override string? SearchPrompt => _isFavorites ? "Search favorites" : "Filter in collection";
 
-    protected override void OnQueryChanged() => Rebuild();
-
-    private void Rebuild()
+    public override void OnShown()
     {
-        // The list leaves the page: its rows must leave it first to be reused.
-        _shown.Clear();
-        _shown = [];
-        _page.Children.Clear();
+        if (_visibleCts.IsCancellationRequested)
+        {
+            _visibleCts.Dispose();
+            _visibleCts = new CancellationTokenSource();
+        }
+        if (_dirty)
+        {
+            _dirty = false;
+            _playbackDirty = false;
+            RebuildAll();
+        }
+        else if (_playbackDirty)
+        {
+            _playbackDirty = false;
+            RefreshRealized();
+        }
+    }
+
+    public override void OnHidden()
+    {
+        CancelVisibleProbes();
+    }
+
+    private void CancelVisibleProbes()
+    {
+        try { _visibleCts.Cancel(); } catch (ObjectDisposedException) { }
+    }
+
+    private void OnDataChanged()
+    {
+        if (IsPageVisible) RebuildAll();
+        else _dirty = true;
+    }
+
+    protected override void OnQueryChanged()
+    {
+        if (Collection is { } collection) ApplyFilter(collection);
+    }
+
+    private void OnDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs e)
+    {
+        if (e.DropResult != DataPackageOperation.Move || _isFavorites) return;
+        var order = Collection?.Items.Select(i => SurahRow.RowKey(i.Recording)).ToList() ?? [];
+        var now = _shown.Select(m => m.Key).ToList();
+        var first = Enumerable.Range(0, now.Count).FirstOrDefault(k => k >= order.Count || order[k] != now[k], -1);
+        if (first < 0 || first + 1 >= order.Count || now.Count != order.Count) return;
+        var movedDown = now[first] == order[first + 1];
+        var from = movedDown ? first : order.IndexOf(now[first]);
+        var to = movedDown ? now.IndexOf(order[first]) : first;
+        Services.UserLibrary.MoveItem(_id, from, to);
+        _list.RefreshDividers();
+    }
+
+    private void RebuildAll()
+    {
+        _allModels.Clear();
         if (Collection is not { } collection)
         {
-            _page.Children.Add(V.StateMessage(Glyph.Folder, "This collection no longer exists"));
+            _heroHost.Content = null;
+            _recitersHost.Content = null;
+            _recitationsSectionHost.Content = null;
+            _tableHeaderCard.Visibility = Visibility.Collapsed;
+            _footer.Visibility = Visibility.Collapsed;
+            _shown.Clear();
+            _emptyHost.Content = V.StateMessage(Glyph.Folder, "This collection no longer exists");
             return;
         }
 
-        // Favorites reads newest first; a user collection keeps its own order.
+        AutomationProperties.SetName(_list, collection.Name);
         var items = collection.IsFavorites ? collection.Items.Reverse().ToList() : collection.Items.ToList();
         var playable = items.Select(i => Services.Catalog.Item(i.Recording)).OfType<QueueItem>().ToList();
-        _page.Children.Add(Hero(collection, playable));
+        _heroHost.Content = Hero(collection, playable);
 
         if (items.Count == 0 && collection.Reciters.Count == 0)
         {
-            _page.Children.Add(collection.IsFavorites
+            _emptyHost.Content = collection.IsFavorites
                 ? V.StateMessage(Glyph.Heart, "No favorites yet", "Use the heart on any surah or reciter.")
-                : V.StateMessage(Glyph.List, "This collection is empty", "Use ⋯ on any surah and choose Add to Collection."));
+                : V.StateMessage(Glyph.List, "This collection is empty", "Use ⋯ on any surah and choose Add to Collection.");
+            _recitersHost.Content = null;
+            _recitationsSectionHost.Content = null;
+            _tableHeaderCard.Visibility = Visibility.Collapsed;
+            _footer.Visibility = Visibility.Collapsed;
+            _shown.Clear();
             return;
         }
+        _emptyHost.Content = null;
 
-        var reciters = collection.Reciters.Reverse().Where(Matches).ToList();
+        var catalog = Services.Catalog;
+        foreach (var entry in items)
+        {
+            var recording = entry.Recording;
+            var chapter = catalog.Chapter(recording.ChapterId);
+            var item = catalog.Item(recording);
+            Action? play = item == null ? null : () => PlayFrom(recording);
+            var addedText = collection.IsFavorites ? Text.Added(entry.AddedAtMs) : null;
+            var unavailable = item == null;
+            _allModels.Add(new SurahRowModel(
+                recording,
+                chapter?.Name ?? $"Surah {recording.ChapterId}",
+                chapter?.ArabicName,
+                item?.AudioUrl,
+                play,
+                detailText: null,
+                createDetail: () => V.Byline(recording, size: 12, unavailable: unavailable),
+                menu: menuItems =>
+                {
+                    Menus.Recording(menuItems, recording, play, _id);
+                    if (collection.IsFavorites) return;
+                    var order = Collection?.Items.Select(i => SurahRow.RowKey(i.Recording)).ToList() ?? [];
+                    var index = order.IndexOf(SurahRow.RowKey(recording));
+                    menuItems.Add(new MenuFlyoutSeparator());
+                    menuItems.Add(V.Item("Move Up", () => Services.UserLibrary.MoveItem(_id, index, index - 1), index > 0));
+                    menuItems.Add(V.Item("Move Down", () => Services.UserLibrary.MoveItem(_id, index, index + 1), index >= 0 && index < order.Count - 1));
+                },
+                linksToRecording: true,
+                trailingText: addedText,
+                showsGrip: !collection.IsFavorites));
+        }
+
+        _recitationsSectionHost.Content = collection.IsFavorites && items.Count > 0
+            ? V.Section("Recitations", items.Count.ToString())
+            : null;
+        _recitationsSectionHost.Visibility = _recitationsSectionHost.Content != null ? Visibility.Visible : Visibility.Collapsed;
+
+        ApplyFilter(collection);
+    }
+
+    private void ApplyFilter(CollectionInfo collection)
+    {
+        var trimmed = Query.Trim();
+        var reciters = collection.Reciters.Reverse().Where(r => Matches(r, trimmed)).ToList();
         if (reciters.Count > 0)
         {
             var grid = V.Columns(12, "*", "*");
@@ -361,20 +587,63 @@ public sealed partial class CollectionPage : PageView
                 if (i % 2 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 grid.Add(FavoriteReciterTile(reciters[i]).At(i % 2, i / 2));
             }
-            _page.Children.Add(V.VStack(10, V.Section("Reciters", reciters.Count.ToString()), grid));
+            _recitersHost.Content = V.VStack(10, V.Section("Reciters", reciters.Count.ToString()), grid);
+            _recitersHost.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _recitersHost.Content = null;
+            _recitersHost.Visibility = Visibility.Collapsed;
         }
 
-        if (items.Count > 0)
+        if (_allModels.Count == 0)
         {
-            _page.Children.Add(List(collection, items));
+            _shown.Clear();
+            _tableHeaderCard.Visibility = Visibility.Collapsed;
+            _footer.Visibility = Visibility.Collapsed;
+            if (reciters.Count == 0 && trimmed.Length > 0)
+            {
+                var noMatch = V.Secondary($"No favorite matches “{Query}”");
+                noMatch.HorizontalAlignment = HorizontalAlignment.Center;
+                noMatch.Margin = new Thickness(0, 34, 0, 34);
+                _emptyHost.Content = noMatch;
+            }
+            else if (collection.Items.Count > 0 || collection.Reciters.Count > 0)
+            {
+                _emptyHost.Content = null;
+            }
+            return;
         }
-        else if (reciters.Count == 0 && Query.Trim().Length > 0)
+
+        _emptyHost.Content = null;
+        var canReorder = !collection.IsFavorites && trimmed.Length == 0;
+        _list.CanDragItems = _list.CanReorderItems = _list.AllowDrop = canReorder;
+        if (_columnHeaderHost.Content == null || _lastCanReorder != canReorder)
         {
-            var noMatch = V.Secondary($"No favorite matches “{Query}”");
-            noMatch.HorizontalAlignment = HorizontalAlignment.Center;
-            noMatch.Margin = new Thickness(0, 34, 0, 34);
-            _page.Children.Add(noMatch);
+            _lastCanReorder = canReorder;
+            _columnHeaderHost.Content = SurahRow.Header("Reciter", !collection.IsFavorites, collection.IsFavorites ? "Added" : null, 90);
         }
+
+        var filtered = trimmed.Length == 0
+            ? _allModels
+            : _allModels.Where(m => Matches(m.Recording, trimmed)).ToList();
+
+        var selected = _list.SelectedItem as SurahRowModel;
+        _shown.Clear();
+        foreach (var model in filtered) _shown.Add(model);
+        if (selected != null && filtered.Contains(selected)) _list.SelectedItem = selected;
+        _list.RefreshDividers();
+
+        _noMatch.Text = $"No recitation matches “{Query}”";
+        _noMatch.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _tableHeaderCard.Visibility = Visibility.Visible;
+        _footer.Visibility = Visibility.Visible;
+    }
+
+    private void RefreshRealized()
+    {
+        foreach (var row in _list.RealizedRows)
+            if (row is VirtualSurahRow surahRow) surahRow.Refresh();
     }
 
     private UIElement Hero(CollectionInfo collection, List<QueueItem> playable)
@@ -412,74 +681,6 @@ public sealed partial class CollectionPage : PageView
         return hero;
     }
 
-    private UIElement List(CollectionInfo collection, List<CollectionEntry> items)
-    {
-        var isManual = !collection.IsFavorites;
-        var canReorder = isManual && Query.Trim().Length == 0;
-        var validKeys = items.Select(e => RowCacheKey(collection.IsFavorites, e, canReorder)).ToHashSet();
-        foreach (var gone in _rows.Keys.Where(k => !validKeys.Contains(k)).ToList()) _rows.Remove(gone);
-        foreach (var entry in items.Where(e => Matches(e.Recording)))
-        {
-            var key = RowCacheKey(collection.IsFavorites, entry, canReorder);
-            if (!_rows.TryGetValue(key, out var row)) _rows[key] = row = Row(collection.IsFavorites, entry, canReorder);
-            row.Refresh();
-            _shown.Add(row);
-        }
-        var shown = _shown;
-        var list = RowItem.List(collection.Name, shown, canReorder);
-        list.DragItemsCompleted += (_, e) =>
-        {
-            if (e.DropResult != DataPackageOperation.Move) return;
-            // e.Items holds a row's content, not the row, so find the one move by comparing orders.
-            var order = Collection?.Items.Select(i => SurahRow.RowKey(i.Recording)).ToList() ?? [];
-            var now = shown.OfType<SurahRow>().Select(r => r.Key).ToList();
-            var first = Enumerable.Range(0, now.Count).FirstOrDefault(k => k >= order.Count || order[k] != now[k], -1);
-            if (first < 0 || first + 1 >= order.Count || now.Count != order.Count) return;
-            var movedDown = now[first] == order[first + 1];
-            var from = movedDown ? first : order.IndexOf(now[first]);
-            var to = movedDown ? now.IndexOf(order[first]) : first;
-            Services.UserLibrary.MoveItem(_id, from, to);
-        };
-        var noMatch = V.Secondary($"No recitation matches “{Query}”");
-        noMatch.HorizontalAlignment = HorizontalAlignment.Center;
-        noMatch.Margin = new Thickness(0, 34, 0, 34);
-        noMatch.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var card = V.Card(V.VStack(0,
-            SurahRow.Header("Reciter", canReorder, collection.IsFavorites ? "Added" : null, 90), noMatch, list));
-        return collection.IsFavorites ? V.VStack(10, V.Section("Recitations", items.Count.ToString()), card) : card;
-    }
-
-    private SurahRow Row(bool isFavorites, CollectionEntry entry, bool grip)
-    {
-        var recording = entry.Recording;
-        var catalog = Services.Catalog;
-        var chapter = catalog.Chapter(recording.ChapterId);
-        var item = catalog.Item(recording);
-        Action? play = item == null ? null : () => PlayFrom(recording);
-        var byline = V.Byline(recording, size: 12, unavailable: item == null);
-        TextBlock? added = null;
-        if (isFavorites)
-        {
-            added = V.Secondary(Text.Added(entry.AddedAtMs), 11.5);
-            added.Width = 90;
-            added.HorizontalAlignment = HorizontalAlignment.Right;
-        }
-        return new SurahRow(recording, chapter?.Name ?? $"Surah {recording.ChapterId}", chapter?.ArabicName, item?.AudioUrl, play,
-            byline,
-            items =>
-            {
-                Menus.Recording(items, recording, play, _id);
-                if (isFavorites) return;
-                // The keyboard and Narrator path for reordering; dragging is the pointer one.
-                var order = Collection?.Items.Select(i => SurahRow.RowKey(i.Recording)).ToList() ?? [];
-                var index = order.IndexOf(SurahRow.RowKey(recording));
-                items.Add(new MenuFlyoutSeparator());
-                items.Add(V.Item("Move Up", () => Services.UserLibrary.MoveItem(_id, index, index - 1), index > 0));
-                items.Add(V.Item("Move Down", () => Services.UserLibrary.MoveItem(_id, index, index + 1), index >= 0 && index < order.Count - 1));
-            },
-            grip: grip, linksToRecording: true, trailing: added);
-    }
-
     private void PlayFrom(Recording recording)
     {
         if (Collection is not { } collection) return;
@@ -499,7 +700,7 @@ public sealed partial class CollectionPage : PageView
         if (reciter != null)
         {
             text.Children.Add(V.Arabic(reciter.ArabicName, 13));
-            text.Children.Add(V.Secondary(string.Join(" · ", catalog.Editions(reciter).Select(e => e.Style).Uniqued()), 11));
+            text.Children.Add(V.Secondary(catalog.Styles(reciter), 11));
         }
         else
         {
@@ -524,21 +725,20 @@ public sealed partial class CollectionPage : PageView
         return tile;
     }
 
-    private static string RowCacheKey(bool isFavorites, CollectionEntry entry, bool canReorder) =>
-        $"{SurahRow.RowKey(entry.Recording)}|{canReorder}|{(isFavorites ? entry.AddedAtMs : 0)}";
-
-    private bool Matches(Recording recording)
+    private static bool Matches(Recording recording, string trimmedQuery)
     {
+        if (trimmedQuery.Length == 0) return true;
         var catalog = Services.Catalog;
         var chapter = catalog.Chapter(recording.ChapterId);
-        return catalog.ReciterName(recording).Matches(Query) ||
-            (chapter != null && (chapter.Name.Matches(Query) || chapter.ArabicName.Matches(Query) || chapter.TranslatedName.Matches(Query)));
+        return catalog.ReciterName(recording).MatchesTrimmed(trimmedQuery) ||
+            (chapter != null && (chapter.Name.MatchesTrimmed(trimmedQuery) || chapter.ArabicName.MatchesTrimmed(trimmedQuery) || chapter.TranslatedName.MatchesTrimmed(trimmedQuery)));
     }
 
-    private bool Matches(FavoriteReciterInfo favorite) =>
-        Services.Catalog.Reciter(favorite) is { } reciter
-            ? reciter.Name.Matches(Query) || reciter.ArabicName.Matches(Query)
-            : favorite.Name.Matches(Query);
+    private static bool Matches(FavoriteReciterInfo favorite, string trimmedQuery) =>
+        trimmedQuery.Length == 0 ||
+        (Services.Catalog.Reciter(favorite) is { } reciter
+            ? reciter.Name.MatchesTrimmed(trimmedQuery) || reciter.ArabicName.MatchesTrimmed(trimmedQuery)
+            : favorite.Name.MatchesTrimmed(trimmedQuery));
 }
 
 /// <summary>Settings › General: the app theme and accent colour, applied at once and kept across launches.</summary>
