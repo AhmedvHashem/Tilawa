@@ -2,7 +2,8 @@
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-tilawa_dir=$(cd "$script_dir/.." && pwd)
+repo_dir=$(cd "$script_dir/.." && pwd)
+tilawa_dir="$repo_dir/Tilawa"
 xcf="$tilawa_dir/shared/build/XCFrameworks/release/Shared.xcframework"
 
 build_core=false
@@ -10,10 +11,11 @@ run_tests=true
 regen_tokens=false
 smoke=false
 build_only=false
+attach=false
 
 usage() {
     cat <<'EOF'
-Usage: Tilawa/scripts/dev-mac.sh [options]
+Usage: setup/dev-mac.sh [options]
 
 Options:
   --core        Rebuild shared KMP core and Release XCFramework (runs macosArm64Test first)
@@ -21,6 +23,7 @@ Options:
   --tokens      Regenerate design tokens from design/tokens.json before building
   --smoke       Run InteropSmoke instead of launching TilawaMac
   --build-only  Compile without launching
+  --attach      Keep TilawaMac attached to this terminal (default launches detached)
   -h, --help    Show this help
 EOF
 }
@@ -32,6 +35,7 @@ while [[ $# -gt 0 ]]; do
         --tokens) regen_tokens=true ;;
         --smoke) smoke=true ;;
         --build-only) build_only=true ;;
+        --attach) attach=true ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
     esac
@@ -44,7 +48,7 @@ if [[ ! -d "$xcf" ]]; then
 fi
 
 if [[ "$regen_tokens" == true ]]; then
-    python3 "$script_dir/generate_tokens.py"
+    python3 "$tilawa_dir/scripts/generate_tokens.py"
 fi
 
 if [[ "$build_core" == true ]]; then
@@ -60,6 +64,13 @@ if [[ "$build_only" == true ]]; then
     swift build
 elif [[ "$smoke" == true ]]; then
     swift run InteropSmoke
-else
+elif [[ "$attach" == true ]]; then
     swift run TilawaMac
+else
+    swift build --product TilawaMac
+    bin_path="$(swift build --show-bin-path)/TilawaMac"
+    nohup "$bin_path" </dev/null >/dev/null 2>&1 &
+    pid=$!
+    disown "$pid" 2>/dev/null || true
+    echo "Launched TilawaMac (PID $pid)."
 fi

@@ -1,0 +1,109 @@
+# Multi-Platform Dev Setup (`macOS` + `Windows` + `Ubuntu`)
+
+Tilawa uses **macOS (Apple Silicon)** as the sole primary development machine and Git source of truth. **Windows (`x64`)** and **Ubuntu (`x64`, 26.04+)** are target machines for building, testing, and reviewing their native ports.
+
+## Scripts in this directory
+
+| File | Purpose |
+|---|---|
+| `setup.sh` | Auto-detects the OS and runs the matching setup script (macOS, Ubuntu, or Windows Git Bash). |
+| `setup-mac.sh` | Idempotent macOS Apple Silicon bootstrap (Xcode check, Homebrew, JDK 21, Python 3, Mutagen). |
+| `setup-ubuntu.sh` | Idempotent Ubuntu 26.04+ `x64` bootstrap (apt deps, GTK 4/libadwaita, GStreamer, JDK 21, .NET 10, Flatpak GNOME 49, OpenSSH). |
+| `setup-windows.ps1` | Idempotent Windows `x64` bootstrap (Git, JDK 21, .NET 10, Python 3 via `winget`, plus Developer Mode / RDP / OpenSSH checks). |
+| `dev-mac.sh` | Fast macOS build/run loop (`--core`, `--no-test`, `--tokens`, `--smoke`, `--build-only`, `--attach`). |
+| `dev-win.ps1` | Fast Windows unpackaged Debug loop (`-Core`, `-NoTest`, `-Smoke`, `-BuildOnly`, `-Attach`). |
+| `dev-linux.sh` | Fast Ubuntu native + Flatpak loop (`--core`, `--no-test`, `--smoke`, `--flatpak`, `--flatpak-smoke`, `--build-only`, `--attach`). |
+
+All setup scripts check each component before installing and are safe to re-run. All `dev-*` runners launch the app **detached** so your terminal returns immediately (pass `--attach` / `-Attach` to keep logs attached to the terminal).
+
+---
+
+## 1. One-time machine setup
+
+### Networking & remote access
+1. Put all three machines on the same LAN or **Tailscale** so they have stable hostnames (for example `win-dev` and `ubuntu-dev`).
+2. Copy your macOS SSH public key to Windows and Ubuntu and add host entries to `~/.ssh/config`.
+3. Install **Windows App** (Microsoft RDP client) on macOS to view and hear the Windows and Ubuntu apps with audio forwarding:
+   - **Windows:** *Settings → System → Remote Desktop* (and *For developers → Developer Mode*).
+   - **Ubuntu:** *Settings → System → Remote Desktop → Desktop Sharing*.
+
+### Bootstrap each machine
+- **macOS:**
+  ```bash
+  chmod +x setup/*.sh
+  ./setup/setup.sh
+  ```
+- **Ubuntu 26.04 (`x64`):**
+  ```bash
+  chmod +x setup/*.sh
+  ./setup/setup.sh
+  ```
+- **Windows (`x64`):**
+  - Fresh PowerShell (before Git Bash is installed):
+    ```powershell
+    .\setup\setup-windows.ps1
+    ```
+  - Or from Git Bash:
+    ```bash
+    ./setup/setup.sh
+    ```
+  - If OpenSSH Server is not yet enabled, run in an elevated PowerShell:
+    ```powershell
+    Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+    Start-Service sshd
+    Set-Service -Name sshd -StartupType Automatic
+    ```
+
+### Configure one-way live sync from macOS (Mutagen)
+From the repository root on macOS:
+```bash
+cp mutagen.yml.example mutagen.yml
+# Edit mutagen.yml with your SSH hostnames and remote checkout paths
+mutagen project start
+```
+
+`mutagen.yml` is gitignored and uses `one-way-replica`:
+- Edits, renames, and deletions on macOS mirror immediately to Windows and Ubuntu with zero merge conflicts.
+- Build directories (`build/`, `bin/`, `obj/`, `.gradle/`, `.build/`, `.swiftpm/`, `.nupkg`, `.msix`, `.flatpak`) and `.git` are excluded so each OS keeps its own native build outputs.
+- **Do not edit source files directly on Windows or Ubuntu while Mutagen is running** — macOS is the source of truth and will overwrite remote edits.
+
+---
+
+## 2. Daily iteration workflow
+
+### UI-only edit (skips Gradle, rebuilds in seconds)
+- **macOS:** `./setup/dev-mac.sh`
+- **Windows (in RDP terminal):** `.\setup\dev-win.ps1`
+- **Ubuntu (in RDP terminal):** `./setup/dev-linux.sh`
+
+### Shared KMP core edit (`Tilawa/shared`)
+- **macOS:** `./setup/dev-mac.sh --core` *(add `--no-test` to skip unit tests during rapid edits)*
+- **Windows:** `.\setup\dev-win.ps1 -Core` *(add `-NoTest` to skip `mingwX64Test`)*
+- **Ubuntu:** `./setup/dev-linux.sh --core` *(add `--no-test` to skip `linuxX64Test`)*
+
+### Design token edit (`design/tokens.json`)
+Regenerate platform token outputs on macOS (never hand-edit `TilawaTokens.xaml` or `design/linux/style*.css`):
+```bash
+python3 Tilawa/scripts/generate_tokens.py
+```
+Or pass `--tokens` to `./setup/dev-mac.sh --tokens`. Mutagen mirrors the generated XAML and CSS automatically.
+
+### Trigger remote builds & smoke checks from macOS over SSH
+```bash
+# Windows: compile + verify WinUI build or InteropSmoke
+ssh win-dev "powershell -File C:/Code/Tilawa/setup/dev-win.ps1 -Core -BuildOnly"
+ssh win-dev "powershell -File C:/Code/Tilawa/setup/dev-win.ps1 -Smoke"
+
+# Ubuntu: compile, run InteropSmoke, or run full headless Flatpak + MPRIS CI check
+ssh ubuntu-dev "~/Code/Tilawa/setup/dev-linux.sh --core --build-only"
+ssh ubuntu-dev "~/Code/Tilawa/setup/dev-linux.sh --smoke"
+ssh ubuntu-dev "~/Code/Tilawa/setup/dev-linux.sh --core --flatpak-smoke"
+```
+
+---
+
+## 3. Platform notes & gotchas
+
+- **Stale `Tilawa.Core` NuGet cache:** `Tilawa.Core` stays pinned at `0.2.0` during development (`Tilawa/shared/build/nuget`). `dev-win.ps1 -Core` and `dev-linux.sh --core` automatically delete the cached `tilawa.core` directory from the global NuGet cache (`~/.nuget/packages/tilawa.core` or `%USERPROFILE%\.nuget\packages\tilawa.core`) after `:shared:packNuget`. If you run `gradlew :shared:packNuget` manually, clear that folder before running `dotnet`.
+- **Ubuntu 26.04 native vs. Flatpak:** Ubuntu 26.04 ships GTK 4.20+ and libadwaita 1.8+, so `dev-linux.sh` runs directly via `dotnet run` for instant UI iteration. Use `--flatpak` or `--flatpak-smoke` before PRs/releases to match CI and the GNOME 49 Flatpak runtime.
+- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio.

@@ -2,7 +2,8 @@
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-tilawa_dir=$(cd "$script_dir/.." && pwd)
+repo_dir=$(cd "$script_dir/.." && pwd)
+tilawa_dir="$repo_dir/Tilawa"
 nuget_out="$tilawa_dir/shared/build/nuget"
 nuget_cache="${NUGET_PACKAGES:-$HOME/.nuget/packages}/tilawa.core"
 
@@ -12,10 +13,11 @@ smoke=false
 flatpak_mode=false
 flatpak_smoke=false
 build_only=false
+attach=false
 
 usage() {
     cat <<'EOF'
-Usage: Tilawa/scripts/dev-linux.sh [options]
+Usage: setup/dev-linux.sh [options]
 
 Options:
   --core           Rebuild shared KMP core, pack Tilawa.Core NuGet, and evict NuGet cache
@@ -24,6 +26,7 @@ Options:
   --flatpak        Build, install, and launch the x64 Flatpak (use --build-only to skip launch)
   --flatpak-smoke  Build, install, and run headless MPRIS Flatpak smoke test (same as CI)
   --build-only     Build without launching
+  --attach         Keep TilawaLinux attached to this terminal (default launches detached)
   -h, --help       Show this help
 EOF
 }
@@ -36,6 +39,7 @@ while [[ $# -gt 0 ]]; do
         --flatpak) flatpak_mode=true ;;
         --flatpak-smoke) flatpak_smoke=true ;;
         --build-only) build_only=true ;;
+        --attach) attach=true ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
     esac
@@ -70,12 +74,29 @@ elif [[ "$flatpak_mode" == true ]]; then
     linuxApp/flatpak/build.sh
     flatpak install --user --noninteractive --reinstall --bundle linuxApp/bin/flatpak/com.hashem.Tilawa.flatpak
     if [[ "$build_only" == false ]]; then
-        flatpak run com.hashem.Tilawa
+        if [[ "$attach" == true ]]; then
+            flatpak run com.hashem.Tilawa
+        else
+            nohup flatpak run com.hashem.Tilawa </dev/null >/dev/null 2>&1 &
+            pid=$!
+            disown "$pid" 2>/dev/null || true
+            echo "Launched Flatpak com.hashem.Tilawa (PID $pid)."
+        fi
     fi
 elif [[ "$smoke" == true ]]; then
     dotnet run --project interopSmoke/InteropSmoke.csproj -r linux-x64
-elif [[ "$build_only" == true ]]; then
-    dotnet build linuxApp/TilawaLinux.csproj
 else
-    dotnet run --project linuxApp/TilawaLinux.csproj
+    dotnet build linuxApp/TilawaLinux.csproj
+    if [[ "$build_only" == false ]]; then
+        if [[ "$attach" == true ]]; then
+            dotnet run --no-build --project linuxApp/TilawaLinux.csproj
+        else
+            target_dll=$(dotnet msbuild linuxApp/TilawaLinux.csproj -nologo -getProperty:TargetPath | tr -d '\r')
+            bin_path="${target_dll%.dll}"
+            nohup "$bin_path" </dev/null >/dev/null 2>&1 &
+            pid=$!
+            disown "$pid" 2>/dev/null || true
+            echo "Launched TilawaLinux (PID $pid)."
+        fi
+    fi
 fi
