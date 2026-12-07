@@ -319,6 +319,11 @@ private struct FloatingPlayerBar<Content: View>: NSViewRepresentable {
                   let page = window.contentView,
                   let frame = page.superview else { return }
             let bar = NSHostingView(rootView: coordinator.content)
+            // The constraints below fix the bar's size. Without this the bar
+            // also publishes its SwiftUI min, ideal and max sizes as constraints
+            // and re-dirties the window's constraints on every content change,
+            // five times a second while the clock ticks.
+            bar.sizingOptions = []
             bar.translatesAutoresizingMaskIntoConstraints = false
             frame.addSubview(bar, positioned: .above, relativeTo: page)
             NSLayoutConstraint.activate([

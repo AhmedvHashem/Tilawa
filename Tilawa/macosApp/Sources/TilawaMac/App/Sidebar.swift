@@ -140,6 +140,12 @@ private struct SidebarLabel: View {
 
 /// Switches off the row's own selection drawing, which macOS paints in the
 /// system accent whatever the app chooses; `SidebarSelection` draws it instead.
+///
+/// It writes only when the style is not already off. A write re-propagates the
+/// row's background style to its hosting cell, which can ask for another
+/// constraints pass; writing on every SwiftUI update of the row risks a loop of
+/// window constraints passes, which AppKit ends by throwing
+/// (`_postWindowNeedsUpdateConstraints`).
 private struct RowHighlightOff: NSViewRepresentable {
     func makeNSView(context: Context) -> Probe { Probe() }
 
@@ -154,7 +160,8 @@ private struct RowHighlightOff: NSViewRepresentable {
         func apply() {
             var view = superview
             while let current = view, !(current is NSTableRowView) { view = current.superview }
-            (view as? NSTableRowView)?.selectionHighlightStyle = .none
+            guard let row = view as? NSTableRowView, row.selectionHighlightStyle != .none else { return }
+            row.selectionHighlightStyle = .none
         }
     }
 }
