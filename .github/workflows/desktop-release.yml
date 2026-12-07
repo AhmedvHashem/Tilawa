@@ -1,0 +1,284 @@
+name: Prepare desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag on main, such as v0.1.0
+        required: true
+        type: string
+      unsigned_preview:
+        description: Prepare a prerelease without signing credentials
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  WINDOWS_ASSET_SUFFIX: ${{ inputs.unsigned_preview && 'windows-x64-portable.zip' || 'windows-x64.msix' }}
+
+concurrency:
+  group: desktop-release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.version.outputs.commit }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release tag and bundled Quran data
+        id: version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo 'Run this workflow from main.' >&2
+            exit 1
+          fi
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$ ]]; then
+            echo 'Use a numeric version tag such as v0.1.0.' >&2
+            exit 1
+          fi
+          version=${TAG#v}
+          IFS=. read -ra parts <<< "$version"
+          for part in "${parts[@]}"; do
+            if (( part > 65535 )); then
+              echo 'Each version component must fit in an MSIX version.' >&2
+              exit 1
+            fi
+          done
+          commit=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+          if ! git merge-base --is-ancestor "$commit" "$GITHUB_SHA"; then
+            echo 'The release tag must point to a commit on main.' >&2
+            exit 1
+          fi
+          git checkout --detach "$commit"
+          python3 Tilawa/scripts/check_content.py
+          printf 'commit=%s\nversion=%s\n' "$commit" "$version" >> "$GITHUB_OUTPUT"
+
+  macos:
+    name: macOS arm64
+    needs: prepare
+    runs-on: macos-15
+    timeout-minutes: 50
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Test core and build the app bundle
+        run: |
+          ./setup/dev-mac.sh --core --smoke
+          ./setup/package-mac.sh "$VERSION" "$RUNNER_TEMP/tilawa-release"
+      - name: Sign and notarize the app
+        if: ${{ !inputs.unsigned_preview }}
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          : "${MACOS_CERTIFICATE_P12:?Configure a Developer ID Application certificate}"
+          : "${MACOS_CERTIFICATE_PASSWORD:?Configure the macOS certificate password}"
+          : "${APPLE_ID:?Configure the Apple ID used for notarization}"
+          : "${APPLE_APP_SPECIFIC_PASSWORD:?Configure the Apple app-specific password}"
+          : "${APPLE_TEAM_ID:?Configure the Apple Developer Team ID}"
+          signing_dir=$(mktemp -d)
+          keychain="$signing_dir/release.keychain-db"
+          trap 'security delete-keychain "$keychain" 2>/dev/null || true; rm -rf "$signing_dir"' EXIT
+          password=$(openssl rand -hex 24)
+          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 --decode > "$signing_dir/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$signing_dir/certificate.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          app="$RUNNER_TEMP/tilawa-release/Tilawa.app"
+          codesign --force --options runtime --timestamp --keychain "$keychain" --sign 'Developer ID Application' "$app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --keepParent "$app" "$signing_dir/notarize.zip"
+          xcrun notarytool submit "$signing_dir/notarize.zip" --wait --timeout 20m \
+            --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD"
+          xcrun stapler staple "$app"
+          xcrun stapler validate "$app"
+      - name: Apply ad-hoc signature for Apple Silicon
+        if: ${{ inputs.unsigned_preview }}
+        run: codesign --force --sign - "$RUNNER_TEMP/tilawa-release/Tilawa.app"
+      - name: Verify and archive the app
+        run: |
+          app="$RUNNER_TEMP/tilawa-release/Tilawa.app"
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/tilawa-release/Tilawa-v$VERSION-macos-arm64.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-macos-arm64
+          path: ${{ runner.temp }}/tilawa-release/Tilawa-v${{ needs.prepare.outputs.version }}-macos-arm64.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64
+    needs: prepare
+    runs-on: windows-2025
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: microsoft/setup-winappcli@9288bd0729bd3f71e2ed1b9eb247dc91470b824e # v0.3.0
+        if: ${{ !inputs.unsigned_preview }}
+        with:
+          version: v0.8.0
+      - name: Run native tests and interop smoke test
+        run: .\setup\dev-win.ps1 -Core -Smoke
+      - name: Package and verify signed MSIX
+        if: ${{ !inputs.unsigned_preview }}
+        env:
+          WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $Package = Join-Path $env:RUNNER_TEMP "Tilawa-v$env:VERSION-$env:WINDOWS_ASSET_SUFFIX"
+          .\setup\package-windows.ps1 -Version $env:VERSION -OutputFile $Package
+          winapp tool signtool verify /pa /tw $Package
+      - name: Package portable Windows preview
+        if: ${{ inputs.unsigned_preview }}
+        run: |
+          $PublishDir = Join-Path $env:RUNNER_TEMP 'Tilawa'
+          dotnet publish .\Tilawa\windowsApp\TilawaWindows.csproj -c Release -r win-x64 --self-contained `
+            -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true "-p:Version=$env:VERSION" -o $PublishDir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($File in @('TilawaWindows.exe', 'Shared.dll', 'coreclr.dll', 'Microsoft.UI.Xaml.dll')) {
+              if (-not (Test-Path (Join-Path $PublishDir $File) -PathType Leaf)) {
+                  throw "Portable publish is missing $File."
+              }
+          }
+          $Package = Join-Path $env:RUNNER_TEMP "Tilawa-v$env:VERSION-$env:WINDOWS_ASSET_SUFFIX"
+          Compress-Archive -Path $PublishDir -DestinationPath $Package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-windows-x64
+          path: ${{ runner.temp }}/Tilawa-v${{ needs.prepare.outputs.version }}-${{ env.WINDOWS_ASSET_SUFFIX }}
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      TILAWA_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Install Flatpak build and smoke test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y elfutils flatpak flatpak-builder libglib2.0-bin libglib2.0-dev-bin librsvg2-common xvfb xauth
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --noninteractive --no-related flathub org.gnome.Platform//49 org.gnome.Sdk//49
+      - name: Run native tests and package and smoke-test the Flatpak
+        run: |
+          ./setup/dev-linux.sh --core --flatpak-smoke
+          cp Tilawa/linuxApp/bin/flatpak/com.hashem.Tilawa.flatpak "$RUNNER_TEMP/Tilawa-v$TILAWA_VERSION-linux-x64.flatpak"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-linux-x64
+          path: ${{ runner.temp }}/Tilawa-v${{ needs.prepare.outputs.version }}-linux-x64.flatpak
+          if-no-files-found: error
+
+  attach:
+    name: Attach assets to draft
+    needs: [prepare, macos, windows, linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: desktop-assets
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          UNSIGNED_PREVIEW: ${{ inputs.unsigned_preview }}
+        run: |
+          if [[ "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" != "$COMMIT" ]]; then
+            echo 'The release tag moved after the build started.' >&2
+            exit 1
+          fi
+          assets=(
+            "desktop-assets/Tilawa-$TAG-macos-arm64.zip"
+            "desktop-assets/Tilawa-$TAG-$WINDOWS_ASSET_SUFFIX"
+            "desktop-assets/Tilawa-$TAG-linux-x64.flatpak"
+          )
+          for asset in "${assets[@]}"; do
+            test -s "$asset"
+          done
+          release_flags=()
+          conflicting_asset="Tilawa-$TAG-windows-x64-portable.zip"
+          if [[ "$UNSIGNED_PREVIEW" == true ]]; then
+            release_flags=(--prerelease)
+            conflicting_asset="Tilawa-$TAG-windows-x64.msix"
+          fi
+          lookup_error=$(mktemp)
+          if release=$(gh release view "$TAG" --json isDraft,assets 2>"$lookup_error"); then
+            if ! jq -e '.isDraft' <<< "$release" >/dev/null; then
+              echo 'The release is already published. Prepare a draft before publishing.' >&2
+              exit 1
+            fi
+            if jq -e --arg name "$conflicting_asset" 'any(.assets[]; .name == $name)' <<< "$release" >/dev/null; then
+              echo 'The draft already contains a Windows asset for the other signing mode.' >&2
+              exit 1
+            fi
+            if [[ "$UNSIGNED_PREVIEW" == true ]]; then
+              gh release edit "$TAG" --prerelease
+            fi
+          elif grep -qx 'release not found' "$lookup_error"; then
+            gh release create "$TAG" --verify-tag --draft --generate-notes "${release_flags[@]}"
+          else
+            cat "$lookup_error" >&2
+            exit 1
+          fi
+          gh release upload "$TAG" "${assets[@]}" --clobber
+          gh release view "$TAG" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"

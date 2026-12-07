@@ -308,6 +308,8 @@ Decided 2026-12-05 for the desktop shells. Local logs always. Sentry crash repor
 
 Use native CI hosts and do not treat compilation on one host as five-platform proof.
 
+Hosted CI and desktop prereleases build macOS, Windows, and Linux. The Android and iOS lanes below describe the checks planned for mobile.
+
 | CI lane | Required checks |
 |---|---|
 | Shared | Common unit tests, API compatibility, content/timing validation and durable-document round-trip tests |

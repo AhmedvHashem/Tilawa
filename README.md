@@ -6,7 +6,7 @@
 
 **A fast, calm, native Quran audio player for macOS, Windows, Linux, iOS, and Android.**
 
-[![T0 interop](https://github.com/AhmedvHashem/Tilawa/actions/workflows/t0-interop.yml/badge.svg)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/t0-interop.yml)
+[![Tilawa CI](https://github.com/AhmedvHashem/Tilawa/actions/workflows/platform-ci.yml/badge.svg)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/platform-ci.yml)
 ![Kotlin Multiplatform](https://img.shields.io/badge/Kotlin_Multiplatform-2.4.10-7F52FF?logo=kotlin&logoColor=white)
 ![Platforms](https://img.shields.io/badge/Platforms-macOS_%7C_Windows_%7C_Linux_%7C_iOS_%7C_Android-1B7A5A)
 
@@ -163,7 +163,7 @@ flowchart LR
 ```text
 .
 ├── .ai/                         # Authoritative product & technical specs (PRODUCT.md, TECH.md)
-├── .github/workflows/           # Multi-OS CI (macOS/iOS/Android, Windows x64, Linux x64)
+├── .github/workflows/           # Desktop CI and release packaging
 ├── design/                      # Cross-platform design system, tokens.json & HTML spec boards
 │   ├── DESIGN_SYSTEM.md         # 80/20 platform expression matrix & component contract
 │   ├── macOS/                   # Canonical macOS design boards
@@ -185,13 +185,15 @@ flowchart LR
 
 ## Getting Started
 
-### Prerequisites
+### Desktop prerequisites
 
 - **All platforms**: JDK 21, Python 3
-- **Apple (macOS / iOS / Android)**: Xcode 26+, Android SDK (compileSdk 37)
+- **macOS** requires Xcode 26+
 - **Desktop (.NET shells)**: .NET 10 SDK (`win-x64` for WinUI 3; `linux-x64` with GTK 4 / libadwaita / GStreamer for GNOME)
 
 ### Verify, Build, and Run
+
+CI runs on pull requests, pushes to `main`, and manual dispatch. It checks the bundled Quran data before building macOS, Windows, and Linux. Android and iOS builds are paused in hosted CI. [Workflow definition](.github/workflows/platform-ci.yml)
 
 1. **Verify bundled Quran content integrity** (checks pinned SHA-256, all 114 chapters, and 6,236 compiled verses):
 
@@ -199,38 +201,25 @@ flowchart LR
    python3 Tilawa/scripts/check_content.py
    ```
 
-2. **Run shared KMP tests and build the Apple XCFramework & Android debug APK**:
+2. **Build and run the macOS app** from the repository root.
 
    ```sh
-   cd Tilawa
-   ./gradlew :shared:allTests :shared:assembleSharedReleaseXCFramework :androidApp:assembleDebug
+   ./setup/dev-mac.sh --core
    ```
 
-3. **Run the canonical macOS app** (requires the XCFramework built above):
+3. **Build the Windows or Linux app** from the repository root.
 
    ```sh
-   cd Tilawa/macosApp
-   swift build
-   swift run TilawaMac
-   ```
-
-4. **Build iOS, Windows, or Linux shells** (matching [`.github/workflows/t0-interop.yml`](.github/workflows/t0-interop.yml)):
-
-   ```sh
-   # iOS (macOS host)
-   cd Tilawa
-   xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO ARCHS=arm64 ONLY_ACTIVE_ARCH=YES build
-
-   # Windows (x64 host)
-   .\gradlew.bat :shared:mingwX64Test :shared:packNuget
-   dotnet build windowsApp/TilawaWindows.csproj
-
    # Linux (x64 host)
-   ./gradlew :shared:linuxX64Test :shared:packNuget
-   dotnet run --project linuxApp/TilawaLinux.csproj
+   ./setup/dev-linux.sh --core --build-only
    ```
 
-5. **Regenerate cross-platform design tokens or inspect the design boards locally**:
+   ```powershell
+   # Windows (x64 host)
+   .\setup\dev-win.ps1 -Core -BuildOnly
+   ```
+
+4. **Regenerate cross-platform design tokens or inspect the design boards locally**.
 
    ```sh
    python3 Tilawa/scripts/generate_tokens.py
@@ -239,17 +228,38 @@ flowchart LR
 
 ### Linux Flatpak
 
-The native build uses GTK 4.20, libadwaita 1.8, GStreamer with MP3 playback, Fontconfig, and `glib-compile-resources`. The Flatpak uses the GNOME 49 runtime. After building the shared NuGet package, run from `Tilawa/` on an x64 Linux host with Flatpak Builder and elfutils installed.
+The native build uses GTK 4.20, libadwaita 1.8, GStreamer with MP3 playback, Fontconfig, and `glib-compile-resources`. The Flatpak uses the GNOME 49 runtime. After building the shared NuGet package, run from the repository root on an x64 Linux host with Flatpak Builder and elfutils installed.
 
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 flatpak install --user flathub org.gnome.Platform//49 org.gnome.Sdk//49
-linuxApp/flatpak/build.sh
-flatpak install --user --bundle linuxApp/bin/flatpak/com.hashem.Tilawa.flatpak
+./setup/package-linux.sh
+flatpak install --user --bundle Tilawa/linuxApp/bin/flatpak/com.hashem.Tilawa.flatpak
 flatpak run com.hashem.Tilawa
 ```
 
 The Linux app bundles Noto Naskh Arabic 2.021 for Arabic labels and Arabic-Indic numerals. The pinned font has SHA-256 `6f0a92031367b2f5a2078fe9d24f3433122b61a0bad57c423aad8f3c39aa2e6e`. [Upstream release](https://github.com/notofonts/arabic/releases/tag/NotoNaskhArabic-v2.021) · [SIL Open Font License](Tilawa/linuxApp/fonts/OFL.txt).
+
+### Desktop releases
+
+1. Push a version tag such as `v0.1.0` for the commit on `main` you want to release.
+2. In Actions, run **Prepare desktop release** from `main` and enter that tag. Select **Prepare a prerelease without signing credentials** for an unsigned preview. The workflow creates a draft or uses the existing draft for the tag.
+3. Open the draft from the workflow summary and publish it after reviewing the release notes and all three assets. GitHub locks assets once a release is published. [Release workflow](.github/workflows/desktop-release.yml) · [Immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+
+| Platform | Signed release | Unsigned preview |
+|---|---|---|
+| Windows x64 | Signed MSIX | Self-contained ZIP. Extract it and run `TilawaWindows.exe`. |
+| macOS Apple Silicon | Signed and notarized `Tilawa.app` in a ZIP | Ad-hoc-signed `Tilawa.app` in a ZIP |
+| Linux x64 | Flatpak using the GNOME 49 runtime from Flathub | Flatpak using the same runtime |
+
+Windows security policies may block the preview. macOS may require approval in Privacy & Security after the first launch attempt. [Windows Smart App Control](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions) · [macOS Gatekeeper](https://support.apple.com/en-us/102445)
+
+For signed releases, configure the GitHub Actions secrets below. Keep the Windows certificate subject consistent across releases so Windows recognizes updates to the installed package.
+
+| Platform | Secrets |
+|---|---|
+| Windows | `WINDOWS_CERTIFICATE_PFX` (base64-encoded trusted code-signing PFX), `WINDOWS_CERTIFICATE_PASSWORD` |
+| macOS | `MACOS_CERTIFICATE_P12` (base64-encoded Developer ID Application identity), `MACOS_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` |
 
 ---
 

@@ -18,7 +18,7 @@ usage() {
 Usage: setup/dev-mac.sh [options]
 
 Options:
-  --core        Rebuild shared KMP core and Release XCFramework (runs macosArm64Test first)
+  --core        Rebuild the shared Release XCFramework for macOS (runs macosArm64Test first)
   --no-test     With --core, skip :shared:macosArm64Test for faster iteration
   --tokens      Regenerate design tokens from design/tokens.json before building
   --smoke       Run InteropSmoke instead of launching TilawaMac
@@ -56,7 +56,7 @@ if [[ "$build_core" == true ]]; then
     if [[ "$run_tests" == true ]]; then
         gradle_tasks=(:shared:macosArm64Test "${gradle_tasks[@]}")
     fi
-    (cd "$tilawa_dir" && ./gradlew "${gradle_tasks[@]}")
+    (cd "$tilawa_dir" && ./gradlew -Ptilawa.macosOnlyXCFramework "${gradle_tasks[@]}")
 fi
 
 cd "$tilawa_dir/macosApp"

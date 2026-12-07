@@ -30,6 +30,7 @@ kotlin {
     }
 
     val xcf = XCFramework("Shared")
+    val macosOnlyXCFramework = providers.gradleProperty("tilawa.macosOnlyXCFramework").isPresent
 
     listOf(
         iosArm64(),
@@ -38,7 +39,9 @@ kotlin {
         appleTarget.binaries.framework {
             baseName = "Shared"
             isStatic = true
-            xcf.add(this)
+            if (!macosOnlyXCFramework) {
+                xcf.add(this)
+            }
         }
     }
 
