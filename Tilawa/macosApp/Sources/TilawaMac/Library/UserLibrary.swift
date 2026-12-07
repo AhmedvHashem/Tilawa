@@ -109,7 +109,7 @@ final class UserLibrary: ObservableObject {
         if isFavorite(reciter) {
             library.removeFavoriteReciter(provider: reciter.provider, reciterId: reciter.id, nowMs: nowMs)
         } else {
-            library.addFavoriteReciter(provider: reciter.provider, reciterId: reciter.id, name: reciter.name, nowMs: nowMs)
+            library.addFavoriteReciter(provider: reciter.provider, reciterId: reciter.id, name: reciter.name, arabicName: reciter.arabicName, nowMs: nowMs)
         }
         reload()
     }
@@ -155,4 +155,10 @@ final class UserLibrary: ObservableObject {
         library.moveCollectionItem(id: id, fromIndex: Int32(from), toIndex: Int32(to), nowMs: nowMs)
         reload()
     }
+}
+
+extension RecitationCollection {
+    /// The name to show. Favorites is named in the interface language; the
+    /// stored name is used only for collections the listener named.
+    var title: String { isFavorites ? String(localized: "Favorites") : name }
 }

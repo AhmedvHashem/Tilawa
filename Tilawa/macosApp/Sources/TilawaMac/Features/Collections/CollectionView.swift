@@ -21,7 +21,7 @@ struct CollectionView: View {
     var body: some View {
         if let collection = userLibrary.collection(collectionId) {
             content(collection)
-                .navigationTitle(collection.name)
+                .navigationTitle(collection.title)
                 .toolbar {
                     // Sits just left of the search field, like the design's toolbar actions.
                     if !collection.isFavorites {
@@ -77,7 +77,7 @@ struct CollectionView: View {
                 } else {
                     if !reciters.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
-                            SectionHeading(title: "Reciters", detail: "\(reciters.count)", size: 13)
+                            SectionHeading(title: "Reciters", detail: reciters.count.formatted(), size: 13)
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible())], spacing: 12) {
                                 ForEach(reciters, id: \.self) { FavoriteReciterTile(favorite: $0) }
                             }
@@ -85,7 +85,7 @@ struct CollectionView: View {
                     }
                     if !items.isEmpty {
                         if collection.isFavorites {
-                            SectionHeading(title: "Recitations", detail: "\(items.count)", size: 13)
+                            SectionHeading(title: "Recitations", detail: items.count.formatted(), size: 13)
                                 .padding(.bottom, -14)
                         }
                         list(collection, items: items, playable: playable)
@@ -116,8 +116,9 @@ struct CollectionView: View {
                     .textCase(.uppercase)
                     .kerning(0.6)
                     .foregroundStyle(Theme.labelSecondary)
-                Text(collection.name)
+                Text(collection.title)
                     .font(.system(size: 30, weight: .bold))
+
                     .accessibilityAddTraits(.isHeader)
                 Text(metadata(collection))
                     .font(.system(size: 12.5))
@@ -138,11 +139,11 @@ struct CollectionView: View {
         let count = collection.items.count
         let reciters = Set(collection.items.map { CatalogKey(provider: $0.recording.provider, id: $0.recording.reciterId) }).count
         var parts = [
-            count == 1 ? "1 recitation" : "\(count) recitations",
-            reciters == 1 ? "1 reciter" : "\(reciters) reciters",
+            String(localized: "\(count) recitations"),
+            String(localized: "\(reciters) reciters"),
         ]
         if !collection.isFavorites, collection.updatedAtMs > 0 {
-            parts.append("updated \(Date(milliseconds: collection.updatedAtMs).formatted(.relative(presentation: .named)))")
+            parts.append(String(localized: "updated \(Date(milliseconds: collection.updatedAtMs).formatted(.relative(presentation: .named)))"))
         }
         return parts.joined(separator: " · ")
     }
@@ -237,9 +238,9 @@ struct CollectionView: View {
     private func addedLabel(_ milliseconds: Int64) -> String {
         let date = Date(milliseconds: milliseconds)
         let calendar = Calendar.current
-        if calendar.isDateInToday(date) { return "Today" }
-        if calendar.isDateInYesterday(date) { return "Yesterday" }
-        if let days = calendar.dateComponents([.day], from: date, to: .now).day, days < 7 { return "\(days) days ago" }
+        if calendar.isDateInToday(date) { return String(localized: "Today") }
+        if calendar.isDateInYesterday(date) { return String(localized: "Yesterday") }
+        if let days = calendar.dateComponents([.day], from: date, to: .now).day, days < 7 { return String(localized: "\(days) days ago") }
         return date.formatted(.dateTime.day().month(.abbreviated))
     }
 
@@ -273,17 +274,19 @@ private struct FavoriteReciterTile: View {
         } label: {
             HStack(spacing: 12) {
                 LetterTile(
-                    letter: reciter?.initial ?? String(favorite.name.prefix(1)),
+                    letter: reciter?.initial ?? String(favorite.displayName.prefix(1)),
                     seed: favorite.reciterId, size: 48, fontSize: 26, radius: 10
                 )
                 // The reciter card's spacing: Arabic needs room below it.
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(reciter?.name ?? favorite.name)
+                    Text(reciter?.displayName ?? favorite.displayName)
                         .font(.system(size: 13, weight: .semibold))
                     if let reciter {
-                        Text(reciter.arabicName).arabic(13).foregroundStyle(Theme.labelSecondary)
-                            .padding(.bottom, 3)
-                        Text(catalog.editions(of: reciter).map(\.style).uniqued.joined(separator: " · "))
+                        if let arabic = reciter.secondaryName {
+                            Text(arabic).arabic(13).foregroundStyle(Theme.labelSecondary)
+                                .padding(.bottom, 3)
+                        }
+                        Text(catalog.editions(of: reciter).map(\.displayStyle).uniqued.joined(separator: " · "))
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.labelSecondary)
                     } else {
@@ -312,10 +315,11 @@ private struct FavoriteReciterTile: View {
             .buttonStyle(.plain)
             .padding(.trailing, 8)
             .help("Remove from Favorites")
-            .accessibilityLabel("Remove \(reciter?.name ?? favorite.name) from Favorites")
+            .accessibilityLabel("Remove \(reciter?.displayName ?? favorite.displayName) from Favorites")
         }
         .onHover { isHovered = $0 }
-        .accessibilityLabel(reciter.map { "\($0.name), \($0.arabicName)" } ?? "\(favorite.name), unavailable")
+        .accessibilityLabel(reciter.map { $0.spokenName } ?? String(localized: "\(favorite.displayName), unavailable"))
+
         .accessibilityHint("Show this reciter’s recordings")
     }
 }

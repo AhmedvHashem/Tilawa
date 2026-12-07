@@ -149,16 +149,17 @@ final class NowPlaying: ObservableObject {
             isLoading = false
             guard let track = result.track, let url = URL(string: track.trackUrl) else {
                 Diagnostics.log.error("Surah unavailable: \(String(describing: result.failure?.code), privacy: .public)")
-                errorMessage = result.failure?.message ?? "This surah can't be played right now."
+                errorMessage = result.failure?.localizedMessage ?? String(localized: "This surah can't be played right now.")
+
                 return
             }
             setTiming(track.timing)
             player.load(
                 url,
                 metadata: PlaybackMetadata(
-                    title: item.chapter.name,
-                    artist: item.reciter.name,
-                    album: "\(item.edition.riwayah.name) · \(item.edition.style)"
+                    title: item.chapter.displayName,
+                    artist: item.reciter.displayName,
+                    album: "\(item.edition.riwayah.displayName) · \(item.edition.displayStyle)"
                 ),
                 startAt: Double(positionMs) / 1000,
                 autoplay: true
@@ -282,5 +283,16 @@ final class NowPlaying: ObservableObject {
             durationMs: Int64(player.duration * 1000),
             ayah: ayah
         )
+    }
+}
+
+extension QuranFailure {
+    /// The shared core reports what failed; the words are the app's, in its own language.
+    var localizedMessage: String {
+        switch code {
+        case .network: String(localized: "Could not connect. Please try again.")
+        case .editionNotFound: String(localized: "This recording is no longer available.")
+        case .surahUnavailable: String(localized: "This surah is unavailable in the selected recording.")
+        }
     }
 }

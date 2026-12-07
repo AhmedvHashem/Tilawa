@@ -245,9 +245,9 @@ internal sealed class Mpris : IDisposable
         Add(builder, "mpris:trackid", Variant.NewObjectPath(TrackPath));
         if (playback.Current is { Track: var track })
         {
-            Add(builder, "xesam:title", Variant.NewString(track.Chapter.Name));
-            Add(builder, "xesam:artist", Variant.NewStrv([track.Reciter.Name]));
-            Add(builder, "xesam:album", Variant.NewString($"{track.Edition.Riwayah} · {track.Edition.Style}"));
+            Add(builder, "xesam:title", Variant.NewString(track.Chapter.DisplayName));
+            Add(builder, "xesam:artist", Variant.NewStrv([track.Reciter.DisplayName]));
+            Add(builder, "xesam:album", Variant.NewString($"{track.Edition.DisplayRiwayah} · {track.Edition.DisplayStyle}"));
             Add(builder, "xesam:trackNumber", Variant.NewInt32(track.Chapter.Id));
             if (playback.Duration > 0) Add(builder, "mpris:length", Variant.NewInt64(playback.Duration * 1000));
         }

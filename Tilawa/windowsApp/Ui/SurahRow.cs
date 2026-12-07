@@ -388,7 +388,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
     {
         MinHeight = 44;
 
-        _grip.Tip("Drag to reorder");
+        _grip.Tip(L.T("Drag to reorder"));
         _grip.Width = 14;
         _grip.Visibility = Visibility.Collapsed;
 
@@ -418,7 +418,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
 
         var flyout = V.Menu(items => _model?.Menu(items));
         ContextFlyout = flyout;
-        _more = V.MoreButton(flyout, "More actions");
+        _more = V.MoreButton(flyout, L.T("More actions"));
 
         _cells = V.Columns(12, "auto", 26, 250, "*", "auto", 14, 52, 28);
         _cells.Padding = new Thickness(14, 6, 14, 6);
@@ -519,7 +519,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         }
 
         AutomationProperties.SetName(container, model.Arabic == null ? model.Title : $"{model.Title}, {model.Arabic}");
-        AutomationProperties.SetName(_more, $"More actions for {model.Title}");
+        AutomationProperties.SetName(_more, L.F("More actions for {0}", model.Title));
 
         Refresh();
 
@@ -584,7 +584,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
 
         _playIcon.Glyph = canPause ? Glyph.Pause : Glyph.Play;
         _playIcon.Style = V.Style(isCurrent ? "AccentIcon" : "SecondaryIcon");
-        _playButton.Tip(canPause ? $"Pause {model.Title}" : $"Play {model.Title}");
+        _playButton.Tip(canPause ? L.F("Pause {0}", model.Title) : L.F("Play {0}", model.Title));
 
         var activeTitle = ReferenceEquals(_titleHost.Content, _titleLink)
             ? (TextBlock)((StackPanel)_titleLink.Content).Children[0]
@@ -597,7 +597,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
 
         _heartIcon.Glyph = isFavorite ? Glyph.HeartFill : Glyph.Heart;
         _heartIcon.Style = V.Style(isFavorite ? "AccentIcon" : "TertiaryIcon");
-        _heart.Tip(isFavorite ? $"Remove {model.Title} from Favorites" : $"Add {model.Title} to Favorites");
+        _heart.Tip(isFavorite ? L.F("Remove {0} from Favorites", model.Title) : L.F("Add {0} to Favorites", model.Title));
     }
 
     private void CancelLength()
@@ -698,13 +698,13 @@ public sealed partial class SurahRow : RowItem
         _cells = V.Columns(12, [.. widths]);
         _cells.Padding = new Thickness(14, 6, 14, 6);
         ShareTitle(_cells, c + 2);
-        if (grip) _cells.Add(V.Icon(Glyph.Grip, 12, "TertiaryIcon").Tip("Drag to reorder").At(0));
+        if (grip) _cells.Add(V.Icon(Glyph.Grip, 12, "TertiaryIcon").Tip(L.T("Drag to reorder")).At(0));
         var cells = new List<FrameworkElement> { _heart.At(c), _playButton.At(c + 1), ((FrameworkElement)titleCell).At(c + 2) };
         if (detail is FrameworkElement detailCell) cells.Add(detailCell.At(c + 3));
         if (trailing is FrameworkElement trailingCell) cells.Add(trailingCell.At(c + 4));
         if (timeColumn) cells.Add(_bars.At(c + 5));
         if (timeColumn) cells.Add(_length.At(c + 6));
-        cells.Add(V.MoreButton(flyout, $"More actions for {title}").At(c + (timeColumn ? 7 : 5)));
+        cells.Add(V.MoreButton(flyout, L.F("More actions for {0}", title)).At(c + (timeColumn ? 7 : 5)));
         foreach (var cell in cells)
         {
             cell.VerticalAlignment = VerticalAlignment.Center;
@@ -753,7 +753,7 @@ public sealed partial class SurahRow : RowItem
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left,
         };
-        grid.Add(Label("Surah").At(c + 2), Label(detail).At(c + 3), Label("Time", right: true).At(c + 6));
+        grid.Add(Label(L.T("Surah")).At(c + 2), Label(detail).At(c + 3), Label(L.T("Time"), right: true).At(c + 6));
         if (trailing != null)
         {
             var label = Label(trailing, right: true);
@@ -794,7 +794,7 @@ public sealed partial class SurahRow : RowItem
 
         _playIcon.Glyph = canPause ? Glyph.Pause : Glyph.Play;
         _playIcon.Style = V.Style(isCurrent ? "AccentIcon" : "SecondaryIcon");
-        _playButton.Tip(canPause ? $"Pause {_name}" : $"Play {_name}");
+        _playButton.Tip(canPause ? L.F("Pause {0}", _name) : L.F("Play {0}", _name));
         _title.Style = V.Style(isCurrent ? "AccentText" : "PrimaryText");
         _title.FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal;
         _bars.Visibility = isCurrent ? Visibility.Visible : Visibility.Collapsed;
@@ -803,7 +803,7 @@ public sealed partial class SurahRow : RowItem
 
         _heartIcon.Glyph = isFavorite ? Glyph.HeartFill : Glyph.Heart;
         _heartIcon.Style = V.Style(isFavorite ? "AccentIcon" : "TertiaryIcon");
-        _heart.Tip(isFavorite ? $"Remove {_name} from Favorites" : $"Add {_name} to Favorites");
+        _heart.Tip(isFavorite ? L.F("Remove {0} from Favorites", _name) : L.F("Add {0} to Favorites", _name));
     }
 
     private async void LoadLength(string url)

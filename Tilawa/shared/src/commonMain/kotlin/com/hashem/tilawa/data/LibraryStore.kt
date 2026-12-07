@@ -161,9 +161,13 @@ internal class LibraryStore(
         name: String,
         nowMs: Long,
         provider: String = DEFAULT_PROVIDER,
+        arabicName: String? = null,
     ): Boolean = update(FAVORITES_ID) { favorites ->
         if (favorites.reciters.any { it.provider == provider && it.reciterId == reciterId }) favorites
-        else favorites.copy(reciters = favorites.reciters + FavoriteReciter(reciterId, name, nowMs, provider), updatedAtMs = nowMs)
+        else favorites.copy(
+            reciters = favorites.reciters + FavoriteReciter(reciterId, name, nowMs, provider, arabicName),
+            updatedAtMs = nowMs,
+        )
     }
 
     fun removeFavoriteReciter(

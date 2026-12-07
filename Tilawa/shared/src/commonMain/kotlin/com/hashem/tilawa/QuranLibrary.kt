@@ -198,8 +198,8 @@ class QuranLibrary {
         libraryStore.moveCollectionItem(id, fromIndex, toIndex, nowMs)
 
     /** Keeps a reciter in Favorites; read them from the Favorites collection's `reciters`. */
-    fun addFavoriteReciter(provider: String, reciterId: Int, name: String, nowMs: Long): Boolean =
-        libraryStore.addFavoriteReciter(reciterId, name, nowMs, provider)
+    fun addFavoriteReciter(provider: String, reciterId: Int, name: String, arabicName: String, nowMs: Long): Boolean =
+        libraryStore.addFavoriteReciter(reciterId, name, nowMs, provider, arabicName)
 
     fun removeFavoriteReciter(provider: String, reciterId: Int, nowMs: Long): Boolean =
         libraryStore.removeFavoriteReciter(reciterId, nowMs, provider)

@@ -13,9 +13,9 @@ namespace Tilawa.Linux;
 /// </summary>
 internal static class Diagnostics
 {
-    public const string ConsentMessage =
-        "Tilawa can send crash reports and anonymous launch counts, with your Linux distribution and version, so problems get fixed. " +
-        "They never include what you listen to or search for. You can change this in Preferences.";
+    // One literal, so scripts/sync_strings.py reads it as one key.
+    public static string ConsentMessage => L.T("Tilawa can send crash reports and anonymous launch counts, with your Linux distribution and version, so problems get fixed. They never include what you listen to or search for. You can change this in Preferences.");
+
 
     private static IDisposable? sentry;
 

@@ -39,14 +39,18 @@ internal class QuranRepositoryImpl(
         val arabic: List<Mp3QuranReciterDto>,
         val editionById: Map<Int, Pair<Int, Mp3QuranMoshafDto>>,
         val availableSurahsByEdition: Map<Int, Set<Int>>,
+        val arabicMoshafNames: Map<Int, String>,
     )
+
+    /** Provider riwayah names by id, in English and Arabic. */
+    internal class RiwayahNames(val english: Map<Int, String>, val arabic: Map<Int, String> = emptyMap())
 
     private val recitersMutex = Mutex()
     private val riwayatMutex = Mutex()
     private val timedReadsMutex = Mutex()
     private val timingMutex = Mutex()
     private var cachedReciters: CatalogSnapshot? = null
-    private var cachedRiwayat: Map<Int, String>? = null
+    private var cachedRiwayat: RiwayahNames? = null
     private var cachedTimedReads: Map<Int, Set<String>>? = null
     @Volatile
     private var cachedTimings: Map<Pair<Int, Int>, List<VerseTiming>> = emptyMap()
@@ -104,7 +108,16 @@ internal class QuranRepositoryImpl(
         private val PROVIDER_STYLES = mapOf(
             "Almusshaf Al Mojawwad" to "Mujawwad",
             "Almusshaf Al Mo'lim" to "Muʿallim",
+            "المصحف المجود" to "مجود",
+            "المصحف المعلم" to "معلم",
         )
+
+        /** Arabic for the canonical styles, whatever the Arabic catalog spells. */
+        private val ARABIC_STYLES = mapOf("Murattal" to "مرتل", "Mujawwad" to "مجود", "Muʿallim" to "معلم")
+
+        /** MP3Quran's Arabic riwayah names, corrected where the provider misspells one. */
+        private val ARABIC_RIWAYAH_FIXES = mapOf(19 to "هشام عن ابن عامر")
+        private val WHITESPACE = Regex("\\s+")
     }
 
     override suspend fun reciters(): List<Reciter> {
@@ -125,7 +138,7 @@ internal class QuranRepositoryImpl(
         val reciter = snapshot.english.find { it.id == reciterId } ?: return@coroutineScope emptyList()
         val riwayat = riwayatDeferred.await()
         val timedReads = timedReadsDeferred.await()
-        reciter.moshaf.map { it.toEdition(reciterId, riwayat, timedReads, snapshot.availableSurahsByEdition[it.id]) }
+        reciter.moshaf.map { it.toEdition(reciterId, riwayat, timedReads, snapshot) }
     }
 
     override suspend fun allEditions(): List<RecitationEdition> = coroutineScope {
@@ -136,7 +149,7 @@ internal class QuranRepositoryImpl(
         val riwayat = riwayatDeferred.await()
         val timedReads = timedReadsDeferred.await()
         snapshot.english.flatMap { reciter ->
-            reciter.moshaf.map { it.toEdition(reciter.id, riwayat, timedReads, snapshot.availableSurahsByEdition[it.id]) }
+            reciter.moshaf.map { it.toEdition(reciter.id, riwayat, timedReads, snapshot) }
         }
     }
 
@@ -285,7 +298,8 @@ internal class QuranRepositoryImpl(
                 availableSurahsByEdition.putIfAbsentCompat(moshaf.id, moshaf.availableSurahs())
             }
         }
-        val snapshot = CatalogSnapshot(english, arabic, editionById, availableSurahsByEdition)
+        val arabicMoshafNames = arabic.flatMap { it.moshaf }.associate { it.id to it.name }
+        val snapshot = CatalogSnapshot(english, arabic, editionById, availableSurahsByEdition, arabicMoshafNames)
         cachedReciters = snapshot
         snapshot
     }
@@ -294,9 +308,15 @@ internal class QuranRepositoryImpl(
         if (!containsKey(key)) put(key, value)
     }
 
-    private suspend fun loadRiwayat(): Map<Int, String> = riwayatMutex.withLock {
+    private suspend fun loadRiwayat(): RiwayahNames = riwayatMutex.withLock {
         cachedRiwayat?.let { return@withLock it }
-        remote { api.riwayat("eng") }.associate { it.id to it.name }.also { cachedRiwayat = it }
+        remote {
+            coroutineScope {
+                val english = async { api.riwayat("eng") }
+                val arabic = async { api.riwayat("ar") }
+                RiwayahNames(english.await().associate { it.id to it.name }, arabic.await().associate { it.id to it.name })
+            }
+        }.also { cachedRiwayat = it }
     }
 
     private suspend fun loadTimedReads(): Map<Int, Set<String>> = try {
@@ -327,31 +347,47 @@ internal class QuranRepositoryImpl(
 
     internal fun deriveRiwayahAndStyle(
         moshaf: Mp3QuranMoshafDto,
-        riwayatMap: Map<Int, String>,
+        riwayat: RiwayahNames,
     ): Pair<Riwayah, String> {
-        val canonicalName = moshaf.rewayaId?.let(riwayatMap::get)
+        val canonicalName = moshaf.rewayaId?.let(riwayat.english::get)
         if (canonicalName != null) {
             val cleaned = cleanRiwayahName(canonicalName)
-            return Riwayah(moshaf.rewayaId, displayName(moshaf.rewayaId, cleaned)) to extractStyle(moshaf.name, canonicalName, cleaned)
+            return riwayah(moshaf.rewayaId, cleaned, riwayat) to extractStyle(moshaf.name, canonicalName, cleaned)
         }
 
-        for ((id, name) in riwayatMap) {
+        for ((id, name) in riwayat.english) {
             val cleaned = cleanRiwayahName(name)
             if (moshaf.name.contains(name, true) || moshaf.name.contains(cleaned, true)) {
-                return Riwayah(id, displayName(id, cleaned)) to extractStyle(moshaf.name, name, cleaned)
+                return riwayah(id, cleaned, riwayat) to extractStyle(moshaf.name, name, cleaned)
             }
         }
 
-        return Riwayah(null, "Unspecified") to moshaf.name.trim().ifBlank { "Murattal" }
+        return Riwayah(null, "Unspecified", "غير محددة") to moshaf.name.trim().ifBlank { "Murattal" }
+    }
+
+    private fun riwayah(id: Int, cleaned: String, riwayat: RiwayahNames) = Riwayah(
+        id,
+        RIWAYAH_NAMES[id] ?: cleaned,
+        ARABIC_RIWAYAH_FIXES[id] ?: riwayat.arabic[id]?.replace(WHITESPACE, " ")?.trim() ?: RIWAYAH_NAMES[id] ?: cleaned,
+    )
+
+    /** The style as the Arabic catalog names it: the Arabic muṣḥaf name without its riwayah. */
+    private fun arabicStyle(style: String, arabicMoshafName: String?, riwayah: Riwayah): String {
+        ARABIC_STYLES[style]?.let { return it }
+        val derived = arabicMoshafName?.replace(WHITESPACE, " ")
+            ?.replace(riwayah.arabicName, "")
+            ?.split('-', '–', '/')?.map { it.trim() }?.filter { it.isNotEmpty() }
+            ?.joinToString(" - ")
+        return derived?.ifBlank { null }?.let { PROVIDER_STYLES[it] ?: it } ?: style
     }
 
     private fun Mp3QuranMoshafDto.toEdition(
         reciterId: Int,
-        riwayatMap: Map<Int, String>,
+        riwayat: RiwayahNames,
         timedReads: Map<Int, Set<String>>,
-        parsedSurahs: Set<Int>?,
+        snapshot: CatalogSnapshot,
     ): RecitationEdition {
-        val (riwayah, style) = deriveRiwayahAndStyle(this, riwayatMap)
+        val (riwayah, style) = deriveRiwayahAndStyle(this, riwayat)
         val baseUrl = server.withTrailingSlash()
         return RecitationEdition(
             id = id,
@@ -359,12 +395,13 @@ internal class QuranRepositoryImpl(
             riwayah = riwayah,
             style = style,
             serverBaseUrl = baseUrl,
-            availableSurahs = parsedSurahs ?: availableSurahs(),
+            availableSurahs = snapshot.availableSurahsByEdition[id] ?: availableSurahs(),
             hasTiming = riwayah.id in localTextSource.manifest.supportedRiwayahIds &&
                 localTextSource.manifest.isVerified && matchesTiming(timedReads),
             isFeatured = id in FEATURED_EDITION_IDS,
             provider = PROVIDER,
             revision = defaultRecordingRevision(PROVIDER, id, baseUrl),
+            arabicStyle = arabicStyle(style, snapshot.arabicMoshafNames[id], riwayah),
         )
     }
 
@@ -397,8 +434,6 @@ internal class QuranRepositoryImpl(
     }
 
     private fun String.withTrailingSlash() = if (endsWith('/')) this else "$this/"
-
-    private fun displayName(id: Int, cleaned: String) = RIWAYAH_NAMES[id] ?: cleaned
 
     private fun cleanRiwayahName(rawName: String) =
         rawName.replace(REWAYAT_PREFIX_REGEX, "").trim()

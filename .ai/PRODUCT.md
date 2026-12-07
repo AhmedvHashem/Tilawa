@@ -1,6 +1,6 @@
 # Tilawa product definition and features
 
-Status: authoritative product source of truth. Updated 2026-12-05.
+Status: authoritative product source of truth. Updated 2026-12-07.
 
 This document defines what Tilawa is, how it behaves and how it should feel. Platform implementation is defined in [TECH.md](TECH.md).
 
@@ -119,8 +119,8 @@ The player bar is a component, not a screen. It is present on every screen.
 
 Content, from leading to trailing edge:
 
-- Current surah number in Arabic-Indic digits.
-- Surah name, then reciter and style on a second line.
+- Current surah number, in the interface language's digits.
+- Surah name with its Arabic name, then the reciter's name with their Arabic name on a second line. Each pair is one link: the surah opens its recording, the reciter their page. The style is not shown (decided 2026-12-07).
 - Play/pause, previous and next.
 - Elapsed time, a scrubber and duration.
 - Timing-aware seek markers for timed recordings; a plain continuous scrubber otherwise.
@@ -246,6 +246,7 @@ Content:
 
 ### General settings
 
+- Language offers System, English and العربية, each named in its own language. System follows the operating system's language. A change applies when Tilawa next opens; until then a note says so, with Restart Now where the platform can reopen the app (macOS and Windows).
 - Appearance offers System, Light and Dark.
 - Accent offers System, Green and Gold, using the design's Tweaks palette for the custom colors.
 - Both preferences default to System, apply immediately and persist across launches. On macOS, open Settings from the Tilawa menu or press ⌘,.
@@ -254,7 +255,25 @@ Content:
 - Reports never include what the listener plays or searches for, the device or host name, the time zone or the locale.
 - Application updates follow each desktop platform's native update model (added 2026-12-07). Direct notarized macOS builds offer *Check for Updates…* in the Tilawa menu and an *Updates* section in Settings (automatic check toggle + manual check). Packaged Windows MSIX builds (`.appinstaller` and Microsoft Store) check on launch when enabled, show a dismissible top `InfoBar` banner when a new version is ready, and expose an *Updates* section in Settings. Flatpak builds on Linux rely on the system Software app by default and show a non-blocking `Adw.Banner` when the Flatpak Update Portal reports a newer commit from an installed remote. Development, unpackaged and unsigned builds without an update channel stay quiet and hide update controls.
 
+## Languages
+
+Decided 2026-12-07.
+
+- Version 1 ships English and Arabic. The interface follows the system language unless General settings chooses one.
+- Arabic is Arabic only. The Arabic interface shows Arabic names, labels and numbers, written in Arabic-Indic digits, and runs right to left.
+- Every other language is primary, with Arabic as quiet secondary text beside Quran content names: reciter, surah and style names, as the English interface does today.
+- Urdu and Persian, when added, show their own language only, with no Arabic secondary text.
+- Interface text, such as buttons, menus and messages, appears in the interface language only. It never carries an Arabic subtitle.
+- Tiles follow the interface language: a reciter's avatar shows the first letter of their name in that language, and a surah tile shows its number in that language's digits.
+- Riwayah, style, reciter and surah names in Arabic come from MP3Quran's Arabic catalog. English keeps Tilawa's formal transliterations. MP3Quran's other languages are incomplete, so they are not used.
+- Plurals follow each language's rules. Arabic has zero, one, two, few, many and other forms: `روايتان`, `٧ آيات`, `٢٨٦ آية`.
+- Playback controls and the timeline keep their left-to-right direction in Arabic: previous stays on the left, and elapsed time grows to the right. Everything else mirrors, including the volume control, back and disclosure chevrons and the sidebar.
+- History and collection items saved before Arabic existed show the catalog's current Arabic names, falling back to their English snapshot when the recording has left the catalog.
+
+Status (2026-12-07): English and Arabic run on macOS, Windows and Linux. Known gaps: Windows keeps its caption buttons on the right in Arabic, as the system draws them. Linux shows libadwaita's own text, such as menus in a text field, in the language the runtime has translations for, and its Flatpak cannot reopen itself, so it offers no Restart Now.
+
 ## Visual identity
+
 
 The visual style combines platform-native foundations with restrained traditional character.
 
@@ -322,7 +341,7 @@ Open item: the redesign names Scheherazade New first, with Amiri Quran as the fa
 
 ### Reciter identity
 
-Reciters use an initial-letter avatar over the artwork accent. Version 1 ships no reciter photographs and no provider imagery.
+Reciters use an initial-letter avatar over the artwork accent: the first letter of the reciter's name in the interface language. Version 1 ships no reciter photographs and no provider imagery.
 
 ### Reading mode decision
 
@@ -454,7 +473,7 @@ This list is content configuration. It can be revised without changing the produ
 ### Playback
 
 - [ ] Stream one continuous file per surah.
-- [ ] Show a persistent player bar on every screen, with the current surah, reciter and style.
+- [ ] Show a persistent player bar on every screen, with the current surah and reciter.
 - [ ] Provide play/pause, previous, next, seek, elapsed time, duration and volume.
 - [ ] Show timing-aware seek markers for timed recordings and a plain scrubber otherwise.
 - [ ] Keep playback alive while navigating anywhere in the application.
@@ -769,7 +788,8 @@ Outcome: a user can see and start any surah inside one chosen edition.
 Tasks:
 
 - [ ] Show the edition hero with style, reciter, riwayah, surah count and ayah count.
-- [ ] List every surah with index, Arabic-Indic number, English name, Arabic name and ayah count.
+- [ ] List every surah with index, number, English name, Arabic name and ayah count.
+
 - [ ] Load the remaining surahs of a long edition progressively without blocking the first screen.
 - [ ] Provide play all and shuffle.
 - [ ] Show the verified-timing badge only when timing is verified for that edition.
@@ -790,7 +810,7 @@ Outcome: continuous listening works as one stable, native activity that survives
 Tasks:
 
 - [ ] Make the player bar present on every screen.
-- [ ] Show the current surah, reciter, style and observed playback state in the bar.
+- [ ] Show the current surah, reciter and observed playback state in the bar.
 - [ ] Load one continuous file for the selected surah.
 - [ ] Implement play/pause, previous, next, seek, elapsed time, duration and volume.
 - [ ] Show timing-aware seek markers for timed recordings, and a plain scrubber otherwise.

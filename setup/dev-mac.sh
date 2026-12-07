@@ -60,32 +60,81 @@ if [[ "$build_core" == true ]]; then
 fi
 
 cd "$tilawa_dir/macosApp"
+
+# Interface text: the compiler lists every localizable string it builds, as in
+# Xcode. The catalog gains new keys and marks removed ones stale, then compiles
+# into the dev .app bundle's Resources directory so macOS gives Tilawa a full
+# app menu bar (including Settings ⌘,), bundle ID, icon, and localization.
+strings_dir="$PWD/.build/strings"
+app="$PWD/.build/Tilawa.app"
+swift_flags=(-Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$strings_dir")
+
+bundle_app() {
+    local bin_dir
+    bin_dir=$(swift build --show-bin-path)
+
+    xcrun xcstringstool sync Localizable.xcstrings --stringsdata "$strings_dir"/*.stringsdata
+
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+    install -m 755 "$bin_dir/TilawaMac" "$app/Contents/MacOS/TilawaMac"
+    install -m 644 Sources/TilawaMac/Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+    if [[ -d "$bin_dir/TilawaMac_TilawaMac.bundle" ]]; then
+        rm -rf "$app/Contents/Resources/TilawaMac_TilawaMac.bundle"
+        cp -R "$bin_dir/TilawaMac_TilawaMac.bundle" "$app/Contents/Resources/"
+    fi
+    xcrun xcstringstool compile Localizable.xcstrings --output-directory "$app/Contents/Resources"
+    local sparkle_fw="$bin_dir/Sparkle.framework"
+    if [[ ! -d "$sparkle_fw" ]]; then
+        sparkle_fw=$(find .build/artifacts -maxdepth 6 -path '*/Sparkle.xcframework/macos-*/Sparkle.framework' | head -n 1)
+    fi
+    mkdir -p "$app/Contents/Frameworks"
+    rm -rf "$app/Contents/Frameworks/Sparkle.framework"
+    ditto "$sparkle_fw" "$app/Contents/Frameworks/Sparkle.framework"
+
+    cat > "$app/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>com.hashem.Tilawa</string>
+    <key>CFBundleExecutable</key><string>TilawaMac</string>
+    <key>CFBundleName</key><string>Tilawa</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>ar</string></array>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleIconFile</key><string>AppIcon.icns</string>
+    <key>CFBundleShortVersionString</key><string>dev</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
+    <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+EOF
+    plutil -lint "$app/Contents/Info.plist" >/dev/null
+    "$repo_dir/setup/sign-mac.sh" "$app" - >/dev/null
+}
+
 if [[ "$build_only" == true ]]; then
-    swift build
+    swift build "${swift_flags[@]}"
+    bundle_app
 elif [[ "$smoke" == true ]]; then
-    swift run InteropSmoke
+    swift run "${swift_flags[@]}" InteropSmoke
 elif [[ "$attach" == true ]]; then
-    swift build --product TilawaMac
-    bin_dir=$(swift build --show-bin-path)
-    if [[ ! -d "$bin_dir/Sparkle.framework" ]]; then
-        sparkle_fw=$(find .build/artifacts -maxdepth 6 -path '*/Sparkle.xcframework/macos-*/Sparkle.framework' | head -n 1)
-        if [[ -n "$sparkle_fw" ]]; then
-            ditto "$sparkle_fw" "$bin_dir/Sparkle.framework"
-        fi
-    fi
-    exec "$bin_dir/TilawaMac"
+    swift build "${swift_flags[@]}" --product TilawaMac
+    bundle_app
+    "$app/Contents/MacOS/TilawaMac"
 else
-    swift build --product TilawaMac
+    swift build "${swift_flags[@]}" --product TilawaMac
     bin_dir=$(swift build --show-bin-path)
-    if [[ ! -d "$bin_dir/Sparkle.framework" ]]; then
-        sparkle_fw=$(find .build/artifacts -maxdepth 6 -path '*/Sparkle.xcframework/macos-*/Sparkle.framework' | head -n 1)
-        if [[ -n "$sparkle_fw" ]]; then
-            ditto "$sparkle_fw" "$bin_dir/Sparkle.framework"
-        fi
+    pkill -f "^$app/Contents/MacOS/TilawaMac" 2>/dev/null || true
+    pkill -f "^$bin_dir/TilawaMac" 2>/dev/null || true
+    bundle_app
+
+    open_args=(-n "$app")
+    if [[ -n "${SENTRY_DSN:-}" ]]; then
+        open_args=(--env "SENTRY_DSN=$SENTRY_DSN" "${open_args[@]}")
     fi
-    bin_path="$bin_dir/TilawaMac"
-    nohup "$bin_path" </dev/null >/dev/null 2>&1 &
-    pid=$!
-    disown "$pid" 2>/dev/null || true
-    echo "Launched TilawaMac (PID $pid)."
+    open "${open_args[@]}"
+    echo "Launched $app."
 fi

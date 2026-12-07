@@ -75,13 +75,14 @@ final class AppRouter: ObservableObject {
     func backTitle(collectionName: (String) -> String?) -> String {
         switch path.wrappedValue.dropLast().last {
         case .reciter(let reciter): return reciter.shortName
-        case .edition(let edition): return edition.style
+        case .edition(let edition): return edition.displayStyle
         case nil:
             switch current {
-            case .home: return "Home"
-            case .reciters: return "Reciters"
-            case .recentlyPlayed: return "History"
-            case .collection(let id): return collectionName(id) ?? "Back"
+            case .home: return String(localized: "Home")
+            case .reciters: return String(localized: "Reciters")
+            case .recentlyPlayed: return String(localized: "History")
+            case .collection(let id): return collectionName(id) ?? String(localized: "Back")
+
             }
         }
     }

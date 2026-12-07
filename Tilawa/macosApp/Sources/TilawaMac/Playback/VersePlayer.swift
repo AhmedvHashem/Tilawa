@@ -172,7 +172,7 @@ final class PlaybackController: ObservableObject {
                 MainActor.assumeIsolated {
                     let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
                     self?.logFailure(error)
-                    self?.state = .failed(error?.localizedDescription ?? "Playback failed")
+                    self?.state = .failed(error?.localizedDescription ?? String(localized: "Playback failed"))
                 }
             },
         ]
@@ -206,7 +206,8 @@ final class PlaybackController: ObservableObject {
             return
         }
         if item.status == .failed {
-            state = .failed(item.error?.localizedDescription ?? player.error?.localizedDescription ?? "Playback failed")
+            state = .failed(item.error?.localizedDescription ?? player.error?.localizedDescription ?? String(localized: "Playback failed"))
+
             return
         }
         if item.status == .unknown {

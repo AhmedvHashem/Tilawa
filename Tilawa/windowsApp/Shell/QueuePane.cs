@@ -1,11 +1,13 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using TilawaWindows.Core;
 using TilawaWindows.Playback;
@@ -27,6 +29,17 @@ public sealed partial class QueuePane : UserControl, IDisposable
     private readonly Button _clear;
     private readonly TextBlock _upNextCount = V.Secondary("", 11);
     private readonly VirtualListView _list;
+    private readonly Border _titleBand = new() { Height = 48 };
+    // Reaches a little below the title bar so the list fades out rather than meeting an edge.
+    private const double FadeOverhang = 12;
+    private readonly Border _titleBarFade = new()
+    {
+        Style = V.Style("TitleBarFade"),
+        Height = 48 + FadeOverhang,
+        VerticalAlignment = VerticalAlignment.Top,
+        IsHitTestVisible = false,
+        Opacity = 0,
+    };
     private CancellationTokenSource _openCts = new();
     private QueueItem? _shownCurrent;
     private bool _built;
@@ -35,15 +48,17 @@ public sealed partial class QueuePane : UserControl, IDisposable
 
     public QueuePane()
     {
-        var title = V.Text("Now Playing", 14, semibold: true);
+        var title = V.Text(L.T("Now Playing"), 14, semibold: true);
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
-        title.Margin = new Thickness(4, 16, 0, 6);
+        title.Margin = new Thickness(4, 0, 0, 0);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        _titleBand.Child = title;
 
-        _clear = new Button { Content = V.Text("Clear", 12, "AccentText", semibold: true), Style = V.Style("SubtleButton"), Padding = new Thickness(8, 2, 8, 2) };
-        _clear.Tip("Clear upcoming surahs").Click += (_, _) => Services.NowPlaying.ClearUpcoming();
-        AutomationProperties.SetName(_clear, "Clear Upcoming Queue");
+        _clear = new Button { Content = V.Text(L.T("Clear"), 12, "AccentText", semibold: true), Style = V.Style("SubtleButton"), Padding = new Thickness(8, 2, 8, 2) };
+        _clear.Tip(L.T("Clear upcoming surahs")).Click += (_, _) => Services.NowPlaying.ClearUpcoming();
+        AutomationProperties.SetName(_clear, L.T("Clear Upcoming Queue"));
         var upNext = V.Columns(8, "*", "auto");
-        var upNextTitle = V.Text("Up Next", 13, semibold: true);
+        var upNextTitle = V.Text(L.T("Up Next"), 13, semibold: true);
         AutomationProperties.SetHeadingLevel(upNextTitle, AutomationHeadingLevel.Level3);
         var upNextHeading = V.HStack(8, upNextTitle, _upNextCount);
         upNextHeading.VerticalAlignment = VerticalAlignment.Center;
@@ -51,11 +66,11 @@ public sealed partial class QueuePane : UserControl, IDisposable
         upNext.Margin = new Thickness(4, 8, 0, 0);
         _empty.Margin = new Thickness(4, 6, 4, 0);
 
-        var header = V.VStack(4, title, _now, upNext, _empty);
+        var header = V.VStack(4, _titleBand, _now, upNext, _empty);
         header.Padding = new Thickness(12, 0, 12, 4);
 
         _list = new VirtualListView(
-            "Up Next",
+            L.T("Up Next"),
             "VirtualQueueRowTemplate",
             "QueueItem",
             (container, root, item, showsDivider) => ((QueueRow)root).Bind(container, (QueueEntry)item, showsDivider, _openCts.Token),
@@ -77,19 +92,43 @@ public sealed partial class QueuePane : UserControl, IDisposable
             }
         };
 
-        Content = new Border
-        {
-            Style = V.Style("LayerBorder"),
-            Child = _list,
-        };
-        AutomationProperties.SetName(this, "Queue");
+        // The pane runs up behind the transparent title bar, as on macOS: its title sits level with
+        // the caption buttons and scrolls with the list, which passes under the title bar and fades
+        // into it there, as under macOS's toolbar. WinUI's acrylic blurs too heavily to show the
+        // rows and cannot fade at its edge, so this is a gradient instead.
+        _list.SizeChanged += HookScroll;
+        var root = new Grid();
+        root.Add(_list, _titleBarFade);
+        Content = root;
+        AutomationProperties.SetName(this, L.T("Queue"));
         AutomationProperties.SetLandmarkType(this, AutomationLandmarkType.Custom);
-        AutomationProperties.SetLocalizedLandmarkType(this, "Queue");
+        AutomationProperties.SetLocalizedLandmarkType(this, L.T("Queue"));
 
         Services.NowPlaying.Changed += OnNowPlayingChanged;
         Services.Player.Changed += OnPlayerChanged;
         Services.Router.QueueToggled += OnQueueToggled;
         if (Services.Router.ShowsQueue) Update();
+    }
+
+    /// <summary>The title bar's height, which the band holding the pane's title matches.</summary>
+    public double TitleBarHeight
+    {
+        set
+        {
+            _titleBand.Height = value;
+            _titleBarFade.Height = value + FadeOverhang;
+        }
+    }
+
+    // The pane starts collapsed, and a collapsed list has no template, so its scroll viewer exists
+    // only once the pane is first shown and laid out.
+    private void HookScroll(object sender, SizeChangedEventArgs e)
+    {
+        if (VisualTreeHelper.GetChildrenCount(_list) == 0 ||
+            ((FrameworkElement)VisualTreeHelper.GetChild(_list, 0)).FindName("ScrollViewer") is not ScrollViewer scroller) return;
+        _list.SizeChanged -= HookScroll;
+        // It deepens over the first few pixels of scroll, so "Now Playing" fades as it leaves.
+        scroller.ViewChanged += (_, _) => _titleBarFade.Opacity = Math.Min(1, scroller.VerticalOffset / 16);
     }
 
     public void Dispose()
@@ -152,7 +191,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
             _currentPlay = null;
             if (current == null)
             {
-                _now.Content = V.Text("Not Playing", 13, "SecondaryText");
+                _now.Content = V.Text(L.T("Not Playing"), 13, "SecondaryText");
                 ((FrameworkElement)_now.Content).Margin = new Thickness(4, 0, 0, 8);
             }
             else
@@ -187,8 +226,8 @@ public sealed partial class QueuePane : UserControl, IDisposable
             _list.RefreshDividers();
         }
         _clear.Visibility = upcoming.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _upNextCount.Text = upcoming.Count > 0 ? upcoming.Count.ToString() : "";
-        _empty.Text = current == null ? "Play a surah or add one from its menu." : "No upcoming surahs";
+        _upNextCount.Text = upcoming.Count > 0 ? L.Number(upcoming.Count) : "";
+        _empty.Text = current == null ? L.T("Play a surah or add one from its menu.") : L.T("No upcoming surahs");
         _empty.Visibility = upcoming.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -197,17 +236,17 @@ public sealed partial class QueuePane : UserControl, IDisposable
         if (_currentPlay?.Content is not FontIcon icon) return;
         var canPause = Services.Player.IsActive;
         icon.Glyph = canPause ? Glyph.Pause : Glyph.Play;
-        _currentPlay.Tip(canPause ? "Pause" : "Play");
+        _currentPlay.Tip(canPause ? L.T("Pause") : L.T("Play"));
     }
 
     private static Grid BuildCurrentTrack(QueueItem item, FrameworkElement leading, CancellationToken token)
     {
-        var title = V.Text(item.Chapter.Name, 13, semibold: true);
-        var names = V.HStack(8, title, V.Arabic(item.Chapter.ArabicName, 13));
-        var byline = V.Secondary($"{Services.Catalog.Reciter(item.Recording)?.Name ?? item.Recording.ReciterName} · {item.Recording.Style}", 11);
+        var title = V.Text(item.Chapter.DisplayName, 13, semibold: true);
+        var names = V.HStack(8, title, item.Chapter.SecondaryName == null ? null : V.Arabic(item.Chapter.SecondaryName, 13));
+        var byline = V.Secondary($"{Services.Catalog.ReciterName(item.Recording)} · {item.Recording.DisplayStyle}", 11);
         byline.TextTrimming = TextTrimming.CharacterEllipsis;
         var text = V.VStack(2,
-            V.Link(names, () => Services.Router.OpenRecording(item.Edition, item.Chapter.Id), item.Chapter.Name),
+            V.Link(names, () => Services.Router.OpenRecording(item.Edition, item.Chapter.Id), item.Chapter.DisplayName),
             byline);
         text.VerticalAlignment = VerticalAlignment.Center;
         var length = V.Secondary("", 11.5);
@@ -292,12 +331,12 @@ public sealed partial class QueueRow : Grid, IVirtualRow
             var order = Services.NowPlaying.Upcoming.Select(e => e.Id).ToList();
             var index = order.IndexOf(entry.Id);
             items.Add(new MenuFlyoutSeparator());
-            items.Add(V.Item("Move Up", () => Services.NowPlaying.MoveQueued(entry.Id, order[index - 1]), index > 0));
-            items.Add(V.Item("Move Down", () => Services.NowPlaying.MoveQueued(entry.Id, order[index + 1]), index >= 0 && index < order.Count - 1));
-            items.Add(V.Item("Remove from Queue", () => Services.NowPlaying.RemoveQueued(entry.Id)));
+            items.Add(V.Item(L.T("Move Up"), () => Services.NowPlaying.MoveQueued(entry.Id, order[index - 1]), index > 0));
+            items.Add(V.Item(L.T("Move Down"), () => Services.NowPlaying.MoveQueued(entry.Id, order[index + 1]), index >= 0 && index < order.Count - 1));
+            items.Add(V.Item(L.T("Remove from Queue"), () => Services.NowPlaying.RemoveQueued(entry.Id)));
         });
         ContextFlyout = menu;
-        _more = V.MoreButton(menu, "Queue actions");
+        _more = V.MoreButton(menu, L.T("Queue actions"));
         _more.VerticalAlignment = VerticalAlignment.Center;
 
         var grid = V.Columns(8, 26, 28, "*", "auto", 28);
@@ -327,13 +366,15 @@ public sealed partial class QueueRow : Grid, IVirtualRow
         ShowsDivider = showsDivider;
 
         var item = entry.Item;
-        _numberText.Text = Text.ArabicIndic(item.Chapter.Id);
-        _title.Text = item.Chapter.Name;
-        _arabic.Text = item.Chapter.ArabicName;
-        AutomationProperties.SetName(_link, item.Chapter.Name);
-        _byline.Text = $"{Services.Catalog.Reciter(item.Recording)?.Name ?? item.Recording.ReciterName} · {item.Recording.Style}";
-        AutomationProperties.SetName(_more, $"Queue actions for {item.Chapter.Name}");
-        AutomationProperties.SetName(container, $"{item.Chapter.Name}, {item.Chapter.ArabicName}");
+        V.TileText(_numberText, L.Number(item.Chapter.Id), 13);
+
+        _title.Text = item.Chapter.DisplayName;
+        _arabic.Text = item.Chapter.SecondaryName ?? "";
+        _arabic.Visibility = item.Chapter.SecondaryName == null ? Visibility.Collapsed : Visibility.Visible;
+        AutomationProperties.SetName(_link, item.Chapter.DisplayName);
+        _byline.Text = $"{Services.Catalog.ReciterName(item.Recording)} · {item.Recording.DisplayStyle}";
+        AutomationProperties.SetName(_more, L.F("Queue actions for {0}", item.Chapter.DisplayName));
+        AutomationProperties.SetName(container, item.Chapter.SecondaryName == null ? item.Chapter.DisplayName : $"{item.Chapter.DisplayName}, {item.Chapter.SecondaryName}");
 
         var url = item.AudioUrl;
         if (SurahLengths.TryGetSeconds(url, out var cached))

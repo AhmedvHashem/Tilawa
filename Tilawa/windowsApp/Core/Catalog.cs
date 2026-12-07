@@ -27,7 +27,7 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
     public IReadOnlyList<ChapterItem> Chapters { get; private set; } = [];
     public IReadOnlyList<EditionItem> AllEditions { get; private set; } = [];
     public IReadOnlyList<(int? Id, string Label)> TopRiwayat { get; private set; } = [];
-    public IReadOnlyList<string> TopStyles { get; private set; } = [];
+    public IReadOnlyList<(string? Style, string Label)> TopStyles { get; private set; } = [];
     public bool IsLoading { get; private set; }
     public string? Failure { get; private set; }
     public bool IsLoaded { get; private set; }
@@ -135,7 +135,7 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
         public HashSet<(string, int)>? HasSyncByReciter;
         public Dictionary<(string, int), EditionItem>? PreferredByReciter;
         public List<(int? Id, string Label)>? TopRiwayat;
-        public List<string>? TopStyles;
+        public List<(string? Style, string Label)>? TopStyles;
         public string? Failure;
     }
 
@@ -229,6 +229,7 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
         var riwayahCounts = new Dictionary<int, int>();
         var riwayahShortNames = new Dictionary<int, string>();
         var styleCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var styleLabels = new Dictionary<string, string>(StringComparer.Ordinal);
 
         foreach (var (key, list) in editionsByReciter)
         {
@@ -249,6 +250,7 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
                 {
                     distinctStyles.Add(e.Style);
                     styleCounts[e.Style] = styleCounts.GetValueOrDefault(e.Style) + 1;
+                    styleLabels.TryAdd(e.Style, e.DisplayStyle);
                 }
                 if (e.RiwayahId is int rid && seenRiwayat.Add(rid))
                 {
@@ -258,7 +260,7 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
             }
             if (preferred != null) preferredByReciter[key] = preferred;
             distinctStyles.Sort((a, b) => StyleRank(a).CompareTo(StyleRank(b)));
-            stylesByReciter[key] = string.Join(" · ", distinctStyles.Take(3));
+            stylesByReciter[key] = string.Join(" · ", distinctStyles.Take(3).Select(style => styleLabels[style]));
         }
 
         var topRiwayat = riwayahCounts
@@ -272,7 +274,7 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
             .OrderByDescending(kv => kv.Value)
             .ThenBy(kv => kv.Key, StringComparer.Ordinal)
             .Take(3)
-            .Select(kv => kv.Key)
+            .Select(kv => ((string?)kv.Key, styleLabels[kv.Key]))
             .ToList();
 
         return new LoadResult
@@ -329,7 +331,10 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
     public bool HasSync(ReciterItem reciter) => _hasSyncByReciter.Contains((reciter.Provider, reciter.Id));
 
     /// <summary>The catalog's current name for a saved recording's reciter, else the saved snapshot.</summary>
-    public string ReciterName(Recording recording) => Reciter(recording)?.Name ?? recording.ReciterName;
+    public string ReciterName(Recording recording) => Reciter(recording)?.DisplayName ?? recording.DisplayReciterName;
+
+    /// <summary>The catalog's current riwayah for a saved recording, else the saved snapshot.</summary>
+    public string RiwayahShortName(Recording recording) => Edition(recording)?.RiwayahShortName ?? recording.RiwayahShortName;
 
     public ReciterItem? Reciter(Recording recording) =>
         _recitersById.GetValueOrDefault((recording.Provider, recording.ReciterId));
@@ -374,7 +379,8 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
     public string Styles(ReciterItem reciter, int limit = 3) =>
         limit == 3 && _stylesByReciter.TryGetValue((reciter.Provider, reciter.Id), out var cached)
             ? cached
-            : string.Join(" · ", Editions(reciter).Select(e => e.Style).Uniqued()
-                .OrderBy(StyleRank)
-                .Take(limit));
+            : string.Join(" · ", Editions(reciter).DistinctBy(e => e.Style)
+                .OrderBy(e => StyleRank(e.Style))
+                .Take(limit)
+                .Select(e => e.DisplayStyle));
 }

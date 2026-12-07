@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Microsoft.UI.Input;
 using Microsoft.UI.Text;
@@ -152,14 +153,37 @@ public static class V
         return icon;
     }
 
+    private static readonly FontFamily TileSerif = new("Sitka Display");
+
+    /// <summary>
+    /// A tile's letter or number, in the interface language. The tile styles draw Arabic in the
+    /// Quran font; anything else takes Windows' reading serif, a size smaller to match.
+    /// </summary>
+    public static TextBlock TileText(TextBlock block, string text, double size)
+    {
+        block.Text = text;
+        if (Core.Text.IsArabic(text))
+        {
+            block.ClearValue(TextBlock.FontFamilyProperty);
+            block.FontSize = size;
+        }
+        else
+        {
+            block.FontFamily = TileSerif;
+            block.FontSize = size * 0.8;
+        }
+        return block;
+    }
+
     public static Border LetterTile(string letter, int seed, double fontSize, double? size = null, double radius = 0)
+
     {
         var index = Math.Abs(seed % 6);
         var tile = new Border
         {
             Style = Style($"Tile{index}Border"),
             CornerRadius = new CornerRadius(radius),
-            Child = new TextBlock { Text = letter, FontSize = fontSize, Style = Style($"Tile{index}Ink"), Opacity = 0.9 },
+            Child = TileText(new TextBlock { Style = Style($"Tile{index}Ink"), Opacity = 0.9 }, letter, fontSize),
         };
         if (size is double side) { tile.Width = side; tile.Height = side; }
         AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
@@ -174,7 +198,7 @@ public static class V
             Width = size,
             Height = size,
             CornerRadius = new CornerRadius(radius),
-            Child = new TextBlock { Text = Core.Text.ArabicIndic(number), FontSize = fontSize, Style = Style("OrnamentInk") },
+            Child = TileText(new TextBlock { Style = Style("OrnamentInk") }, L.Number(number), fontSize),
         };
         AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
         return tile;
@@ -282,8 +306,32 @@ public static class V
     public static LinkButton Link(string text, Action open, double size = 12, string style = "SecondaryText") =>
         new(Text(text, size, style), open, text);
 
+    /// <summary>A name with its Arabic name after it, if any. In a narrow cell the Arabic trims first.</summary>
+    public static Grid WithArabic(FrameworkElement name, string? arabic, double size)
+    {
+        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Left, ColumnSpacing = 6 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        if (arabic == null)
+        {
+            grid.Add(name.At(0));
+            return grid;
+        }
+        var text = Arabic(arabic, size);
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        grid.Add(name.At(0), text.At(1));
+        return grid;
+    }
+
+    /// <summary>The reciter's name, linking to their page, with the Arabic name after it.</summary>
+    public static FrameworkElement ReciterName(Recording recording, double size = 11.5) =>
+        Services.Catalog.Reciter(recording) is { } reciter
+            ? WithArabic(Link(reciter.DisplayName, () => Services.Router.OpenReciter(reciter), size), reciter.SecondaryName, size + 1)
+            : Secondary(recording.DisplayReciterName, size);
+
     /// <summary>
     /// "Reciter · Style", each linking to its page. In a narrow cell the reciter's name trims;
+
     /// a left-aligned grid sizes its star column to the content until space runs out.
     /// </summary>
     public static Grid Byline(Recording recording, bool showsRiwayah = false, double size = 11.5, bool unavailable = false)
@@ -306,14 +354,14 @@ public static class V
             }
             Place(part, trims);
         }
-        if (unavailable) Add(Secondary("Unavailable", size));
+        if (unavailable) Add(Secondary(L.T("Unavailable"), size));
         Add(catalog.Reciter(recording) is { } reciter
-            ? Link(reciter.Name, () => Services.Router.OpenReciter(reciter), size)
-            : Secondary(recording.ReciterName, size), trims: true);
+            ? Link(reciter.DisplayName, () => Services.Router.OpenReciter(reciter), size)
+            : Secondary(recording.DisplayReciterName, size), trims: true);
         Add(catalog.Edition(recording) is { } edition
-            ? Link(edition.Style, () => Services.Router.OpenRecording(edition), size)
-            : Secondary(recording.Style, size));
-        if (showsRiwayah) Add(Secondary(recording.RiwayahShortName, size));
+            ? Link(edition.DisplayStyle, () => Services.Router.OpenRecording(edition), size)
+            : Secondary(recording.DisplayStyle, size));
+        if (showsRiwayah) Add(Secondary(catalog.RiwayahShortName(recording), size));
         return grid;
     }
 
@@ -346,7 +394,7 @@ public static class V
     public static Button MoreButton(MenuFlyout menu, string label)
     {
         var button = IconButton(Glyph.More, label, () => { }, 28, 14);
-        ToolTipService.SetToolTip(button, "More actions");
+        ToolTipService.SetToolTip(button, L.T("More actions"));
         button.Flyout = menu;
         return button;
     }
@@ -466,31 +514,31 @@ public static class Menus
         var reciter = catalog.Reciter(recording);
         var edition = catalog.Edition(recording);
 
-        items.Add(V.Item("Play", play));
+        items.Add(V.Item(L.T("Play"), play));
         if (queueInsertion)
         {
-            items.Add(V.Item("Play Next", item == null ? null : () => Services.NowPlaying.Enqueue(item, next: true)));
-            items.Add(V.Item("Add to Queue", item == null ? null : () => Services.NowPlaying.Enqueue(item)));
+            items.Add(V.Item(L.T("Play Next"), item == null ? null : () => Services.NowPlaying.Enqueue(item, next: true)));
+            items.Add(V.Item(L.T("Add to Queue"), item == null ? null : () => Services.NowPlaying.Enqueue(item)));
         }
         items.Add(new MenuFlyoutSeparator());
-        items.Add(V.Item("Go to Reciter", reciter == null ? null : () => router.OpenReciter(reciter)));
-        items.Add(V.Item("Go to Recording", edition == null ? null : () => router.OpenRecording(edition, recording.ChapterId)));
+        items.Add(V.Item(L.T("Go to Reciter"), reciter == null ? null : () => router.OpenReciter(reciter)));
+        items.Add(V.Item(L.T("Go to Recording"), edition == null ? null : () => router.OpenRecording(edition, recording.ChapterId)));
         items.Add(new MenuFlyoutSeparator());
-        items.Add(V.Item(library.IsFavorite(recording) ? "Remove from Favorites" : "Add to Favorites",
+        items.Add(V.Item(library.IsFavorite(recording) ? L.T("Remove from Favorites") : L.T("Add to Favorites"),
             () => library.ToggleFavorite(recording)));
-        var collections = new MenuFlyoutSubItem { Text = "Add to Collection" };
+        var collections = new MenuFlyoutSubItem { Text = L.T("Add to Collection") };
         foreach (var collection in library.UserCollections)
         {
             var id = collection.Id;
             collections.Items.Add(V.Item(collection.Name, () => library.Add(recording, id), !library.Contains(recording, id)));
         }
         if (collections.Items.Count > 0) collections.Items.Add(new MenuFlyoutSeparator());
-        collections.Items.Add(V.Item("New Collection…", () => router.NewCollection(recording)));
+        collections.Items.Add(V.Item(L.T("New Collection…"), () => router.NewCollection(recording)));
         items.Add(collections);
         if (collectionId != null && collectionId != library.Favorites.Id)
         {
             items.Add(new MenuFlyoutSeparator());
-            items.Add(V.Item("Remove from Collection", () => library.Remove(recording, collectionId)));
+            items.Add(V.Item(L.T("Remove from Collection"), () => library.Remove(recording, collectionId)));
         }
     }
 }

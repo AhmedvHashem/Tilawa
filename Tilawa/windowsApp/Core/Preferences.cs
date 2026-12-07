@@ -22,12 +22,14 @@ public sealed class Preferences
         AppearanceChoice Appearance,
         AccentChoice Accent,
         bool? ShareDiagnostics = null,
-        bool AutoCheckUpdates = true);
+        bool AutoCheckUpdates = true,
+        string? Language = null);
 
     private AppearanceChoice _appearance;
     private AccentChoice _accent;
     private bool? _shareDiagnostics;
     private bool _autoCheckUpdates = true;
+    private string? _language;
 
     public Preferences()
     {
@@ -40,6 +42,7 @@ public sealed class Preferences
                 _accent = Enum.IsDefined(stored.Accent) ? stored.Accent : AccentChoice.System;
                 _shareDiagnostics = stored.ShareDiagnostics;
                 _autoCheckUpdates = stored.AutoCheckUpdates;
+                _language = stored.Language is "en" or "ar" ? stored.Language : null;
             }
         }
         catch (Exception)
@@ -80,6 +83,13 @@ public sealed class Preferences
         set { if (_autoCheckUpdates != value) { _autoCheckUpdates = value; Save(); Changed?.Invoke(); } }
     }
 
+    /// <summary>"en" or "ar", or null to follow Windows. Applies when Tilawa next opens.</summary>
+    public string? Language
+    {
+        get => _language;
+        set { if (_language != value) { _language = value; Save(); } }
+    }
+
     /// <summary>Appearance or accent changed.</summary>
     public event Action? Changed;
 
@@ -89,7 +99,7 @@ public sealed class Preferences
         {
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
             var temporary = FilePath + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(_appearance, _accent, _shareDiagnostics, _autoCheckUpdates), PreferencesJson.Default.Stored));
+            File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(_appearance, _accent, _shareDiagnostics, _autoCheckUpdates, _language), PreferencesJson.Default.Stored));
             File.Move(temporary, FilePath, overwrite: true);
         }
         catch (Exception)

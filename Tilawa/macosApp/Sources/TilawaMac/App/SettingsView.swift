@@ -1,19 +1,40 @@
 import SwiftUI
 
-/// Tilawa › Settings (⌘,). General only for now: the design's Appearance and
-/// Accent tweaks, automatic updates when Sparkle is configured, and crash
-/// reporting when this build can send reports.
+/// Tilawa › Settings (⌘,). General only for now: the interface language, the
+/// design's Appearance and Accent tweaks, automatic updates when Sparkle is
+/// configured, and crash reporting when this build can send reports.
 struct SettingsView: View {
     @Binding var appearance: AppearanceChoice
     @ObservedObject var updater: AppUpdater
     @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
+    @State private var language = LanguageChoice.saved
     @AppStorage(Diagnostics.consentKey) private var shareDiagnostics: Bool?
 
     var body: some View {
         TabView {
             Form {
+                Section {
+                    Picker("Language", selection: $language) {
+                        ForEach(LanguageChoice.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .onChange(of: language) { $0.save() }
+                } footer: {
+                    if language != LanguageChoice.launched {
+                        HStack {
+                            Text("Tilawa changes language when it opens again.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            // A build run from the terminal is no app bundle to reopen.
+                            if Bundle.main.bundleURL.pathExtension == "app" {
+                                Button("Restart Now") { LanguageChoice.relaunch() }
+                            }
+                        }
+                    }
+                }
+
                 Picker("Appearance", selection: $appearance) {
-                    ForEach(AppearanceChoice.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                    ForEach(AppearanceChoice.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
 

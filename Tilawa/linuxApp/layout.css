@@ -10,6 +10,10 @@
   font-weight: bold;
   font-size: 32px;
 }
+/* A tile's letter or number in the interface language: serif, unless it is Arabic (.tilawa-arabic below). */
+.tilawa-avatar,
+.tilawa-mushaf-tile { font-family: serif; }
+.tilawa-avatar:not(.tilawa-arabic) { font-weight: normal; }
 .tilawa-avatar.compact { font-size: 18px; border-radius: 8px; }
 .tilawa-card .tilawa-avatar { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .tilawa-card-action { opacity: 0; }
@@ -32,8 +36,8 @@
 .tilawa-player-surface .tilawa-player-bar { border-top: none; }
 
 .tilawa-arabic,
-.tilawa-mushaf-tile,
 .tilawa-ornament-tile {
+
   font-family: "Noto Naskh Arabic", sans-serif;
 }
 .tilawa-ornament-tile { font-size: 34px; }

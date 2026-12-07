@@ -1,6 +1,6 @@
 # Tilawa application stack
 
-Status: authoritative target architecture. Updated 2026-12-05.
+Status: authoritative target architecture. Updated 2026-12-07.
 
 This document is the only technical architecture source of truth for Tilawa. Product behavior and features are defined in [PRODUCT.md](PRODUCT.md).
 
@@ -284,7 +284,40 @@ Store enough durable metadata to reopen downloaded audio after restart. Resolve 
 
 Content packages must record source, edition, riwayah/layout compatibility, revision, checksum, license and notices. Audio timing must identify the exact recording revision it describes.
 
+## Localization
+
+Decided 2026-12-07. The display rules are in `PRODUCT.md` (Languages).
+
+The English text is the key on every platform, so an untranslated string shows in English.
+
+| Platform | Strings | Extraction |
+|---|---|---|
+| macOS (and iOS) | `macosApp/Localizable.xcstrings`, a String Catalog with plural variants | `swift build -emit-localized-strings`, then `xcstringstool sync`, in `setup/dev-mac.sh`. The catalog compiles into the bundle's `.lproj` folders. CI fails when a build changes the catalog |
+| Windows, Linux | `Strings.resx` in each app, read by `ResourceManager` through `L.T`, `L.F` and `L.N` (`L.cs`) | `scripts/sync_strings.py` writes each `Strings.resx` from the `L` calls. CI runs it with `--check` |
+
+- SwiftUI labels take `LocalizedStringKey`, and other text uses `String(localized:)`. A label passed as a plain `String` is not extracted.
+- In C#, `L.T("Play All")` is plain text, `L.F("Pause {0}", name)` takes values, and `L.N(count, "{0} surah", "{0} surahs")` picks the plural form. A translation adds one entry per plural form, keyed `"{0} surahs|few"`. Keys must be literals, and must not differ only in case, since `.resx` names are case-insensitive.
+- Apps show failures by `QuranErrorCode`, in their own words. The shared core's `QuranFailure.message` is for logs only.
+- Content names, such as reciter, surah, riwayah and style names, come from the shared core, not the string tables. It supplies Arabic beside English: `Reciter.arabicName`, `Chapter.arabicName`, `Riwayah.arabicName` and `RecitationEdition.arabicStyle`, the Arabic catalog's muṣḥaf name without its riwayah. Saved `SurahRecording` items keep `reciterArabicName`, `arabicStyle` and `arabicRiwayah` snapshots, and `FavoriteReciter` keeps `arabicName`. All are null in documents written earlier, and apps prefer the live catalog's name.
+- Each app decides the display name in one place per model (`displayName`, `secondaryName` and `displayStyle` on macOS; `DisplayName`, `SecondaryName` and `DisplayStyle` in C#). In Arabic the secondary name is null.
+- `.resx` translations sit beside each table as `Strings.ar.resx`. `sync_strings.py` prunes keys the code no longer uses and reports untranslated ones. Arabic plural keys carry the CLDR forms `zero`, `one`, `two`, `few`, `many` and `other`, and `L.N` picks the form by the CLDR rule.
+
+### Choosing the language
+
+| Platform | Mechanism |
+|---|---|
+| macOS | `LanguageChoice` writes the app's `AppleLanguages` default, the same list System Settings › Language & Region › Applications sets. Before `TilawaMacApp.main()`, `applyAtLaunch` sets `AppleTextDirection` and an `AppleLocale` with `numbers=arab` in Arabic, and clears both otherwise, since AppKit mirrors only with the first and Foundation formats Arabic-Indic digits only with the second. Restart Now opens a new instance and quits; a build run from the terminal has no bundle to reopen, so it shows the note only |
+| Windows | `Preferences.Language` (`"en"`, `"ar"` or null). `App.OnLaunched` calls `L.Start` before any text loads and sets `ApplicationLanguages.PrimaryLanguageOverride` for WinUI's own strings. Arabic sets the root `FlowDirection` to right to left. Restart Now uses `AppInstance.Restart`. `Package.appxmanifest` declares the `ar` resource |
+| Linux | `preferences.json` `Language`. `Program.cs` reads it, calls `L.Start` and exports `LANGUAGE` for GTK's own strings before GTK starts, then sets `Gtk.Widget.SetDefaultDirection` before the window exists, since `gtk_init` sets it from the system locale |
+
+- .NET formats every culture with ASCII digits. `L.Digits` maps them to Arabic-Indic digits and `,` to `٬` in Arabic, `L.Number` formats a count, and `L.F` passes numbers and dates through `L.Digits`, keeping format specifiers such as `{0:N0}`. Text built without `L`, such as a clock time, calls `L.Digits` itself.
+- Surah-number search accepts Arabic-Indic and Persian digits: `asciiDigits` on macOS, `AsciiDigits()` on Windows and `char.GetNumericValue` on Linux.
+- Playback controls and the timeline stay left to right: `.environment(\.layoutDirection, .leftToRight)` on macOS, `FlowDirection.LeftToRight` on the Windows player centre, and `SetDirection(Ltr)` on the Linux transport, seek bar and media icons, which GTK would otherwise swap for their `-rtl` variants.
+- WinUI's `TitleBar` does not mirror its back arrow, so `MainWindow` flips `PART_BackButton` with `ScaleX = -1` in Arabic. Right to left, the sidebar toggle sits beside the caption buttons, then Back. `TitleBar` also sizes its caption-button gap in pixels as if they were DIPs, too wide above 100% scale, so `MainWindow` sizes that column itself. `FontIcon` chevrons set `MirroredWhenRightToLeft`.
+- Without a window manager, as under Xvfb, GTK places a right-to-left window off screen; a desktop session places it normally.
+
 ## Monitoring and diagnostics
+
 
 Decided 2026-12-05 for the desktop shells. Local logs always. Sentry crash reports and release health only with the listener's consent, as `PRODUCT.md` (General settings, Private by default) defines.
 
@@ -681,7 +714,7 @@ Status: active. The macOS feature set landed unpackaged on 2026-12-05.
 
 - `Core/` holds the only callers of the generated API: `Catalog` loads reciters, every edition and the chapters once; `ListeningHistory` and `UserLibrary` republish sessions and collections and dispose each generated wrapper after reading it. `Playback/` mirrors macOS: `PlaybackController` owns one `MediaPlayer` and reports only its observed state, and `NowPlaying` owns the queue, resume and session saves.
 - The screens follow the Windows boards (`design/windows/*.dc.html`) and `design/windows/TilawaTokens.xaml`. Pages are built in C#; anything that changes with theme or accent is a XAML style in `Themes/Styles.xaml`, so Light, Dark, System and the three accents switch in place. The sidebar's Library header uses its own template (`NavHeader`): the stock header shows text only and disables its content, which disabled the + button.
-- One deliberate departure from the boards, chosen by the product owner on 2026-12-05: the title bar holds Back and the sidebar toggle (Fluent's `TitleBar` places them), and the queue toggle sits in the player bar beside the volume instead of the title bar. Its icon is a play mark leading a list, like Media Player's Play queue, drawn as a `PathIcon` since Segoe Fluent Icons has no such glyph. Closing the sidebar leaves an icon rail, which hides the Library header; Ctrl+N still adds a collection.
+- One deliberate departure from the boards, chosen by the product owner on 2026-12-05: the title bar holds the sidebar toggle and then Back (Fluent's `TitleBar` places Back first, so `MainWindow` swaps their columns and their order in the tree, keeping focus order with the visual one; chosen 2026-12-07), and the queue toggle sits in the player bar beside the volume instead of the title bar. Its icon is a play mark leading a list, like Media Player's Play queue, drawn as a `PathIcon` since Segoe Fluent Icons has no such glyph. Closing the sidebar leaves an icon rail, which hides the Library header; Ctrl+N still adds a collection.
 - Keyboard: Ctrl+F search, Ctrl+N new collection, Ctrl+Left and Ctrl+Right previous and next, Alt+Left and the mouse back button go back, Ctrl+, opens Settings, and Space toggles playback outside text fields. Enter and double-click activate a row, and rows expose Invoke to UI Automation.
 - Screen capture of WinUI 3 content is black on the verification host (a blank WinUI template app is too), so screens were checked with a temporary `RenderTargetBitmap` hook, since removed, against headless-Chrome renders of the boards, with `winapp ui` driving the app and a `GlobalSystemMediaTransportControlsSessionManager` query checking SMTC.
 - Checked in the built app on 2026-12-05: Home, Reciters with filters, count and Arabic search, Reciter detail, the edition with surah lengths, playback with seek markers, the āyah position and continuation to the next surah, the queue, History with the continue card, resume at the stored position, Pause and the empty state, Favorites with reciters and the Added column, collections (create, add from the row submenu, rename, delete with Cancel as default), drag reordering of the queue and a collection, the hover heart on reciter cards, Space on a focused row, Settings with live theme and accent, SMTC metadata and remote pause. A UI Automation sweep of Reciters, Reciter detail, the edition, History, Favorites and Settings found no unnamed interactive control.

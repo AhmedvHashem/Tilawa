@@ -16,7 +16,8 @@ internal sealed partial class MainWindow
         public bool Search;
         public double Scroll;
     }
-    private sealed record Preferences(uint Appearance = 0, uint Accent = 0, bool? ShareDiagnostics = null);
+    private sealed record Preferences(uint Appearance = 0, uint Accent = 0, bool? ShareDiagnostics = null, string? Language = null);
+    private static readonly string?[] Languages = [null, "en", "ar"];
 
     private readonly CancellationTokenSource lifetime = new();
     private readonly Adw.Application application;
@@ -38,7 +39,7 @@ internal sealed partial class MainWindow
     private readonly Gtk.SearchEntry search = Gtk.SearchEntry.New();
     private readonly Gtk.ScrolledWindow scroll;
     private readonly Gtk.Adjustment scrollPosition;
-    private readonly Adw.WindowTitle title = Adw.WindowTitle.New("Home", "");
+    private readonly Adw.WindowTitle title = Adw.WindowTitle.New(L.T("Home"), "");
     private readonly Gtk.Button back;
     private readonly Gtk.Button destinations;
     private readonly Gtk.Button searchButton;
@@ -46,8 +47,8 @@ internal sealed partial class MainWindow
     private readonly Gtk.Button clearHistory;
     private readonly Dictionary<string, List<Route>> paths = [];
     private readonly Dictionary<(string, Route?), Page> pages = [];
-    private readonly string preferencesPath;
     private Preferences preferences;
+    private readonly string? launchedLanguage;
     private string destination = Home;
     private string? riwayah;
     private string? style;
@@ -66,10 +67,6 @@ internal sealed partial class MainWindow
         playback = new Playback(library);
         window = Adw.ApplicationWindow.New(application);
         window.Title = "Tilawa";
-        var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
-        if (string.IsNullOrWhiteSpace(config) || !Path.IsPathFullyQualified(config))
-            config = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
-        preferencesPath = Path.Combine(config, "tilawa", "preferences.json");
         window.SetDefaultSize(1200, 780);
         window.SetSizeRequest(442, 420);
         Gtk.IconTheme.GetForDisplay(window.GetDisplay()).AddSearchPath(Path.Combine(AppContext.BaseDirectory, "icons"));
@@ -79,23 +76,24 @@ internal sealed partial class MainWindow
         css.LoadFromResource("/com/hashem/Tilawa/layout.css");
         Gtk.StyleContext.AddProviderForDisplay(window.GetDisplay(), css, 600);
         preferences = ReadPreferences();
+        launchedLanguage = preferences.Language;
         ApplyPreferences();
         Diagnostics.Apply(preferences.ShareDiagnostics == true);
 
         var sidebarHeader = Adw.HeaderBar.New();
         sidebarHeader.TitleWidget = Adw.WindowTitle.New("Tilawa", "");
         sidebarHeader.ShowEndTitleButtons = false;
-        var mainMenu = MenuButton(sidebarHeader, "open-menu-symbolic", "Main Menu", (menu, item) =>
+        var mainMenu = MenuButton(sidebarHeader, "open-menu-symbolic", L.T("Main Menu"), (menu, item) =>
         {
-            item(menu, "Preferences", OpenPreferences);
-            item(menu, "Keyboard Shortcuts", ShowShortcuts);
-            item(menu, "Quit", application.Quit);
+            item(menu, L.T("Preferences"), OpenPreferences);
+            item(menu, L.T("Keyboard Shortcuts"), ShowShortcuts);
+            item(menu, L.T("Quit"), application.Quit);
         });
         sidebarHeader.PackStart(mainMenu);
         var sidebarView = Adw.ToolbarView.New();
         sidebarView.AddTopBar(sidebarHeader);
         sidebarView.Content = Scroll(Pad(sidebar, 6, 8));
-        navigation.Sidebar = Adw.NavigationPage.New(sidebarView, "Library");
+        navigation.Sidebar = Adw.NavigationPage.New(sidebarView, L.T("Library"));
         navigation.MinSidebarWidth = 190;
         navigation.MaxSidebarWidth = 240;
         navigation.SidebarWidthFraction = 0.2;
@@ -104,11 +102,11 @@ internal sealed partial class MainWindow
         header.ShowStartTitleButtons = false;
         header.ShowBackButton = false;
         header.TitleWidget = title;
-        back = Icon("go-previous-symbolic", "Back", Back);
-        destinations = Icon("sidebar-show-symbolic", "Show Library", () => navigation.ShowContent = false);
-        searchButton = Icon("system-search-symbolic", "Search", ToggleSearch);
-        queueButton = Icon("view-list-symbolic", "Show Queue", ToggleQueue);
-        clearHistory = Icon("edit-clear-all-symbolic", "Clear History", ConfirmClearHistory);
+        back = Icon("go-previous-symbolic", L.T("Back"), Back);
+        destinations = Icon("sidebar-show-symbolic", L.T("Show Library"), () => navigation.ShowContent = false);
+        searchButton = Icon("system-search-symbolic", L.T("Search"), ToggleSearch);
+        queueButton = Icon("view-list-symbolic", L.T("Show Queue"), ToggleQueue);
+        clearHistory = Icon("edit-clear-all-symbolic", L.T("Clear History"), ConfirmClearHistory);
         header.PackStart(destinations);
         header.PackStart(back);
         header.PackEnd(queueButton);
@@ -158,7 +156,7 @@ internal sealed partial class MainWindow
         queueHeader.ShowTitle = false;
         queueHeader.ShowBackButton = false;
         queueHeader.ShowStartTitleButtons = false;
-        queueHeader.PackStart(Label("Now Playing", "heading"));
+        queueHeader.PackStart(Label(L.T("Now Playing"), "heading"));
         var queueView = Adw.ToolbarView.New();
         queueView.AddTopBar(queueHeader);
         queueView.Content = queueBody;
@@ -173,7 +171,7 @@ internal sealed partial class MainWindow
         queuePane.OnNotify += (_, props) =>
         {
             if (props.Pspec.GetName() == "show-sidebar")
-                queueButton.TooltipText = queuePane.ShowSidebar ? "Hide Queue" : "Show Queue";
+                queueButton.TooltipText = queuePane.ShowSidebar ? L.T("Hide Queue") : L.T("Show Queue");
         };
         navigation.Content = Adw.NavigationPage.New(queuePane, "Tilawa");
         navigation.ShowContent = true;
@@ -222,8 +220,8 @@ internal sealed partial class MainWindow
         library.CatalogChanged += () =>
         {
             RenderBody(true);
-            if (library.Loaded) window.Announce("Reciter catalog loaded.", Gtk.AccessibleAnnouncementPriority.Medium);
-            else if (library.Failure is { } failure) window.Announce($"Catalog unavailable. {failure}", Gtk.AccessibleAnnouncementPriority.Medium);
+            if (library.Loaded) window.Announce(L.T("Reciter catalog loaded."), Gtk.AccessibleAnnouncementPriority.Medium);
+            else if (library.Failure is { } failure) window.Announce(L.F("Catalog unavailable. {0}", failure), Gtk.AccessibleAnnouncementPriority.Medium);
         };
         library.CollectionsChanged += () =>
         {
@@ -258,10 +256,11 @@ internal sealed partial class MainWindow
     private bool Searchable => CurrentRoute is { IsEdition: true } || CurrentRoute == null && (destination is Reciters or History || IsCollection);
     private string DestinationName => destination switch
     {
-        Home => "Home",
-        Reciters => "Reciters",
-        History => "History",
-        _ => library.Collections.FirstOrDefault(c => c.Id == CollectionId)?.Name ?? "Collection"
+        Home => L.T("Home"),
+        Reciters => L.T("Reciters"),
+        History => L.T("History"),
+        _ => library.Collections.FirstOrDefault(c => c.Id == CollectionId)?.Title ?? L.T("Collection")
+
     };
 
     private void RememberScroll() => CurrentPage.Scroll = scrollPosition.Value;
@@ -336,15 +335,15 @@ internal sealed partial class MainWindow
             var title = Label(name);
             title.Hexpand = true;
             line.Append(title);
-            if (count != null) line.Append(Label(count.Value.ToString(), "dimmed"));
+            if (count != null) line.Append(Label(L.Number(count.Value), "dimmed"));
             if (userIndex is { } index)
             {
-                var menu = MenuButton(row, "view-more-symbolic", $"Actions for {name}", (m, add) =>
+                var menu = MenuButton(row, "view-more-symbolic", L.F("Actions for {0}", name), (m, add) =>
                 {
-                    add(m, "Rename…", () => NameCollection(library.Collections.First(c => "collection:" + c.Id == id)));
-                    add(m, "Delete…", () => ConfirmDeleteCollection(library.Collections.First(c => "collection:" + c.Id == id)));
-                    if (index > 0) add(m, "Move Up", () => ChangeLibrary(() => library.MoveCollection(id["collection:".Length..], index - 1)));
-                    if (index < library.Collections.Length - 2) add(m, "Move Down", () => ChangeLibrary(() => library.MoveCollection(id["collection:".Length..], index + 1)));
+                    add(m, L.T("Rename…"), () => NameCollection(library.Collections.First(c => "collection:" + c.Id == id)));
+                    add(m, L.T("Delete…"), () => ConfirmDeleteCollection(library.Collections.First(c => "collection:" + c.Id == id)));
+                    if (index > 0) add(m, L.T("Move Up"), () => ChangeLibrary(() => library.MoveCollection(id["collection:".Length..], index - 1)));
+                    if (index < library.Collections.Length - 2) add(m, L.T("Move Down"), () => ChangeLibrary(() => library.MoveCollection(id["collection:".Length..], index + 1)));
                 });
                 line.Append(menu);
                 Context(row, menu);
@@ -355,20 +354,20 @@ internal sealed partial class MainWindow
             container.Append(row);
             if (destination == id) selected.Add(row);
         }
-        Add(list, Home, "Home", "go-home-symbolic");
-        Add(list, Reciters, "Reciters", "system-users-symbolic");
-        Add(list, History, "History", "document-open-recent-symbolic");
+        Add(list, Home, L.T("Home"), "go-home-symbolic");
+        Add(list, Reciters, L.T("Reciters"), "system-users-symbolic");
+        Add(list, History, L.T("History"), "document-open-recent-symbolic");
         sidebar.Append(list);
 
-        var label = Label("Library", "caption-heading");
+        var label = Label(L.T("Library"), "caption-heading");
         label.Hexpand = true;
         var heading = Horizontal(6);
         heading.Append(label);
-        heading.Append(Icon("list-add-symbolic", "New Collection", () => NameCollection()));
+        heading.Append(Icon("list-add-symbolic", L.T("New Collection"), () => NameCollection()));
         sidebar.Append(Pad(heading, 4, 10));
         var collections = Gtk.ListBox.New();
         collections.AddCssClass("navigation-sidebar");
-        Add(collections, "collection:" + library.Favorites.Id, "Favorites", "starred-symbolic",
+        Add(collections, "collection:" + library.Favorites.Id, L.T("Favorites"), "starred-symbolic",
             library.Favorites.Items.Length + library.Favorites.Reciters.Length);
         sidebar.Append(collections);
 
@@ -390,9 +389,9 @@ internal sealed partial class MainWindow
         var route = CurrentRoute;
         var edition = route is { IsEdition: true } ? library.Edition(route.Key) : null;
         title.Title = edition == null
-            ? route is { IsEdition: false } ? library.Reciter(route.Key)?.Name ?? "Reciter" : DestinationName
-            : library.Reciter(edition.Reciter)?.Name ?? "Recording Edition";
-        title.Subtitle = edition == null ? "" : $"{edition.Style} · {Names.ShortRiwayah(edition.Riwayah)}";
+            ? route is { IsEdition: false } ? library.Reciter(route.Key)?.DisplayName ?? L.T("Reciter") : DestinationName
+            : library.Reciter(edition.Reciter)?.DisplayName ?? L.T("Recording Edition");
+        title.Subtitle = edition == null ? "" : $"{edition.DisplayStyle} · {Names.ShortRiwayah(edition.DisplayRiwayah)}";
         back.Visible = route != null;
         searchButton.Visible = Searchable;
         clearHistory.Visible = route == null && destination == History;
@@ -400,20 +399,20 @@ internal sealed partial class MainWindow
         for (var child = collectionHeader.GetFirstChild(); child != null; child = collectionHeader.GetFirstChild()) collectionHeader.Remove(child);
         if (route == null && IsCollection && library.Collections.FirstOrDefault(c => c.Id == CollectionId && !c.IsFavorites) is { } collection)
         {
-            var actions = MenuButton(collectionHeader, "view-more-symbolic", "Collection Actions", (menu, item) =>
+            var actions = MenuButton(collectionHeader, "view-more-symbolic", L.T("Collection Actions"), (menu, item) =>
             {
-                item(menu, "Rename…", () => NameCollection(collection));
-                item(menu, "Delete…", () => ConfirmDeleteCollection(collection));
+                item(menu, L.T("Rename…"), () => NameCollection(collection));
+                item(menu, L.T("Delete…"), () => ConfirmDeleteCollection(collection));
             });
             collectionHeader.Append(actions);
             collectionHeader.Visible = true;
         }
         restoringPage = true;
-        search.PlaceholderText = edition != null ? "Search surahs…" : destination switch
+        search.PlaceholderText = edition != null ? L.T("Search surahs…") : destination switch
         {
-            Reciters => "Search reciters…",
-            History => "Search history…",
-            _ => "Filter collection…"
+            Reciters => L.T("Search reciters…"),
+            History => L.T("Search history…"),
+            _ => L.T("Filter collection…")
         };
         search.Text_ = CurrentPage.Query;
         searchBar.SearchModeEnabled = Searchable && CurrentPage.Search;
@@ -465,21 +464,21 @@ internal sealed partial class MainWindow
         catch (Exception error)
         {
             Console.Error.WriteLine(error);
-            Adw.AlertDialog.New("Library could not be updated", "Check available disk space and try again.").WithClose().Present(window);
+            Adw.AlertDialog.New(L.T("Library could not be updated"), L.T("Check available disk space and try again.")).WithClose().Present(window);
         }
     }
 
     private void NameCollection(Collection? existing = null, Recording? adding = null)
     {
-        var dialog = Adw.AlertDialog.New(existing == null ? "New Collection" : "Rename Collection", "");
+        var dialog = Adw.AlertDialog.New(existing == null ? L.T("New Collection") : L.T("Rename Collection"), "");
         var entry = Gtk.Entry.New();
-        entry.PlaceholderText = "Collection Name";
-        entry.TooltipText = "Collection Name";
+        entry.PlaceholderText = L.T("Collection Name");
+        entry.TooltipText = L.T("Collection Name");
         entry.Text_ = existing?.Name ?? "";
         entry.ActivatesDefault = true;
         dialog.ExtraChild = entry;
-        dialog.AddResponse("cancel", "Cancel");
-        dialog.AddResponse("save", existing == null ? "Create" : "Rename");
+        dialog.AddResponse("cancel", L.T("Cancel"));
+        dialog.AddResponse("save", existing == null ? L.T("Create") : L.T("Rename"));
         dialog.SetResponseAppearance("save", Adw.ResponseAppearance.Suggested);
         dialog.SetResponseEnabled("save", entry.Text_.Trim().Length > 0);
         dialog.DefaultResponse = "save";
@@ -502,7 +501,7 @@ internal sealed partial class MainWindow
     private void Confirm(string title, string description, string verb, Action action)
     {
         var dialog = Adw.AlertDialog.New(title, description);
-        dialog.AddResponse("cancel", "Cancel");
+        dialog.AddResponse("cancel", L.T("Cancel"));
         dialog.AddResponse("confirm", verb);
         dialog.SetResponseAppearance("confirm", Adw.ResponseAppearance.Destructive);
         dialog.DefaultResponse = dialog.CloseResponse = "cancel";
@@ -510,31 +509,34 @@ internal sealed partial class MainWindow
         dialog.Present(window);
     }
 
-    private void ConfirmClearHistory() => Confirm("Clear History?", "Listening history and saved resume positions will be removed.",
-        "Clear History", () => { library.ClearHistory(); RenderBody(true); });
+    private void ConfirmClearHistory() => Confirm(L.T("Clear History?"), L.T("Listening history and saved resume positions will be removed."),
+        L.T("Clear History"), () => { library.ClearHistory(); RenderBody(true); });
 
-    private void ConfirmDeleteCollection(Collection collection) => Confirm($"Delete “{collection.Name}”?",
-        "This removes the collection from your library.", "Delete", () => library.DeleteCollection(collection.Id));
+    private void ConfirmDeleteCollection(Collection collection) => Confirm(L.F("Delete “{0}”?", collection.Name),
+
+        L.T("This removes the collection from your library."), L.T("Delete"), () => library.DeleteCollection(collection.Id));
 
     private void OpenPreferences()
     {
         var dialog = Adw.PreferencesDialog.New();
+        dialog.Title = L.T("Preferences");
         var page = Adw.PreferencesPage.New();
-        page.Title = "General";
+        page.Title = L.T("General");
         page.IconName = "preferences-system-symbolic";
+        page.Add(LanguagePreference());
         var group = Adw.PreferencesGroup.New();
-        group.Title = "Appearance";
-        AddPreference("Style", ["System", "Light", "Dark"], preferences.Appearance, choice => preferences with { Appearance = choice });
-        AddPreference("Accent Color", ["System", "Green", "Gold"], preferences.Accent, choice => preferences with { Accent = choice });
+        group.Title = L.T("Appearance");
+        AddPreference(L.T("Style"), [L.T("System"), L.T("Light"), L.T("Dark")], preferences.Appearance, choice => preferences with { Appearance = choice });
+        AddPreference(L.T("Accent Color"), [L.T("System"), L.T("Green"), L.T("Gold")], preferences.Accent, choice => preferences with { Accent = choice });
         page.Add(group);
         // Only a build that can send reports offers the choice.
         if (Diagnostics.IsAvailable)
         {
             var privacy = Adw.PreferencesGroup.New();
-            privacy.Title = "Privacy";
+            privacy.Title = L.T("Privacy");
             var share = Adw.SwitchRow.New();
-            share.Title = "Share Crash Reports";
-            share.Subtitle = "Crash reports and anonymous launch counts, with your distribution and version. Never what you listen to or search for.";
+            share.Title = L.T("Share Crash Reports");
+            share.Subtitle = L.T("Crash reports and anonymous launch counts, with your distribution and version. Never what you listen to or search for.");
             share.Active = preferences.ShareDiagnostics == true;
             share.OnNotify += (_, args) =>
             {
@@ -563,14 +565,34 @@ internal sealed partial class MainWindow
         }
     }
 
+    /// <summary>The interface language, which applies when Tilawa next opens.</summary>
+    private Adw.PreferencesGroup LanguagePreference()
+    {
+        var group = Adw.PreferencesGroup.New();
+        var row = Adw.ComboRow.New();
+        row.Title = L.T("Language");
+        // Each language is named in itself.
+        row.Model = Gtk.StringList.New([L.T("System"), "English", "العربية"]);
+        row.Selected = (uint)Array.IndexOf(Languages, preferences.Language);
+        row.OnNotify += (_, args) =>
+        {
+            if (args.Pspec.GetName() != "selected") return;
+            preferences = preferences with { Language = Languages[row.Selected] };
+            row.Subtitle = preferences.Language == launchedLanguage ? "" : L.T("Tilawa changes language when it opens again.");
+            SavePreferences();
+        };
+        group.Add(row);
+        return group;
+    }
+
     /// <summary>Asked once, on the first launch of a build that can send reports.</summary>
     public void AskToShare()
     {
         if (askedToShare || !Diagnostics.IsAvailable || preferences.ShareDiagnostics != null) return;
         askedToShare = true;
-        var dialog = Adw.AlertDialog.New("Share Crash Reports?", Diagnostics.ConsentMessage);
-        dialog.AddResponse("decline", "Don’t Share");
-        dialog.AddResponse("share", "Share");
+        var dialog = Adw.AlertDialog.New(L.T("Share Crash Reports?"), Diagnostics.ConsentMessage);
+        dialog.AddResponse("decline", L.T("Don’t Share"));
+        dialog.AddResponse("share", L.T("Share"));
         dialog.CloseResponse = "decline";
         dialog.OnResponse += (_, args) => SetSharing(args.Response == "share");
         dialog.Present(window);
@@ -586,17 +608,32 @@ internal sealed partial class MainWindow
 
     private void SavePreferences() => ChangeLibrary(() =>
     {
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(preferencesPath)!);
-        File.WriteAllText(preferencesPath + ".tmp", JsonSerializer.Serialize(preferences));
-        File.Move(preferencesPath + ".tmp", preferencesPath, overwrite: true);
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PreferencesPath)!);
+        File.WriteAllText(PreferencesPath + ".tmp", JsonSerializer.Serialize(preferences));
+        File.Move(PreferencesPath + ".tmp", PreferencesPath, overwrite: true);
     });
 
-    private Preferences ReadPreferences()
+    private static string PreferencesPath
+    {
+        get
+        {
+            var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+            if (string.IsNullOrWhiteSpace(config) || !Path.IsPathFullyQualified(config))
+                config = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
+            return Path.Combine(config, "tilawa", "preferences.json");
+        }
+    }
+
+    /// <summary>The saved interface language, read before any text loads: "en", "ar", or null for the system's.</summary>
+    public static string? SavedLanguage => ReadPreferences().Language;
+
+    private static Preferences ReadPreferences()
     {
         try
         {
-            if (File.Exists(preferencesPath) && JsonSerializer.Deserialize<Preferences>(File.ReadAllText(preferencesPath)) is { } saved)
-                return new(Math.Min(saved.Appearance, 2), Math.Min(saved.Accent, 2), saved.ShareDiagnostics);
+            if (File.Exists(PreferencesPath) && JsonSerializer.Deserialize<Preferences>(File.ReadAllText(PreferencesPath)) is { } saved)
+                return new(Math.Min(saved.Appearance, 2), Math.Min(saved.Accent, 2), saved.ShareDiagnostics,
+                    Array.IndexOf(Languages, saved.Language) > 0 ? saved.Language : null);
         }
         catch (Exception error) { Console.Error.WriteLine(error.Message); }
         return new();
@@ -629,7 +666,13 @@ internal sealed partial class MainWindow
 
     private void ShowShortcuts()
     {
-        Adw.AlertDialog.New("Keyboard Shortcuts", "F6 / Shift+F6   Cycle Focus Between Areas\nF10   Main Menu\nCtrl+,   Preferences\nCtrl+F   Search\nCtrl+J   Queue\nCtrl+N   New Collection\nAlt+←   Back\nSpace   Play or Pause\nEnter   Activate Row")
+        (string Keys, string Action)[] shortcuts =
+        [
+            ("F6 / Shift+F6", L.T("Cycle Focus Between Areas")), ("F10", L.T("Main Menu")), ("Ctrl+,", L.T("Preferences")),
+            ("Ctrl+F", L.T("Search")), ("Ctrl+J", L.T("Queue")), ("Ctrl+N", L.T("New Collection")), ("Alt+←", L.T("Back")),
+            (L.T("Space"), L.T("Play or Pause")), (L.T("Enter"), L.T("Activate Row")),
+        ];
+        Adw.AlertDialog.New(L.T("Keyboard Shortcuts"), string.Join("\n", shortcuts.Select(s => $"{s.Keys}   {s.Action}")))
             .WithClose().Present(window);
     }
 

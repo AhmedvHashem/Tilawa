@@ -42,6 +42,42 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        if (L.IsArabic) Root.FlowDirection = FlowDirection.RightToLeft;
+        AppTitleBar.Loaded += (_, _) =>
+        {
+            if (Descendant(AppTitleBar, "PART_BackButton") is not { Parent: Grid bar } back ||
+                Descendant(AppTitleBar, "PART_PaneToggleButton") is not { } toggle) return;
+            // WinUI sizes the caption-button gap in pixels as if they were DIPs, so above 100% it is
+            // too wide, and right to left it holds the toggle away from Minimise. Size it in DIPs.
+            void FitInsets()
+            {
+                var scale = AppTitleBar.XamlRoot.RasterizationScale;
+                double left = AppWindow.TitleBar.LeftInset / scale, right = AppWindow.TitleBar.RightInset / scale;
+                bar.ColumnDefinitions[0].Width = new GridLength(L.IsArabic ? right : left);
+                bar.ColumnDefinitions[bar.ColumnDefinitions.Count - 1].Width = new GridLength(L.IsArabic ? left : right);
+            }
+            FitInsets();
+            // On a scale change, and on maximise, where the insets change too.
+            AppTitleBar.XamlRoot.Changed += (_, _) => FitInsets();
+            // WinUI's title bar puts Back first. Tilawa puts the sidebar toggle at the edge, then Back,
+            // in focus order too. Right to left, the toggle sits beside the caption buttons.
+            Grid.SetColumn(toggle, 1);
+            Grid.SetColumn(back, 2);
+            bar.Children.Remove(back);
+            bar.Children.Insert(bar.Children.IndexOf(toggle) + 1, back);
+            // Its arrow does not mirror; right to left, Back points right.
+            if (L.IsArabic)
+            {
+                back.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+                back.RenderTransform = new ScaleTransform { ScaleX = -1 };
+            }
+        };
+        // The built-in Settings item, in the interface language even where WinUI's own text is not.
+        Nav.Loaded += (_, _) =>
+        {
+            if (Nav.SettingsItem is NavigationViewItem settings) settings.Content = L.T("Settings");
+            ShowQueue();
+        };
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         // The title bar is 48 tall with its search box; Standard caption buttons stay 32 and sit short of it.
@@ -60,6 +96,7 @@ public sealed partial class MainWindow : Window
         _queuePane = new QueuePane();
         PlayerHost.Child = _playerBar;
         QueueHost.Child = _queuePane;
+        AppTitleBar.SizeChanged += (_, e) => _queuePane.TitleBarHeight = e.NewSize.Height;
         BuildNavigation();
 
         var router = Services.Router;
@@ -119,7 +156,7 @@ public sealed partial class MainWindow : Window
         if (Services.Updates.IsAvailable && Services.Preferences.AutoCheckUpdates)
             _ = Services.Updates.CheckAsync(userInitiated: false, Services.ShutdownToken);
         if (!Diagnostics.IsAvailable || Services.Preferences.ShareDiagnostics != null) return;
-        var answer = await Dialogs.Ask(Root.XamlRoot, "Share crash reports?", Diagnostics.ConsentMessage, "Share", "Don’t share");
+        var answer = await Dialogs.Ask(Root.XamlRoot, L.T("Share crash reports?"), Diagnostics.ConsentMessage, L.T("Share"), L.T("Don’t share"));
         if (answer != null) Services.Preferences.ShareDiagnostics = answer;
     }
 
@@ -153,6 +190,17 @@ public sealed partial class MainWindow : Window
     }
 
     private void ApplyTheme() => ThemeService.Apply(this, Root);
+
+    private static FrameworkElement? Descendant(DependencyObject parent, string name)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is FrameworkElement element && element.Name == name) return element;
+            if (Descendant(child, name) is { } found) return found;
+        }
+        return null;
+    }
 
     private void OnActualThemeChanged(FrameworkElement sender, object args) =>
         ThemeService.ColorCaptions(this, Root.ActualTheme);
@@ -219,14 +267,14 @@ public sealed partial class MainWindow : Window
 
     private void BuildNavigation()
     {
-        Nav.MenuItems.Add(NavItem("Home", Glyph.Home, Destination.Home));
-        Nav.MenuItems.Add(NavItem("Reciters", Glyph.Person, Destination.Reciters));
-        Nav.MenuItems.Add(NavItem("History", Glyph.History, Destination.History));
+        Nav.MenuItems.Add(NavItem(L.T("Home"), Glyph.Home, Destination.Home));
+        Nav.MenuItems.Add(NavItem(L.T("Reciters"), Glyph.Person, Destination.Reciters));
+        Nav.MenuItems.Add(NavItem(L.T("History"), Glyph.History, Destination.History));
 
-        var add = V.IconButton(Glyph.Add, "New Collection (Ctrl+N)", () => Services.Router.NewCollection(), 24, 11);
+        var add = V.IconButton(Glyph.Add, L.T("New Collection (Ctrl+N)"), () => Services.Router.NewCollection(), 24, 11);
         ((FontIcon)add.Content).Style = V.Style("AccentIcon");
         var header = V.Columns(0, "*", "auto");
-        var label = V.Text("Library", 12, "SecondaryText", semibold: true);
+        var label = V.Text(L.T("Library"), 12, "SecondaryText", semibold: true);
         label.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(label, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         header.Add(label.At(0), add.At(1));
@@ -254,7 +302,7 @@ public sealed partial class MainWindow : Window
     {
         var library = Services.UserLibrary;
         var favorites = library.Favorites;
-        SetLabel(_favoritesItem, "Favorites", favorites.Items.Count + favorites.Reciters.Count);
+        SetLabel(_favoritesItem, L.T("Favorites"), favorites.Items.Count + favorites.Reciters.Count);
 
         foreach (var item in _collectionItems) Nav.MenuItems.Remove(item);
         _collectionItems.Clear();
@@ -273,11 +321,11 @@ public sealed partial class MainWindow : Window
             SetLabel(item, collection.Name, collection.Items.Count);
             item.ContextFlyout = V.Menu(items =>
             {
-                items.Add(V.Item("Rename…", () => Services.Router.Rename(collection)));
-                items.Add(V.Item("Delete…", () => Services.Router.Delete(collection)));
+                items.Add(V.Item(L.T("Rename…"), () => Services.Router.Rename(collection)));
+                items.Add(V.Item(L.T("Delete…"), () => Services.Router.Delete(collection)));
                 items.Add(new MenuFlyoutSeparator());
-                items.Add(V.Item("Move Up", () => library.Move(collection.Id, position - 1), position > 0));
-                items.Add(V.Item("Move Down", () => library.Move(collection.Id, position + 1), position < collections.Count - 1));
+                items.Add(V.Item(L.T("Move Up"), () => library.Move(collection.Id, position - 1), position > 0));
+                items.Add(V.Item(L.T("Move Down"), () => library.Move(collection.Id, position + 1), position < collections.Count - 1));
             });
             _collectionItems.Add(item);
         }
@@ -289,10 +337,10 @@ public sealed partial class MainWindow : Window
     {
         var grid = V.Columns(8, "*", "auto");
         grid.Add(V.Text(title, 14).At(0));
-        if (count > 0) grid.Add(V.Secondary(count.ToString(), 11).At(1));
+        if (count > 0) grid.Add(V.Secondary(L.Number(count), 11).At(1));
         foreach (var child in grid.Children.OfType<FrameworkElement>()) child.VerticalAlignment = VerticalAlignment.Center;
         item.Content = grid;
-        AutomationProperties.SetName(item, count > 0 ? $"{title}, {count}" : title);
+        AutomationProperties.SetName(item, count > 0 ? $"{title}, {L.Number(count)}" : title);
         ToolTipService.SetToolTip(item, title);
     }
 
@@ -393,8 +441,8 @@ public sealed partial class MainWindow : Window
         if (_top == null) return;
         AppTitleBar.Subtitle = _top.Title;
         AppTitleBar.IsBackButtonEnabled = Services.Router.CanGoBack;
-        var prompt = _top.SearchPrompt ?? "Search reciters";
-        SearchBox.PlaceholderText = $"{prompt} (Ctrl+F)";
+        var prompt = _top.SearchPrompt ?? L.T("Search reciters");
+        SearchBox.PlaceholderText = L.F("{0} (Ctrl+F)", prompt);
         AutomationProperties.SetName(SearchBox, prompt);
         SyncSearchBoxAutomationName();
         var text = _top.SearchPrompt != null ? _top.Query : "";
@@ -403,7 +451,7 @@ public sealed partial class MainWindow : Window
 
     private void SyncSearchBoxAutomationName()
     {
-        var prompt = _top?.SearchPrompt ?? "Search reciters";
+        var prompt = _top?.SearchPrompt ?? L.T("Search reciters");
         _searchTextBox ??= FindDescendant<TextBox>(SearchBox);
         if (_searchTextBox != null) AutomationProperties.SetName(_searchTextBox, prompt);
     }
@@ -465,16 +513,25 @@ public sealed partial class MainWindow : Window
 
     // Queue
 
-    private void ShowQueue() =>
-        QueueHost.Visibility = Services.Router.ShowsQueue ? Visibility.Visible : Visibility.Collapsed;
-
+    private void ShowQueue()
+    {
+        var shown = Services.Router.ShowsQueue;
+        QueueHost.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        // The queue sits on the window base like the sidebar, so the page's layer rounds and edges
+        // the corner it shares with the queue too. NavigationView reads both from theme resources
+        // once, so the template part is set directly.
+        if (VisualTreeHelper.GetChildrenCount(Nav) == 0) return;
+        if (((FrameworkElement)VisualTreeHelper.GetChild(Nav, 0)).FindName("ContentGrid") is not Grid content) return;
+        content.CornerRadius = new CornerRadius(8, shown ? 8 : 0, 0, 0);
+        content.BorderThickness = new Thickness(1, 1, shown ? 1 : 0, 0);
+    }
     // Collection dialogs
 
     private async void NewCollection(Recording? adding)
     {
         try
         {
-            var name = await Dialogs.Name(Root.XamlRoot, "New Collection", "Create");
+            var name = await Dialogs.Name(Root.XamlRoot, L.T("New Collection"), L.T("Create"));
             if (_uiDisposed || name == null || Services.UserLibrary.Create(name) is not { } created) return;
             // Adding from a row's menu keeps you where you are.
             if (adding != null) Services.UserLibrary.Add(adding, created.Id);
@@ -490,7 +547,7 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            var name = await Dialogs.Name(Root.XamlRoot, "Rename Collection", "Rename", collection.Name);
+            var name = await Dialogs.Name(Root.XamlRoot, L.T("Rename Collection"), L.T("Rename"), collection.Name);
             if (!_uiDisposed && name != null) Services.UserLibrary.Rename(collection.Id, name);
         }
         catch (Exception)
@@ -503,8 +560,8 @@ public sealed partial class MainWindow : Window
     {
         try
         {
-            if (!await Dialogs.Confirm(Root.XamlRoot, $"Delete “{collection.Name}”?",
-                    "The collection is removed. The recitations in it stay in the catalog.", "Delete Collection")) return;
+            if (!await Dialogs.Confirm(Root.XamlRoot, L.F("Delete “{0}”?", collection.Name),
+                    L.T("The collection is removed. The recitations in it stay in the catalog."), L.T("Delete Collection"))) return;
             if (_uiDisposed) return;
             if (Services.Router.Destination == Destination.Collection(collection.Id)) Services.Router.Destination = Destination.Home;
             Services.UserLibrary.Delete(collection.Id);

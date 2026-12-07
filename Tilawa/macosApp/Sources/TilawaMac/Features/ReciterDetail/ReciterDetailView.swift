@@ -28,7 +28,7 @@ struct ReciterDetailView: View {
                 StateMessage(symbol: "waveform.slash", title: "No recordings available")
             }
         }
-        .navigationTitle(reciter.name)
+        .navigationTitle(reciter.displayName)
         // The hero carries the name; the design's toolbar holds only the back button.
         .hidingToolbarTitle()
     }
@@ -41,12 +41,14 @@ struct ReciterDetailView: View {
 
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(reciter.name)
+                    Text(reciter.displayName)
                         .font(.system(size: 30, weight: .semibold))
                         .accessibilityAddTraits(.isHeader)
-                    Text(reciter.arabicName)
-                        .arabic(22)
-                        .foregroundStyle(Theme.labelSecondary)
+                    if let arabic = reciter.secondaryName {
+                        Text(arabic)
+                            .arabic(22)
+                            .foregroundStyle(Theme.labelSecondary)
+                    }
                 }
                 Text(summary(editions))
                     .font(.system(size: 12))
@@ -55,7 +57,7 @@ struct ReciterDetailView: View {
                 HStack(spacing: 10) {
                     if let edition = catalog.preferredEdition(of: reciter),
                        let first = catalog.queue(edition).first {
-                        PillButton(title: "Play \(first.chapter.name)", symbol: "play.fill", isPrimary: true) {
+                        PillButton(title: "Play \(first.chapter.displayName)", symbol: "play.fill", isPrimary: true) {
                             nowPlaying.play(catalog.queue(edition))
                         }
                     }
@@ -71,10 +73,10 @@ struct ReciterDetailView: View {
         let riwayat = Set(editions.map(\.riwayah.name)).count
         let timed = editions.filter(\.hasTiming).count
         var parts = [
-            editions.count == 1 ? "1 recording edition" : "\(editions.count) recording editions",
-            riwayat == 1 ? "1 riwayah" : "\(riwayat) riwayat",
+            String(localized: "\(editions.count) recording editions"),
+            String(localized: "\(riwayat) riwayat"),
         ]
-        if timed > 0 { parts.append(timed == 1 ? "Verse Sync on 1 edition" : "Verse Sync on \(timed) editions") }
+        if timed > 0 { parts.append(String(localized: "Verse Sync on \(timed) editions")) }
         return parts.joined(separator: " · ")
     }
 
@@ -92,8 +94,8 @@ struct ReciterDetailView: View {
     private func riwayahSection(_ editions: [RecitationEdition]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(editions[0].riwayah.name).font(.system(size: 13, weight: .semibold))
-                Text(editions.count == 1 ? "1 style" : "\(editions.count) styles")
+                Text(editions[0].riwayah.displayName).font(.system(size: 13, weight: .semibold))
+                Text("\(editions.count) styles")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.labelSecondary)
             }
@@ -122,10 +124,12 @@ private struct EditionRow: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
-                        Text(edition.style).font(.system(size: 14, weight: .semibold))
+                        Text(edition.displayStyle).font(.system(size: 14, weight: .semibold))
                         if edition.isFeatured { Tag(title: "FEATURED") }
                     }
-                    Text("\(edition.availableSurahCount) surahs · \(edition.hasTiming ? "Verse Sync verified for this recording" : "continuous audio, no timing map")")
+                    Text(edition.hasTiming
+                        ? "\(edition.availableSurahCount) surahs · Verse Sync verified for this recording"
+                        : "\(edition.availableSurahCount) surahs · continuous audio, no timing map")
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.labelSecondary)
                 }
@@ -135,7 +139,7 @@ private struct EditionRow: View {
                 } else {
                     Tag(title: "Full Audio", tint: Theme.labelSecondary, fill: Theme.segment)
                 }
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Theme.labelTertiary)
             }
@@ -146,7 +150,10 @@ private struct EditionRow: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .accessibilityLabel("\(edition.style), \(edition.availableSurahCount) surahs, \(edition.hasTiming ? "Verse Sync" : "Full Audio")")
+        .accessibilityLabel(edition.hasTiming
+            ? "\(edition.displayStyle), \(edition.availableSurahCount) surahs, Verse Sync"
+            : "\(edition.displayStyle), \(edition.availableSurahCount) surahs, Full Audio")
+
         .accessibilityHint("Show the surahs in this edition")
     }
 }

@@ -13,13 +13,14 @@ struct Sidebar: View {
         let favorites = AppRouter.Destination.collection(userLibrary.favorites.id)
         List(selection: $router.destination) {
             Section {
-                row("Home", "house", .home)
-                row("Reciters", "person", .reciters)
-                row("History", "clock", .recentlyPlayed)
+                row(String(localized: "Home"), "house", .home)
+                row(String(localized: "Reciters"), "person", .reciters)
+                row(String(localized: "History"), "clock", .recentlyPlayed)
             }
 
             Section {
-                row("Favorites", "star.fill", favorites,
+                row(userLibrary.favorites.title, "star.fill", favorites,
+
                     count: userLibrary.favorites.items.count + userLibrary.favorites.reciters.count)
 
                 // Favorites is pinned above the collections you order yourself.
@@ -129,7 +130,8 @@ private struct SidebarLabel: View {
             }
             Spacer(minLength: 0)
             if let count, count > 0 {
-                Text("\(count)")
+                Text(count, format: .number)
+
                     .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(onFill ? Color.white.opacity(0.85) : .secondary)
             }

@@ -24,6 +24,9 @@ struct PlayerBar: View {
                 transport
                 seekRow.frame(maxWidth: 460)
             }
+            // Playback controls and the timeline keep their direction in
+            // right-to-left languages, as Apple's playback controls do.
+            .environment(\.layoutDirection, .leftToRight)
             .frame(maxWidth: .infinity)
             trailing.frame(width: 250, alignment: .trailing)
         }
@@ -37,7 +40,7 @@ struct PlayerBar: View {
         HStack(spacing: 11) {
             ZStack {
                 if let chapter = nowPlaying.current?.chapter {
-                    ArabicGlyph(text: arabicIndic(chapter.id), size: 22)
+                    TileGlyph(text: chapter.id.formatted(), size: 22)
                         .foregroundStyle(Theme.ornamentBorder)
                 } else {
                     Image(systemName: "music.note").foregroundStyle(Theme.labelTertiary)
@@ -51,9 +54,9 @@ struct PlayerBar: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 if let item = nowPlaying.current {
-                    SurahTitle(title: item.chapter.name, recording: item.recording)
+                    SurahTitle(title: item.chapter.displayName, arabic: item.chapter.secondaryName, recording: item.recording)
                         .font(.system(size: 13, weight: .semibold))
-                    RecordingByline(recording: item.recording)
+                    ReciterName(recording: item.recording)
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.labelSecondary)
                 } else {
@@ -122,7 +125,7 @@ struct PlayerBar: View {
         }
     }
 
-    private func transportButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+    private func transportButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 14))

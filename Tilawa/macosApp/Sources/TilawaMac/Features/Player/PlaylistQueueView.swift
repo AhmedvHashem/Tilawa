@@ -75,7 +75,8 @@ struct PlaylistQueueView: View {
         .onChange(of: dragging) { if let id = $0 { selection = id } }
     }
 
-    private func sectionTitle(_ title: String) -> some View {
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
+
         Text(title)
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(Theme.labelSecondary)
@@ -86,7 +87,7 @@ struct PlaylistQueueView: View {
     private func queueRow(_ entry: QueueEntry, previous: QueueEntry.ID?, next: QueueEntry.ID?) -> some View {
         let play = { nowPlaying.playQueued(entry.id) }
         return track(entry.item, isCurrent: false, play: play) {
-            RowMenu(label: "Queue actions for \(entry.item.chapter.name)", width: 26) {
+            RowMenu(label: "Queue actions for \(entry.item.chapter.displayName)", width: 26) {
                 actions(for: entry, previous: previous, next: next, play: play)
             }
         }
@@ -94,7 +95,7 @@ struct PlaylistQueueView: View {
         .surahRowClicks(select: { selection = entry.id }, play: play)
         .contextMenu { actions(for: entry, previous: previous, next: next, play: play) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(entry.item.chapter.name), \(entry.item.chapter.arabicName)")
+        .accessibilityLabel(entry.item.chapter.spokenName)
         .accessibilityAddTraits(selection == entry.id ? .isSelected : [])
     }
 
@@ -103,7 +104,7 @@ struct PlaylistQueueView: View {
     ) -> some View {
         HStack(spacing: 5) {
             if isCurrent {
-                RowPlayButton(player: nowPlaying.player, isCurrent: true, name: item.chapter.name, action: play)
+                RowPlayButton(player: nowPlaying.player, isCurrent: true, name: item.chapter.displayName, action: play)
             } else {
                 // Upcoming rows play on a double-click or from their menu. The
                 // handle takes the play button's width so the names line up.
@@ -112,7 +113,7 @@ struct PlaylistQueueView: View {
             NumberTile(number: item.chapter.id)
                 .padding(.trailing, 4)
             VStack(alignment: .leading, spacing: 3) {
-                SurahTitle(title: item.chapter.name, arabic: item.chapter.arabicName, recording: item.recording)
+                SurahTitle(title: item.chapter.displayName, arabic: item.chapter.secondaryName, recording: item.recording)
                     .font(.system(size: 13, weight: .semibold))
                 RecordingByline(recording: item.recording)
                     .font(.system(size: 11))

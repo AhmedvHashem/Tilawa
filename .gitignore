@@ -104,3 +104,4 @@ Tilawa/macosApp/.build/
 .claude/settings.local.json
 mutagen.yml
 mutagen.yml.lock
+__pycache__/

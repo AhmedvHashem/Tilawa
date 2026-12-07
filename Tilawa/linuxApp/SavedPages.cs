@@ -11,7 +11,7 @@ internal sealed partial class MainWindow
 
     private void RenderHistory()
     {
-        body.Append(Label("History", "title-1"));
+        body.Append(Label(L.T("History"), "title-1"));
         AddOfflineBanner();
         var query = Query;
         var current = playback.Current?.Track.Recording;
@@ -27,13 +27,13 @@ internal sealed partial class MainWindow
             RenderContinue(continuing!, unfinished);
             body.Append(continueSlot);
         }
-        body.Append(Section("Recently Played", $"{shown.Length} {Plural(shown.Length, "session")}"));
+        body.Append(Section(L.T("Recently Played"), L.N(shown.Length, "{0} session", "{0} sessions")));
         if (shown.Length == 0 && !showContinue)
         {
             body.Append(library.Sessions.Length == 0 && continuing == null
-                ? Status("document-open-recent-symbolic", "No Listening History", "Played surahs and resume positions appear here.",
-                    Button("Browse Reciters", () => Switch(Reciters)))
-                : NoMatches("Sessions"));
+                ? Status("document-open-recent-symbolic", L.T("No Listening History"), L.T("Played surahs and resume positions appear here."),
+                    Button(L.T("Browse Reciters"), () => Switch(Reciters)))
+                : NoMatches(L.T("No Matching Sessions")));
             return;
         }
 
@@ -51,10 +51,10 @@ internal sealed partial class MainWindow
                     RenderBody(true);
                 });
                 var row = SurahRow(recording, library.Chapter(recording.ChapterId),
-                    $"{session.Heard:P0} heard · {Names.LocalDate(session.PlayedAt):g}",
+                    L.F("{0:P0} heard · {1:g}", session.Heard, Names.LocalDate(session.PlayedAt)),
                     track == null ? null : () => PlayOrToggle(recording, () => Resume(track, session)),
-                    trailingAction: Icon("window-close-symbolic", $"Remove {ChapterName(recording)} from History", Remove),
-                    menuItems: (menu, add) => add(menu, "Remove from History", Remove));
+                    trailingAction: Icon("window-close-symbolic", L.F("Remove {0} from History", ChapterName(recording)), Remove),
+                    menuItems: (menu, add) => add(menu, L.T("Remove from History"), Remove));
                 list.Append(row);
             }
             body.Append(list);
@@ -66,7 +66,7 @@ internal sealed partial class MainWindow
         for (var child = continueSlot.GetFirstChild(); child != null; child = continueSlot.GetFirstChild())
             continueSlot.Remove(child);
         continueSlot.Spacing = 9;
-        continueSlot.Append(Label("Continue Listening", "title-3"));
+        continueSlot.Append(Label(L.T("Continue Listening"), "title-3"));
         var card = Horizontal(12);
         card.AddCssClass("card");
         var content = Pad(Horizontal(12), 14, 14);
@@ -76,12 +76,12 @@ internal sealed partial class MainWindow
         details.Append(EditionLink(recording, ChapterName(recording), recording.ChapterId));
         var credits = Horizontal(4);
         credits.Append(ReciterLink(recording));
-        credits.Append(Label($"· {recording.Style} · {Names.ShortRiwayah(recording.Riwayah)}", "dimmed", wrap: true));
+        credits.Append(Label($"· {library.StyleName(recording)} · {library.RiwayahShortName(recording)}", "dimmed", wrap: true));
         details.Append(credits);
         continuePosition = Label("", "dimmed", wrap: true);
         details.Append(continuePosition);
         var track = library.Resolve(recording);
-        continueResume = Button("Resume", () =>
+        continueResume = Button(L.T("Resume"), () =>
         {
             if (playback.IsCurrent(recording)) playback.Toggle();
             else if (track != null && session != null) Resume(track, session);
@@ -113,14 +113,15 @@ internal sealed partial class MainWindow
     {
         if (continuePosition == null || continueResume == null || playback.Current == null) return;
         UpdateLabel(continuePosition, ResumeText(playback.Ayah, playback.Position, playback.Duration));
-        continueResume.Label = playback.WantsPlayback ? "Pause" : "Resume";
+        continueResume.Label = playback.WantsPlayback ? L.T("Pause") : L.T("Resume");
         continueResume.Sensitive = playback.State != PlaybackState.Failed || playback.Retryable;
     }
 
     private static string ResumeText(int? ayah, long position, long duration)
     {
-        var reached = ayah is { } number ? $"Āyah {number} · {Names.Time(position)}" : Names.Time(position);
-        return duration > 0 ? $"{reached} · {Names.Time(duration - position)} remaining" : reached;
+        var reached = ayah is { } number ? L.F("Āyah {0} · {1}", number, Names.Time(position)) : Names.Time(position);
+        return duration > 0 ? reached + " · " + L.F("{0} remaining", Names.Time(duration - position)) : reached;
+
     }
 
     private static string HistoryGroup(long playedAt)
@@ -129,10 +130,10 @@ internal sealed partial class MainWindow
         var days = (DateTime.Today - date).Days;
         return days switch
         {
-            0 => "Today",
-            1 => "Yesterday",
-            <= 6 => "Last 7 Days",
-            _ => date.ToString("MMMM yyyy")
+            0 => L.T("Today"),
+            1 => L.T("Yesterday"),
+            <= 6 => L.T("Last 7 Days"),
+            _ => L.Digits(date.ToString("MMMM yyyy"))
         };
     }
 
@@ -140,7 +141,7 @@ internal sealed partial class MainWindow
     {
         if (collection == null)
         {
-            body.Append(Status("view-list-symbolic", "Collection Unavailable", "This collection has been removed."));
+            body.Append(Status("view-list-symbolic", L.T("Collection Unavailable"), L.T("This collection has been removed.")));
             return;
         }
 
@@ -148,11 +149,13 @@ internal sealed partial class MainWindow
         var ordered = collection.IsFavorites ? collection.Items.Reverse() : collection.Items;
         var tracks = ordered.Select(item => library.Resolve(item.Recording)).OfType<Track>().ToArray();
         var details = Vertical(6);
-        details.Append(Label(collection.IsFavorites ? "Pinned Collection" : "Collection", "caption-heading"));
-        details.Append(Label(collection.Name, "title-1", wrap: true));
+        details.Append(Label(collection.IsFavorites ? L.T("Pinned Collection") : L.T("Collection"), "caption-heading"));
+        details.Append(Label(collection.Title, "title-1", wrap: true));
+
         var reciters = collection.IsFavorites ? collection.Reciters.Length : collection.Items.Select(i => i.Recording.Reciter).Distinct().Count();
-        details.Append(Label($"{collection.Items.Length} {Plural(collection.Items.Length, "recitation")} · {reciters} {Plural(reciters, "reciter")}"
-            + (!collection.IsFavorites ? $" · Updated {Names.LocalDate(collection.UpdatedAt):d}" : ""), "dimmed", wrap: true));
+        details.Append(Label(L.N(collection.Items.Length, "{0} recitation", "{0} recitations") + " · " + L.N(reciters, "{0} reciter", "{0} reciters")
+            + (!collection.IsFavorites ? " · " + L.F("Updated {0:d}", Names.LocalDate(collection.UpdatedAt)) : ""), "dimmed", wrap: true));
+
         var actions = PlayActions(tracks);
         details.Append(actions);
         body.Append(Hero(Tile(collection.IsFavorites ? "★" : "☰", 102, 102, "tilawa-avatar", "tilawa-ornament-tile"), details));
@@ -160,20 +163,21 @@ internal sealed partial class MainWindow
         var query = Query;
         var favorites = collection.Reciters.Where(saved => library.Reciter(saved.Key) is { } reciter
             ? Names.MatchesPrecomputed(query, reciter.NameKey, reciter.ArabicKey)
-            : Names.Matches(query, saved.Name)).ToArray();
+            : Names.Matches(query, saved.Name, saved.Arabic ?? "")).ToArray();
         if (favorites.Length > 0)
         {
-            body.Append(Section("Reciters", favorites.Length.ToString()));
+            body.Append(Section(L.T("Reciters"), L.Number(favorites.Length)));
             var reciterList = List(false);
             reciterList.ActivateOnSingleClick = true;
             foreach (var favorite in favorites)
             {
                 var reciter = library.Reciter(favorite.Key);
-                var row = Row(reciter?.Name ?? favorite.Name, reciter?.Arabic ?? AvailabilityLabel);
+                var row = Row(reciter?.DisplayName ?? favorite.DisplayName,
+                    reciter == null ? AvailabilityLabel : reciter.SecondaryName ?? library.ReciterStyles(reciter.Key));
                 if (reciter != null) row.AddPrefix(Avatar(reciter, 38));
                 row.Activatable = reciter != null;
                 row.OnActivated += (_, _) => { if (reciter != null) OpenReciter(reciter.Key); };
-                row.AddSuffix(Icon("tilawa-heart-filled-symbolic", $"Remove from Favorites · {favorite.Name}",
+                row.AddSuffix(Icon("tilawa-heart-filled-symbolic", L.F("Remove from Favorites · {0}", reciter?.DisplayName ?? favorite.DisplayName),
                     () => ChangeLibrary(() => library.RemoveFavorite(favorite.Key))));
                 reciterList.Append(row);
             }
@@ -194,19 +198,19 @@ internal sealed partial class MainWindow
         if (collection.Items.Length == 0 && collection.Reciters.Length == 0)
         {
             body.Append(collection.IsFavorites
-                ? Status("tilawa-heart-symbolic", "No Favorites Yet", "Add a surah or reciter to keep it here.")
-                : Status("view-list-symbolic", "This Collection Is Empty", "Choose Add to Collection from a surah’s actions menu."));
+                ? Status("tilawa-heart-symbolic", L.T("No Favorites Yet"), L.T("Add a surah or reciter to keep it here."))
+                : Status("view-list-symbolic", L.T("This Collection Is Empty"), L.T("Choose Add to Collection from a surah’s actions menu.")));
             return;
         }
         if (collection.Items.Length == 0)
         {
-            if (favorites.Length == 0) body.Append(NoMatches("Reciters"));
+            if (favorites.Length == 0) body.Append(NoMatches(L.T("No Matching Reciters")));
             return;
         }
-        body.Append(Section("Recitations", shown.Count.ToString()));
+        body.Append(Section(L.T("Recitations"), L.Number(shown.Count)));
         if (shown.Count == 0)
         {
-            if (favorites.Length == 0) body.Append(NoMatches("Recitations"));
+            if (favorites.Length == 0) body.Append(NoMatches(L.T("No Matching Recitations")));
             return;
         }
 
@@ -219,11 +223,11 @@ internal sealed partial class MainWindow
         {
             var index = originalIndex;
             var playableIndex = playableIndices.GetValueOrDefault(item.Recording.Key, -1);
-            var favorite = collection.IsFavorites ? Icon("tilawa-heart-filled-symbolic", $"Remove {ChapterName(item.Recording)} from Favorites",
+            var favorite = collection.IsFavorites ? Icon("tilawa-heart-filled-symbolic", L.F("Remove {0} from Favorites", ChapterName(item.Recording)),
                 () => ChangeLibrary(() => library.RemoveFromCollection(collection.Id, item.Recording))) : null;
             favorite?.AddCssClass("accent");
             var row = SurahRow(item.Recording, library.Chapter(item.Recording.ChapterId),
-                collection.IsFavorites ? $"Added {Names.LocalDate(item.AddedAt):d}" : "",
+                collection.IsFavorites ? L.F("Added {0:d}", Names.LocalDate(item.AddedAt)) : "",
                 playableIndex == -1 ? null : () => PlayOrToggle(item.Recording, () => playback.PlayTracks(tracks, playableIndex)),
                 reorderable: !collection.IsFavorites,
                 leadingAction: favorite,
@@ -231,10 +235,10 @@ internal sealed partial class MainWindow
                 {
                     if (!collection.IsFavorites)
                     {
-                        if (index > 0) add(menu, "Move Up", () => Move(index, index - 1));
-                        if (index < collection.Items.Length - 1) add(menu, "Move Down", () => Move(index, index + 1));
+                        if (index > 0) add(menu, L.T("Move Up"), () => Move(index, index - 1));
+                        if (index < collection.Items.Length - 1) add(menu, L.T("Move Down"), () => Move(index, index + 1));
                     }
-                    add(menu, "Remove from Collection", () => ChangeLibrary(() => library.RemoveFromCollection(collection.Id, item.Recording)));
+                    add(menu, L.T("Remove from Collection"), () => ChangeLibrary(() => library.RemoveFromCollection(collection.Id, item.Recording)));
                 });
             list.Append(row);
             if (!collection.IsFavorites)
@@ -262,14 +266,14 @@ internal sealed partial class MainWindow
     private void AddOfflineBanner()
     {
         if (library.Failure == null) return;
-        var banner = Adw.Banner.New("Offline · The catalog could not be reached");
-        banner.ButtonLabel = "Retry";
+        var banner = Adw.Banner.New(L.T("Offline · The catalog could not be reached"));
+        banner.ButtonLabel = L.T("Retry");
         banner.Revealed = true;
         banner.OnButtonClicked += (_, _) => Retry();
         body.Append(banner);
     }
 
-    private string AvailabilityLabel => library.Loaded ? "Unavailable" : library.Loading ? "Waiting for catalog" : "Offline";
+    private string AvailabilityLabel => library.Loaded ? L.T("Unavailable") : library.Loading ? L.T("Waiting for catalog") : L.T("Offline");
 
     private bool MatchesRecording(Recording recording, string query)
     {
@@ -278,22 +282,24 @@ internal sealed partial class MainWindow
         {
             if (Names.MatchesPrecomputed(query, reciter.NameKey, reciter.ArabicKey)) return true;
         }
-        else if (Names.Matches(query, recording.ReciterName)) return true;
+        else if (Names.Matches(query, recording.ReciterName, recording.ReciterArabicName ?? "")) return true;
 
-        if (Names.Matches(query, recording.Style, recording.Riwayah)) return true;
+        if (Names.Matches(query, recording.Style, recording.Riwayah, recording.ArabicStyle ?? "", recording.ArabicRiwayah ?? "")) return true;
         return library.Chapter(recording.ChapterId) is { } chapter && MatchesChapter(chapter, query);
     }
 
-    private string ChapterName(Recording recording) => library.Chapter(recording.ChapterId)?.Name ?? $"Surah {recording.ChapterId}";
+    private string ChapterName(Recording recording) => library.Chapter(recording.ChapterId)?.DisplayName ?? L.F("Surah {0}", recording.ChapterId);
 
-    private Gtk.Widget ReciterLink(Recording recording)
+    private Gtk.Widget ReciterLink(Recording recording, bool withArabic = false)
     {
         var reciter = library.Reciter(recording.Reciter);
-        return reciter == null ? Label(recording.ReciterName, "dimmed") : Link(reciter.Name, () => OpenReciter(reciter.Key));
+        return reciter == null ? Label(recording.DisplayReciterName, "dimmed")
+            : Link(reciter.DisplayName, () => OpenReciter(reciter.Key), withArabic ? reciter.SecondaryName : null);
     }
 
-    private Gtk.Widget EditionLink(Recording recording, string label, int? chapter = null) =>
+    private Gtk.Widget EditionLink(Recording recording, string label, int? chapter = null, string? arabic = null) =>
         library.Edition(recording.Edition) != null
-            ? Link(label, () => OpenEdition(recording.Edition, chapter))
+            ? Link(label, () => OpenEdition(recording.Edition, chapter), arabic)
             : Label(label, "heading");
+
 }
