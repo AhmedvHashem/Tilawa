@@ -49,6 +49,7 @@
   <data name="Delete…" xml:space="preserve"><value>Delete…</value></data>
   <data name="Dismiss" xml:space="preserve"><value>Dismiss</value></data>
   <data name="Don’t Share" xml:space="preserve"><value>Don’t Share</value></data>
+  <data name="Download" xml:space="preserve"><value>Download</value></data>
   <data name="Drag to reorder" xml:space="preserve"><value>Drag to reorder</value></data>
   <data name="Enter" xml:space="preserve"><value>Enter</value></data>
   <data name="Favorites" xml:space="preserve"><value>Favorites</value></data>
@@ -173,6 +174,7 @@
   <data name="This surah is unavailable in the selected recording." xml:space="preserve"><value>This surah is unavailable in the selected recording.</value></data>
   <data name="Tilawa can send crash reports and anonymous launch counts, with your Linux distribution and version, so problems get fixed. They never include what you listen to or search for. You can change this in Preferences." xml:space="preserve"><value>Tilawa can send crash reports and anonymous launch counts, with your Linux distribution and version, so problems get fixed. They never include what you listen to or search for. You can change this in Preferences.</value></data>
   <data name="Tilawa changes language when it opens again." xml:space="preserve"><value>Tilawa changes language when it opens again.</value></data>
+  <data name="Tilawa {0} is available." xml:space="preserve"><value>Tilawa {0} is available.</value></data>
   <data name="Today" xml:space="preserve"><value>Today</value></data>
   <data name="Try another name or clear the filters." xml:space="preserve"><value>Try another name or clear the filters.</value></data>
   <data name="Try another search." xml:space="preserve"><value>Try another search.</value></data>

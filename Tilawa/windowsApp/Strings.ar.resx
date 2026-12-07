@@ -46,6 +46,7 @@
   <data name="Couldn't play this surah" xml:space="preserve"><value>تعذّر تشغيل هذه السورة</value></data>
   <data name="Couldn't reach the catalogue" xml:space="preserve"><value>تعذّر الوصول إلى الفهرس</value></data>
   <data name="Couldn’t check for updates right now." xml:space="preserve"><value>تعذّر البحث عن تحديثات الآن.</value></data>
+  <data name="Couldn’t open the download page." xml:space="preserve"><value>تعذّر فتح صفحة التنزيل.</value></data>
   <data name="Crash reports and anonymous launch counts, with your Windows version. Never what you listen to or search for." xml:space="preserve"><value>تقارير الأعطال وأعداد التشغيل المجهولة، مع إصدار Windows. ولا تتضمن أبدًا ما تستمع إليه أو تبحث عنه.</value></data>
   <data name="Create" xml:space="preserve"><value>إنشاء</value></data>
   <data name="Dark" xml:space="preserve"><value>داكن</value></data>
@@ -53,6 +54,7 @@
   <data name="Delete “{0}”?" xml:space="preserve"><value>حذف «{0}»؟</value></data>
   <data name="Delete…" xml:space="preserve"><value>حذف…</value></data>
   <data name="Don’t share" xml:space="preserve"><value>عدم المشاركة</value></data>
+  <data name="Download update" xml:space="preserve"><value>تنزيل التحديث</value></data>
   <data name="Downloading update from Microsoft Store…" xml:space="preserve"><value>جارٍ تنزيل التحديث من Microsoft Store…</value></data>
   <data name="Downloading…" xml:space="preserve"><value>جارٍ التنزيل…</value></data>
   <data name="Drag to reorder" xml:space="preserve"><value>اسحب لإعادة الترتيب</value></data>
@@ -171,6 +173,7 @@
   <data name="Tilawa can send crash reports and anonymous launch counts, with your Windows version, so problems get fixed. They never include what you listen to or search for. You can change this in Settings." xml:space="preserve"><value>يمكن لتطبيق تلاوة إرسال تقارير الأعطال وأعداد التشغيل المجهولة، مع إصدار Windows، لإصلاح المشكلات. ولا تتضمن أبدًا ما تستمع إليه أو تبحث عنه. يمكنك تغيير ذلك في الإعدادات.</value></data>
   <data name="Tilawa changes language when it opens again." xml:space="preserve"><value>تتغير لغة تلاوة عند فتح التطبيق مرة أخرى.</value></data>
   <data name="Tilawa is up to date." xml:space="preserve"><value>تطبيق تلاوة محدَّث.</value></data>
+  <data name="Tilawa {0} is available to download." xml:space="preserve"><value>يتوفر الإصدار {0} من تلاوة للتنزيل.</value></data>
   <data name="Time" xml:space="preserve"><value>المدة</value></data>
   <data name="Today" xml:space="preserve"><value>اليوم</value></data>
   <data name="Try Again" xml:space="preserve"><value>إعادة المحاولة</value></data>

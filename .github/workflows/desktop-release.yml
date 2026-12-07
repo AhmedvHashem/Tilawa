@@ -87,19 +87,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Test core and build the app bundle
         env:
-          UNSIGNED_PREVIEW: ${{ inputs.unsigned_preview }}
-          SPARKLE_PUBLIC_ED_KEY: ${{ !inputs.unsigned_preview && (vars.SPARKLE_PUBLIC_ED_KEY || secrets.SPARKLE_PUBLIC_ED_KEY) || '' }}
-          SPARKLE_PRIVATE_KEY: ${{ !inputs.unsigned_preview && secrets.SPARKLE_PRIVATE_KEY || '' }}
+          SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY || secrets.SPARKLE_PUBLIC_ED_KEY }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           SPARKLE_FEED_URL: ${{ env.UPDATES_BASE_URL }}/appcast.xml
         run: |
-          if [[ "$UNSIGNED_PREVIEW" != true ]]; then
-            if [[ -n "$SPARKLE_PUBLIC_ED_KEY" && -z "$SPARKLE_PRIVATE_KEY" ]] || [[ -z "$SPARKLE_PUBLIC_ED_KEY" && -n "$SPARKLE_PRIVATE_KEY" ]]; then
-              echo 'Configure both SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY, or leave both unset.' >&2
-              exit 1
-            fi
-            if [[ -z "$SPARKLE_PUBLIC_ED_KEY" ]]; then
-              echo '::warning::SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY are not configured; building macOS release without Sparkle auto-updates.'
-            fi
+          if [[ -n "$SPARKLE_PUBLIC_ED_KEY" && -z "$SPARKLE_PRIVATE_KEY" ]] || [[ -z "$SPARKLE_PUBLIC_ED_KEY" && -n "$SPARKLE_PRIVATE_KEY" ]]; then
+            echo 'Configure both SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY, or leave both unset.' >&2
+            exit 1
+          fi
+          if [[ -z "$SPARKLE_PUBLIC_ED_KEY" ]]; then
+            echo '::warning::SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY are not configured; building macOS release without Sparkle auto-updates.'
           fi
           ./setup/dev-mac.sh --core --smoke
           ./setup/package-mac.sh "$VERSION" "$RUNNER_TEMP/tilawa-release"
@@ -138,15 +135,14 @@ jobs:
         run: ./setup/sign-mac.sh "$RUNNER_TEMP/tilawa-release/Tilawa.app" -
       - name: Verify, archive, and sign update metadata
         env:
-          UNSIGNED_PREVIEW: ${{ inputs.unsigned_preview }}
-          SPARKLE_PRIVATE_KEY: ${{ !inputs.unsigned_preview && secrets.SPARKLE_PRIVATE_KEY || '' }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           TAG: ${{ inputs.tag }}
         run: |
           app="$RUNNER_TEMP/tilawa-release/Tilawa.app"
           archive="$RUNNER_TEMP/tilawa-release/Tilawa-v$VERSION-macos-arm64.zip"
           codesign --verify --deep --strict "$app"
           ditto -c -k --keepParent "$app" "$archive"
-          if [[ "$UNSIGNED_PREVIEW" != true && -n "$SPARKLE_PRIVATE_KEY" ]]; then
+          if [[ -n "$SPARKLE_PRIVATE_KEY" ]]; then
             tools_dir=$(mktemp -d)
             trap 'rm -rf "$tools_dir"' EXIT
             tarball="$tools_dir/Sparkle-$SPARKLE_VERSION.tar.xz"
@@ -250,7 +246,8 @@ jobs:
           New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
           $PublishDir = Join-Path $env:RUNNER_TEMP 'Tilawa'
           dotnet publish .\Tilawa\windowsApp\TilawaWindows.csproj -c Release -r win-x64 --self-contained `
-            -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true "-p:Version=$env:VERSION" -o $PublishDir
+            -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true "-p:Version=$env:VERSION" `
+            "-p:UpdateFeedUrl=$env:UPDATES_BASE_URL/latest.json" -o $PublishDir
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           foreach ($File in @('TilawaWindows.exe', 'Shared.dll', 'coreclr.dll', 'Microsoft.UI.Xaml.dll')) {
               if (-not (Test-Path (Join-Path $PublishDir $File) -PathType Leaf)) {
@@ -292,6 +289,8 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user --noninteractive --no-related flathub org.gnome.Platform//49 org.gnome.Sdk//49
       - name: Run native tests and package and smoke-test the Flatpak
+        env:
+          TILAWA_UPDATE_FEED_URL: ${{ env.UPDATES_BASE_URL }}/latest.json
         run: |
           ./setup/dev-linux.sh --core --flatpak-smoke
           cp Tilawa/linuxApp/bin/flatpak/com.hashem.Tilawa.flatpak "$RUNNER_TEMP/Tilawa-v$TILAWA_VERSION-linux-x64.flatpak"

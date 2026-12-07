@@ -2,11 +2,12 @@ import Combine
 import Foundation
 import Sparkle
 
-/// Signed in-app updates via Sparkle 2 for notarized direct macOS builds.
+/// Ed25519-verified in-app updates via Sparkle 2 for direct macOS `.app` builds
+/// (both notarized Developer ID releases and ad-hoc preview releases).
 ///
-/// Updates activate only inside a packaged `.app` bundle carrying both
+/// Updates activate only inside a packaged `.app` bundle carrying both an HTTPS
 /// `SUFeedURL` and `SUPublicEDKey` in `Info.plist`. Local `swift run` builds
-/// and unsigned previews stay quiet and hide the update controls.
+/// and bundles without Sparkle keys stay quiet and hide the update controls.
 @MainActor
 final class AppUpdater: ObservableObject {
     @Published private(set) var canCheckForUpdates = false

@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name != 'release' || (!github.event.release.draft && !github.event.release.prerelease)
+    if: github.event_name != 'release' || !github.event.release.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -37,10 +37,12 @@ jobs:
           releases_json="$RUNNER_TEMP/releases.json"
           gh api "repos/$GH_REPO/releases?per_page=100" --paginate --slurp | jq 'add // []' > "$releases_json"
 
-          # Download Sparkle metadata from all published, non-prerelease releases.
+          # Download Sparkle metadata from published non-prerelease releases, falling back
+          # to published prereleases until the first stable release ships Sparkle metadata.
           jq -r '
-            .[] | select(.draft == false and .prerelease == false)
-            | .assets[] | select(.name | endswith("-macos-arm64.sparkle.json"))
+            [.[] | select(.draft == false) | select(any(.assets[]?; .name | endswith("-macos-arm64.sparkle.json")))] as $all
+            | ([$all[] | select(.prerelease == false)] | if length > 0 then . else $all end)
+            | .[] | .assets[] | select(.name | endswith("-macos-arm64.sparkle.json"))
             | [.name, .browser_download_url] | @tsv
           ' "$releases_json" | while IFS=$'\t' read -r name url; do
             curl -fsSL "$url" -o "$meta/$name"
@@ -50,6 +52,10 @@ jobs:
             --input-dir "$meta" \
             --output "$site/appcast.xml" \
             --repo "$GH_REPO"
+
+          python3 Tilawa/scripts/generate_latest.py \
+            --releases "$releases_json" \
+            --output "$site/latest.json"
 
           # Publish the latest signed Windows .appinstaller feed when present.
           appinstaller_url=$(jq -r '
@@ -81,6 +87,7 @@ jobs:
             <h1>Tilawa Update Feeds</h1>
             <ul>
               <li><a href="appcast.xml">macOS Sparkle appcast (appcast.xml)</a></li>
+              <li><a href="latest.json">Latest release metadata (latest.json)</a></li>
               <li><a href="Tilawa.appinstaller">Windows MSIX App Installer (Tilawa.appinstaller)</a></li>
               <li><a href="https://github.com/$GH_REPO/releases">GitHub Releases</a></li>
             </ul>
