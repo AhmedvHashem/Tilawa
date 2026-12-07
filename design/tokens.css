@@ -1,6 +1,7 @@
 /* Generated from design/tokens.json by Tilawa/scripts/generate_tokens.py — do not hand-edit. */
 :root {
   --tilawa-font-quran: 'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif;
+  --tilawa-font-reciter: 'Tilawa Ruqaa Ink', 'Amiri Quran', 'Noto Naskh Arabic', serif;
   --tilawa-accent-green-light: #1B7A5A;
   --tilawa-accent-green-dark: #3FBF8F;
   --tilawa-accent-gold-light: #97762B;
@@ -11,18 +12,6 @@
   --tilawa-ornament-border: #B08A3E;
   --tilawa-ornament-title: #6B5220;
   --tilawa-ornament-subtitle: #8A6E33;
-  --tilawa-tile-0-bg: #DEE9E2;
-  --tilawa-tile-0-ink: #2F6B52;
-  --tilawa-tile-1-bg: #EFE7D4;
-  --tilawa-tile-1-ink: #8A6B23;
-  --tilawa-tile-2-bg: #E0E3EE;
-  --tilawa-tile-2-ink: #414C7A;
-  --tilawa-tile-3-bg: #EDE1DA;
-  --tilawa-tile-3-ink: #7E4F3C;
-  --tilawa-tile-4-bg: #DAE7E9;
-  --tilawa-tile-4-ink: #2E6470;
-  --tilawa-tile-5-bg: #E8DFE7;
-  --tilawa-tile-5-ink: #6A4566;
 }
 
 [data-theme="dark"] {
@@ -32,18 +21,6 @@
   --tilawa-ornament-border: #C9A45C;
   --tilawa-ornament-title: #E2C88E;
   --tilawa-ornament-subtitle: #B69A63;
-  --tilawa-tile-0-bg: #1E2B25;
-  --tilawa-tile-0-ink: #6FBF9B;
-  --tilawa-tile-1-bg: #2C271B;
-  --tilawa-tile-1-ink: #C8A65C;
-  --tilawa-tile-2-bg: #1F2333;
-  --tilawa-tile-2-ink: #8A97C8;
-  --tilawa-tile-3-bg: #2C221D;
-  --tilawa-tile-3-ink: #C08B72;
-  --tilawa-tile-4-bg: #1B2729;
-  --tilawa-tile-4-ink: #6FA8B2;
-  --tilawa-tile-5-bg: #271F26;
-  --tilawa-tile-5-ink: #B189A8;
 }
 
 [data-platform="macos"] {

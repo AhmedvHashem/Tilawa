@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using TilawaWindows.Core;
 using TilawaWindows.Ui;
@@ -310,12 +311,19 @@ public sealed partial class ReciterCard : Grid
 
     public ReciterCard()
     {
-        _tileLetter = new TextBlock { Opacity = 0.9 };
+        _tileLetter = new TextBlock { Style = V.Style("ReciterTileInk") };
         _tile = new Border
         {
+            Style = V.Style("ReciterTileBorder"),
             Height = 150,
             CornerRadius = new CornerRadius(7, 7, 0, 0),
-            Child = _tileLetter,
+            Padding = new Thickness(14, 10, 14, 10),
+            Child = new Viewbox
+            {
+                Stretch = Stretch.Uniform,
+                StretchDirection = StretchDirection.DownOnly,
+                Child = _tileLetter,
+            },
         };
         AutomationProperties.SetAccessibilityView(_tile, AccessibilityView.Raw);
 
@@ -381,11 +389,8 @@ public sealed partial class ReciterCard : Grid
         var catalog = Services.Catalog;
         var styles = catalog.Styles(reciter);
         var hasSync = catalog.HasSync(reciter);
-        var index = Math.Abs(reciter.Id % 6);
 
-        _tile.Style = V.Style($"Tile{index}Border");
-        _tileLetter.Style = V.Style($"Tile{index}Ink");
-        V.TileText(_tileLetter, reciter.Initial, 58);
+        V.BindReciterArtwork(_tileLetter, reciter.ArtworkName, 54);
 
         _nameText.Text = reciter.DisplayName;
         _arabicText.Text = reciter.SecondaryName ?? "";

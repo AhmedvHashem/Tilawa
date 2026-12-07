@@ -41,3 +41,11 @@
   font-family: "Noto Naskh Arabic", sans-serif;
 }
 .tilawa-ornament-tile { font-size: 34px; }
+.tilawa-reciter-tile {
+  font-family: "Tilawa Ruqaa Ink", "Noto Naskh Arabic", serif;
+  font-weight: normal;
+  padding: 0 8px 6px 8px;
+}
+.tilawa-reciter-tile.compact {
+  padding: 0 3px 2px 3px;
+}

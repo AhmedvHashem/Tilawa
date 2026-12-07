@@ -11,7 +11,7 @@ Tilawa enforces **functional parity, not pixel parity** ([PRODUCT.md](../.ai/PRO
 - **20% Shared Tilawa Domain Identity:** One canonical spec ([design/tokens.json](tokens.json)) owns Tilawa's calm, respectful character:
   - Custom **Green** (`#1B7A5A` / `#3FBF8F`) and **Gold** (`#97762B` / `#D8B463`) accents (alongside each OS's **System** accent).
   - Warm **Mushaf** (`#FDFBF7` / `#17140F`) and **Ornament** (`#FBF6EC` / `#211B12`, `#B08A3E` / `#C9A45C`) surfaces.
-  - The 6 deterministic **Reciter `LetterTile`** pairs (`abs(reciterId) % 6`).
+  - Accent-tinted **Reciter `LetterTile`** artwork set in bundled `Tilawa Ruqaa Ink` (derived from Aref Ruqaa Ink so ink strokes tint with the active app accent).
   - **Quran typography** (`Amiri Quran` primary, `Scheherazade New` alternate) with `1.5` Arabic-name line height and Arabic-Indic numerals (`١..١١٤`) for surah tiles.
 
 ### Token Generation
@@ -54,9 +54,9 @@ The stdlib generator cross-checks `design/tokens.json` against [Theme.swift](../
 | **NavigationShell** | `NavigationSplitView` + `Sidebar` | `NavigationView` + `Frame` (`MicaBackdrop`) | `Adw.NavigationSplitView` + `Adw.NavigationPage` stack |
 | **PersistentPlayerBar** | Floating `NSHostingView` (`88pt`) | Root `Grid` bottom row (`84px`, `DesktopAcrylic`) | `Adw.ToolbarView.AddBottomBar` (`84px`, opaque `.tilawa-player-bar`) |
 | **SeekBar** | Custom `SeekBar` with `markers < 120` | `Slider` + `ItemsControl` ayah tick overlay | `Gtk.Scale` + native `AddMark(fraction, Bottom, null)` (`< 120` marks) |
-| **ReciterCard** | Translucent `4:3` tile + hover lift + heart | `8px` `CardBackgroundFillColorDefaultBrush` + border + heart toggle | `.card` (`12px`) with `4:3` `LetterTile` + circular overlay heart |
+| **ReciterCard** | Accent-tinted `4:3` calligraphic tile + hover lift + heart | `8px` `CardBackgroundFillColorDefaultBrush` + border + heart toggle | `.card` (`12px`) with `4:3` `Avatar` + circular overlay heart |
 | **SurahRow** | `SurahRow` (`44pt`) in card list | `ListView` item (`44px`), double-tap / Enter plays, `⋯` `MenuFlyout` | `.boxed-list` `Adw.ActionRow` (`50px`), `⋮` `Gtk.MenuButton` |
-| **LetterTile** | `LetterTile` (`Theme.tiles[id % 6]`) | `UserControl` using `TilawaTile{0..5}BackgroundBrush` / `InkBrush` | `Gtk.Box` with `.tilawa-tile-{0..5}` CSS class |
+| **ReciterTile** | `LetterTile` (accent wash + `Tilawa Ruqaa Ink`) | `Border` (`TilawaAccentSoftBrush` + `Tilawa Ruqaa Ink`) | `Gtk.Label` with `.tilawa-reciter-tile` CSS class |
 | **NumberTile** | `NumberTile` (`28pt` / `52pt` / `72pt`) | `Border` with `TilawaMushafSurfaceBrush` + `TilawaOrnamentBorderBrush` | `Gtk.Box` with `.tilawa-mushaf-tile` CSS class |
 | **OrnamentTile** | `OrnamentTile` (`148pt`, gold rule + dot) | `Border` (`TilawaOrnamentSurfaceBrush`, `8px` radius) + hairline/dot rule | `Gtk.Box` (`.tilawa-ornament-tile`, `12px` radius) + ornament divider |
 | **CapabilityBadge** | `Tag` (`4pt`) & `CapsuleTag` (`999pt`) | `4px` `Verse Sync` / `Full Audio` tag; pill `Āyah X of Y` badge | `.tilawa-sync-tag` (`4px`); `.tilawa-ayah-pill` (`999px`) |

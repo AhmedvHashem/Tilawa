@@ -35,7 +35,7 @@ struct ReciterDetailView: View {
 
     private func hero(_ editions: [RecitationEdition]) -> some View {
         HStack(alignment: .top, spacing: 24) {
-            LetterTile(letter: reciter.initial, seed: reciter.id, size: 168, fontSize: 84, radius: 14)
+            ReciterTile(artworkName: reciter.artworkName, size: 168, fontSize: 56, radius: 14)
                 .shadow(color: .black.opacity(0.12), radius: 1.5, y: 1)
                 .shadow(color: .black.opacity(0.25), radius: 18, y: 18)
 

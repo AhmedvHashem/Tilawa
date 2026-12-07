@@ -16,6 +16,8 @@
     <!-- Opt-in crash reports and release health (Diagnostics.cs). -->
     <PackageReference Include="Sentry" Version="7.0.1" />
     <Content Include="icons\**\*;fonts\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../design/fonts/TilawaRuqaaInk-Regular.ttf" Link="fonts/TilawaRuqaaInk-Regular.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../design/fonts/OFL.txt" Link="fonts/TilawaRuqaaInk-OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(IntermediateOutputPath)tilawa.gresource" TargetPath="tilawa.gresource" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ThemeSource Include="../../design/linux/style.css;../../design/linux/style-dark.css;../../design/linux/style-hc.css" />
   </ItemGroup>

@@ -1,8 +1,9 @@
 /* Generated from design/tokens.json by Tilawa/scripts/generate_tokens.py — do not hand-edit. */
 /* Loaded on top of style.css (and style-dark.css) while the system high-contrast setting is on. */
 
-.tilawa-tile-0, .tilawa-tile-1, .tilawa-tile-2, .tilawa-tile-3, .tilawa-tile-4, .tilawa-tile-5 {
+.tilawa-reciter-tile {
   background-color: var(--window-bg-color);
+  background-image: none;
   color: var(--window-fg-color);
   border: 1px solid currentColor;
 }

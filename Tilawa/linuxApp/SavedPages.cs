@@ -174,7 +174,7 @@ internal sealed partial class MainWindow
                 var reciter = library.Reciter(favorite.Key);
                 var row = Row(reciter?.DisplayName ?? favorite.DisplayName,
                     reciter == null ? AvailabilityLabel : reciter.SecondaryName ?? library.ReciterStyles(reciter.Key));
-                if (reciter != null) row.AddPrefix(Avatar(reciter, 38));
+                row.AddPrefix(Avatar(reciter?.ArtworkName ?? favorite.ArtworkName, 38));
                 row.Activatable = reciter != null;
                 row.OnActivated += (_, _) => { if (reciter != null) OpenReciter(reciter.Key); };
                 row.AddSuffix(Icon("tilawa-heart-filled-symbolic", L.F("Remove from Favorites · {0}", reciter?.DisplayName ?? favorite.DisplayName),

@@ -14,7 +14,29 @@ data class Reciter(
     val name: String,
     val arabicName: String,
     val provider: String = DEFAULT_PROVIDER,
+) {
+    val artworkName: String get() = reciterArtworkName(provider, id, arabicName, name)
+}
+
+private val featuredArtworkNames = mapOf(
+    123 to "العفاسي", 54 to "السديس", 31 to "الشريم", 118 to "الحصري", 112 to "المنشاوي",
+    51 to "عبد الباسط", 30 to "الغامدي", 74 to "الحذيفي", 102 to "المعيقلي", 92 to "الدوسري",
 )
+
+internal fun reciterArtworkName(provider: String, id: Int, arabic: String?, name: String): String {
+    if (provider == DEFAULT_PROVIDER) featuredArtworkNames[id]?.let { return it }
+    val full = arabic?.trim()?.takeIf { it.isNotEmpty() } ?: name.trim()
+    val words = full.split(' ').filter { it.isNotEmpty() }
+    val last = words.lastOrNull() ?: return full
+    if (!last.startsWith("ال") || last.length <= 2) return full
+    // Keep compound names intact: never strip "عبد" off a theophoric name like "عبد الله",
+    // and keep "آل" attached to clan surnames like "آل الشيخ".
+    return when (val prev = words.getOrNull(words.lastIndex - 1)) {
+        "عبد" -> full
+        "آل" -> "$prev $last"
+        else -> last
+    }
+}
 
 /** A canonical narration method (e.g. Hafs A'n Assem, Warsh A'n Nafi'). */
 @Serializable

@@ -45,7 +45,7 @@ public sealed partial class ReciterPage : PageView
         var details = V.VStack(14, V.VStack(5, name, reciter.SecondaryName == null ? null : V.Arabic(reciter.SecondaryName, 22)), V.Secondary(Summary(editions)), actions);
         details.Margin = new Thickness(0, 6, 0, 0);
         var hero = V.Columns(24, 168, "*");
-        hero.Add(V.LetterTile(reciter.Initial, reciter.Id, 84, 168, 8).At(0), details.At(1));
+        hero.Add(V.ReciterTile(reciter.ArtworkName, 56, 168, 8).At(0), details.At(1));
 
         var page = V.VStack(30, hero);
         foreach (var group in Groups(editions)) page.Children.Add(Section(group));

@@ -34,6 +34,7 @@
     </ResourceDictionary.ThemeDictionaries>
 
     <FontFamily x:Key="QuranFont">Amiri Quran, Segoe UI</FontFamily>
+    <FontFamily x:Key="ReciterFont">ms-appx:///Assets/Fonts/TilawaRuqaaInk-Regular.ttf#Tilawa Ruqaa Ink</FontFamily>
 
     <!-- Text -->
     <Style x:Key="SecondaryText" TargetType="TextBlock">
@@ -145,24 +146,23 @@
     </Style>
 
     <!-- Domain tiles -->
-    <Style x:Key="Tile0Border" TargetType="Border"><Setter Property="Background" Value="{ThemeResource TilawaTile0BackgroundBrush}" /></Style>
-    <Style x:Key="Tile1Border" TargetType="Border"><Setter Property="Background" Value="{ThemeResource TilawaTile1BackgroundBrush}" /></Style>
-    <Style x:Key="Tile2Border" TargetType="Border"><Setter Property="Background" Value="{ThemeResource TilawaTile2BackgroundBrush}" /></Style>
-    <Style x:Key="Tile3Border" TargetType="Border"><Setter Property="Background" Value="{ThemeResource TilawaTile3BackgroundBrush}" /></Style>
-    <Style x:Key="Tile4Border" TargetType="Border"><Setter Property="Background" Value="{ThemeResource TilawaTile4BackgroundBrush}" /></Style>
-    <Style x:Key="Tile5Border" TargetType="Border"><Setter Property="Background" Value="{ThemeResource TilawaTile5BackgroundBrush}" /></Style>
+    <Style x:Key="ReciterTileBorder" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TilawaAccentSoftBrush}" />
+    </Style>
     <Style x:Key="TileInk" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource QuranFont}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextLineBounds" Value="Tight" />
     </Style>
-    <Style x:Key="Tile0Ink" TargetType="TextBlock" BasedOn="{StaticResource TileInk}"><Setter Property="Foreground" Value="{ThemeResource TilawaTile0InkBrush}" /></Style>
-    <Style x:Key="Tile1Ink" TargetType="TextBlock" BasedOn="{StaticResource TileInk}"><Setter Property="Foreground" Value="{ThemeResource TilawaTile1InkBrush}" /></Style>
-    <Style x:Key="Tile2Ink" TargetType="TextBlock" BasedOn="{StaticResource TileInk}"><Setter Property="Foreground" Value="{ThemeResource TilawaTile2InkBrush}" /></Style>
-    <Style x:Key="Tile3Ink" TargetType="TextBlock" BasedOn="{StaticResource TileInk}"><Setter Property="Foreground" Value="{ThemeResource TilawaTile3InkBrush}" /></Style>
-    <Style x:Key="Tile4Ink" TargetType="TextBlock" BasedOn="{StaticResource TileInk}"><Setter Property="Foreground" Value="{ThemeResource TilawaTile4InkBrush}" /></Style>
-    <Style x:Key="Tile5Ink" TargetType="TextBlock" BasedOn="{StaticResource TileInk}"><Setter Property="Foreground" Value="{ThemeResource TilawaTile5InkBrush}" /></Style>
+    <Style x:Key="ReciterTileInk" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource ReciterFont}" />
+        <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="IsColorFontEnabled" Value="True" />
+    </Style>
     <Style x:Key="NumberTileBorder" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource TilawaMushafSurfaceBrush}" />
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />

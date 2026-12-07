@@ -175,15 +175,39 @@ public static class V
         return block;
     }
 
-    public static Border LetterTile(string letter, int seed, double fontSize, double? size = null, double radius = 0)
-
+    /// <summary>Sets calligraphic reciter artwork on a tile's TextBlock, wrapping long multi-word names.</summary>
+    public static TextBlock BindReciterArtwork(TextBlock block, string artworkName, double fontSize, bool compact = false)
     {
-        var index = Math.Abs(seed % 6);
+        var wraps = !compact && artworkName.Length > 12 && artworkName.Contains(' ');
+        var effective = wraps ? fontSize * 0.72 : fontSize;
+        block.Text = artworkName;
+        block.FontSize = effective;
+        block.FlowDirection = Core.Text.IsArabic(artworkName) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        block.TextWrapping = wraps ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        block.MaxLines = wraps ? 2 : 1;
+        block.MaxWidth = wraps ? 240 : double.PositiveInfinity;
+        block.LineHeight = wraps ? effective * 1.1 : 0;
+        block.LineStackingStrategy = wraps ? LineStackingStrategy.BlockLineHeight : LineStackingStrategy.MaxHeight;
+        // Aref Ruqaa's tall ascender shifts bare strokes downward; lift slightly to optically center.
+        block.Margin = new Thickness(0, 0, 0, effective * 0.14);
+        return block;
+    }
+
+    public static Border ReciterTile(string artworkName, double fontSize, double? size = null, double radius = 0)
+    {
+        var compact = size is double sideLen && sideLen < 96;
+        var text = BindReciterArtwork(new TextBlock { Style = Style("ReciterTileInk") }, artworkName, fontSize, compact);
         var tile = new Border
         {
-            Style = Style($"Tile{index}Border"),
+            Style = Style("ReciterTileBorder"),
             CornerRadius = new CornerRadius(radius),
-            Child = TileText(new TextBlock { Style = Style($"Tile{index}Ink"), Opacity = 0.9 }, letter, fontSize),
+            Padding = compact ? new Thickness(5, 4, 5, 4) : new Thickness(14, 10, 14, 10),
+            Child = new Viewbox
+            {
+                Stretch = Stretch.Uniform,
+                StretchDirection = StretchDirection.DownOnly,
+                Child = text,
+            },
         };
         if (size is double side) { tile.Width = side; tile.Height = side; }
         AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);

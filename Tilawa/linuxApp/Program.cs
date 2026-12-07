@@ -13,9 +13,12 @@ L.Start(language);
 // GTK and libadwaita translate their own text by LANGUAGE, when the runtime has that translation.
 if (language != null) SetEnv("LANGUAGE", language, 1);
 
-var arabicFont = Path.Combine(AppContext.BaseDirectory, "fonts", "NotoNaskhArabic-Regular.ttf");
-if (AddApplicationFont(IntPtr.Zero, arabicFont) == 0)
-    Console.Error.WriteLine("The bundled Arabic font could not be loaded.");
+foreach (var fontFile in new[] { "NotoNaskhArabic-Regular.ttf", "TilawaRuqaaInk-Regular.ttf" })
+{
+    var fontPath = Path.Combine(AppContext.BaseDirectory, "fonts", fontFile);
+    if (AddApplicationFont(IntPtr.Zero, fontPath) == 0)
+        Console.Error.WriteLine($"The bundled font {fontFile} could not be loaded.");
+}
 
 Gio.Module.Initialize();
 Adw.Module.Initialize();

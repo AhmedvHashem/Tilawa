@@ -66,7 +66,9 @@ data class FavoriteReciter(
     val provider: String = DEFAULT_PROVIDER,
     /** Null in documents written before the Arabic interface. */
     val arabicName: String? = null,
-)
+) {
+    val artworkName: String get() = reciterArtworkName(provider, reciterId, arabicName, name)
+}
 
 @Serializable
 data class RecitationCollection(

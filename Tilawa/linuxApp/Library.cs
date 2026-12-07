@@ -46,16 +46,13 @@ internal readonly struct SurahBitSet : IReadOnlySet<int>
     public bool SetEquals(IEnumerable<int> other) => new HashSet<int>(this).SetEquals(other);
 }
 
-internal sealed record ReciterInfo(CatalogKey Key, string Name, string Arabic)
+internal sealed record ReciterInfo(CatalogKey Key, string Name, string Arabic, string ArtworkName)
 {
     /// <summary>The name in the interface language.</summary>
     public string DisplayName => L.IsArabic ? Arabic : Name;
 
     /// <summary>The Arabic name beside the display name; none in the Arabic interface.</summary>
     public string? SecondaryName => L.IsArabic ? null : Arabic;
-
-    /// <summary>First letter of the name in the interface language.</summary>
-    public string Initial => StringInfo.GetNextTextElement(DisplayName.Length > 0 ? DisplayName : Name);
 
     public string NameKey { get; } = Names.SearchKey(Name);
     public string ArabicKey { get; } = Names.SearchKey(Arabic);
@@ -110,9 +107,10 @@ internal sealed record Track(EditionInfo Edition, ChapterInfo Chapter, ReciterIn
 }
 
 internal sealed record Session(Recording Recording, long Position, long Duration, int? Ayah, double Heard, long PlayedAt);
-internal sealed record SavedReciter(CatalogKey Key, string Name, string? Arabic = null)
+internal sealed record SavedReciter(CatalogKey Key, string Name, string? Arabic = null, string? Artwork = null)
 {
     public string DisplayName => L.IsArabic ? Arabic ?? Name : Name;
+    public string ArtworkName => Artwork ?? Arabic ?? Name;
 }
 internal sealed record SavedTrack(Recording Recording, long AddedAt);
 internal sealed record Collection(string Id, string Name, long UpdatedAt, SavedTrack[] Items, SavedReciter[] Reciters)
@@ -200,7 +198,7 @@ internal sealed class Library : IAsyncDisposable
 
             var marshalled = await Task.Run(() =>
             {
-                var reciters = Copy(recitersResult.Reciters, r => new ReciterInfo(new(r.Provider, r.Id), r.Name, r.ArabicName));
+                var reciters = Copy(recitersResult.Reciters, r => new ReciterInfo(new(r.Provider, r.Id), r.Name, r.ArabicName, r.ArtworkName));
                 var editions = editionsResult.Editions;
                 var entries = new Dictionary<CatalogKey, EditionInfo>(editions.Count);
                 try
@@ -436,7 +434,7 @@ internal sealed class Library : IAsyncDisposable
                 using var recording = item.Recording;
                 return new SavedTrack(Recording.Read(recording), item.AddedAtMs);
             }),
-            Copy(collection.Reciters, reciter => new SavedReciter(new(reciter.Provider, reciter.ReciterId), reciter.Name, reciter.ArabicName)).Reverse().ToArray()));
+            Copy(collection.Reciters, reciter => new SavedReciter(new(reciter.Provider, reciter.ReciterId), reciter.Name, reciter.ArabicName, reciter.ArtworkName)).Reverse().ToArray()));
 
         var favorites = Collections.Length > 0 ? Collections[0] : null;
         favoriteReciters = favorites == null ? [] : favorites.Reciters.Select(r => r.Key).ToHashSet();

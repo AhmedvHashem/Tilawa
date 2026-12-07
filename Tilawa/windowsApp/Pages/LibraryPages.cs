@@ -709,9 +709,9 @@ public sealed partial class CollectionPage : PageView
             text.Children.Add(V.Secondary(L.T("Unavailable"), 11));
         }
         text.VerticalAlignment = VerticalAlignment.Center;
-        var letter = reciter?.Initial ?? (name.Length > 0 ? name[..1] : " ");
+        var artwork = reciter?.ArtworkName ?? favorite.TileArtwork;
         var content = V.Columns(12, 48, "*");
-        content.Add(V.LetterTile(letter, favorite.ReciterId, 26, 48, 8).At(0), text.At(1));
+        content.Add(V.ReciterTile(artwork, 20, 48, 8).At(0), text.At(1));
         content.Margin = new Thickness(0, 0, 36, 0);
 
         var card = new Button { Style = V.Style("CardButton"), Padding = new Thickness(10), Content = content, IsEnabled = reciter != null };

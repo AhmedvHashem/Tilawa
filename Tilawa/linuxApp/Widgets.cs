@@ -135,12 +135,56 @@ internal static class Widgets
         return status;
     }
 
-    public static Gtk.Label Avatar(ReciterInfo reciter, int size, bool wide = false)
+    private const int PangoScale = 1024;
+
+    public static Gtk.Label Avatar(ReciterInfo reciter, int size, bool wide = false) =>
+        Avatar(reciter.ArtworkName, size, wide);
+
+    public static Gtk.Label Avatar(string artworkName, int size, bool wide = false)
     {
-        var label = Tile(reciter.Initial, wide ? -1 : size, size, "tilawa-avatar");
-        label.AddCssClass($"tilawa-tile-{(uint)reciter.Key.Id % 6}");
-        if (size < 60) label.AddCssClass("compact");
+        var compact = size < 60;
+        var wraps = !compact && artworkName.Length > 12 && artworkName.Contains(' ');
+        var label = Gtk.Label.New(artworkName);
+        label.SetSizeRequest(wide ? 150 : size, size);
+        label.AddCssClass("tilawa-avatar");
+        label.AddCssClass("tilawa-reciter-tile");
+        if (compact) label.AddCssClass("compact");
+        label.Valign = Gtk.Align.Center;
+        label.Justify = Gtk.Justification.Center;
+        label.Wrap = wraps;
+        if (wraps) label.Lines = 2;
+
+        // Fit the calligraphic lettering to the tile's inner bounds so cards never stretch or clip.
+        var boxW = (wide ? 168 : size) - (compact ? 8 : 20);
+        var boxH = size - (compact ? 6 : 16);
+        var basePx = compact ? 18 : (wide ? 46 : 36);
+        var minPx = compact ? 9 : 14;
+        var fittedPx = FitReciterArtworkPx(label, artworkName, basePx, minPx, boxW, boxH, wraps);
+        var attrs = Pango.AttrList.New();
+        attrs.Insert(Pango.AttrSize.NewAbsolute(fittedPx * PangoScale));
+        if (wraps) attrs.Insert(Pango.Functions.AttrLineHeightNew(0.76));
+        label.Attributes = attrs;
         return label;
+    }
+
+    private static int FitReciterArtworkPx(Gtk.Label label, string text, int basePx, int minPx, int boxW, int boxH, bool wraps)
+    {
+        using var layout = label.CreatePangoLayout(text);
+        using var desc = Pango.FontDescription.FromString($"Tilawa Ruqaa Ink {basePx}px");
+        layout.SetFontDescription(desc);
+        if (wraps)
+        {
+            layout.SetWidth(boxW * PangoScale);
+            using var wrapAttrs = Pango.AttrList.New();
+            wrapAttrs.Insert(Pango.Functions.AttrLineHeightNew(0.76));
+            layout.SetAttributes(wrapAttrs);
+        }
+        layout.GetPixelExtents(out var ink, out var logical);
+        var measuredW = Math.Max(ink.Width, logical.Width);
+        var measuredH = Math.Max(ink.Height, logical.Height);
+        if (measuredW <= 0 || measuredH <= 0) return basePx;
+        var scale = Math.Min(1.0, Math.Min((double)boxW / measuredW, (double)boxH / measuredH));
+        return Math.Clamp((int)Math.Floor(basePx * scale), minPx, basePx);
     }
 
     public static Gtk.Label Tile(string text, int width, int height, params string[] classes)

@@ -21,15 +21,21 @@ enum Theme {
     static let ornamentBorder = Color(light: 0xB08A3E, dark: 0xC9A45C)
     static let playerSurface = Color(light: 0xECECEC, dark: 0x232326)
 
-    /// Reciter avatar tiles: background and letter, picked by reciter id.
-    static let tiles: [(background: Color, ink: Color)] = [
-        (Color(light: 0xDEE9E2, dark: 0x1E2B25), Color(light: 0x2F6B52, dark: 0x6FBF9B)),
-        (Color(light: 0xEFE7D4, dark: 0x2C271B), Color(light: 0x8A6B23, dark: 0xC8A65C)),
-        (Color(light: 0xE0E3EE, dark: 0x1F2333), Color(light: 0x414C7A, dark: 0x8A97C8)),
-        (Color(light: 0xEDE1DA, dark: 0x2C221D), Color(light: 0x7E4F3C, dark: 0xC08B72)),
-        (Color(light: 0xDAE7E9, dark: 0x1B2729), Color(light: 0x2E6470, dark: 0x6FA8B2)),
-        (Color(light: 0xE8DFE7, dark: 0x271F26), Color(light: 0x6A4566, dark: 0xB189A8)),
-    ]
+    /// Bundled calligraphic reciter face derived from Aref Ruqaa Ink to follow the text color.
+    static let reciterArtworkFont = "TilawaRuqaaInk-Regular"
+
+    private static var fontsRegistered = false
+
+    /// Registers the bundled reciter calligraphy font once for this process.
+    static func registerBundledFonts() {
+        guard !fontsRegistered else { return }
+        fontsRegistered = true
+        let url = Bundle.module.url(forResource: reciterArtworkFont, withExtension: "ttf")
+            ?? Bundle.main.url(forResource: reciterArtworkFont, withExtension: "ttf")
+        if let url {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
 
     /// Falls back to the system Arabic face when Amiri Quran isn't installed.
     static func arabic(_ size: CGFloat) -> Font { .custom("Amiri Quran", size: size) }
@@ -238,32 +244,54 @@ extension View {
 
 // MARK: - Artwork
 
-/// Initial-letter avatar: reciters ship no photographs in v1.
-struct LetterTile: View {
-    let letter: String
-    let seed: Int32
+/// Calligraphic reciter artwork set in Tilawa Ruqaa Ink, tinted with the active app accent.
+struct ReciterTile: View {
+    let artworkName: String
     var size: CGFloat? = nil
-    var fontSize: CGFloat = 60
+    var fontSize: CGFloat = 54
     var radius: CGFloat = 0
 
+    @Environment(\.tilawaAccent) private var accent
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
     var body: some View {
-        let tile = Theme.tiles[Int(seed.magnitude) % Theme.tiles.count]
+        let compact = (size ?? 168) < 96
+        let wraps = !compact && artworkName.count > 12 && artworkName.contains(" ")
+        let effectiveSize = wraps ? fontSize * 0.72 : fontSize
+        let horizontalPadding = compact ? 5 : max(14, fontSize * 0.30)
+        let washOpacity: Double = contrast == .increased
+            ? (colorScheme == .dark ? 0.10 : 0.06)
+            : (colorScheme == .dark ? 0.16 : 0.11)
+
         ZStack {
-            tile.background
-            TileGlyph(text: letter, size: fontSize)
-                .foregroundStyle(tile.ink.opacity(0.9))
+            Theme.card
+            accent.opacity(washOpacity)
+            Text(artworkName)
+                .font(.custom(Theme.reciterArtworkFont, size: effectiveSize))
+                .foregroundStyle(accent)
+                .multilineTextAlignment(.center)
+                .lineSpacing(wraps ? -effectiveSize * 0.42 : 0)
+                .lineLimit(wraps ? 2 : 1)
+                .minimumScaleFactor(0.28)
+                .allowsTightening(false)
+                .padding(.horizontal, horizontalPadding)
+                .offset(y: -effectiveSize * 0.11)
+                .environment(\.layoutDirection, artworkName.isArabic ? .rightToLeft : .leftToRight)
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: radius))
+        .overlay {
+            if contrast == .increased {
+                RoundedRectangle(cornerRadius: radius)
+                    .strokeBorder(accent.opacity(0.6), lineWidth: 1)
+            }
+        }
         .accessibilityHidden(true)
     }
 }
 
 extension Reciter {
-    /// First letter of the name in the interface language.
-    var initial: String { String(displayName.first ?? " ") }
-
-
     /// The family name for tight spots, like the design's "Al-Husary":
     /// the last word, with a leading "Al" or "Abdul" kept.
     var shortName: String {

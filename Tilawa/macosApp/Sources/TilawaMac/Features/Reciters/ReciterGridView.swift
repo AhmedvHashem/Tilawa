@@ -176,7 +176,7 @@ private struct ReciterCard: View {
         let isFavorite = userLibrary.isFavorite(reciter)
         Button(action: open) {
             VStack(alignment: .leading, spacing: 0) {
-                LetterTile(letter: reciter.initial, seed: reciter.id)
+                ReciterTile(artworkName: reciter.artworkName)
                     .aspectRatio(4 / 3, contentMode: .fit)
                     .overlay(alignment: .bottom) { Theme.hairline.frame(height: 0.5) }
 

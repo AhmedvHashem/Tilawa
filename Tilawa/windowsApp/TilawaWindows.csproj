@@ -22,6 +22,8 @@
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\design\fonts\TilawaRuqaaInk-Regular.ttf" Link="Assets\Fonts\TilawaRuqaaInk-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\design\fonts\OFL.txt" Link="Assets\Fonts\TilawaRuqaaInk-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- Generated from design/tokens.json; edit the tokens, not this file. -->
     <Page Include="..\..\design\windows\TilawaTokens.xaml" Link="Themes\TilawaTokens.xaml" />
   </ItemGroup>

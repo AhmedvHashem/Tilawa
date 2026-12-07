@@ -273,9 +273,9 @@ private struct FavoriteReciterTile: View {
             if let reciter { router.open(.reciter(reciter)) }
         } label: {
             HStack(spacing: 12) {
-                LetterTile(
-                    letter: reciter?.initial ?? String(favorite.displayName.prefix(1)),
-                    seed: favorite.reciterId, size: 48, fontSize: 26, radius: 10
+                ReciterTile(
+                    artworkName: reciter?.artworkName ?? favorite.artworkName,
+                    size: 48, fontSize: 20, radius: 10
                 )
                 // The reciter card's spacing: Arabic needs room below it.
                 VStack(alignment: .leading, spacing: 3) {

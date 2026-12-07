@@ -61,22 +61,9 @@ def verify_against_macos(tokens: dict) -> None:
         assert brand["accents"][name]["dark"].upper() == sd, f"{name}.dark mismatch vs Theme.swift"
         assert sl in home.upper() and sd in home.upper(), f"{name} missing from Home.dc.html"
 
-    swift_tiles = re.findall(
-        r"\(Color\(light:\s*0x([0-9A-Fa-f]{6}),\s*dark:\s*0x([0-9A-Fa-f]{6})\),\s*Color\(light:\s*0x([0-9A-Fa-f]{6}),\s*dark:\s*0x([0-9A-Fa-f]{6})\)\)",
-        swift,
-    )
-    assert len(swift_tiles) == 6, f"Expected 6 tiles in Theme.swift, got {len(swift_tiles)}"
-    for i, (lbg, dbg, link, dink) in enumerate(swift_tiles):
-        t = brand["reciterTiles"][i]
-        assert t["lightBg"].upper() == f"#{lbg.upper()}"
-        assert t["darkBg"].upper() == f"#{dbg.upper()}"
-        assert t["lightInk"].upper() == f"#{link.upper()}"
-        assert t["darkInk"].upper() == f"#{dink.upper()}"
+    assert 'reciterArtworkFont' in swift, "Missing reciterArtworkFont in Theme.swift"
 
-    # WCAG checks: large 60px tiles >= 3.5, solid buttons >= 4.0 (all non-gold >= 4.5).
-    for i, t in enumerate(brand["reciterTiles"]):
-        assert contrast_ratio(t["lightInk"], t["lightBg"]) >= 3.5, f"Tile {i} light contrast too low"
-        assert contrast_ratio(t["darkInk"], t["darkBg"]) >= 3.5, f"Tile {i} dark contrast too low"
+    # WCAG checks: solid buttons >= 4.0 (all non-gold >= 4.5).
     for name, acc in brand["accents"].items():
         assert contrast_ratio(acc["onLight"], acc["light"]) >= 4.0, f"Accent {name} light contrast too low"
         assert contrast_ratio(acc["onDark"], acc["dark"]) >= 4.5, f"Accent {name} dark contrast too low"
@@ -89,6 +76,7 @@ def generate_shared_css(tokens: dict) -> str:
         "/* Generated from design/tokens.json by Tilawa/scripts/generate_tokens.py — do not hand-edit. */",
         ":root {",
         f"  --tilawa-font-quran: '{b['typography']['quranFontPrimary']}', 'Scheherazade New', 'Noto Naskh Arabic', serif;",
+        f"  --tilawa-font-reciter: '{b['typography']['reciterArtworkFont']}', '{b['typography']['quranFontPrimary']}', 'Noto Naskh Arabic', serif;",
         f"  --tilawa-accent-green-light: {b['accents']['green']['light']};",
         f"  --tilawa-accent-green-dark: {b['accents']['green']['dark']};",
         f"  --tilawa-accent-gold-light: {b['accents']['gold']['light']};",
@@ -100,9 +88,6 @@ def generate_shared_css(tokens: dict) -> str:
         f"  --tilawa-ornament-title: {s['ornamentTitle']['light']};",
         f"  --tilawa-ornament-subtitle: {s['ornamentSubtitle']['light']};",
     ]
-    for i, t in enumerate(b["reciterTiles"]):
-        lines.append(f"  --tilawa-tile-{i}-bg: {t['lightBg']};")
-        lines.append(f"  --tilawa-tile-{i}-ink: {t['lightInk']};")
     lines.append("}")
     lines.append("")
 
@@ -115,9 +100,6 @@ def generate_shared_css(tokens: dict) -> str:
         f"  --tilawa-ornament-title: {s['ornamentTitle']['dark']};",
         f"  --tilawa-ornament-subtitle: {s['ornamentSubtitle']['dark']};",
     ])
-    for i, t in enumerate(b["reciterTiles"]):
-        lines.append(f"  --tilawa-tile-{i}-bg: {t['darkBg']};")
-        lines.append(f"  --tilawa-tile-{i}-ink: {t['darkInk']};")
     lines.append("}")
     lines.append("")
 
@@ -182,11 +164,6 @@ def generate_winui_xaml(tokens: dict) -> str:
             ("TilawaOrnamentTitleColor", s["ornamentTitle"][mode]),
             ("TilawaOrnamentSubtitleColor", s["ornamentSubtitle"][mode]),
         ]
-        bg_k, ink_k = ("darkBg", "darkInk") if mode == "dark" else ("lightBg", "lightInk")
-        for i, t in enumerate(b["reciterTiles"]):
-            rows.append((f"TilawaTile{i}BackgroundColor", t[bg_k]))
-            rows.append((f"TilawaTile{i}InkColor", t[ink_k]))
-
         out = []
         for cname, hex_val in rows:
             bname = cname.removesuffix("Color") + "Brush"
@@ -206,9 +183,6 @@ def generate_winui_xaml(tokens: dict) -> str:
         ("TilawaOrnamentTitle", "SystemColorWindowTextColor"),
         ("TilawaOrnamentSubtitle", "SystemColorWindowTextColor"),
     ]
-    for i in range(6):
-        hc_rows.append((f"TilawaTile{i}Background", "SystemColorWindowColor"))
-        hc_rows.append((f"TilawaTile{i}Ink", "SystemColorWindowTextColor"))
 
     # Contrast themes keep the same *Color and *Brush keys as Light and Dark, mapped to system colors.
     hc_out = []
@@ -262,9 +236,6 @@ def gtk_vars(b: dict, mode: str, indent: str = "  ") -> list[str]:
         ("ornament-title", s["ornamentTitle"][mode]),
         ("ornament-subtitle", s["ornamentSubtitle"][mode]),
     ]
-    bg_k, ink_k = ("darkBg", "darkInk") if mode == "dark" else ("lightBg", "lightInk")
-    for i, t in enumerate(b["reciterTiles"]):
-        rows += [(f"tile-{i}-bg", t[bg_k]), (f"tile-{i}-ink", t[ink_k])]
     return [f"{indent}--tilawa-{k}: {v};" for k, v in rows]
 
 
@@ -333,14 +304,13 @@ def generate_gtk_css(tokens: dict) -> dict[str, str]:
         "row.tilawa-now-playing {",
         "  background-color: alpha(var(--accent-bg-color), 0.08);",
         "}",
+        "/* Reciter artwork tiles follow the live app accent. */",
+        ".tilawa-reciter-tile {",
+        "  background-color: var(--card-bg-color);",
+        "  background-image: linear-gradient(alpha(var(--accent-bg-color), 0.14), alpha(var(--accent-bg-color), 0.14));",
+        "  color: var(--accent-color);",
+        "}",
     ]
-    for i in range(len(b["reciterTiles"])):
-        base += [
-            f".tilawa-tile-{i} {{",
-            f"  background-color: var(--tilawa-tile-{i}-bg);",
-            f"  color: var(--tilawa-tile-{i}-ink);",
-            "}",
-        ]
     dark = [
         GTK_HEADER,
         "/* Loaded on top of style.css while Adw.StyleManager:dark is true (system or in-app Appearance). */",
@@ -349,13 +319,13 @@ def generate_gtk_css(tokens: dict) -> dict[str, str]:
         *gtk_vars(b, "dark"),
         "}",
     ]
-    tiles = ", ".join(f".tilawa-tile-{i}" for i in range(len(b["reciterTiles"])))
     hc = [
         GTK_HEADER,
         "/* Loaded on top of style.css (and style-dark.css) while the system high-contrast setting is on. */",
         "",
-        f"{tiles} {{",
+        ".tilawa-reciter-tile {",
         "  background-color: var(--window-bg-color);",
+        "  background-image: none;",
         "  color: var(--window-fg-color);",
         "  border: 1px solid currentColor;",
         "}",

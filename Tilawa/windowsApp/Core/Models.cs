@@ -61,6 +61,7 @@ public sealed class ReciterItem
     public required string Name { get; init; }
     public required string ArabicName { get; init; }
     public required string Provider { get; init; }
+    public required string ArtworkName { get; init; }
 
     /// <summary>The name in the interface language.</summary>
     public string DisplayName => L.IsArabic ? ArabicName : Name;
@@ -68,15 +69,13 @@ public sealed class ReciterItem
     /// <summary>The Arabic name beside the display name; none in the Arabic interface.</summary>
     public string? SecondaryName => L.IsArabic ? null : ArabicName;
 
-    /// <summary>First letter of the name in the interface language.</summary>
-    public string Initial => DisplayName.Length > 0 ? DisplayName[..1] : " ";
-
     internal static ReciterItem From(Reciter reciter) => new()
     {
         Id = reciter.Id,
         Name = reciter.Name,
         ArabicName = reciter.ArabicName,
         Provider = reciter.Provider,
+        ArtworkName = reciter.ArtworkName,
     };
 }
 
@@ -218,9 +217,10 @@ public sealed record Session(Recording Recording, long PositionMs, long Duration
 
 public sealed record CollectionEntry(Recording Recording, long AddedAtMs);
 
-public sealed record FavoriteReciterInfo(string Provider, int ReciterId, string Name, long AddedAtMs, string? ArabicName = null)
+public sealed record FavoriteReciterInfo(string Provider, int ReciterId, string Name, long AddedAtMs, string? ArabicName = null, string? ArtworkName = null)
 {
     public string DisplayName => L.IsArabic ? ArabicName ?? Name : Name;
+    public string TileArtwork => ArtworkName ?? ArabicName ?? Name;
 }
 
 public sealed record CollectionInfo(
@@ -248,7 +248,7 @@ public sealed record CollectionInfo(
                     return new CollectionEntry(Recording.From(recording), item.AddedAtMs);
                 }).ToList(),
                 native.UpdatedAtMs,
-                reciters.Select(r => new FavoriteReciterInfo(r.Provider, r.ReciterId, r.Name, r.AddedAtMs, r.ArabicName)).ToList(),
+                reciters.Select(r => new FavoriteReciterInfo(r.Provider, r.ReciterId, r.Name, r.AddedAtMs, r.ArabicName, r.ArtworkName)).ToList(),
                 native.IsFavorites);
         }
         finally

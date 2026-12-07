@@ -15,6 +15,7 @@ struct TilawaMacApp: App {
     @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.system
 
     init() {
+        Theme.registerBundledFonts()
         // First, so a crash while the library loads is reported too.
         Diagnostics.apply(sharing: UserDefaults.standard.bool(forKey: Diagnostics.consentKey))
         // One shared-core instance for the whole app; features never build their own.
