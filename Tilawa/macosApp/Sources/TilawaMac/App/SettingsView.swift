@@ -3,7 +3,7 @@ import SwiftUI
 /// Tilawa › Settings (⌘,). General only for now: the design's Appearance and
 /// Accent tweaks, and crash reporting when this build can send reports.
 struct SettingsView: View {
-    @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.system
+    @Binding var appearance: AppearanceChoice
     @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
     @AppStorage(Diagnostics.consentKey) private var shareDiagnostics: Bool?
 
@@ -44,7 +44,6 @@ struct SettingsView: View {
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)
         .tint(accent.color)
-        .preferredColorScheme(appearance.colorScheme)
     }
 }
 

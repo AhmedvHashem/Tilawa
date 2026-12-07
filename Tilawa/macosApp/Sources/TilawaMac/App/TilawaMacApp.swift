@@ -12,6 +12,7 @@ struct TilawaMacApp: App {
     @State private var userLibrary: UserLibrary
     @State private var history: ListeningHistory
     @State private var nowPlaying: NowPlaying
+    @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.system
 
     init() {
         // First, so a crash while the library loads is reported too.
@@ -50,15 +51,22 @@ struct TilawaMacApp: App {
                 // split view squeeze the queue and overflow the toolbar while the
                 // sidebar animated open.
                 .frame(minWidth: 960, minHeight: 600)
+                .onAppear(perform: applyAppearance)
         }
         .defaultSize(width: 1280, height: 800)
 
         Settings {
-            SettingsView()
+            SettingsView(appearance: $appearance)
+                .onAppear(perform: applyAppearance)
+                .onChange(of: appearance) { _ in applyAppearance() }
         }
         .commands {
             TilawaCommands(router: router, nowPlaying: nowPlaying, player: nowPlaying.player)
         }
+    }
+
+    private func applyAppearance() {
+        NSApp.appearance = appearance.appKitAppearance
     }
 }
 
@@ -106,9 +114,7 @@ private struct RootView: View {
     let userLibrary: UserLibrary
     let nowPlaying: NowPlaying
     @EnvironmentObject private var router: AppRouter
-    @Environment(\.colorScheme) private var colorScheme
 
-    @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.system
     @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
     @AppStorage(Diagnostics.consentKey) private var shareDiagnostics: Bool?
 
@@ -124,7 +130,6 @@ private struct RootView: View {
             }
             .tint(accent.color)
             .environment(\.tilawaAccent, accent.color)
-            .preferredColorScheme(appearance.colorScheme)
             .task {
                 if Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") == nil,
                    let url = Bundle.module.url(forResource: "AppIcon", withExtension: "icns") {
@@ -165,7 +170,6 @@ private struct RootView: View {
             .environmentObject(nowPlaying)
             .tint(accent.color)
             .environment(\.tilawaAccent, accent.color)
-            .environment(\.colorScheme, appearance.colorScheme ?? colorScheme)
     }
 
     @ViewBuilder
