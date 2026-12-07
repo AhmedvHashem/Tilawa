@@ -395,4 +395,14 @@ If something goes wrong, please include your Tilawa version, operating system, a
 
 ---
 
+## License
+
+Tilawa is offered free of charge as sadaqah jariyah (صدقة جارية). Ahmed Hashem dedicates Tilawa’s original source code to Allah as a waqf under the **Waqf Digital Public License 1.0 draft, Khayri-Mulzim (Level 4)**.
+
+You may modify and share the code for noncommercial purposes with attribution. Distributed forks must use the same license terms. Third-party content and dependencies retain their own terms.
+
+The [authoritative Arabic draft dated 2026-08-31](https://waqftech.org/license/drafts/draft-2026-08-31) governs. Its SHA-256 is `00b0de3122d71c1f365e08525099e2fa1174e2dd6a7ed7de5ffbdf3a87cc1a95`. See [LICENSE](LICENSE) for the full text.
+
+---
+
 [Development](docs/DEVELOPMENT.md)
