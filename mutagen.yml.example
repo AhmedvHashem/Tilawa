@@ -14,24 +14,36 @@ sync:
     ignore:
       vcs: true
       paths:
-        - "mutagen.yml"
+        # Local config and per-machine build output
+        - "/mutagen.yml"
+        - "/mutagen.yml.lock"
+        - "/mutagen.yml.example"
+        - "local.properties"
         - "**/.gradle/"
         - "**/build/"
         - "**/.build/"
         - "**/.swiftpm/"
+        - "**/.kotlin/"
         - "**/bin/"
         - "**/obj/"
         - "**/.vs/"
         - "**/.idea/"
+        - "**/.vscode/"
+        - "**/.claude/"
+        - "**/xcuserdata/"
         - "**/.DS_Store"
+        - ".gitignore"
         - "*.nupkg"
         - "*.msix"
         - "*.flatpak"
+        - "*.app"
+        - "/.ai/"
+        - "/.github/"
 
   windows:
     alpha: "."
-    beta: "win-dev:C:/Code/Tilawa"
+    beta: "{SSH_HOSTNAME}:{REMOTE_PATH}"
 
   ubuntu:
     alpha: "."
-    beta: "ubuntu-dev:~/Code/Tilawa"
+    beta: "{SSH_HOSTNAME}:{REMOTE_PATH}"

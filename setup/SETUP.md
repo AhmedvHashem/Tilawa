@@ -64,7 +64,8 @@ mutagen project start
 
 `mutagen.yml` is gitignored and uses `one-way-replica`:
 - Edits, renames, and deletions on macOS mirror immediately to Windows and Ubuntu with zero merge conflicts.
-- Build directories (`build/`, `bin/`, `obj/`, `.gradle/`, `.build/`, `.swiftpm/`, `.nupkg`, `.msix`, `.flatpak`) and `.git` are excluded so each OS keeps its own native build outputs.
+- Only build inputs sync. Docs, design boards, Apple and Android sources, `.git` and `local.properties` stay on macOS. Windows gets no `linuxApp`, and Ubuntu gets no `windowsApp`.
+- Build directories (`build/`, `bin/`, `obj/`, `.gradle/`, `.kotlin/`) are excluded, so each OS keeps its own native build outputs. A path added to the ignores later is left on the remote, so delete it there by hand.
 - **Do not edit source files directly on Windows or Ubuntu while Mutagen is running** — macOS is the source of truth and will overwrite remote edits.
 
 ---
@@ -91,13 +92,13 @@ Or pass `--tokens` to `./setup/dev-mac.sh --tokens`. Mutagen mirrors the generat
 ### Trigger remote builds & smoke checks from macOS over SSH
 ```bash
 # Windows: compile + verify WinUI build or InteropSmoke
-ssh win-dev "powershell -File C:/Code/Tilawa/setup/dev-win.ps1 -Core -BuildOnly"
-ssh win-dev "powershell -File C:/Code/Tilawa/setup/dev-win.ps1 -Smoke"
+ssh win-dev "powershell -File C:/Code/Hashem/TilawaBuild/setup/dev-win.ps1 -Core -BuildOnly"
+ssh win-dev "powershell -File C:/Code/Hashem/TilawaBuild/setup/dev-win.ps1 -Smoke"
 
 # Ubuntu: compile, run InteropSmoke, or run full headless Flatpak + MPRIS CI check
-ssh ubuntu-dev "~/Code/Tilawa/setup/dev-linux.sh --core --build-only"
-ssh ubuntu-dev "~/Code/Tilawa/setup/dev-linux.sh --smoke"
-ssh ubuntu-dev "~/Code/Tilawa/setup/dev-linux.sh --core --flatpak-smoke"
+ssh ubuntu-dev "~/Code/Hashem/TilawaBuild/setup/dev-linux.sh --core --build-only"
+ssh ubuntu-dev "~/Code/Hashem/TilawaBuild/setup/dev-linux.sh --smoke"
+ssh ubuntu-dev "~/Code/Hashem/TilawaBuild/setup/dev-linux.sh --core --flatpak-smoke"
 ```
 
 ---
@@ -107,3 +108,5 @@ ssh ubuntu-dev "~/Code/Tilawa/setup/dev-linux.sh --core --flatpak-smoke"
 - **Stale `Tilawa.Core` NuGet cache:** `Tilawa.Core` stays pinned at `0.2.0` during development (`Tilawa/shared/build/nuget`). `dev-win.ps1 -Core` and `dev-linux.sh --core` automatically delete the cached `tilawa.core` directory from the global NuGet cache (`~/.nuget/packages/tilawa.core` or `%USERPROFILE%\.nuget\packages\tilawa.core`) after `:shared:packNuget`. If you run `gradlew :shared:packNuget` manually, clear that folder before running `dotnet`.
 - **Ubuntu 26.04 native vs. Flatpak:** Ubuntu 26.04 ships GTK 4.20+ and libadwaita 1.8+, so `dev-linux.sh` runs directly via `dotnet run` for instant UI iteration. Use `--flatpak` or `--flatpak-smoke` before PRs/releases to match CI and the GNOME 49 Flatpak runtime.
 - **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio.
+- **Mutagen needs `cmd.exe` as the Windows SSH shell:** Mutagen 0.18 cannot install its agent when Windows OpenSSH's default shell is PowerShell. In an elevated PowerShell, run `Set-ItemProperty HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\Windows\System32\cmd.exe`. The `ssh … "powershell -File …"` commands above work under either shell.
+- **Verify sync:** `mutagen sync list` should show `Watching for changes` for both sessions. `mutagen sync flush --all` blocks until both are current. A file created on macOS should appear on Ubuntu and Windows within about 2 seconds.
