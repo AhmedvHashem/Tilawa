@@ -17,6 +17,9 @@ permissions:
 
 env:
   WINDOWS_ASSET_SUFFIX: ${{ inputs.unsigned_preview && 'windows-x64-portable.zip' || 'windows-x64.msix' }}
+  UPDATES_BASE_URL: ${{ vars.TILAWA_UPDATES_BASE_URL || 'https://ahmedvhashem.github.io/Tilawa' }}
+  SPARKLE_VERSION: 2.10.1
+  SPARKLE_TOOLS_SHA256: 1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
 
 concurrency:
   group: desktop-release-${{ inputs.tag }}
@@ -83,7 +86,21 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - name: Test core and build the app bundle
+        env:
+          UNSIGNED_PREVIEW: ${{ inputs.unsigned_preview }}
+          SPARKLE_PUBLIC_ED_KEY: ${{ !inputs.unsigned_preview && (vars.SPARKLE_PUBLIC_ED_KEY || secrets.SPARKLE_PUBLIC_ED_KEY) || '' }}
+          SPARKLE_PRIVATE_KEY: ${{ !inputs.unsigned_preview && secrets.SPARKLE_PRIVATE_KEY || '' }}
+          SPARKLE_FEED_URL: ${{ env.UPDATES_BASE_URL }}/appcast.xml
         run: |
+          if [[ "$UNSIGNED_PREVIEW" != true ]]; then
+            if [[ -n "$SPARKLE_PUBLIC_ED_KEY" && -z "$SPARKLE_PRIVATE_KEY" ]] || [[ -z "$SPARKLE_PUBLIC_ED_KEY" && -n "$SPARKLE_PRIVATE_KEY" ]]; then
+              echo 'Configure both SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY, or leave both unset.' >&2
+              exit 1
+            fi
+            if [[ -z "$SPARKLE_PUBLIC_ED_KEY" ]]; then
+              echo '::warning::SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY are not configured; building macOS release without Sparkle auto-updates.'
+            fi
+          fi
           ./setup/dev-mac.sh --core --smoke
           ./setup/package-mac.sh "$VERSION" "$RUNNER_TEMP/tilawa-release"
       - name: Sign and notarize the app
@@ -110,8 +127,7 @@ jobs:
           security import "$signing_dir/certificate.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
           app="$RUNNER_TEMP/tilawa-release/Tilawa.app"
-          codesign --force --options runtime --timestamp --keychain "$keychain" --sign 'Developer ID Application' "$app"
-          codesign --verify --deep --strict "$app"
+          ./setup/sign-mac.sh "$app" 'Developer ID Application' "$keychain"
           ditto -c -k --keepParent "$app" "$signing_dir/notarize.zip"
           xcrun notarytool submit "$signing_dir/notarize.zip" --wait --timeout 20m \
             --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD"
@@ -119,16 +135,67 @@ jobs:
           xcrun stapler validate "$app"
       - name: Apply ad-hoc signature for Apple Silicon
         if: ${{ inputs.unsigned_preview }}
-        run: codesign --force --sign - "$RUNNER_TEMP/tilawa-release/Tilawa.app"
-      - name: Verify and archive the app
+        run: ./setup/sign-mac.sh "$RUNNER_TEMP/tilawa-release/Tilawa.app" -
+      - name: Verify, archive, and sign update metadata
+        env:
+          UNSIGNED_PREVIEW: ${{ inputs.unsigned_preview }}
+          SPARKLE_PRIVATE_KEY: ${{ !inputs.unsigned_preview && secrets.SPARKLE_PRIVATE_KEY || '' }}
+          TAG: ${{ inputs.tag }}
         run: |
           app="$RUNNER_TEMP/tilawa-release/Tilawa.app"
+          archive="$RUNNER_TEMP/tilawa-release/Tilawa-v$VERSION-macos-arm64.zip"
           codesign --verify --deep --strict "$app"
-          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/tilawa-release/Tilawa-v$VERSION-macos-arm64.zip"
+          ditto -c -k --keepParent "$app" "$archive"
+          if [[ "$UNSIGNED_PREVIEW" != true && -n "$SPARKLE_PRIVATE_KEY" ]]; then
+            tools_dir=$(mktemp -d)
+            trap 'rm -rf "$tools_dir"' EXIT
+            tarball="$tools_dir/Sparkle-$SPARKLE_VERSION.tar.xz"
+            curl -fsSL "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz" -o "$tarball"
+            printf '%s  %s\n' "$SPARKLE_TOOLS_SHA256" "$tarball" | shasum -a 256 -c -
+            tar -xJf "$tarball" -C "$tools_dir"
+            sign_update="$tools_dir/bin/sign_update"
+            test -x "$sign_update"
+            ed_sig=$(printf '%s\n' "$SPARKLE_PRIVATE_KEY" | "$sign_update" --ed-key-file - -p "$archive")
+            printf '%s\n' "$SPARKLE_PRIVATE_KEY" | "$sign_update" --ed-key-file - --verify "$archive" "$ed_sig"
+            plist="$app/Contents/Info.plist"
+            bundle_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")
+            short_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")
+            min_os=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$plist")
+            archive_length=$(stat -f '%z' "$archive")
+            pub_date=$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')
+            python3 - "$RUNNER_TEMP/tilawa-release/Tilawa-v$VERSION-macos-arm64.sparkle.json" \
+              "$TAG" "$bundle_version" "$short_version" "$min_os" "$pub_date" \
+              "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Tilawa-v$VERSION-macos-arm64.zip" \
+              "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+              "$archive_length" "$ed_sig" <<'PY'
+          import json, sys
+          from pathlib import Path
+
+          out, tag, ver, short_ver, min_os, pub_date, dl_url, notes_url, length, sig = sys.argv[1:]
+          Path(out).write_text(
+              json.dumps(
+                  {
+                      "tag": tag,
+                      "version": ver,
+                      "shortVersion": short_ver,
+                      "minimumSystemVersion": min_os,
+                      "pubDate": pub_date,
+                      "assetName": f"Tilawa-v{short_ver}-macos-arm64.zip",
+                      "downloadUrl": dl_url,
+                      "releaseNotesUrl": notes_url,
+                      "length": int(length),
+                      "edSignature": sig,
+                  },
+                  indent=2,
+              ) + "\n",
+              encoding="utf-8",
+          )
+          PY
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-macos-arm64
-          path: ${{ runner.temp }}/tilawa-release/Tilawa-v${{ needs.prepare.outputs.version }}-macos-arm64.zip
+          path: ${{ runner.temp }}/tilawa-release/Tilawa-v${{ needs.prepare.outputs.version }}-macos-arm64.*
           if-no-files-found: error
 
   windows:
@@ -162,13 +229,25 @@ jobs:
         env:
           WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          TAG: ${{ inputs.tag }}
         run: |
-          $Package = Join-Path $env:RUNNER_TEMP "Tilawa-v$env:VERSION-$env:WINDOWS_ASSET_SUFFIX"
-          .\setup\package-windows.ps1 -Version $env:VERSION -OutputFile $Package
+          $OutDir = Join-Path $env:RUNNER_TEMP 'tilawa-windows-assets'
+          New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+          $AssetName = "Tilawa-v$env:VERSION-$env:WINDOWS_ASSET_SUFFIX"
+          $Package = Join-Path $OutDir $AssetName
+          $AppInstaller = Join-Path $OutDir 'Tilawa.appinstaller'
+          .\setup\package-windows.ps1 `
+            -Version $env:VERSION `
+            -OutputFile $Package `
+            -AppInstallerFile $AppInstaller `
+            -AppInstallerUri "$env:UPDATES_BASE_URL/Tilawa.appinstaller" `
+            -MainPackageUri "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/$AssetName"
           winapp tool signtool verify /pa /tw $Package
       - name: Package portable Windows preview
         if: ${{ inputs.unsigned_preview }}
         run: |
+          $OutDir = Join-Path $env:RUNNER_TEMP 'tilawa-windows-assets'
+          New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
           $PublishDir = Join-Path $env:RUNNER_TEMP 'Tilawa'
           dotnet publish .\Tilawa\windowsApp\TilawaWindows.csproj -c Release -r win-x64 --self-contained `
             -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true "-p:Version=$env:VERSION" -o $PublishDir
@@ -178,12 +257,12 @@ jobs:
                   throw "Portable publish is missing $File."
               }
           }
-          $Package = Join-Path $env:RUNNER_TEMP "Tilawa-v$env:VERSION-$env:WINDOWS_ASSET_SUFFIX"
+          $Package = Join-Path $OutDir "Tilawa-v$env:VERSION-$env:WINDOWS_ASSET_SUFFIX"
           Compress-Archive -Path $PublishDir -DestinationPath $Package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-windows-x64
-          path: ${{ runner.temp }}/Tilawa-v${{ needs.prepare.outputs.version }}-${{ env.WINDOWS_ASSET_SUFFIX }}
+          path: ${{ runner.temp }}/tilawa-windows-assets/*
           if-no-files-found: error
 
   linux:
@@ -254,6 +333,14 @@ jobs:
           )
           for asset in "${assets[@]}"; do
             test -s "$asset"
+          done
+          for optional_asset in \
+            "desktop-assets/Tilawa-$TAG-macos-arm64.sparkle.json" \
+            "desktop-assets/Tilawa.appinstaller"
+          do
+            if [[ -s "$optional_asset" ]]; then
+              assets+=("$optional_asset")
+            fi
           done
           release_flags=()
           conflicting_asset="Tilawa-$TAG-windows-x64-portable.zip"

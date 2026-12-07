@@ -4,7 +4,10 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
     [string]$Version,
     [Parameter(Mandatory)]
-    [string]$OutputFile
+    [string]$OutputFile,
+    [string]$AppInstallerFile,
+    [string]$AppInstallerUri,
+    [string]$MainPackageUri
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,6 +43,49 @@ try {
     winapp sign $OutputFile $CertificatePath --password $env:WINDOWS_CERTIFICATE_PASSWORD `
         --timestamp http://timestamp.digicert.com
     if ($LASTEXITCODE -ne 0) { throw 'WinApp could not sign the MSIX.' }
+
+    if ($AppInstallerFile) {
+        if (-not ($AppInstallerUri -and $MainPackageUri)) {
+            throw 'Provide both -AppInstallerUri and -MainPackageUri when writing an .appinstaller file.'
+        }
+        $AppInstallerDir = Split-Path -Parent $AppInstallerFile
+        if ($AppInstallerDir) { New-Item -ItemType Directory -Force -Path $AppInstallerDir | Out-Null }
+        $Settings = [System.Xml.XmlWriterSettings]@{
+            Indent = $true
+            Encoding = [System.Text.UTF8Encoding]::new($false)
+        }
+        $Writer = [System.Xml.XmlWriter]::Create($AppInstallerFile, $Settings)
+        try {
+            $Ns = 'http://schemas.microsoft.com/appx/appinstaller/2018'
+            $Writer.WriteStartDocument()
+            $Writer.WriteStartElement('AppInstaller', $Ns)
+            $Writer.WriteAttributeString('Uri', $AppInstallerUri)
+            $Writer.WriteAttributeString('Version', "$Version.0")
+
+            $Writer.WriteStartElement('MainPackage', $Ns)
+            $Writer.WriteAttributeString('Name', 'com.hashem.Tilawa')
+            $Writer.WriteAttributeString('Publisher', $Certificate.Subject)
+            $Writer.WriteAttributeString('Version', "$Version.0")
+            $Writer.WriteAttributeString('ProcessorArchitecture', 'x64')
+            $Writer.WriteAttributeString('Uri', $MainPackageUri)
+            $Writer.WriteEndElement()
+
+            $Writer.WriteStartElement('UpdateSettings', $Ns)
+            $Writer.WriteStartElement('OnLaunch', $Ns)
+            $Writer.WriteAttributeString('HoursBetweenUpdateChecks', '0')
+            $Writer.WriteAttributeString('ShowPrompt', 'true')
+            $Writer.WriteAttributeString('UpdateBlocksActivation', 'false')
+            $Writer.WriteEndElement()
+            $Writer.WriteStartElement('AutomaticBackgroundTask', $Ns)
+            $Writer.WriteEndElement()
+            $Writer.WriteEndElement()
+
+            $Writer.WriteEndElement()
+            $Writer.WriteEndDocument()
+        } finally {
+            $Writer.Dispose()
+        }
+    }
 } finally {
     [IO.File]::WriteAllBytes($ManifestPath, $OriginalManifest)
     Remove-Item -LiteralPath $CertificatePath -Force -ErrorAction SilentlyContinue

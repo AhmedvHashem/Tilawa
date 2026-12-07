@@ -1,0 +1,104 @@
+name: Publish update feeds
+
+on:
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name != 'release' || (!github.event.release.draft && !github.event.release.prerelease)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Collect published release update metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          site="$RUNNER_TEMP/update-feeds"
+          meta="$RUNNER_TEMP/sparkle-meta"
+          mkdir -p "$site" "$meta"
+
+          releases_json="$RUNNER_TEMP/releases.json"
+          gh api "repos/$GH_REPO/releases?per_page=100" --paginate --slurp | jq 'add // []' > "$releases_json"
+
+          # Download Sparkle metadata from all published, non-prerelease releases.
+          jq -r '
+            .[] | select(.draft == false and .prerelease == false)
+            | .assets[] | select(.name | endswith("-macos-arm64.sparkle.json"))
+            | [.name, .browser_download_url] | @tsv
+          ' "$releases_json" | while IFS=$'\t' read -r name url; do
+            curl -fsSL "$url" -o "$meta/$name"
+          done
+
+          python3 Tilawa/scripts/generate_appcast.py \
+            --input-dir "$meta" \
+            --output "$site/appcast.xml" \
+            --repo "$GH_REPO"
+
+          # Publish the latest signed Windows .appinstaller feed when present.
+          appinstaller_url=$(jq -r '
+            [.[] | select(.draft == false and .prerelease == false)
+             | {published_at, asset: (.assets[] | select(.name == "Tilawa.appinstaller"))}]
+            | sort_by(.published_at) | reverse | first | .asset.browser_download_url // empty
+          ' "$releases_json")
+          if [[ -n "$appinstaller_url" ]]; then
+            curl -fsSL "$appinstaller_url" -o "$site/Tilawa.appinstaller"
+            python3 - "$site/Tilawa.appinstaller" <<'PY'
+          import sys
+          from xml.etree import ElementTree as ET
+
+          root = ET.parse(sys.argv[1]).getroot()
+          if not root.tag.endswith("AppInstaller"):
+              raise SystemExit(f"Unexpected root element: {root.tag}")
+          PY
+          fi
+
+          touch "$site/.nojekyll"
+          cat > "$site/index.html" <<EOF
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <title>Tilawa Update Feeds</title>
+          </head>
+          <body>
+            <h1>Tilawa Update Feeds</h1>
+            <ul>
+              <li><a href="appcast.xml">macOS Sparkle appcast (appcast.xml)</a></li>
+              <li><a href="Tilawa.appinstaller">Windows MSIX App Installer (Tilawa.appinstaller)</a></li>
+              <li><a href="https://github.com/$GH_REPO/releases">GitHub Releases</a></li>
+            </ul>
+          </body>
+          </html>
+          EOF
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ runner.temp }}/update-feeds
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy update feeds to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

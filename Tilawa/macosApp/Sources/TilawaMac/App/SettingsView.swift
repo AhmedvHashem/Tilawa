@@ -1,9 +1,11 @@
 import SwiftUI
 
 /// Tilawa › Settings (⌘,). General only for now: the design's Appearance and
-/// Accent tweaks, and crash reporting when this build can send reports.
+/// Accent tweaks, automatic updates when Sparkle is configured, and crash
+/// reporting when this build can send reports.
 struct SettingsView: View {
     @Binding var appearance: AppearanceChoice
+    @ObservedObject var updater: AppUpdater
     @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
     @AppStorage(Diagnostics.consentKey) private var shareDiagnostics: Bool?
 
@@ -20,6 +22,17 @@ struct SettingsView: View {
                         ForEach(AccentChoice.allCases, id: \.self) { choice in
                             AccentSwatch(choice: choice, isSelected: accent == choice) { accent = choice }
                         }
+                    }
+                }
+
+                if updater.isAvailable {
+                    Section("Updates") {
+                        Toggle("Automatically check for updates", isOn: Binding(
+                            get: { updater.automaticallyChecksForUpdates },
+                            set: { updater.setAutomaticallyChecksForUpdates($0) }
+                        ))
+                        Button("Check for Updates…", action: updater.checkForUpdates)
+                            .disabled(!updater.canCheckForUpdates)
                     }
                 }
 

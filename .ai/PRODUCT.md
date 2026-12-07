@@ -252,6 +252,7 @@ Content:
 - Share crash reports, under Privacy, sends crash reports and anonymous launch counts with the app version and the operating-system version (added 2026-12-05). It is off until the listener agrees, and applies immediately.
 - A build that can send reports asks once, on first launch: "Share Crash Reports?" with Share and Don't Share, neither preselected. Dismissing the question counts as Don't Share. A build without a report destination never asks and shows no setting.
 - Reports never include what the listener plays or searches for, the device or host name, the time zone or the locale.
+- Application updates follow each desktop platform's native update model (added 2026-12-07). Direct notarized macOS builds offer *Check for Updates…* in the Tilawa menu and an *Updates* section in Settings (automatic check toggle + manual check). Packaged Windows MSIX builds (`.appinstaller` and Microsoft Store) check on launch when enabled, show a dismissible top `InfoBar` banner when a new version is ready, and expose an *Updates* section in Settings. Flatpak builds on Linux rely on the system Software app by default and show a non-blocking `Adw.Banner` when the Flatpak Update Portal reports a newer commit from an installed remote. Development, unpackaged and unsigned builds without an update channel stay quiet and hide update controls.
 
 ## Visual identity
 

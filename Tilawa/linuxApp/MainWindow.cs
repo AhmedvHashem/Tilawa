@@ -19,10 +19,13 @@ internal sealed partial class MainWindow
     private sealed record Preferences(uint Appearance = 0, uint Accent = 0, bool? ShareDiagnostics = null);
 
     private readonly CancellationTokenSource lifetime = new();
+    private readonly Adw.Application application;
     private readonly Library library = new();
     private readonly Playback playback;
     private readonly Mpris? mpris;
+    private readonly Updates? updates;
     private readonly Adw.ApplicationWindow window;
+    private readonly Adw.Banner updateBanner = Adw.Banner.New("");
     private readonly Adw.NavigationSplitView navigation = Adw.NavigationSplitView.New();
     private readonly Adw.OverlaySplitView queuePane = Adw.OverlaySplitView.New();
     private readonly Gtk.Box sidebar = Vertical(3);
@@ -53,9 +56,13 @@ internal sealed partial class MainWindow
     private bool askedToShare;
     private int? selectedChapter;
     private long renderVersion;
+    private UpdateState announcedUpdate;
+
+    public bool RestartRequested { get; private set; }
 
     public MainWindow(Adw.Application application)
     {
+        this.application = application;
         playback = new Playback(library);
         window = Adw.ApplicationWindow.New(application);
         window.Title = "Tilawa";
@@ -136,6 +143,10 @@ internal sealed partial class MainWindow
         scroll = Scroll(clamp);
         scrollPosition = scroll.Vadjustment ?? throw new InvalidOperationException("The library scroll view has no vertical adjustment.");
         scrollPosition.OnValueChanged += (_, _) => ProbeVisibleDurations();
+        updateBanner.Revealed = false;
+        updateBanner.ButtonStyle = Adw.BannerButtonStyle.Suggested;
+        updateBanner.OnButtonClicked += (_, _) => HandleUpdateAction();
+        main.Append(updateBanner);
         main.Append(searchBar);
         main.Append(scroll);
 
@@ -229,6 +240,8 @@ internal sealed partial class MainWindow
         playback.Changed += PlaybackChanged;
         playback.ClockChanged += UpdatePlayerClock;
         mpris = Mpris.Connect(playback, Present, application.Quit);
+        updates = Updates.Connect(lifetime.Token);
+        if (updates != null) updates.Changed += SyncUpdateBanner;
         RenderSidebar();
         RenderPage();
         _ = library.Load(lifetime.Token);
@@ -628,9 +641,68 @@ internal sealed partial class MainWindow
         application.SetAccelsForAction("app." + name, [accelerator]);
     }
 
+    private void SyncUpdateBanner()
+    {
+        if (updates == null || updates.State == UpdateState.None)
+        {
+            updateBanner.Revealed = false;
+            announcedUpdate = UpdateState.None;
+            return;
+        }
+        updateBanner.Title = updates.Message ?? "A new version of Tilawa is available.";
+        switch (updates.State)
+        {
+            case UpdateState.Available:
+                updateBanner.ButtonLabel = "Update";
+                updateBanner.ButtonStyle = Adw.BannerButtonStyle.Suggested;
+                break;
+            case UpdateState.Installing:
+                updateBanner.ButtonLabel = "";
+                updateBanner.ButtonStyle = Adw.BannerButtonStyle.Default;
+                break;
+            case UpdateState.ReadyToRestart:
+                updateBanner.ButtonLabel = "Restart";
+                updateBanner.ButtonStyle = Adw.BannerButtonStyle.Suggested;
+                break;
+            case UpdateState.Failed:
+                updateBanner.ButtonLabel = "Dismiss";
+                updateBanner.ButtonStyle = Adw.BannerButtonStyle.Default;
+                break;
+        }
+        updateBanner.Revealed = true;
+        if (announcedUpdate != updates.State && updates.State is UpdateState.Available or UpdateState.ReadyToRestart or UpdateState.Failed)
+        {
+            announcedUpdate = updates.State;
+            window.Announce(updateBanner.Title, Gtk.AccessibleAnnouncementPriority.Medium);
+        }
+    }
+
+    private void HandleUpdateAction()
+    {
+        if (updates == null) return;
+        switch (updates.State)
+        {
+            case UpdateState.Available:
+                _ = updates.InstallUpdateAsync();
+                break;
+            case UpdateState.ReadyToRestart:
+                RestartRequested = true;
+                application.Quit();
+                break;
+            case UpdateState.Failed:
+                updates.Dismiss();
+                break;
+        }
+    }
+
     public void Shutdown()
     {
         lifetime.Cancel();
+        if (updates != null)
+        {
+            updates.Changed -= SyncUpdateBanner;
+            updates.Dispose();
+        }
         mpris?.Dispose();
         StopDurationProbes();
         playback.Dispose();

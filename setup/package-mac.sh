@@ -16,10 +16,20 @@ swift build --configuration release --product TilawaMac
 bin_dir=$(swift build --configuration release --show-bin-path)
 [[ "$(lipo -archs "$bin_dir/TilawaMac")" == arm64 ]]
 
+sparkle_fw="$bin_dir/Sparkle.framework"
+if [[ ! -d "$sparkle_fw" ]]; then
+    echo "Expected Sparkle.framework in $bin_dir." >&2
+    exit 1
+fi
+
 app="$output/Tilawa.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 install -m 755 "$bin_dir/TilawaMac" "$app/Contents/MacOS/TilawaMac"
 install -m 644 Sources/TilawaMac/Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+ditto "$sparkle_fw" "$app/Contents/Frameworks/Sparkle.framework"
+
+build_version="${SPARKLE_BUILD_VERSION:-${GITHUB_RUN_NUMBER:-1}}"
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -31,11 +41,20 @@ cat > "$app/Contents/Info.plist" <<EOF
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>AppIcon.icns</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
-    <key>CFBundleVersion</key><string>${GITHUB_RUN_NUMBER:-1}</string>
+    <key>CFBundleVersion</key><string>$build_version</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
 EOF
+
+sparkle_key="${SPARKLE_PUBLIC_ED_KEY:-}"
+sparkle_feed="${SPARKLE_FEED_URL:-https://ahmedvhashem.github.io/Tilawa/appcast.xml}"
+if [[ -n "$sparkle_key" && -n "$sparkle_feed" ]]; then
+    plutil -insert SUFeedURL -string "$sparkle_feed" "$app/Contents/Info.plist"
+    plutil -insert SUPublicEDKey -string "$sparkle_key" "$app/Contents/Info.plist"
+    plutil -insert SUEnableAutomaticChecks -bool true "$app/Contents/Info.plist"
+fi
+
 plutil -lint "$app/Contents/Info.plist"

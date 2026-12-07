@@ -21,6 +21,7 @@ public static class Services
     public static UserLibrary UserLibrary { get; private set; } = null!;
     public static PlaybackController Player { get; private set; } = null!;
     public static NowPlaying NowPlaying { get; private set; } = null!;
+    public static AppUpdater Updates { get; private set; } = null!;
     public static Router Router { get; } = new();
     public static Preferences Preferences { get; } = new();
     public static CancellationToken ShutdownToken => _shutdown.Token;
@@ -35,6 +36,7 @@ public static class Services
         Catalog = new Catalog(GetLibraryAsync, dispatcher);
         Player = new PlaybackController(dispatcher);
         NowPlaying = new NowPlaying(GetLibraryAsync, Player, History);
+        Updates = new AppUpdater(dispatcher);
 
         // Load Shared.dll, Kotlin/Native runtime, and durable stores off the UI thread so the
         // window paints immediately instead of blocking OnLaunched for ~450 ms.
@@ -53,6 +55,13 @@ public static class Services
         if (_library is { } ready) return Task.FromResult(ready);
         var task = _libraryTask ?? throw new InvalidOperationException("Services.Start has not run.");
         return cancellation.CanBeCanceled ? task.WaitAsync(cancellation) : task;
+    }
+
+    /// <summary>Flushes active playback state before an OS-initiated restart.</summary>
+    public static void SaveBeforeExit()
+    {
+        try { NowPlaying.SaveSession(); } catch (Exception) { }
+        try { History.Flush(); } catch (Exception) { }
     }
 
     /// <summary>
