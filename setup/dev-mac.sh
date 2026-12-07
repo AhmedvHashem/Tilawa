@@ -112,7 +112,7 @@ bundle_app() {
 </plist>
 EOF
     plutil -lint "$app/Contents/Info.plist" >/dev/null
-    "$repo_dir/setup/sign-mac.sh" "$app" - >/dev/null
+    "$repo_dir/setup/sign-mac.sh" "$app" - >/dev/null 2>&1
 }
 
 if [[ "$build_only" == true ]]; then

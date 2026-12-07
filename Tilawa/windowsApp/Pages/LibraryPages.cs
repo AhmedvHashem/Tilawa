@@ -815,7 +815,7 @@ public sealed partial class SettingsPage : PageView
         {
             var auto = new ToggleSwitch { IsOn = preferences.AutoCheckUpdates };
             auto.Toggled += (_, _) => preferences.AutoCheckUpdates = auto.IsOn;
-            AutomationProperties.SetName(auto, "Check for updates automatically");
+            AutomationProperties.SetName(auto, L.T("Check for updates automatically"));
 
             _updateAction = new Button();
             _updateAction.Click += (_, _) =>
@@ -824,10 +824,10 @@ public sealed partial class SettingsPage : PageView
                 if (updates.State is UpdateState.Available or UpdateState.ReadyToRestart) _ = updates.ApplyUpdateAsync();
                 else _ = updates.CheckAsync(userInitiated: true, Services.ShutdownToken);
             };
-            updatesHeading = Spaced(V.Section("Updates"), 16);
-            autoUpdates = SettingRow("\uE895", "Check for updates automatically",
-                "Check on launch and show a banner when a new version is ready.", auto);
-            checkUpdates = SettingRow("\uE777", "App updates", "", _updateAction, out _updateDescription);
+            updatesHeading = Spaced(V.Section(L.T("Updates")), 16);
+            autoUpdates = SettingRow("\uE895", L.T("Check for updates automatically"),
+                L.T("Check on launch and show a banner when a new version is ready."), auto);
+            checkUpdates = SettingRow("\uE777", L.T("App updates"), "", _updateAction, out _updateDescription);
         }
 
         // Only a build that can send reports offers the choice.
@@ -871,19 +871,19 @@ public sealed partial class SettingsPage : PageView
     {
         if (_updateDescription == null || _updateAction == null) return;
         var updates = Services.Updates;
-        var version = updates.CurrentVersion is { Length: > 0 } v ? $"Version {v}" : "Installed package";
+        var version = updates.CurrentVersion is { Length: > 0 } v ? L.F("Version {0}", v) : L.T("Installed package");
         _updateDescription.Text = updates.StatusMessage ?? version;
         _updateAction.IsEnabled = updates.State is not (UpdateState.Checking or UpdateState.Downloading);
         _updateAction.Content = updates.State switch
         {
-            UpdateState.Checking => "Checking…",
-            UpdateState.Downloading => "Downloading…",
-            UpdateState.ReadyToRestart => "Restart now",
-            UpdateState.Available when updates.Channel == UpdateChannel.AppInstaller => "Restart to update",
-            UpdateState.Available => "Install update",
-            _ => "Check for updates",
+            UpdateState.Checking => L.T("Checking…"),
+            UpdateState.Downloading => L.T("Downloading…"),
+            UpdateState.ReadyToRestart => L.T("Restart Now"),
+            UpdateState.Available when updates.Channel == UpdateChannel.AppInstaller => L.T("Restart to update"),
+            UpdateState.Available => L.T("Install update"),
+            _ => L.T("Check for updates"),
         };
-        AutomationProperties.SetName(_updateAction, _updateAction.Content?.ToString() ?? "Check for updates");
+        AutomationProperties.SetName(_updateAction, _updateAction.Content?.ToString() ?? L.T("Check for updates"));
     }
 
     private void UpdateSwatches()

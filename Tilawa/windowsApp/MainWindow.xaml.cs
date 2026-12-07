@@ -168,14 +168,14 @@ public sealed partial class MainWindow : Window
             UpdateBanner.IsOpen = false;
             return;
         }
-        UpdateBanner.Title = updates.State == UpdateState.ReadyToRestart ? "Update ready" : "Update available";
-        UpdateBanner.Message = updates.StatusMessage ?? "A new version of Tilawa is available.";
+        UpdateBanner.Title = updates.State == UpdateState.ReadyToRestart ? L.T("Update ready") : L.T("Update available");
+        UpdateBanner.Message = updates.StatusMessage ?? L.T("A new version of Tilawa is available.");
         var actionLabel = updates.State switch
         {
-            UpdateState.Downloading => "Downloading…",
-            UpdateState.ReadyToRestart => "Restart now",
-            _ when updates.Channel == UpdateChannel.AppInstaller => "Restart to update",
-            _ => "Install update",
+            UpdateState.Downloading => L.T("Downloading…"),
+            UpdateState.ReadyToRestart => L.T("Restart Now"),
+            _ when updates.Channel == UpdateChannel.AppInstaller => L.T("Restart to update"),
+            _ => L.T("Install update"),
         };
         var button = new Button { Content = actionLabel, IsEnabled = updates.State != UpdateState.Downloading };
         button.Click += (_, _) => _ = updates.ApplyUpdateAsync();

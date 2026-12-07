@@ -692,11 +692,11 @@ internal sealed partial class MainWindow
             announcedUpdate = UpdateState.None;
             return;
         }
-        updateBanner.Title = updates.Message ?? "A new version of Tilawa is available.";
+        updateBanner.Title = updates.Message ?? L.T("A new version of Tilawa is available.");
         switch (updates.State)
         {
             case UpdateState.Available:
-                updateBanner.ButtonLabel = "Update";
+                updateBanner.ButtonLabel = L.T("Update");
                 updateBanner.ButtonStyle = Adw.BannerButtonStyle.Suggested;
                 break;
             case UpdateState.Installing:
@@ -704,11 +704,11 @@ internal sealed partial class MainWindow
                 updateBanner.ButtonStyle = Adw.BannerButtonStyle.Default;
                 break;
             case UpdateState.ReadyToRestart:
-                updateBanner.ButtonLabel = "Restart";
+                updateBanner.ButtonLabel = L.T("Restart");
                 updateBanner.ButtonStyle = Adw.BannerButtonStyle.Suggested;
                 break;
             case UpdateState.Failed:
-                updateBanner.ButtonLabel = "Dismiss";
+                updateBanner.ButtonLabel = L.T("Dismiss");
                 updateBanner.ButtonStyle = Adw.BannerButtonStyle.Default;
                 break;
         }

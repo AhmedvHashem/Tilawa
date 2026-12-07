@@ -5,6 +5,8 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="A new version of Tilawa is available from Microsoft Store." xml:space="preserve"><value>A new version of Tilawa is available from Microsoft Store.</value></data>
+  <data name="A new version of Tilawa is available." xml:space="preserve"><value>A new version of Tilawa is available.</value></data>
   <data name="Accent color" xml:space="preserve"><value>Accent color</value></data>
   <data name="Add to Collection" xml:space="preserve"><value>Add to Collection</value></data>
   <data name="Add to Favorites" xml:space="preserve"><value>Add to Favorites</value></data>
@@ -15,13 +17,19 @@
   <data name="All recordings" xml:space="preserve"><value>All recordings</value></data>
   <data name="All riwayat" xml:space="preserve"><value>All riwayat</value></data>
   <data name="App theme" xml:space="preserve"><value>App theme</value></data>
+  <data name="App updates" xml:space="preserve"><value>App updates</value></data>
   <data name="Appearance" xml:space="preserve"><value>Appearance</value></data>
   <data name="Ayah {0} of {1}" xml:space="preserve"><value>Ayah {0} of {1}</value></data>
   <data name="Buffering…" xml:space="preserve"><value>Buffering…</value></data>
   <data name="Buttons, the selected item and the player. System uses your Windows accent." xml:space="preserve"><value>Buttons, the selected item and the player. System uses your Windows accent.</value></data>
   <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Catalogue loaded with no reciters." xml:space="preserve"><value>Catalogue loaded with no reciters.</value></data>
+  <data name="Check for updates" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="Check for updates automatically" xml:space="preserve"><value>Check for updates automatically</value></data>
+  <data name="Check on launch and show a banner when a new version is ready." xml:space="preserve"><value>Check on launch and show a banner when a new version is ready.</value></data>
   <data name="Check your connection and try again." xml:space="preserve"><value>Check your connection and try again.</value></data>
+  <data name="Checking for updates…" xml:space="preserve"><value>Checking for updates…</value></data>
+  <data name="Checking…" xml:space="preserve"><value>Checking…</value></data>
   <data name="Choose a reciter to start listening" xml:space="preserve"><value>Choose a reciter to start listening</value></data>
   <data name="Clear" xml:space="preserve"><value>Clear</value></data>
   <data name="Clear all listening history?" xml:space="preserve"><value>Clear all listening history?</value></data>
@@ -29,6 +37,7 @@
   <data name="Clear History" xml:space="preserve"><value>Clear History</value></data>
   <data name="Clear Upcoming Queue" xml:space="preserve"><value>Clear Upcoming Queue</value></data>
   <data name="Clear upcoming surahs" xml:space="preserve"><value>Clear upcoming surahs</value></data>
+  <data name="Close and reopen Tilawa to finish installing the update." xml:space="preserve"><value>Close and reopen Tilawa to finish installing the update.</value></data>
   <data name="Collection" xml:space="preserve"><value>Collection</value></data>
   <data name="Collection name" xml:space="preserve"><value>Collection name</value></data>
   <data name="CONTINUE LISTENING" xml:space="preserve"><value>CONTINUE LISTENING</value></data>
@@ -36,6 +45,7 @@
   <data name="Couldn't load this surah. Try again." xml:space="preserve"><value>Couldn't load this surah. Try again.</value></data>
   <data name="Couldn't play this surah" xml:space="preserve"><value>Couldn't play this surah</value></data>
   <data name="Couldn't reach the catalogue" xml:space="preserve"><value>Couldn't reach the catalogue</value></data>
+  <data name="Couldn’t check for updates right now." xml:space="preserve"><value>Couldn’t check for updates right now.</value></data>
   <data name="Crash reports and anonymous launch counts, with your Windows version. Never what you listen to or search for." xml:space="preserve"><value>Crash reports and anonymous launch counts, with your Windows version. Never what you listen to or search for.</value></data>
   <data name="Create" xml:space="preserve"><value>Create</value></data>
   <data name="Dark" xml:space="preserve"><value>Dark</value></data>
@@ -43,6 +53,8 @@
   <data name="Delete “{0}”?" xml:space="preserve"><value>Delete “{0}”?</value></data>
   <data name="Delete…" xml:space="preserve"><value>Delete…</value></data>
   <data name="Don’t share" xml:space="preserve"><value>Don’t share</value></data>
+  <data name="Downloading update from Microsoft Store…" xml:space="preserve"><value>Downloading update from Microsoft Store…</value></data>
+  <data name="Downloading…" xml:space="preserve"><value>Downloading…</value></data>
   <data name="Drag to reorder" xml:space="preserve"><value>Drag to reorder</value></data>
   <data name="Earlier this week" xml:space="preserve"><value>Earlier this week</value></data>
   <data name="Every resume point on this PC is removed." xml:space="preserve"><value>Every resume point on this PC is removed.</value></data>
@@ -59,6 +71,8 @@
   <data name="Hide Queue" xml:space="preserve"><value>Hide Queue</value></data>
   <data name="History" xml:space="preserve"><value>History</value></data>
   <data name="Home" xml:space="preserve"><value>Home</value></data>
+  <data name="Install update" xml:space="preserve"><value>Install update</value></data>
+  <data name="Installed package" xml:space="preserve"><value>Installed package</value></data>
   <data name="Just now" xml:space="preserve"><value>Just now</value></data>
   <data name="Language" xml:space="preserve"><value>Language</value></data>
   <data name="Library" xml:space="preserve"><value>Library</value></data>
@@ -122,6 +136,8 @@
   <data name="Rename or delete this collection" xml:space="preserve"><value>Rename or delete this collection</value></data>
   <data name="Rename…" xml:space="preserve"><value>Rename…</value></data>
   <data name="Restart Now" xml:space="preserve"><value>Restart Now</value></data>
+  <data name="Restart Tilawa to install the latest update." xml:space="preserve"><value>Restart Tilawa to install the latest update.</value></data>
+  <data name="Restart to update" xml:space="preserve"><value>Restart to update</value></data>
   <data name="Resume" xml:space="preserve"><value>Resume</value></data>
   <data name="Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="Riwayah" xml:space="preserve"><value>Riwayah</value></data>
@@ -154,20 +170,27 @@
   <data name="This surah is unavailable in the selected recording." xml:space="preserve"><value>This surah is unavailable in the selected recording.</value></data>
   <data name="Tilawa can send crash reports and anonymous launch counts, with your Windows version, so problems get fixed. They never include what you listen to or search for. You can change this in Settings." xml:space="preserve"><value>Tilawa can send crash reports and anonymous launch counts, with your Windows version, so problems get fixed. They never include what you listen to or search for. You can change this in Settings.</value></data>
   <data name="Tilawa changes language when it opens again." xml:space="preserve"><value>Tilawa changes language when it opens again.</value></data>
+  <data name="Tilawa is up to date." xml:space="preserve"><value>Tilawa is up to date.</value></data>
   <data name="Time" xml:space="preserve"><value>Time</value></data>
   <data name="Today" xml:space="preserve"><value>Today</value></data>
   <data name="Try Again" xml:space="preserve"><value>Try Again</value></data>
   <data name="Try another name, or clear the filters." xml:space="preserve"><value>Try another name, or clear the filters.</value></data>
   <data name="Unavailable" xml:space="preserve"><value>Unavailable</value></data>
   <data name="Up Next" xml:space="preserve"><value>Up Next</value></data>
+  <data name="Update available" xml:space="preserve"><value>Update available</value></data>
+  <data name="Update couldn’t be installed. Try updating in Microsoft Store." xml:space="preserve"><value>Update couldn’t be installed. Try updating in Microsoft Store.</value></data>
+  <data name="Update installed. Restart Tilawa to finish." xml:space="preserve"><value>Update installed. Restart Tilawa to finish.</value></data>
+  <data name="Update ready" xml:space="preserve"><value>Update ready</value></data>
   <data name="updated just now" xml:space="preserve"><value>updated just now</value></data>
   <data name="updated yesterday" xml:space="preserve"><value>updated yesterday</value></data>
   <data name="updated {0}" xml:space="preserve"><value>updated {0}</value></data>
+  <data name="Updates" xml:space="preserve"><value>Updates</value></data>
   <data name="Use the heart on any surah or reciter." xml:space="preserve"><value>Use the heart on any surah or reciter.</value></data>
   <data name="Use ⋯ on any surah and choose Add to Collection." xml:space="preserve"><value>Use ⋯ on any surah and choose Add to Collection.</value></data>
   <data name="Verse Sync" xml:space="preserve"><value>Verse Sync</value></data>
   <data name="Verse Sync on {0} editions|one" xml:space="preserve"><value>Verse Sync on {0} edition</value></data>
   <data name="Verse Sync on {0} editions|other" xml:space="preserve"><value>Verse Sync on {0} editions</value></data>
+  <data name="Version {0}" xml:space="preserve"><value>Version {0}</value></data>
   <data name="Volume" xml:space="preserve"><value>Volume</value></data>
   <data name="Yesterday" xml:space="preserve"><value>Yesterday</value></data>
   <data name="{0} (Ctrl+F)" xml:space="preserve"><value>{0} (Ctrl+F)</value></data>

@@ -107,7 +107,7 @@ internal sealed class Updates : IDisposable
     public async Task InstallUpdateAsync()
     {
         if (disposed || monitorPath == null || State != UpdateState.Available) return;
-        SetState(UpdateState.Installing, "Installing update…", 0);
+        SetState(UpdateState.Installing, L.T("Installing update…"), 0);
         try
         {
             using var parentWindow = Variant.NewString("");
@@ -127,8 +127,8 @@ internal sealed class Updates : IDisposable
             if (disposed) return;
             Diagnostics.Log($"Flatpak update request failed: {error.Message}");
             var message = error.Message.Contains("NotSupported", StringComparison.Ordinal)
-                ? "Update requires new permissions. Update Tilawa in your Software app."
-                : "Update couldn’t be installed. Try updating in your Software app.";
+                ? L.T("Update requires new permissions. Update Tilawa in your Software app.")
+                : L.T("Update couldn’t be installed. Try updating in your Software app.");
             SetState(UpdateState.Failed, message, 0);
         }
     }
@@ -242,12 +242,12 @@ internal sealed class Updates : IDisposable
 
         if (!string.IsNullOrEmpty(local) && !string.Equals(local, running, StringComparison.Ordinal))
         {
-            SetState(UpdateState.ReadyToRestart, "Update ready. Restart Tilawa to use the new version.", 100);
+            SetState(UpdateState.ReadyToRestart, L.T("Update ready. Restart Tilawa to use the new version."), 100);
         }
         else if (!string.IsNullOrEmpty(remote) && !string.Equals(remote, running, StringComparison.Ordinal)
             && State is not (UpdateState.Installing or UpdateState.ReadyToRestart))
         {
-            SetState(UpdateState.Available, "A new version of Tilawa is available.", 0);
+            SetState(UpdateState.Available, L.T("A new version of Tilawa is available."), 0);
         }
     }
 
@@ -258,22 +258,22 @@ internal sealed class Updates : IDisposable
         switch (status)
         {
             case 0: // Running
-                var text = progress > 0 ? $"Installing update… {progress}%" : "Installing update…";
+                var text = progress > 0 ? L.F("Installing update… {0}%", (int)progress) : L.T("Installing update…");
                 SetState(UpdateState.Installing, text, progress);
                 break;
             case 1: // Empty (no update to install)
                 SetState(UpdateState.None, null, 0);
                 break;
             case 2: // Done
-                SetState(UpdateState.ReadyToRestart, "Update installed. Restart Tilawa to finish.", 100);
+                SetState(UpdateState.ReadyToRestart, L.T("Update installed. Restart Tilawa to finish."), 100);
                 break;
             case 3: // Failed
                 var errorCode = LookupString(info, "error");
                 var errorMessage = LookupString(info, "error_message");
                 Diagnostics.Log($"Flatpak update failed ({errorCode}): {errorMessage}");
                 var message = string.Equals(errorCode, "org.freedesktop.DBus.Error.NotSupported", StringComparison.Ordinal)
-                    ? "Update requires new permissions. Update Tilawa in your Software app."
-                    : "Update couldn’t be installed. Try updating in your Software app.";
+                    ? L.T("Update requires new permissions. Update Tilawa in your Software app.")
+                    : L.T("Update couldn’t be installed. Try updating in your Software app.");
                 SetState(UpdateState.Failed, message, 0);
                 break;
         }

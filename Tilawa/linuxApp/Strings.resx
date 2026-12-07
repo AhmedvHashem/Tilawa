@@ -5,6 +5,7 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="A new version of Tilawa is available." xml:space="preserve"><value>A new version of Tilawa is available.</value></data>
   <data name="Accent Color" xml:space="preserve"><value>Accent Color</value></data>
   <data name="Actions for {0}" xml:space="preserve"><value>Actions for {0}</value></data>
   <data name="Activate Row" xml:space="preserve"><value>Activate Row</value></data>
@@ -46,6 +47,7 @@
   <data name="Delete" xml:space="preserve"><value>Delete</value></data>
   <data name="Delete “{0}”?" xml:space="preserve"><value>Delete “{0}”?</value></data>
   <data name="Delete…" xml:space="preserve"><value>Delete…</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>Dismiss</value></data>
   <data name="Don’t Share" xml:space="preserve"><value>Don’t Share</value></data>
   <data name="Drag to reorder" xml:space="preserve"><value>Drag to reorder</value></data>
   <data name="Enter" xml:space="preserve"><value>Enter</value></data>
@@ -63,6 +65,8 @@
   <data name="Hide Queue" xml:space="preserve"><value>Hide Queue</value></data>
   <data name="History" xml:space="preserve"><value>History</value></data>
   <data name="Home" xml:space="preserve"><value>Home</value></data>
+  <data name="Installing update…" xml:space="preserve"><value>Installing update…</value></data>
+  <data name="Installing update… {0}%" xml:space="preserve"><value>Installing update… {0}%</value></data>
   <data name="Keyboard Shortcuts" xml:space="preserve"><value>Keyboard Shortcuts</value></data>
   <data name="Language" xml:space="preserve"><value>Language</value></data>
   <data name="Last 7 Days" xml:space="preserve"><value>Last 7 Days</value></data>
@@ -131,6 +135,7 @@
   <data name="Rename" xml:space="preserve"><value>Rename</value></data>
   <data name="Rename Collection" xml:space="preserve"><value>Rename Collection</value></data>
   <data name="Rename…" xml:space="preserve"><value>Rename…</value></data>
+  <data name="Restart" xml:space="preserve"><value>Restart</value></data>
   <data name="Resume" xml:space="preserve"><value>Resume</value></data>
   <data name="Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="Riwayah" xml:space="preserve"><value>Riwayah</value></data>
@@ -173,6 +178,11 @@
   <data name="Try another search." xml:space="preserve"><value>Try another search.</value></data>
   <data name="Unavailable" xml:space="preserve"><value>Unavailable</value></data>
   <data name="Up Next" xml:space="preserve"><value>Up Next</value></data>
+  <data name="Update" xml:space="preserve"><value>Update</value></data>
+  <data name="Update couldn’t be installed. Try updating in your Software app." xml:space="preserve"><value>Update couldn’t be installed. Try updating in your Software app.</value></data>
+  <data name="Update installed. Restart Tilawa to finish." xml:space="preserve"><value>Update installed. Restart Tilawa to finish.</value></data>
+  <data name="Update ready. Restart Tilawa to use the new version." xml:space="preserve"><value>Update ready. Restart Tilawa to use the new version.</value></data>
+  <data name="Update requires new permissions. Update Tilawa in your Software app." xml:space="preserve"><value>Update requires new permissions. Update Tilawa in your Software app.</value></data>
   <data name="Updated {0:d}" xml:space="preserve"><value>Updated {0:d}</value></data>
   <data name="Verse Sync" xml:space="preserve"><value>Verse Sync</value></data>
   <data name="Verse Sync in {0} editions|one" xml:space="preserve"><value>Verse Sync in {0} edition</value></data>

@@ -1121,6 +1121,16 @@
         }
       }
     },
+    "Automatically check for updates" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث عن تحديثات تلقائيًا"
+          }
+        }
+      }
+    },
     "Ayah %d of %d" : {
       "localizations" : {
         "ar" : {
@@ -1163,6 +1173,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إلغاء"
+          }
+        }
+      }
+    },
+    "Check for Updates…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث عن تحديثات…"
           }
         }
       }
@@ -2483,6 +2503,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "التالي"
+          }
+        }
+      }
+    },
+    "Updates" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التحديثات"
           }
         }
       }

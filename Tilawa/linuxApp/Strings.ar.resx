@@ -5,6 +5,7 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="A new version of Tilawa is available." xml:space="preserve"><value>يتوفر إصدار جديد من تلاوة.</value></data>
   <data name="Accent Color" xml:space="preserve"><value>لون التمييز</value></data>
   <data name="Actions for {0}" xml:space="preserve"><value>إجراءات {0}</value></data>
   <data name="Activate Row" xml:space="preserve"><value>تفعيل الصف</value></data>
@@ -46,6 +47,7 @@
   <data name="Delete" xml:space="preserve"><value>حذف</value></data>
   <data name="Delete “{0}”?" xml:space="preserve"><value>حذف «{0}»؟</value></data>
   <data name="Delete…" xml:space="preserve"><value>حذف…</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>إغلاق</value></data>
   <data name="Don’t Share" xml:space="preserve"><value>عدم المشاركة</value></data>
   <data name="Drag to reorder" xml:space="preserve"><value>اسحب لإعادة الترتيب</value></data>
   <data name="Enter" xml:space="preserve"><value>Enter</value></data>
@@ -63,6 +65,8 @@
   <data name="Hide Queue" xml:space="preserve"><value>إخفاء قائمة التشغيل</value></data>
   <data name="History" xml:space="preserve"><value>السجل</value></data>
   <data name="Home" xml:space="preserve"><value>الرئيسية</value></data>
+  <data name="Installing update…" xml:space="preserve"><value>جارٍ تثبيت التحديث…</value></data>
+  <data name="Installing update… {0}%" xml:space="preserve"><value>جارٍ تثبيت التحديث… {0}٪</value></data>
   <data name="Keyboard Shortcuts" xml:space="preserve"><value>اختصارات لوحة المفاتيح</value></data>
   <data name="Language" xml:space="preserve"><value>اللغة</value></data>
   <data name="Last 7 Days" xml:space="preserve"><value>آخر ٧ أيام</value></data>
@@ -131,6 +135,7 @@
   <data name="Rename" xml:space="preserve"><value>إعادة التسمية</value></data>
   <data name="Rename Collection" xml:space="preserve"><value>إعادة تسمية المجموعة</value></data>
   <data name="Rename…" xml:space="preserve"><value>إعادة التسمية…</value></data>
+  <data name="Restart" xml:space="preserve"><value>إعادة التشغيل</value></data>
   <data name="Resume" xml:space="preserve"><value>متابعة</value></data>
   <data name="Retry" xml:space="preserve"><value>إعادة المحاولة</value></data>
   <data name="Riwayah" xml:space="preserve"><value>الرواية</value></data>
@@ -173,6 +178,11 @@
   <data name="Try another search." xml:space="preserve"><value>جرّب بحثًا آخر.</value></data>
   <data name="Unavailable" xml:space="preserve"><value>غير متاح</value></data>
   <data name="Up Next" xml:space="preserve"><value>التالي</value></data>
+  <data name="Update" xml:space="preserve"><value>تحديث</value></data>
+  <data name="Update couldn’t be installed. Try updating in your Software app." xml:space="preserve"><value>تعذّر تثبيت التحديث. جرّب التحديث من تطبيق البرمجيات.</value></data>
+  <data name="Update installed. Restart Tilawa to finish." xml:space="preserve"><value>ثُبّت التحديث. أعد تشغيل تلاوة لإكماله.</value></data>
+  <data name="Update ready. Restart Tilawa to use the new version." xml:space="preserve"><value>التحديث جاهز. أعد تشغيل تلاوة لاستخدام الإصدار الجديد.</value></data>
+  <data name="Update requires new permissions. Update Tilawa in your Software app." xml:space="preserve"><value>يتطلب التحديث أذونات جديدة. حدّث تلاوة من تطبيق البرمجيات.</value></data>
   <data name="Updated {0:d}" xml:space="preserve"><value>حُدّثت {0:d}</value></data>
   <data name="Verse Sync" xml:space="preserve"><value>مزامنة الآيات</value></data>
   <data name="Verse Sync in {0} editions|few" xml:space="preserve"><value>مزامنة الآيات في {0} إصدارات</value></data>

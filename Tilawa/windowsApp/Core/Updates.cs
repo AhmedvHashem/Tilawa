@@ -98,7 +98,7 @@ public sealed class AppUpdater
         if (!IsAvailable || State is UpdateState.Checking or UpdateState.Downloading) return;
         if (userInitiated) _dismissed = false;
 
-        SetState(UpdateState.Checking, "Checking for updates…");
+        SetState(UpdateState.Checking, L.T("Checking for updates…"));
         try
         {
             if (Channel == UpdateChannel.AppInstaller)
@@ -114,14 +114,14 @@ public sealed class AppUpdater
                     case PackageUpdateAvailability.Required:
                         IsMandatory = result.Availability == PackageUpdateAvailability.Required;
                         _dismissed = false;
-                        SetState(UpdateState.Available, "Restart Tilawa to install the latest update.");
+                        SetState(UpdateState.Available, L.T("Restart Tilawa to install the latest update."));
                         break;
                     case PackageUpdateAvailability.NoUpdates:
                         IsMandatory = false;
-                        SetState(UpdateState.UpToDate, "Tilawa is up to date.");
+                        SetState(UpdateState.UpToDate, L.T("Tilawa is up to date."));
                         break;
                     default:
-                        if (userInitiated) SetState(UpdateState.Failed, "Couldn’t check for updates right now.");
+                        if (userInitiated) SetState(UpdateState.Failed, L.T("Couldn’t check for updates right now."));
                         else SetState(UpdateState.Idle, null);
                         break;
                 }
@@ -135,13 +135,13 @@ public sealed class AppUpdater
                     _pendingStoreUpdates = updates;
                     IsMandatory = updates.Any(u => u.Mandatory);
                     _dismissed = false;
-                    SetState(UpdateState.Available, "A new version of Tilawa is available from Microsoft Store.");
+                    SetState(UpdateState.Available, L.T("A new version of Tilawa is available from Microsoft Store."));
                 }
                 else
                 {
                     _pendingStoreUpdates = null;
                     IsMandatory = false;
-                    SetState(UpdateState.UpToDate, "Tilawa is up to date.");
+                    SetState(UpdateState.UpToDate, L.T("Tilawa is up to date."));
                 }
             }
         }
@@ -152,7 +152,7 @@ public sealed class AppUpdater
         catch (Exception error)
         {
             Diagnostics.Log($"Update check failed: {error.Message}");
-            if (userInitiated) SetState(UpdateState.Failed, "Couldn’t check for updates right now.");
+            if (userInitiated) SetState(UpdateState.Failed, L.T("Couldn’t check for updates right now."));
             else SetState(UpdateState.Idle, null);
         }
     }
@@ -173,7 +173,7 @@ public sealed class AppUpdater
 
         if (Channel != UpdateChannel.Store || _pendingStoreUpdates is not { Count: > 0 } updates) return;
 
-        SetState(UpdateState.Downloading, "Downloading update from Microsoft Store…");
+        SetState(UpdateState.Downloading, L.T("Downloading update from Microsoft Store…"));
         try
         {
             var context = GetStoreContext();
@@ -182,21 +182,21 @@ public sealed class AppUpdater
             {
                 case StorePackageUpdateState.Completed:
                     _pendingStoreUpdates = null;
-                    SetState(UpdateState.ReadyToRestart, "Update installed. Restart Tilawa to finish.");
+                    SetState(UpdateState.ReadyToRestart, L.T("Update installed. Restart Tilawa to finish."));
                     break;
                 case StorePackageUpdateState.Canceled:
-                    SetState(UpdateState.Available, "A new version of Tilawa is available from Microsoft Store.");
+                    SetState(UpdateState.Available, L.T("A new version of Tilawa is available from Microsoft Store."));
                     break;
                 default:
                     Diagnostics.Log($"Store update ended in state {result.OverallState}");
-                    SetState(UpdateState.Failed, "Update couldn’t be installed. Try updating in Microsoft Store.");
+                    SetState(UpdateState.Failed, L.T("Update couldn’t be installed. Try updating in Microsoft Store."));
                     break;
             }
         }
         catch (Exception error)
         {
             Diagnostics.Log($"Store update failed: {error.Message}");
-            SetState(UpdateState.Failed, "Update couldn’t be installed. Try updating in Microsoft Store.");
+            SetState(UpdateState.Failed, L.T("Update couldn’t be installed. Try updating in Microsoft Store."));
         }
     }
 
@@ -207,7 +207,7 @@ public sealed class AppUpdater
         if (reason != AppRestartFailureReason.RestartPending)
         {
             Diagnostics.Log($"AppInstance.Restart returned {reason}");
-            SetState(UpdateState.Failed, "Close and reopen Tilawa to finish installing the update.");
+            SetState(UpdateState.Failed, L.T("Close and reopen Tilawa to finish installing the update."));
         }
     }
 
