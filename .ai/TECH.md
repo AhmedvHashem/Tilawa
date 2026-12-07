@@ -312,7 +312,7 @@ Decided 2026-12-07 for the desktop shells. Updates follow each platform's native
 |---|---|---|---|
 | Mechanism | Sparkle 2.10.1 (`Sparkle.xcframework` binary target) | `.appinstaller` (`Package.Current.CheckUpdateAvailabilityAsync`) + Microsoft Store (`StoreContext`) | `org.freedesktop.portal.Flatpak.UpdateMonitor` over session D-Bus |
 | In-app UI | *Tilawa → Check for Updates…*, Settings *Updates* section, Sparkle native sheet | Top WinUI 3 `InfoBar` banner + Settings *Updates* section | Top `Adw.Banner` (*Update* / *Restart*) |
-| Feed hosting | GitHub Pages (`https://ahmedvhashem.github.io/Tilawa/appcast.xml`) | GitHub Pages (`https://ahmedvhashem.github.io/Tilawa/Tilawa.appinstaller`) or Microsoft Store | Flathub / installed Flatpak remote |
+| Feed hosting | GitHub Pages (`https://ahmedvhashem.dev/Tilawa/appcast.xml`) | GitHub Pages (`https://ahmedvhashem.dev/Tilawa/Tilawa.appinstaller`) or Microsoft Store | Flathub / installed Flatpak remote |
 | Dev / preview behavior | Inactive unless running inside `.app` with HTTPS `SUFeedURL` and `SUPublicEDKey` | Inactive unpackaged or sideloaded without `.appinstaller` / Store signature | Inactive outside Flatpak (`/.flatpak-info`) or without a remote |
 
 - **macOS signing:** `setup/package-mac.sh` embeds `Sparkle.framework` into `Tilawa.app/Contents/Frameworks/` and injects `SUFeedURL`, `SUPublicEDKey`, and `SUEnableAutomaticChecks` when `SPARKLE_PUBLIC_ED_KEY` is set. `setup/sign-mac.sh` signs Sparkle's nested components (`Installer.xpc`, `Downloader.xpc`, `Autoupdate`, `Updater.app`), `Sparkle.framework`, and `Tilawa.app` inside-out (never `codesign --deep`).

@@ -17,7 +17,7 @@ permissions:
 
 env:
   WINDOWS_ASSET_SUFFIX: ${{ inputs.unsigned_preview && 'windows-x64-portable.zip' || 'windows-x64.msix' }}
-  UPDATES_BASE_URL: ${{ vars.TILAWA_UPDATES_BASE_URL || 'https://ahmedvhashem.github.io/Tilawa' }}
+  UPDATES_BASE_URL: ${{ vars.TILAWA_UPDATES_BASE_URL || 'https://ahmedvhashem.dev/Tilawa' }}
   SPARKLE_VERSION: 2.10.1
   SPARKLE_TOOLS_SHA256: 1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
 
