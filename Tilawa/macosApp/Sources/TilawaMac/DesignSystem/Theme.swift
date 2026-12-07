@@ -30,8 +30,12 @@ enum Theme {
     static func registerBundledFonts() {
         guard !fontsRegistered else { return }
         fontsRegistered = true
-        let url = Bundle.module.url(forResource: reciterArtworkFont, withExtension: "ttf")
-            ?? Bundle.main.url(forResource: reciterArtworkFont, withExtension: "ttf")
+        // Packaged .app bundles place resources directly in Contents/Resources; touching
+        // SwiftPM's Bundle.module inside a packaged app crashes when built with Xcode 26's accessor.
+        let url = Bundle.main.url(forResource: reciterArtworkFont, withExtension: "ttf")
+            ?? (Bundle.main.bundleURL.pathExtension != "app"
+                ? Bundle.module.url(forResource: reciterArtworkFont, withExtension: "ttf")
+                : nil)
         if let url {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }

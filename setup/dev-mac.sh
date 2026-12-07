@@ -78,6 +78,8 @@ bundle_app() {
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     install -m 755 "$bin_dir/TilawaMac" "$app/Contents/MacOS/TilawaMac"
     install -m 644 Sources/TilawaMac/Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+    install -m 644 Sources/TilawaMac/Resources/TilawaRuqaaInk-Regular.ttf "$app/Contents/Resources/TilawaRuqaaInk-Regular.ttf"
+    install -m 644 Sources/TilawaMac/Resources/TilawaRuqaaInk-OFL.txt "$app/Contents/Resources/TilawaRuqaaInk-OFL.txt"
     if [[ -d "$bin_dir/TilawaMac_TilawaMac.bundle" ]]; then
         rm -rf "$app/Contents/Resources/TilawaMac_TilawaMac.bundle"
         cp -R "$bin_dir/TilawaMac_TilawaMac.bundle" "$app/Contents/Resources/"

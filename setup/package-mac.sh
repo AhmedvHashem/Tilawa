@@ -30,9 +30,8 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 install -m 755 "$bin_dir/TilawaMac" "$app/Contents/MacOS/TilawaMac"
 install -m 644 Sources/TilawaMac/Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
-if [[ -d "$bin_dir/TilawaMac_TilawaMac.bundle" ]]; then
-    cp -R "$bin_dir/TilawaMac_TilawaMac.bundle" "$app/Contents/Resources/"
-fi
+install -m 644 Sources/TilawaMac/Resources/TilawaRuqaaInk-Regular.ttf "$app/Contents/Resources/TilawaRuqaaInk-Regular.ttf"
+install -m 644 Sources/TilawaMac/Resources/TilawaRuqaaInk-OFL.txt "$app/Contents/Resources/TilawaRuqaaInk-OFL.txt"
 ditto "$sparkle_fw" "$app/Contents/Frameworks/Sparkle.framework"
 xcrun xcstringstool compile Localizable.xcstrings --output-directory "$app/Contents/Resources"
 
