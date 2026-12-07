@@ -70,6 +70,8 @@ public sealed partial class MainWindow : Window
         router.DeleteRequested += Delete;
         Services.UserLibrary.Changed += LibraryChanged;
         Services.Preferences.Changed += ApplyTheme;
+        Services.Updates.Initialize(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        Services.Updates.Changed += SyncUpdateBanner;
         // System appearance and accent follow Windows, which can change while Tilawa runs.
         Root.ActualThemeChanged += OnActualThemeChanged;
         ThemeService.WatchSystem(DispatcherQueue);
@@ -107,16 +109,47 @@ public sealed partial class MainWindow : Window
         };
         Sync();
         ShowQueue();
-        Root.Loaded += AskToShare;
+        SyncUpdateBanner();
+        Root.Loaded += OnRootLoaded;
     }
 
-    /// <summary>Asked once, on the first launch of a build that can send reports.</summary>
-    private async void AskToShare(object sender, RoutedEventArgs e)
+    private async void OnRootLoaded(object sender, RoutedEventArgs e)
     {
-        Root.Loaded -= AskToShare;
+        Root.Loaded -= OnRootLoaded;
+        if (Services.Updates.IsAvailable && Services.Preferences.AutoCheckUpdates)
+            _ = Services.Updates.CheckAsync(userInitiated: false, Services.ShutdownToken);
         if (!Diagnostics.IsAvailable || Services.Preferences.ShareDiagnostics != null) return;
         var answer = await Dialogs.Ask(Root.XamlRoot, "Share crash reports?", Diagnostics.ConsentMessage, "Share", "Don’t share");
         if (answer != null) Services.Preferences.ShareDiagnostics = answer;
+    }
+
+    private void SyncUpdateBanner()
+    {
+        var updates = Services.Updates;
+        if (!updates.ShouldShowBanner)
+        {
+            UpdateBanner.IsOpen = false;
+            return;
+        }
+        UpdateBanner.Title = updates.State == UpdateState.ReadyToRestart ? "Update ready" : "Update available";
+        UpdateBanner.Message = updates.StatusMessage ?? "A new version of Tilawa is available.";
+        var actionLabel = updates.State switch
+        {
+            UpdateState.Downloading => "Downloading…",
+            UpdateState.ReadyToRestart => "Restart now",
+            _ when updates.Channel == UpdateChannel.AppInstaller => "Restart to update",
+            _ => "Install update",
+        };
+        var button = new Button { Content = actionLabel, IsEnabled = updates.State != UpdateState.Downloading };
+        button.Click += (_, _) => _ = updates.ApplyUpdateAsync();
+        UpdateBanner.ActionButton = button;
+        AutomationProperties.SetName(UpdateBanner, $"{UpdateBanner.Title}. {UpdateBanner.Message}");
+        UpdateBanner.IsOpen = true;
+    }
+
+    private void OnUpdateBannerClosed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (args.Reason == InfoBarCloseReason.CloseButton) Services.Updates.DismissBanner();
     }
 
     private void ApplyTheme() => ThemeService.Apply(this, Root);
@@ -138,6 +171,7 @@ public sealed partial class MainWindow : Window
         router.DeleteRequested -= Delete;
         Services.UserLibrary.Changed -= LibraryChanged;
         Services.Preferences.Changed -= ApplyTheme;
+        Services.Updates.Changed -= SyncUpdateBanner;
         Root.ActualThemeChanged -= OnActualThemeChanged;
         ThemeService.SystemColorsChanged -= OnSystemColorsChanged;
         ThemeService.UnwatchSystem();

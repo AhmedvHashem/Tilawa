@@ -32,8 +32,10 @@ application.OnActivate += (_, _) =>
 };
 application.OnShutdown += (_, _) => window?.Shutdown();
 var exitCode = application.RunWithSynchronizationContext(args);
+var restart = window?.RestartRequested == true;
 if (window != null) await window.DisposeLibraryAsync();
 resources.Unregister();
+if (restart) Updates.SpawnLatest();
 return exitCode;
 
 [DllImport("libfontconfig.so.1", EntryPoint = "FcConfigAppFontAddFile")]

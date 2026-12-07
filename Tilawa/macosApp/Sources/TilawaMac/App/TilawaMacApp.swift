@@ -12,6 +12,7 @@ struct TilawaMacApp: App {
     @State private var userLibrary: UserLibrary
     @State private var history: ListeningHistory
     @State private var nowPlaying: NowPlaying
+    @State private var updater = AppUpdater()
     @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.system
 
     init() {
@@ -56,12 +57,12 @@ struct TilawaMacApp: App {
         .defaultSize(width: 1280, height: 800)
 
         Settings {
-            SettingsView(appearance: $appearance)
+            SettingsView(appearance: $appearance, updater: updater)
                 .onAppear(perform: applyAppearance)
                 .onChange(of: appearance) { _ in applyAppearance() }
         }
         .commands {
-            TilawaCommands(router: router, nowPlaying: nowPlaying, player: nowPlaying.player)
+            TilawaCommands(router: router, nowPlaying: nowPlaying, player: nowPlaying.player, updater: updater)
         }
     }
 
@@ -76,8 +77,15 @@ private struct TilawaCommands: Commands {
     @ObservedObject var router: AppRouter
     @ObservedObject var nowPlaying: NowPlaying
     @ObservedObject var player: PlaybackController
+    @ObservedObject var updater: AppUpdater
 
     var body: some Commands {
+        if updater.isAvailable {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…", action: updater.checkForUpdates)
+                    .disabled(!updater.canCheckForUpdates)
+            }
+        }
         CommandGroup(replacing: .newItem) {
             Button("New Collection…") { router.newCollection() }
                 .keyboardShortcut("n", modifiers: .command)

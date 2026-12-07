@@ -1,0 +1,351 @@
+using GLib;
+
+namespace Tilawa.Linux;
+
+internal enum UpdateState { None, Available, Installing, ReadyToRestart, Failed }
+
+/// <summary>
+/// Watches for Flatpak updates through the sandbox-safe `org.freedesktop.portal.Flatpak`
+/// UpdateMonitor interface and spawns the latest installed commit on restart.
+///
+/// Outside a Flatpak sandbox (or when installed from a standalone `.flatpak` bundle without
+/// a remote), this stays quietly inactive and keeps the banner hidden.
+/// </summary>
+internal sealed class Updates : IDisposable
+{
+    private const string PortalBusName = "org.freedesktop.portal.Flatpak";
+    private const string PortalObjectPath = "/org/freedesktop/portal/Flatpak";
+    private const string PortalInterface = "org.freedesktop.portal.Flatpak";
+    private const string UpdateMonitorInterface = "org.freedesktop.portal.Flatpak.UpdateMonitor";
+    private const uint FlatpakSpawnFlagsLatestVersion = 2;
+
+    private readonly Gio.DBusConnection connection;
+    private Gio.DBusProxy? proxy;
+    private string? monitorPath;
+    private bool disposed;
+
+    public UpdateState State { get; private set; }
+    public uint Progress { get; private set; }
+    public string? Message { get; private set; }
+
+    public event System.Action? Changed;
+
+    private Updates(Gio.DBusConnection connection)
+    {
+        this.connection = connection;
+    }
+
+    public static Updates? Connect(CancellationToken cancellation)
+    {
+        if (!File.Exists("/.flatpak-info")) return null;
+        try
+        {
+            var connection = Gio.Functions.BusGetSync(Gio.BusType.Session, null);
+            var updates = new Updates(connection);
+            _ = updates.StartAsync(cancellation);
+            return updates;
+        }
+        catch (Exception error)
+        {
+            Diagnostics.Log($"Flatpak update monitor could not connect to session bus: {error.Message}");
+            return null;
+        }
+    }
+
+    private async Task StartAsync(CancellationToken cancellation)
+    {
+        try
+        {
+            var uniqueName = connection.GetUniqueName();
+            if (string.IsNullOrWhiteSpace(uniqueName)) return;
+
+            // Subscribe on the portal's predicted handle path before CreateUpdateMonitor returns
+            // so an immediate UpdateAvailable signal is never missed.
+            var sender = uniqueName.TrimStart(':').Replace('.', '_');
+            var token = "tilawa_" + Guid.NewGuid().ToString("N");
+            var expectedPath = $"/org/freedesktop/portal/Flatpak/update_monitor/{sender}/{token}";
+            AttachProxy(expectedPath);
+
+            using var optionsType = VariantType.New("a{sv}");
+            using var builder = VariantBuilder.New(optionsType);
+            AddString(builder, "handle_token", token);
+            using var options = builder.End();
+            using var parameters = Variant.NewTuple([options]);
+
+            using var reply = await connection.CallAsync(
+                PortalBusName,
+                PortalObjectPath,
+                PortalInterface,
+                "CreateUpdateMonitor",
+                parameters);
+            if (disposed || cancellation.IsCancellationRequested)
+            {
+                CloseMonitor(ExtractObjectPath(reply));
+                return;
+            }
+
+            var actualPath = ExtractObjectPath(reply);
+            if (string.IsNullOrEmpty(actualPath))
+            {
+                DetachProxy();
+                return;
+            }
+            monitorPath = actualPath;
+            if (!string.Equals(actualPath, expectedPath, StringComparison.Ordinal))
+            {
+                AttachProxy(actualPath);
+            }
+        }
+        catch (Exception error)
+        {
+            DetachProxy();
+            if (!disposed && !cancellation.IsCancellationRequested)
+                Diagnostics.Log($"Flatpak update monitor unavailable: {error.Message}");
+        }
+    }
+
+    public async Task InstallUpdateAsync()
+    {
+        if (disposed || monitorPath == null || State != UpdateState.Available) return;
+        SetState(UpdateState.Installing, "Installing update…", 0);
+        try
+        {
+            using var parentWindow = Variant.NewString("");
+            using var optionsType = VariantType.New("a{sv}");
+            using var builder = VariantBuilder.New(optionsType);
+            using var options = builder.End();
+            using var parameters = Variant.NewTuple([parentWindow, options]);
+            using var _ = await connection.CallAsync(
+                PortalBusName,
+                monitorPath,
+                UpdateMonitorInterface,
+                "Update",
+                parameters);
+        }
+        catch (Exception error)
+        {
+            if (disposed) return;
+            Diagnostics.Log($"Flatpak update request failed: {error.Message}");
+            var message = error.Message.Contains("NotSupported", StringComparison.Ordinal)
+                ? "Update requires new permissions. Update Tilawa in your Software app."
+                : "Update couldn’t be installed. Try updating in your Software app.";
+            SetState(UpdateState.Failed, message, 0);
+        }
+    }
+
+    public void Dismiss()
+    {
+        if (State == UpdateState.None) return;
+        SetState(UpdateState.None, null, 0);
+    }
+
+    /// <summary>
+    /// Spawns the latest installed Flatpak commit after the current instance has released its
+    /// D-Bus application ID and disposed the shared library.
+    /// </summary>
+    public static void SpawnLatest()
+    {
+        if (!File.Exists("/.flatpak-info")) return;
+        try
+        {
+            var connection = Gio.Functions.BusGetSync(Gio.BusType.Session, null);
+            using var cwdType = VariantType.New("ay");
+            using var cwdBuilder = VariantBuilder.New(cwdType);
+            using (var nul = Variant.NewByte(0)) cwdBuilder.AddValue(nul);
+            using var cwd = cwdBuilder.End();
+
+            using var argv = Variant.NewBytestringArray(["tilawa"]);
+
+            using var fdsType = VariantType.New("a{uh}");
+            using var fdsBuilder = VariantBuilder.New(fdsType);
+            using var fds = fdsBuilder.End();
+
+            using var envsType = VariantType.New("a{ss}");
+            using var envsBuilder = VariantBuilder.New(envsType);
+            using var envs = envsBuilder.End();
+
+            using var flags = Variant.NewUint32(FlatpakSpawnFlagsLatestVersion);
+
+            using var optionsType = VariantType.New("a{sv}");
+            using var optionsBuilder = VariantBuilder.New(optionsType);
+            using var options = optionsBuilder.End();
+
+            using var parameters = Variant.NewTuple([cwd, argv, fds, envs, flags, options]);
+            using var _ = connection.CallSync(
+                PortalBusName,
+                PortalObjectPath,
+                PortalInterface,
+                "Spawn",
+                parameters,
+                null,
+                Gio.DBusCallFlags.None,
+                5000,
+                null);
+        }
+        catch (Exception error)
+        {
+            Diagnostics.Log($"Could not relaunch updated Flatpak: {error.Message}");
+        }
+    }
+
+    private void AttachProxy(string objectPath)
+    {
+        DetachProxy();
+        var next = Gio.DBusProxy.NewSync(
+            connection,
+            Gio.DBusProxyFlags.DoNotLoadProperties | Gio.DBusProxyFlags.DoNotAutoStartAtConstruction,
+            null,
+            PortalBusName,
+            objectPath,
+            UpdateMonitorInterface,
+            null);
+        next.OnGSignal += OnMonitorSignal;
+        proxy = next;
+    }
+
+    private void DetachProxy()
+    {
+        if (proxy == null) return;
+        proxy.OnGSignal -= OnMonitorSignal;
+        proxy.Dispose();
+        proxy = null;
+    }
+
+    private void OnMonitorSignal(Gio.DBusProxy sender, Gio.DBusProxy.GSignalSignalArgs args)
+    {
+        if (disposed || args.Parameters == null) return;
+        try
+        {
+            using var info = args.Parameters.GetChildValue(0);
+            switch (args.SignalName)
+            {
+                case "UpdateAvailable":
+                    HandleUpdateAvailable(info);
+                    break;
+                case "Progress":
+                    HandleProgress(info);
+                    break;
+            }
+        }
+        catch (Exception error)
+        {
+            Diagnostics.Log($"Flatpak update signal handling failed: {error.Message}");
+        }
+    }
+
+    private void HandleUpdateAvailable(Variant info)
+    {
+        var running = LookupString(info, "running-commit");
+        var local = LookupString(info, "local-commit");
+        var remote = LookupString(info, "remote-commit");
+        if (string.IsNullOrEmpty(running)) return;
+
+        if (!string.IsNullOrEmpty(local) && !string.Equals(local, running, StringComparison.Ordinal))
+        {
+            SetState(UpdateState.ReadyToRestart, "Update ready. Restart Tilawa to use the new version.", 100);
+        }
+        else if (!string.IsNullOrEmpty(remote) && !string.Equals(remote, running, StringComparison.Ordinal)
+            && State is not (UpdateState.Installing or UpdateState.ReadyToRestart))
+        {
+            SetState(UpdateState.Available, "A new version of Tilawa is available.", 0);
+        }
+    }
+
+    private void HandleProgress(Variant info)
+    {
+        var status = LookupUint32(info, "status") ?? 0;
+        var progress = Math.Min(LookupUint32(info, "progress") ?? 0, 100u);
+        switch (status)
+        {
+            case 0: // Running
+                var text = progress > 0 ? $"Installing update… {progress}%" : "Installing update…";
+                SetState(UpdateState.Installing, text, progress);
+                break;
+            case 1: // Empty (no update to install)
+                SetState(UpdateState.None, null, 0);
+                break;
+            case 2: // Done
+                SetState(UpdateState.ReadyToRestart, "Update installed. Restart Tilawa to finish.", 100);
+                break;
+            case 3: // Failed
+                var errorCode = LookupString(info, "error");
+                var errorMessage = LookupString(info, "error_message");
+                Diagnostics.Log($"Flatpak update failed ({errorCode}): {errorMessage}");
+                var message = string.Equals(errorCode, "org.freedesktop.DBus.Error.NotSupported", StringComparison.Ordinal)
+                    ? "Update requires new permissions. Update Tilawa in your Software app."
+                    : "Update couldn’t be installed. Try updating in your Software app.";
+                SetState(UpdateState.Failed, message, 0);
+                break;
+        }
+    }
+
+    private void SetState(UpdateState state, string? message, uint progress)
+    {
+        if (State == state && Message == message && Progress == progress) return;
+        State = state;
+        Message = message;
+        Progress = progress;
+        Changed?.Invoke();
+    }
+
+    private static string? ExtractObjectPath(Variant reply)
+    {
+        using var child = reply.GetChildValue(0);
+        return child.GetString(out _);
+    }
+
+    private static string? LookupString(Variant dict, string key)
+    {
+        using var type = VariantType.New("s");
+        using var value = dict.LookupValue(key, type);
+        return value?.GetString(out _);
+    }
+
+    private static uint? LookupUint32(Variant dict, string key)
+    {
+        using var type = VariantType.New("u");
+        using var value = dict.LookupValue(key, type);
+        return value?.GetUint32();
+    }
+
+    private static void AddString(VariantBuilder builder, string key, string value)
+    {
+        using var k = Variant.NewString(key);
+        using var v = Variant.NewString(value);
+        using var boxed = Variant.NewVariant(v);
+        using var entry = Variant.NewDictEntry(k, boxed);
+        builder.AddValue(entry);
+    }
+
+    private void CloseMonitor(string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return;
+        try
+        {
+            using var _ = connection.CallSync(
+                PortalBusName,
+                path,
+                UpdateMonitorInterface,
+                "Close",
+                null,
+                null,
+                Gio.DBusCallFlags.None,
+                500,
+                null);
+        }
+        catch (Exception)
+        {
+            // Closing on shutdown is best-effort.
+        }
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true;
+        DetachProxy();
+        var path = monitorPath;
+        monitorPath = null;
+        CloseMonitor(path);
+    }
+}

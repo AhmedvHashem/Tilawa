@@ -161,7 +161,7 @@ Primary references: [SKIE](https://skie.touchlab.co/intro), [SwiftUI navigation]
 | SDK stamp | `Package.swift` links with `-platform_version macos 13.0 26.0`. SwiftPM's default `swiftbuild` backend otherwise stamps the deployment target (13.0) as the SDK version, and AppKit then runs the app in pre-26 compatibility mode with no Liquid Glass chrome. Check with `otool -l .build/debug/TilawaMac \| grep -A5 LC_BUILD_VERSION` |
 | Lists | Card lists of surah rows for the edition, history and collection screens |
 | Search | `.searchable` with native filter controls |
-| Distribution | Signed and notarized macOS application for Apple Silicon |
+| Distribution | Signed and notarized macOS application for Apple Silicon, updated via Sparkle 2 |
 
 The macOS application remains the canonical product implementation, but it must still follow current macOS guidance rather than introducing custom controls where native ones already fit.
 
@@ -179,7 +179,7 @@ Primary references: [macOS design guidance](https://developer.apple.com/design/h
 | Media | `Windows.Media.Playback.MediaPlayer` and `MediaPlaybackList` when a queue is required |
 | System playback | System Media Transport Controls |
 | Downloads | Windows Background Transfer when work must survive suspension; `HttpClient` otherwise |
-| Distribution | Signed x64 MSIX package |
+| Distribution | Signed x64 MSIX package (direct `.appinstaller` feed or Microsoft Store) |
 
 The generated NuGet package is the C# entry point to the shared core. Kotlin suspend functions, Flow/state and disposable Kotlin objects must be consumed through the generator's supported mappings and .NET lifecycle patterns. Generated bindings are checked into or retained as a build artifact for review, and `Interop.cs` is diffed on every generator upgrade.
 
@@ -198,7 +198,7 @@ Primary references: [kotlin-native-nuget](https://github.com/xxfast/kotlin-nativ
 | Media | GStreamer through Gir.Core |
 | System playback | MPRIS over D-Bus/Gio |
 | Downloads | .NET `HttpClient`, resumable requests where supported and atomic file replacement |
-| Distribution | x64 Flatpak as the primary package |
+| Distribution | x64 Flatpak as the primary package, with optional in-app banner via `org.freedesktop.portal.Flatpak.UpdateMonitor` |
 
 The Linux C# host has two independent dependency paths:
 
@@ -303,6 +303,24 @@ Decided 2026-12-05 for the desktop shells. Local logs always. Sentry crash repor
 - A native fault inside `Shared.dll` or `libShared.so` ends the .NET process unseen by the managed SDK. Windows Error Reporting and systemd-coredump record it. Capturing it needs sentry-native, which is deferred until such a crash is seen.
 - Gir.Core 0.8.1 cannot parse a GStreamer error message, so the Linux log records the failure without its domain and code.
 - Android and iOS have no diagnostics yet. This is a tracked parity gap.
+
+## Application updates
+
+Decided 2026-12-07 for the desktop shells. Updates follow each platform's native distribution and trust model; the shared core owns none of it.
+
+| Concern | macOS | Windows | Linux |
+|---|---|---|---|
+| Mechanism | Sparkle 2.10.1 (`Sparkle.xcframework` binary target) | `.appinstaller` (`Package.Current.CheckUpdateAvailabilityAsync`) + Microsoft Store (`StoreContext`) | `org.freedesktop.portal.Flatpak.UpdateMonitor` over session D-Bus |
+| In-app UI | *Tilawa → Check for Updates…*, Settings *Updates* section, Sparkle native sheet | Top WinUI 3 `InfoBar` banner + Settings *Updates* section | Top `Adw.Banner` (*Update* / *Restart*) |
+| Feed hosting | GitHub Pages (`https://ahmedvhashem.github.io/Tilawa/appcast.xml`) | GitHub Pages (`https://ahmedvhashem.github.io/Tilawa/Tilawa.appinstaller`) or Microsoft Store | Flathub / installed Flatpak remote |
+| Dev / preview behavior | Inactive unless running inside `.app` with HTTPS `SUFeedURL` and `SUPublicEDKey` | Inactive unpackaged or sideloaded without `.appinstaller` / Store signature | Inactive outside Flatpak (`/.flatpak-info`) or without a remote |
+
+- **macOS signing:** `setup/package-mac.sh` embeds `Sparkle.framework` into `Tilawa.app/Contents/Frameworks/` and injects `SUFeedURL`, `SUPublicEDKey`, and `SUEnableAutomaticChecks` when `SPARKLE_PUBLIC_ED_KEY` is set. `setup/sign-mac.sh` signs Sparkle's nested components (`Installer.xpc`, `Downloader.xpc`, `Autoupdate`, `Updater.app`), `Sparkle.framework`, and `Tilawa.app` inside-out (never `codesign --deep`).
+- **Windows manifest hygiene:** No restricted `packageManagement` capability is declared in `Package.appxmanifest`, keeping a single manifest eligible for Microsoft Store submission. Direct `.appinstaller` updates trigger Windows App Installer's `<OnLaunch ShowPrompt="true" />` via `AppInstance.GetCurrent().Restart("")` after flushing the listening session; Store installs invoke `StoreContext.RequestDownloadAndInstallStorePackageUpdatesAsync`.
+- **Linux restart:** Clicking *Restart* quits `Adw.Application` cleanly, disposes the shared library so `com.hashem.Tilawa` is released on D-Bus, and spawns the newly installed commit via `org.freedesktop.portal.Flatpak.Spawn` with `FLATPAK_SPAWN_FLAGS_LATEST_VERSION`.
+- **Two-stage CI publishing:** `.github/workflows/desktop-release.yml` signs the macOS archive with Sparkle's `bin/sign_update` (Emitting `Tilawa-v<VERSION>-macos-arm64.sparkle.json`) and generates `Tilawa.appinstaller` on the **draft** release without touching live feeds. `.github/workflows/publish-update-feeds.yml` runs only when a non-prerelease GitHub Release is published (or manually dispatched), builds `appcast.xml` via `Tilawa/scripts/generate_appcast.py`, validates `Tilawa.appinstaller`, and deploys both to GitHub Pages—preventing live feeds from ever pointing at unpublished draft URLs.
+- **Required GitHub configuration for live feeds:** Enable GitHub Pages (source: *GitHub Actions*), add `SPARKLE_PRIVATE_KEY` as a repository secret (exported via Sparkle's `bin/generate_keys -x`), and add `SPARKLE_PUBLIC_ED_KEY` as a repository variable (or secret, printed via `bin/generate_keys -p`). Optional `TILAWA_UPDATES_BASE_URL` overrides the default GitHub Pages base URL.
+- Android and iOS receive updates natively via Google Play and the App Store.
 
 ## Testing and CI
 

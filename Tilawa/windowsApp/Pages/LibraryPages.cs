@@ -745,6 +745,8 @@ public sealed partial class CollectionPage : PageView
 public sealed partial class SettingsPage : PageView
 {
     private readonly List<(AccentChoice Choice, Ellipse Swatch)> _swatches = [];
+    private readonly TextBlock? _updateDescription;
+    private readonly Button? _updateAction;
 
     public SettingsPage()
     {
@@ -775,6 +777,27 @@ public sealed partial class SettingsPage : PageView
         };
         AutomationProperties.SetName(accents, "Accent color");
 
+        // Only packaged MSIX builds (App Installer or Microsoft Store) expose update controls.
+        UIElement? updatesHeading = null, autoUpdates = null, checkUpdates = null;
+        if (Services.Updates.IsAvailable)
+        {
+            var auto = new ToggleSwitch { IsOn = preferences.AutoCheckUpdates };
+            auto.Toggled += (_, _) => preferences.AutoCheckUpdates = auto.IsOn;
+            AutomationProperties.SetName(auto, "Check for updates automatically");
+
+            _updateAction = new Button();
+            _updateAction.Click += (_, _) =>
+            {
+                var updates = Services.Updates;
+                if (updates.State is UpdateState.Available or UpdateState.ReadyToRestart) _ = updates.ApplyUpdateAsync();
+                else _ = updates.CheckAsync(userInitiated: true, Services.ShutdownToken);
+            };
+            updatesHeading = Spaced(V.Section("Updates"), 16);
+            autoUpdates = SettingRow("\uE895", "Check for updates automatically",
+                "Check on launch and show a banner when a new version is ready.", auto);
+            checkUpdates = SettingRow("\uE777", "App updates", "", _updateAction, out _updateDescription);
+        }
+
         // Only a build that can send reports offers the choice.
         UIElement? privacy = null, sharing = null;
         if (Diagnostics.IsAvailable)
@@ -792,13 +815,40 @@ public sealed partial class SettingsPage : PageView
             Spaced(V.Section("Appearance"), 16),
             SettingRow("", "App theme", "System follows your Windows setting. Light and Dark apply at once.", theme),
             SettingRow("", "Accent color", "Buttons, the selected item and the player. System uses your Windows accent.", accents),
+            updatesHeading,
+            autoUpdates,
+            checkUpdates,
             privacy,
             sharing);
         Content = V.Scroller(page, new Thickness(32, 24, 32, 32));
 
         ActualThemeChanged += (_, _) => UpdateSwatches();
         Watch(h => ThemeService.SystemColorsChanged += h, h => ThemeService.SystemColorsChanged -= h, UpdateSwatches);
+        if (Services.Updates.IsAvailable)
+        {
+            Watch(h => Services.Updates.Changed += h, h => Services.Updates.Changed -= h, UpdateStatusRow);
+            UpdateStatusRow();
+        }
         UpdateSwatches();
+    }
+
+    private void UpdateStatusRow()
+    {
+        if (_updateDescription == null || _updateAction == null) return;
+        var updates = Services.Updates;
+        var version = updates.CurrentVersion is { Length: > 0 } v ? $"Version {v}" : "Installed package";
+        _updateDescription.Text = updates.StatusMessage ?? version;
+        _updateAction.IsEnabled = updates.State is not (UpdateState.Checking or UpdateState.Downloading);
+        _updateAction.Content = updates.State switch
+        {
+            UpdateState.Checking => "Checking…",
+            UpdateState.Downloading => "Downloading…",
+            UpdateState.ReadyToRestart => "Restart now",
+            UpdateState.Available when updates.Channel == UpdateChannel.AppInstaller => "Restart to update",
+            UpdateState.Available => "Install update",
+            _ => "Check for updates",
+        };
+        AutomationProperties.SetName(_updateAction, _updateAction.Content?.ToString() ?? "Check for updates");
     }
 
     private void UpdateSwatches()
@@ -816,14 +866,18 @@ public sealed partial class SettingsPage : PageView
     }
 
     /// <summary>A Windows settings card: icon, title and description, then the control.</summary>
-    private static UIElement SettingRow(string glyph, string title, string description, FrameworkElement control)
+    private static UIElement SettingRow(string glyph, string title, string description, FrameworkElement control) =>
+        SettingRow(glyph, title, description, control, out _);
+
+    private static UIElement SettingRow(string glyph, string title, string description, FrameworkElement control, out TextBlock descriptionBlock)
     {
         var grid = V.Columns(16, "auto", "*", "auto");
         grid.Padding = new Thickness(16, 12, 16, 12);
         grid.MinHeight = 68;
         var icon = V.Icon(glyph, 18);
         icon.VerticalAlignment = VerticalAlignment.Center;
-        var text = V.VStack(2, V.Text(title, 14), V.Secondary(description));
+        descriptionBlock = V.Secondary(description);
+        var text = V.VStack(2, V.Text(title, 14), descriptionBlock);
         text.VerticalAlignment = VerticalAlignment.Center;
         control.VerticalAlignment = VerticalAlignment.Center;
         grid.Add(icon.At(0), text.At(1), control.At(2));
