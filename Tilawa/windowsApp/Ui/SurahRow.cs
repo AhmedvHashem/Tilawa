@@ -20,7 +20,7 @@ namespace TilawaWindows.Ui;
 /// <summary>A list row that is its own ListView container: Enter and a double-click activate it.</summary>
 public abstract partial class RowItem : ListViewItem
 {
-    private readonly Rectangle _divider = new() { Style = V.Style("Hairline"), VerticalAlignment = VerticalAlignment.Bottom };
+    private readonly Rectangle _divider = V.RowDivider();
     private bool _showsDivider = true;
 
     protected RowItem(string style = "RowItem", bool isVirtual = false)
@@ -133,6 +133,7 @@ public abstract partial class RowItem : ListViewItem
             }
         };
         list.Tag = false; // true while Replace is mutating rows in batch
+        Divide(rows);
         rows.CollectionChanged += (_, _) => { if (list.Tag is not true) Divide(rows); };
         // The list keeps no accessibility peer for a dropped row (see OnContentChanged); rebinding rebuilds them all.
         list.DragItemsCompleted += (_, _) => list.DispatcherQueue.TryEnqueue(() =>
@@ -284,6 +285,7 @@ public sealed partial class VirtualListView : ListView
         var count = Items?.Count ?? 0;
         var showsDivider = args.ItemIndex < 0 || args.ItemIndex < count - 1;
         _prepare(container, root, args.Item, showsDivider);
+        CloseCard(container, !showsDivider);
         RealizedRows.Add(root);
         args.Handled = true;
     }
@@ -293,9 +295,23 @@ public sealed partial class VirtualListView : ListView
         var count = Items?.Count ?? 0;
         for (var i = 0; i < count; i++)
         {
-            if (ContainerFromIndex(i) is ListViewItem { ContentTemplateRoot: IVirtualRow row })
+            if (ContainerFromIndex(i) is ListViewItem { ContentTemplateRoot: IVirtualRow row } container)
+            {
                 row.ShowsDivider = i < count - 1;
+                CloseCard(container, i == count - 1);
+            }
         }
+    }
+
+    /// <summary>
+    /// The last card row draws the card's bottom edge. A footer border sat where the list's estimated
+    /// extent ended, which after an update could be below the last row.
+    /// </summary>
+    private void CloseCard(ListViewItem container, bool last)
+    {
+        if (_containerStyle != "CardRowItem") return;
+        container.BorderThickness = new Thickness(1, 0, 1, last ? 1 : 0);
+        container.CornerRadius = new CornerRadius(0, 0, last ? 8 : 0, last ? 8 : 0);
     }
 }
 
@@ -337,12 +353,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
 {
     private readonly Border _wash = new() { Style = V.Style("CurrentRowBorder"), Visibility = Visibility.Collapsed };
     private readonly Rectangle _bar = new() { Style = V.Style("AccentBar"), Visibility = Visibility.Collapsed };
-    private readonly Rectangle _divider = new()
-    {
-        Style = V.Style("Hairline"),
-        VerticalAlignment = VerticalAlignment.Bottom,
-        Margin = new Thickness(32, 0, 32, 0),
-    };
+    private readonly Rectangle _divider = V.RowDivider();
     private readonly Grid _cells;
     private readonly FontIcon _grip = V.Icon(Glyph.Grip, 12, "TertiaryIcon");
     private readonly Button _playButton;
@@ -431,11 +442,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
             _cells.Children.Add(cell);
         }
 
-        var body = new Grid();
-        body.Add(_wash, _bar, _cells);
-        var cardFrame = new Border { Style = V.Style("CardRowBorder"), Margin = new Thickness(32, 0, 32, 0), Child = body };
-        Children.Add(cardFrame);
-        Children.Add(_divider);
+        this.Add(_wash, _bar, _cells, _divider);
     }
 
     public SurahRowModel? Model => _model;
@@ -585,7 +592,8 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         activeTitle.Style = V.Style(isCurrent ? "AccentText" : "PrimaryText");
         activeTitle.FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal;
         _bars.Visibility = isCurrent ? Visibility.Visible : Visibility.Collapsed;
-        _wash.Visibility = _bar.Visibility = isCurrent && !selected ? Visibility.Visible : Visibility.Collapsed;
+        _wash.Visibility = isCurrent && !selected ? Visibility.Visible : Visibility.Collapsed;
+        _bar.Visibility = isCurrent ? Visibility.Visible : Visibility.Collapsed;
 
         _heartIcon.Glyph = isFavorite ? Glyph.HeartFill : Glyph.Heart;
         _heartIcon.Style = V.Style(isFavorite ? "AccentIcon" : "TertiaryIcon");
@@ -790,7 +798,8 @@ public sealed partial class SurahRow : RowItem
         _title.Style = V.Style(isCurrent ? "AccentText" : "PrimaryText");
         _title.FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal;
         _bars.Visibility = isCurrent ? Visibility.Visible : Visibility.Collapsed;
-        _wash.Visibility = _bar.Visibility = isCurrent && !selected ? Visibility.Visible : Visibility.Collapsed;
+        _wash.Visibility = isCurrent && !selected ? Visibility.Visible : Visibility.Collapsed;
+        _bar.Visibility = isCurrent ? Visibility.Visible : Visibility.Collapsed;
 
         _heartIcon.Glyph = isFavorite ? Glyph.HeartFill : Glyph.Heart;
         _heartIcon.Style = V.Style(isFavorite ? "AccentIcon" : "TertiaryIcon");

@@ -253,6 +253,15 @@ public static class V
 
     public static Border Card(UIElement child) => new() { Style = Style("CardBorder"), Child = child };
 
+    /// <summary>A row's bottom divider, one physical pixel tall: 1 epx spans two pixels at 125% and reads heavy.</summary>
+    public static Rectangle RowDivider()
+    {
+        var line = new Rectangle { Style = Style("Hairline"), VerticalAlignment = VerticalAlignment.Bottom };
+        // shortcut: keeps the scale it loaded at; a move to a monitor with another scale needs XamlRoot.Changed.
+        line.Loaded += (_, _) => line.Height = 1 / line.XamlRoot.RasterizationScale;
+        return line;
+    }
+
     public static ScrollViewer Scroller(UIElement content, Thickness padding) => new()
     {
         Content = new Border { Padding = padding, Child = content },

@@ -378,7 +378,7 @@ public sealed partial class CollectionPage : PageView
     private readonly ContentControl _columnHeaderHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
     private readonly TextBlock _noMatch = V.Secondary("");
     private readonly Border _footer;
-    private readonly ObservableCollection<SurahRowModel> _shown = [];
+    private ObservableCollection<SurahRowModel> _shown = [];
     private readonly VirtualListView _list;
     private readonly List<SurahRowModel> _allModels = [];
     private CancellationTokenSource _visibleCts = new();
@@ -407,15 +407,14 @@ public sealed partial class CollectionPage : PageView
         };
         _footer = new Border
         {
-            Style = V.Style("CardFooterBorder"),
-            Height = 6,
-            Margin = new Thickness(32, 0, 32, 32),
+            // Space under the card only: the last row draws the card's bottom edge (VirtualListView.CloseCard).
+            Height = 32,
         };
 
         _list = new VirtualListView(
             Collection?.Name ?? "Collection",
             "VirtualSurahRowTemplate",
-            "RowItem",
+            "CardRowItem",
             (container, root, item, showsDivider) => ((VirtualSurahRow)root).Bind(container, (SurahRowModel)item, showsDivider, _visibleCts.Token),
             root => ((VirtualSurahRow)root).Unbind(),
             reorderable: !_isFavorites)
@@ -629,8 +628,9 @@ public sealed partial class CollectionPage : PageView
             : _allModels.Where(m => Matches(m.Recording, trimmed)).ToList();
 
         var selected = _list.SelectedItem as SurahRowModel;
-        _shown.Clear();
-        foreach (var model in filtered) _shown.Add(model);
+        // A fresh source, as the edition page does: clearing and re-adding left the footer where a longer list had ended.
+        _shown = new ObservableCollection<SurahRowModel>(filtered);
+        _list.ItemsSource = _shown;
         if (selected != null && filtered.Contains(selected)) _list.SelectedItem = selected;
         _list.RefreshDividers();
 

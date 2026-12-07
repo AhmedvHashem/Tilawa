@@ -244,7 +244,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
 /// <summary>Recyclable upcoming surah row in the virtualized queue list.</summary>
 public sealed partial class QueueRow : Grid, IVirtualRow
 {
-    private readonly Rectangle _divider = new() { Style = V.Style("Hairline"), VerticalAlignment = VerticalAlignment.Bottom };
+    private readonly Rectangle _divider = V.RowDivider();
     private readonly TextBlock _numberText = new() { FontSize = 13, Style = V.Style("OrnamentInk") };
     private readonly TextBlock _title = V.Text("", 13, semibold: true);
     private readonly TextBlock _arabic = V.Arabic("", 13);

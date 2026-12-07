@@ -485,6 +485,8 @@ public sealed partial class MainWindow : Window
 
     private void AddShortcuts()
     {
+        // The shortcuts belong to the whole window, so their "Ctrl+F" tooltip followed the pointer everywhere.
+        Root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         Shortcut(VirtualKey.F, VirtualKeyModifiers.Control, () => SearchBox.Focus(FocusState.Keyboard), inText: true);
         Shortcut(VirtualKey.N, VirtualKeyModifiers.Control, () => Services.Router.NewCollection(), inText: true);
         Shortcut(VirtualKey.Left, VirtualKeyModifiers.Control, Services.NowPlaying.Previous);

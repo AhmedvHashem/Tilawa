@@ -171,15 +171,14 @@ public sealed partial class EditionPage : PageView
         };
         var footer = new Border
         {
-            Style = V.Style("CardFooterBorder"),
-            Height = 6,
-            Margin = new Thickness(32, 0, 32, 32),
+            // Space under the card only: the last row draws the card's bottom edge (VirtualListView.CloseCard).
+            Height = 32,
         };
 
         _list = new VirtualListView(
             $"Surahs in {edition.Style}",
             "VirtualSurahRowTemplate",
-            "RowItem",
+            "CardRowItem",
             (container, root, item, showsDivider) => ((VirtualSurahRow)root).Bind(container, (SurahRowModel)item, showsDivider, _visibleCts.Token),
             root => ((VirtualSurahRow)root).Unbind())
         {

@@ -14,7 +14,7 @@
   <Identity
     Name="com.hashem.Tilawa"
     Publisher="CN=Tilawa Dev"
-    Version="0.1.0.2" />
+    Version="0.1.0.5" />
 
   <Properties>
     <DisplayName>Tilawa</DisplayName>
