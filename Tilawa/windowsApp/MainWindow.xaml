@@ -12,9 +12,23 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <!-- On the window base, like the sidebar, so the page's layer sits between them. It runs
+             up behind the title bar, as macOS's queue does, so it comes before it here. -->
+        <Border
+            x:Name="QueueHost"
+            Grid.RowSpan="3"
+            Grid.Column="1"
+            Width="340"
+            Visibility="Collapsed" />
 
         <TitleBar
             x:Name="AppTitleBar"
+            Grid.ColumnSpan="2"
             Title="Tilawa"
             IsBackButtonVisible="True"
             IsPaneToggleButtonVisible="True"
@@ -53,20 +67,9 @@
             OpenPaneLength="240"
             PaneDisplayMode="Left"
             SelectionChanged="OnNavSelectionChanged">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Grid x:Name="PageHost" />
-                <Border
-                    x:Name="QueueHost"
-                    Grid.Column="1"
-                    Width="340"
-                    Visibility="Collapsed" />
-            </Grid>
+            <Grid x:Name="PageHost" />
         </NavigationView>
 
-        <Border x:Name="PlayerHost" Grid.Row="3" />
+        <Border x:Name="PlayerHost" Grid.Row="3" Grid.ColumnSpan="2" />
     </Grid>
 </Window>

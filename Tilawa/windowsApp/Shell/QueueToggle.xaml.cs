@@ -24,6 +24,6 @@ public sealed partial class QueueToggle : UserControl, IDisposable
     {
         var shows = Services.Router.ShowsQueue;
         Toggle.IsChecked = shows;
-        Toggle.Tip(shows ? "Hide Queue" : "Show Queue");
+        Toggle.Tip(shows ? L.T("Hide Queue") : L.T("Show Queue"));
     }
 }

@@ -17,6 +17,10 @@ data class SurahRecording(
     val riwayah: String,
     val provider: String = DEFAULT_PROVIDER,
     val revision: String? = null,
+    /** Arabic snapshots; null in documents written before the Arabic interface. */
+    val reciterArabicName: String? = null,
+    val arabicStyle: String? = null,
+    val arabicRiwayah: String? = null,
 ) {
     /** Matches the same surah in the same provider edition across master revisions. */
     fun sameTrack(other: SurahRecording): Boolean =
@@ -60,6 +64,8 @@ data class FavoriteReciter(
     val name: String,
     val addedAtMs: Long,
     val provider: String = DEFAULT_PROVIDER,
+    /** Null in documents written before the Arabic interface. */
+    val arabicName: String? = null,
 )
 
 @Serializable

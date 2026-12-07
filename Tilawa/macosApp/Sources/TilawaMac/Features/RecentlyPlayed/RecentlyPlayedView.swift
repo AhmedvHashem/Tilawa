@@ -79,8 +79,8 @@ struct RecentlyPlayedView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     SurahTitle(
-                        title: chapter?.name ?? "Surah \(recording.chapterId)",
-                        arabic: chapter?.arabicName, recording: recording, arabicSize: 15
+                        title: chapter?.displayName ?? String(localized: "Surah \(recording.chapterId)"),
+                        arabic: chapter?.secondaryName, recording: recording, arabicSize: 15
                     )
                     .font(.system(size: 16, weight: .semibold))
                     if isTimed { Tag(title: "Sync", symbol: "waveform") }
@@ -114,11 +114,11 @@ struct RecentlyPlayedView: View {
     private func positionLine(ayah: Int32?, elapsed: Double, duration: Double, chapter: Chapter?, isStopped: Bool) -> some View {
         var parts: [String] = []
         if let ayah, let chapter {
-            parts.append("Āyah \(ayah) of \(chapter.versesCount)")
+            parts.append(String(localized: "Āyah \(ayah) of \(chapter.versesCount)"))
         } else {
-            parts.append(isStopped ? "Stopped at \(elapsed.clockTime)" : elapsed.clockTime)
+            parts.append(isStopped ? String(localized: "Stopped at \(elapsed.clockTime)") : elapsed.clockTime)
         }
-        if duration > elapsed { parts.append("\((duration - elapsed).clockTime) left") }
+        if duration > elapsed { parts.append(String(localized: "\((duration - elapsed).clockTime) left")) }
         return Text(parts.joined(separator: " · "))
             .font(.system(size: 11).monospacedDigit())
             .foregroundStyle(Theme.labelSecondary)
@@ -128,7 +128,7 @@ struct RecentlyPlayedView: View {
 
     private func historyList(_ sessions: [ListeningSession]) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            SectionHeading(title: "History", detail: sessions.count == 1 ? "1 session" : "\(sessions.count) sessions")
+            SectionHeading(title: "History", detail: String(localized: "\(sessions.count) sessions"))
             if sessions.isEmpty {
                 Text("No session matches “\(query)”")
                     .font(.system(size: 12))
@@ -148,6 +148,7 @@ struct RecentlyPlayedView: View {
                             session: session,
                             chapter: catalog.chapter(session.recording.chapterId),
                             reciterName: catalog.reciterName(of: session.recording),
+                            riwayah: catalog.riwayahShortName(of: session.recording),
                             isAvailable: catalog.item(for: session.recording) != nil,
                             isCurrent: nowPlaying.isCurrent(session.recording),
                             isSelected: selection == session.recording,
@@ -169,11 +170,11 @@ struct RecentlyPlayedView: View {
             let date = Date(milliseconds: session.lastPlayedAtMs)
             let title: String
             if calendar.isDateInToday(date) {
-                title = "Today"
+                title = String(localized: "Today")
             } else if calendar.isDateInYesterday(date) {
-                title = "Yesterday"
+                title = String(localized: "Yesterday")
             } else if let days = calendar.dateComponents([.day], from: date, to: .now).day, days < 7 {
-                title = "Earlier this week"
+                title = String(localized: "Earlier this week")
             } else {
                 title = date.formatted(.dateTime.month(.wide).year())
             }
@@ -225,6 +226,7 @@ private struct HistoryRow: View {
     let session: ListeningSession
     let chapter: Chapter?
     let reciterName: String
+    let riwayah: String
     let isAvailable: Bool
     let isCurrent: Bool
     let isSelected: Bool
@@ -237,7 +239,7 @@ private struct HistoryRow: View {
     @State private var isHovered = false
 
     var body: some View {
-        let title = chapter?.name ?? "Surah \(session.recording.chapterId)"
+        let title = chapter?.displayName ?? String(localized: "Surah \(session.recording.chapterId)")
         HStack(spacing: 11) {
             FavoriteButton(recording: session.recording, name: title)
             RowPlayButton(player: nowPlaying.player, isCurrent: isCurrent, name: title) {
@@ -247,7 +249,7 @@ private struct HistoryRow: View {
             .disabled(!isAvailable)
             HStack(spacing: 11) {
                 VStack(alignment: .leading, spacing: 2) {
-                    SurahTitle(title: title, arabic: chapter?.arabicName, recording: session.recording)
+                    SurahTitle(title: title, arabic: chapter?.secondaryName, recording: session.recording)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(isCurrent ? accent : .primary)
                     RecordingByline(recording: session.recording)
@@ -255,7 +257,7 @@ private struct HistoryRow: View {
                         .foregroundStyle(Theme.labelSecondary)
                 }
                 .frame(width: 250, alignment: .leading)
-                Text(isAvailable ? session.recording.riwayahShortName : "Unavailable")
+                Text(isAvailable ? riwayah : String(localized: "Unavailable"))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.labelSecondary)
                     .frame(width: 96, alignment: .leading)
@@ -272,7 +274,7 @@ private struct HistoryRow: View {
                     .frame(width: 76, alignment: .trailing)
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("\(chapter?.name ?? "Surah"), \(reciterName)")
+            .accessibilityLabel("\(chapter?.displayName ?? String(localized: "Surah")), \(reciterName)")
             .accessibilityValue("\(Int(session.heardFraction * 100)) percent heard, \(timeLabel)")
 
             Button(action: remove) {
@@ -311,7 +313,8 @@ private struct HistoryRow: View {
     private var timeLabel: String {
         let date = Date(milliseconds: session.lastPlayedAtMs)
         let calendar = Calendar.current
-        if date > .now.addingTimeInterval(-60) { return "Just now" }
+        if date > .now.addingTimeInterval(-60) { return String(localized: "Just now") }
+
         if date > .now.addingTimeInterval(-3600) {
             return date.formatted(.relative(presentation: .numeric, unitsStyle: .abbreviated))
         }

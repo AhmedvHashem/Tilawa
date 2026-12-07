@@ -85,7 +85,7 @@ public sealed class PlaybackController : IDisposable
             // The error kind and code only: the message can name the file.
             Diagnostics.Log($"Playback failed: {args.Error} 0x{args.ExtendedErrorCode?.HResult:X8}");
             _firstAudio = null;
-            FailureMessage = string.IsNullOrWhiteSpace(args.ErrorMessage) ? "Playback failed" : args.ErrorMessage;
+            FailureMessage = string.IsNullOrWhiteSpace(args.ErrorMessage) ? L.T("Playback failed") : args.ErrorMessage;
             SetState(PlaybackState.Failed);
         });
         _player.PlaybackSession.PlaybackStateChanged += (_, _) => _dispatcher.TryEnqueue(RefreshState);

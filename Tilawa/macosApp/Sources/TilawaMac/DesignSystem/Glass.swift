@@ -91,7 +91,7 @@ extension View {
 /// `NSSearchField` stays in the detail toolbar and still adopts Liquid Glass.
 struct ToolbarSearchItem: ToolbarContent {
     @Binding var text: String
-    let prompt: String
+    let prompt: String.LocalizationValue
     /// Inserts a fixed spacer before the field so a preceding toolbar item keeps its own glass shape.
     var separated = false
 
@@ -102,7 +102,7 @@ struct ToolbarSearchItem: ToolbarContent {
             }
         }
         ToolbarItem(placement: .primaryAction) {
-            ToolbarSearchField(text: $text, prompt: prompt)
+            ToolbarSearchField(text: $text, prompt: String(localized: prompt))
         }
     }
 }

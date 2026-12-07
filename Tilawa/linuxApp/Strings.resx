@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/sync_strings.py from the app's L.T, L.F and L.N calls. Do not edit. -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="A new version of Tilawa is available." xml:space="preserve"><value>A new version of Tilawa is available.</value></data>
+  <data name="Accent Color" xml:space="preserve"><value>Accent Color</value></data>
+  <data name="Actions for {0}" xml:space="preserve"><value>Actions for {0}</value></data>
+  <data name="Activate Row" xml:space="preserve"><value>Activate Row</value></data>
+  <data name="Add a surah or reciter to keep it here." xml:space="preserve"><value>Add a surah or reciter to keep it here.</value></data>
+  <data name="Add to Collection" xml:space="preserve"><value>Add to Collection</value></data>
+  <data name="Add to Favorites" xml:space="preserve"><value>Add to Favorites</value></data>
+  <data name="Add to Favorites · {0}" xml:space="preserve"><value>Add to Favorites · {0}</value></data>
+  <data name="Add to Queue" xml:space="preserve"><value>Add to Queue</value></data>
+  <data name="Added {0:d}" xml:space="preserve"><value>Added {0:d}</value></data>
+  <data name="All Reciters" xml:space="preserve"><value>All Reciters</value></data>
+  <data name="All Riwayat" xml:space="preserve"><value>All Riwayat</value></data>
+  <data name="All Styles" xml:space="preserve"><value>All Styles</value></data>
+  <data name="Appearance" xml:space="preserve"><value>Appearance</value></data>
+  <data name="Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Browse Reciters" xml:space="preserve"><value>Browse Reciters</value></data>
+  <data name="Buffering…" xml:space="preserve"><value>Buffering…</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Catalog Unavailable" xml:space="preserve"><value>Catalog Unavailable</value></data>
+  <data name="Catalog unavailable. {0}" xml:space="preserve"><value>Catalog unavailable. {0}</value></data>
+  <data name="Check available disk space and try again." xml:space="preserve"><value>Check available disk space and try again.</value></data>
+  <data name="Choose a surah to start listening" xml:space="preserve"><value>Choose a surah to start listening</value></data>
+  <data name="Choose Add to Collection from a surah’s actions menu." xml:space="preserve"><value>Choose Add to Collection from a surah’s actions menu.</value></data>
+  <data name="Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="Clear Filters" xml:space="preserve"><value>Clear Filters</value></data>
+  <data name="Clear History" xml:space="preserve"><value>Clear History</value></data>
+  <data name="Clear History?" xml:space="preserve"><value>Clear History?</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Collection" xml:space="preserve"><value>Collection</value></data>
+  <data name="Collection Actions" xml:space="preserve"><value>Collection Actions</value></data>
+  <data name="Collection Name" xml:space="preserve"><value>Collection Name</value></data>
+  <data name="Collection Unavailable" xml:space="preserve"><value>Collection Unavailable</value></data>
+  <data name="Connecting to MP3Quran…" xml:space="preserve"><value>Connecting to MP3Quran…</value></data>
+  <data name="Continue Listening" xml:space="preserve"><value>Continue Listening</value></data>
+  <data name="Could not connect. Please try again." xml:space="preserve"><value>Could not connect. Please try again.</value></data>
+  <data name="Crash reports and anonymous launch counts, with your distribution and version. Never what you listen to or search for." xml:space="preserve"><value>Crash reports and anonymous launch counts, with your distribution and version. Never what you listen to or search for.</value></data>
+  <data name="Create" xml:space="preserve"><value>Create</value></data>
+  <data name="Cycle Focus Between Areas" xml:space="preserve"><value>Cycle Focus Between Areas</value></data>
+  <data name="Dark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Delete “{0}”?" xml:space="preserve"><value>Delete “{0}”?</value></data>
+  <data name="Delete…" xml:space="preserve"><value>Delete…</value></data>
+  <data name="Dismiss" xml:space="preserve"><value>Dismiss</value></data>
+  <data name="Don’t Share" xml:space="preserve"><value>Don’t Share</value></data>
+  <data name="Drag to reorder" xml:space="preserve"><value>Drag to reorder</value></data>
+  <data name="Enter" xml:space="preserve"><value>Enter</value></data>
+  <data name="Favorites" xml:space="preserve"><value>Favorites</value></data>
+  <data name="Featured" xml:space="preserve"><value>Featured</value></data>
+  <data name="Featured Reciters" xml:space="preserve"><value>Featured Reciters</value></data>
+  <data name="Filter by {0}" xml:space="preserve"><value>Filter by {0}</value></data>
+  <data name="Filter collection…" xml:space="preserve"><value>Filter collection…</value></data>
+  <data name="Full Audio" xml:space="preserve"><value>Full Audio</value></data>
+  <data name="General" xml:space="preserve"><value>General</value></data>
+  <data name="Go to Reciter" xml:space="preserve"><value>Go to Reciter</value></data>
+  <data name="Go to Recording" xml:space="preserve"><value>Go to Recording</value></data>
+  <data name="Gold" xml:space="preserve"><value>Gold</value></data>
+  <data name="Green" xml:space="preserve"><value>Green</value></data>
+  <data name="Hide Queue" xml:space="preserve"><value>Hide Queue</value></data>
+  <data name="History" xml:space="preserve"><value>History</value></data>
+  <data name="Home" xml:space="preserve"><value>Home</value></data>
+  <data name="Installing update…" xml:space="preserve"><value>Installing update…</value></data>
+  <data name="Installing update… {0}%" xml:space="preserve"><value>Installing update… {0}%</value></data>
+  <data name="Keyboard Shortcuts" xml:space="preserve"><value>Keyboard Shortcuts</value></data>
+  <data name="Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Last 7 Days" xml:space="preserve"><value>Last 7 Days</value></data>
+  <data name="Library" xml:space="preserve"><value>Library</value></data>
+  <data name="Library could not be updated" xml:space="preserve"><value>Library could not be updated</value></data>
+  <data name="Light" xml:space="preserve"><value>Light</value></data>
+  <data name="Listening history and saved resume positions will be removed." xml:space="preserve"><value>Listening history and saved resume positions will be removed.</value></data>
+  <data name="Loading Catalog" xml:space="preserve"><value>Loading Catalog</value></data>
+  <data name="Main Menu" xml:space="preserve"><value>Main Menu</value></data>
+  <data name="Move Down" xml:space="preserve"><value>Move Down</value></data>
+  <data name="Move Up" xml:space="preserve"><value>Move Up</value></data>
+  <data name="New Collection" xml:space="preserve"><value>New Collection</value></data>
+  <data name="New Collection…" xml:space="preserve"><value>New Collection…</value></data>
+  <data name="Next" xml:space="preserve"><value>Next</value></data>
+  <data name="No Favorites Yet" xml:space="preserve"><value>No Favorites Yet</value></data>
+  <data name="No Listening History" xml:space="preserve"><value>No Listening History</value></data>
+  <data name="No Matching Recitations" xml:space="preserve"><value>No Matching Recitations</value></data>
+  <data name="No Matching Reciters" xml:space="preserve"><value>No Matching Reciters</value></data>
+  <data name="No Matching Sessions" xml:space="preserve"><value>No Matching Sessions</value></data>
+  <data name="No Matching Surahs" xml:space="preserve"><value>No Matching Surahs</value></data>
+  <data name="No Reciters" xml:space="preserve"><value>No Reciters</value></data>
+  <data name="No Recording Editions" xml:space="preserve"><value>No Recording Editions</value></data>
+  <data name="No upcoming surahs." xml:space="preserve"><value>No upcoming surahs.</value></data>
+  <data name="Nothing playing" xml:space="preserve"><value>Nothing playing</value></data>
+  <data name="Now Playing" xml:space="preserve"><value>Now Playing</value></data>
+  <data name="Offline" xml:space="preserve"><value>Offline</value></data>
+  <data name="Offline · The catalog could not be reached" xml:space="preserve"><value>Offline · The catalog could not be reached</value></data>
+  <data name="Open Reciter" xml:space="preserve"><value>Open Reciter</value></data>
+  <data name="Pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="Pause {0}" xml:space="preserve"><value>Pause {0}</value></data>
+  <data name="Pinned Collection" xml:space="preserve"><value>Pinned Collection</value></data>
+  <data name="Play" xml:space="preserve"><value>Play</value></data>
+  <data name="Play a surah or add one from its menu." xml:space="preserve"><value>Play a surah or add one from its menu.</value></data>
+  <data name="Play All" xml:space="preserve"><value>Play All</value></data>
+  <data name="Play Complete Muṣḥaf" xml:space="preserve"><value>Play Complete Muṣḥaf</value></data>
+  <data name="Play Next" xml:space="preserve"><value>Play Next</value></data>
+  <data name="Play or Pause" xml:space="preserve"><value>Play or Pause</value></data>
+  <data name="Play {0}" xml:space="preserve"><value>Play {0}</value></data>
+  <data name="Playback ended" xml:space="preserve"><value>Playback ended</value></data>
+  <data name="Playback failed" xml:space="preserve"><value>Playback failed</value></data>
+  <data name="Playback failed. Check your connection or audio output and try again." xml:space="preserve"><value>Playback failed. Check your connection or audio output and try again.</value></data>
+  <data name="Playback interrupted" xml:space="preserve"><value>Playback interrupted</value></data>
+  <data name="Playback Position" xml:space="preserve"><value>Playback Position</value></data>
+  <data name="Playback timed out. Check your connection and try again." xml:space="preserve"><value>Playback timed out. Check your connection and try again.</value></data>
+  <data name="Played surahs and resume positions appear here." xml:space="preserve"><value>Played surahs and resume positions appear here.</value></data>
+  <data name="Preferences" xml:space="preserve"><value>Preferences</value></data>
+  <data name="Preparing…" xml:space="preserve"><value>Preparing…</value></data>
+  <data name="Previous" xml:space="preserve"><value>Previous</value></data>
+  <data name="Privacy" xml:space="preserve"><value>Privacy</value></data>
+  <data name="Queue" xml:space="preserve"><value>Queue</value></data>
+  <data name="Quit" xml:space="preserve"><value>Quit</value></data>
+  <data name="Recently Played" xml:space="preserve"><value>Recently Played</value></data>
+  <data name="Recitations" xml:space="preserve"><value>Recitations</value></data>
+  <data name="Reciter" xml:space="preserve"><value>Reciter</value></data>
+  <data name="Reciter catalog loaded." xml:space="preserve"><value>Reciter catalog loaded.</value></data>
+  <data name="Reciters" xml:space="preserve"><value>Reciters</value></data>
+  <data name="Recording Edition" xml:space="preserve"><value>Recording Edition</value></data>
+  <data name="Recording Unavailable" xml:space="preserve"><value>Recording Unavailable</value></data>
+  <data name="Remove from Collection" xml:space="preserve"><value>Remove from Collection</value></data>
+  <data name="Remove from Favorites" xml:space="preserve"><value>Remove from Favorites</value></data>
+  <data name="Remove from Favorites · {0}" xml:space="preserve"><value>Remove from Favorites · {0}</value></data>
+  <data name="Remove from History" xml:space="preserve"><value>Remove from History</value></data>
+  <data name="Remove from Queue" xml:space="preserve"><value>Remove from Queue</value></data>
+  <data name="Remove {0} from Favorites" xml:space="preserve"><value>Remove {0} from Favorites</value></data>
+  <data name="Remove {0} from History" xml:space="preserve"><value>Remove {0} from History</value></data>
+  <data name="Rename" xml:space="preserve"><value>Rename</value></data>
+  <data name="Rename Collection" xml:space="preserve"><value>Rename Collection</value></data>
+  <data name="Rename…" xml:space="preserve"><value>Rename…</value></data>
+  <data name="Restart" xml:space="preserve"><value>Restart</value></data>
+  <data name="Resume" xml:space="preserve"><value>Resume</value></data>
+  <data name="Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Riwayah" xml:space="preserve"><value>Riwayah</value></data>
+  <data name="Search" xml:space="preserve"><value>Search</value></data>
+  <data name="Search history…" xml:space="preserve"><value>Search history…</value></data>
+  <data name="Search reciters…" xml:space="preserve"><value>Search reciters…</value></data>
+  <data name="Search surahs…" xml:space="preserve"><value>Search surahs…</value></data>
+  <data name="Share" xml:space="preserve"><value>Share</value></data>
+  <data name="Share Crash Reports" xml:space="preserve"><value>Share Crash Reports</value></data>
+  <data name="Share Crash Reports?" xml:space="preserve"><value>Share Crash Reports?</value></data>
+  <data name="Show Library" xml:space="preserve"><value>Show Library</value></data>
+  <data name="Show Queue" xml:space="preserve"><value>Show Queue</value></data>
+  <data name="Shuffle" xml:space="preserve"><value>Shuffle</value></data>
+  <data name="Shuffle Surahs" xml:space="preserve"><value>Shuffle Surahs</value></data>
+  <data name="Space" xml:space="preserve"><value>Space</value></data>
+  <data name="Style" xml:space="preserve"><value>Style</value></data>
+  <data name="Surah {0}" xml:space="preserve"><value>Surah {0}</value></data>
+  <data name="Surahs" xml:space="preserve"><value>Surahs</value></data>
+  <data name="System" xml:space="preserve"><value>System</value></data>
+  <data name="The audio output was interrupted. Choose an output and try again." xml:space="preserve"><value>The audio output was interrupted. Choose an output and try again.</value></data>
+  <data name="The GStreamer playback plugin is unavailable." xml:space="preserve"><value>The GStreamer playback plugin is unavailable.</value></data>
+  <data name="The reciter catalog could not be loaded. Check your connection and try again." xml:space="preserve"><value>The reciter catalog could not be loaded. Check your connection and try again.</value></data>
+  <data name="There are no reciters in the catalog yet." xml:space="preserve"><value>There are no reciters in the catalog yet.</value></data>
+  <data name="This collection has been removed." xml:space="preserve"><value>This collection has been removed.</value></data>
+  <data name="This Collection Is Empty" xml:space="preserve"><value>This Collection Is Empty</value></data>
+  <data name="This edition has no available surahs." xml:space="preserve"><value>This edition has no available surahs.</value></data>
+  <data name="This reciter has no available recording editions." xml:space="preserve"><value>This reciter has no available recording editions.</value></data>
+  <data name="This reciter is no longer in the catalog." xml:space="preserve"><value>This reciter is no longer in the catalog.</value></data>
+  <data name="This recording is no longer available." xml:space="preserve"><value>This recording is no longer available.</value></data>
+  <data name="This recording is no longer in the catalog." xml:space="preserve"><value>This recording is no longer in the catalog.</value></data>
+  <data name="This removes the collection from your library." xml:space="preserve"><value>This removes the collection from your library.</value></data>
+  <data name="This surah could not be loaded." xml:space="preserve"><value>This surah could not be loaded.</value></data>
+  <data name="This surah could not be opened." xml:space="preserve"><value>This surah could not be opened.</value></data>
+  <data name="This surah could not be opened. Check your connection and try again." xml:space="preserve"><value>This surah could not be opened. Check your connection and try again.</value></data>
+  <data name="This surah is unavailable in the selected recording." xml:space="preserve"><value>This surah is unavailable in the selected recording.</value></data>
+  <data name="Tilawa can send crash reports and anonymous launch counts, with your Linux distribution and version, so problems get fixed. They never include what you listen to or search for. You can change this in Preferences." xml:space="preserve"><value>Tilawa can send crash reports and anonymous launch counts, with your Linux distribution and version, so problems get fixed. They never include what you listen to or search for. You can change this in Preferences.</value></data>
+  <data name="Tilawa changes language when it opens again." xml:space="preserve"><value>Tilawa changes language when it opens again.</value></data>
+  <data name="Today" xml:space="preserve"><value>Today</value></data>
+  <data name="Try another name or clear the filters." xml:space="preserve"><value>Try another name or clear the filters.</value></data>
+  <data name="Try another search." xml:space="preserve"><value>Try another search.</value></data>
+  <data name="Unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Up Next" xml:space="preserve"><value>Up Next</value></data>
+  <data name="Update" xml:space="preserve"><value>Update</value></data>
+  <data name="Update couldn’t be installed. Try updating in your Software app." xml:space="preserve"><value>Update couldn’t be installed. Try updating in your Software app.</value></data>
+  <data name="Update installed. Restart Tilawa to finish." xml:space="preserve"><value>Update installed. Restart Tilawa to finish.</value></data>
+  <data name="Update ready. Restart Tilawa to use the new version." xml:space="preserve"><value>Update ready. Restart Tilawa to use the new version.</value></data>
+  <data name="Update requires new permissions. Update Tilawa in your Software app." xml:space="preserve"><value>Update requires new permissions. Update Tilawa in your Software app.</value></data>
+  <data name="Updated {0:d}" xml:space="preserve"><value>Updated {0:d}</value></data>
+  <data name="Verse Sync" xml:space="preserve"><value>Verse Sync</value></data>
+  <data name="Verse Sync in {0} editions|one" xml:space="preserve"><value>Verse Sync in {0} edition</value></data>
+  <data name="Verse Sync in {0} editions|other" xml:space="preserve"><value>Verse Sync in {0} editions</value></data>
+  <data name="Volume" xml:space="preserve"><value>Volume</value></data>
+  <data name="Waiting for catalog" xml:space="preserve"><value>Waiting for catalog</value></data>
+  <data name="Yesterday" xml:space="preserve"><value>Yesterday</value></data>
+  <data name="{0:N0} of {1:N0}" xml:space="preserve"><value>{0:N0} of {1:N0}</value></data>
+  <data name="{0:P0} heard · {1:g}" xml:space="preserve"><value>{0:P0} heard · {1:g}</value></data>
+  <data name="{0} editions|one" xml:space="preserve"><value>{0} edition</value></data>
+  <data name="{0} editions|other" xml:space="preserve"><value>{0} editions</value></data>
+  <data name="{0} of {1}" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="{0} recitations|one" xml:space="preserve"><value>{0} recitation</value></data>
+  <data name="{0} recitations|other" xml:space="preserve"><value>{0} recitations</value></data>
+  <data name="{0} reciters|one" xml:space="preserve"><value>{0} reciter</value></data>
+  <data name="{0} reciters|other" xml:space="preserve"><value>{0} reciters</value></data>
+  <data name="{0} remaining" xml:space="preserve"><value>{0} remaining</value></data>
+  <data name="{0} riwayat|one" xml:space="preserve"><value>{0} riwayah</value></data>
+  <data name="{0} riwayat|other" xml:space="preserve"><value>{0} riwayat</value></data>
+  <data name="{0} sessions|one" xml:space="preserve"><value>{0} session</value></data>
+  <data name="{0} sessions|other" xml:space="preserve"><value>{0} sessions</value></data>
+  <data name="{0} styles|one" xml:space="preserve"><value>{0} style</value></data>
+  <data name="{0} styles|other" xml:space="preserve"><value>{0} styles</value></data>
+  <data name="{0} surahs · Continuous audio, no timing map|one" xml:space="preserve"><value>{0} surah · Continuous audio, no timing map</value></data>
+  <data name="{0} surahs · Continuous audio, no timing map|other" xml:space="preserve"><value>{0} surahs · Continuous audio, no timing map</value></data>
+  <data name="{0} surahs · Follow the verified āyah timing|one" xml:space="preserve"><value>{0} surah · Follow the verified āyah timing</value></data>
+  <data name="{0} surahs · Follow the verified āyah timing|other" xml:space="preserve"><value>{0} surahs · Follow the verified āyah timing</value></data>
+  <data name="{0} surahs|one" xml:space="preserve"><value>{0} surah</value></data>
+  <data name="{0} surahs|other" xml:space="preserve"><value>{0} surahs</value></data>
+  <data name="{0} āyāt|one" xml:space="preserve"><value>{0} āyah</value></data>
+  <data name="{0} āyāt|other" xml:space="preserve"><value>{0} āyāt</value></data>
+  <data name="Āyah {0} of {1}" xml:space="preserve"><value>Āyah {0} of {1}</value></data>
+  <data name="Āyah {0} · {1}" xml:space="preserve"><value>Āyah {0} · {1}</value></data>
+</root>

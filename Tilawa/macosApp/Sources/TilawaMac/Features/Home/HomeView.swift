@@ -13,7 +13,7 @@ struct HomeView: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    SectionHeading(title: "Featured reciters", detail: "\(featured.count)")
+                    SectionHeading(title: "Featured reciters", detail: featured.count.formatted())
                     ReciterGrid(reciters: featured)
                 }
                 .padding(.horizontal, 32)

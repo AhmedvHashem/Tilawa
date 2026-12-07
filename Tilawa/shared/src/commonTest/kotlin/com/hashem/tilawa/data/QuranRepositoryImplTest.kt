@@ -194,7 +194,25 @@ class QuranRepositoryImplTest {
                 MockRoute(
                     pathSuffix = "/reciters",
                     querySubstring = "language=ar",
-                    responseJson = """{ "reciters": [] }""",
+                    responseJson = """
+                        {
+                          "reciters": [
+                            {
+                              "id": 1,
+                              "name": "إبراهيم الأخضر",
+                              "moshaf": [
+                                { "id": 101, "name": "حفص عن عاصم - مرتل", "rewaya_id": 1, "server": "https://server6.mp3quran.net/akdr/" },
+                                { "id": 102, "name": "ورش عن نافع - المصحف المعلم", "rewaya_id": 2, "server": "https://server6.mp3quran.net/akdr_warsh/" }
+                              ]
+                            }
+                          ]
+                        }
+                    """,
+                ),
+                MockRoute(
+                    pathSuffix = "/riwayat",
+                    querySubstring = "language=ar",
+                    responseJson = """{ "riwayat": [{ "id": 1, "name": "حفص  عن عاصم" }, { "id": 2, "name": "ورش عن نافع" }] }""",
                 ),
                 MockRoute(
                     pathSuffix = "/riwayat",
@@ -226,6 +244,8 @@ class QuranRepositoryImplTest {
         assertEquals("Ḥafṣ ʿan ʿĀṣim", e1.riwayah.name)
         assertEquals(1, e1.riwayah.id)
         assertEquals("Murattal", e1.style)
+        assertEquals("حفص عن عاصم", e1.riwayah.arabicName)
+        assertEquals("مرتل", e1.arabicStyle)
         assertEquals(setOf(1, 2, 3), e1.availableSurahs)
         assertTrue(e1.hasTiming)
 
@@ -234,11 +254,13 @@ class QuranRepositoryImplTest {
         assertEquals("Warsh ʿan Nāfiʿ", e2.riwayah.name)
         assertEquals(2, e2.riwayah.id)
         assertEquals("Al-Musshaf Al-Moa'lim", e2.style)
+        assertEquals("معلم", e2.arabicStyle)
         assertFalse(e2.hasTiming)
 
         val e3 = editions[2]
         assertEquals(103, e3.id)
         assertEquals("Unspecified", e3.riwayah.name)
+        assertEquals("غير محددة", e3.riwayah.arabicName)
         assertNull(e3.riwayah.id)
         assertEquals("Special Reading Unknown", e3.style)
         assertFalse(e3.hasTiming)

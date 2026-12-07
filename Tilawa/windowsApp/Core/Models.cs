@@ -62,8 +62,14 @@ public sealed class ReciterItem
     public required string ArabicName { get; init; }
     public required string Provider { get; init; }
 
-    /// <summary>First letter of the Arabic name, falling back to the English one.</summary>
-    public string Initial => ArabicName.Length > 0 ? ArabicName[..1] : Name.Length > 0 ? Name[..1] : " ";
+    /// <summary>The name in the interface language.</summary>
+    public string DisplayName => L.IsArabic ? ArabicName : Name;
+
+    /// <summary>The Arabic name beside the display name; none in the Arabic interface.</summary>
+    public string? SecondaryName => L.IsArabic ? null : ArabicName;
+
+    /// <summary>First letter of the name in the interface language.</summary>
+    public string Initial => DisplayName.Length > 0 ? DisplayName[..1] : " ";
 
     internal static ReciterItem From(Reciter reciter) => new()
     {
@@ -89,8 +95,10 @@ public sealed class EditionItem : IDisposable
         using var riwayah = native.Riwayah;
         RiwayahId = riwayah.Id;
         RiwayahName = riwayah.Name;
-        RiwayahShortName = Text.ShortRiwayah(RiwayahName);
+        RiwayahDisplayName = L.IsArabic ? riwayah.ArabicName : RiwayahName;
+        RiwayahShortName = Text.ShortRiwayah(RiwayahDisplayName);
         Style = native.Style;
+        ArabicStyle = native.ArabicStyle;
         AvailableSurahs = new SurahBitSet((ulong)native.AvailableSurahsLow, (ulong)native.AvailableSurahsHigh);
         HasTiming = native.HasTiming;
         IsFeatured = native.IsFeatured;
@@ -102,8 +110,12 @@ public sealed class EditionItem : IDisposable
     public int ReciterId { get; }
     public int? RiwayahId { get; }
     public string RiwayahName { get; }
+    public string RiwayahDisplayName { get; }
     public string RiwayahShortName { get; }
+    /// <summary>The English style, which filters and sorts; <see cref="DisplayStyle"/> is what shows.</summary>
     public string Style { get; }
+    public string ArabicStyle { get; }
+    public string DisplayStyle => L.IsArabic ? ArabicStyle : Style;
     public IReadOnlySet<int> AvailableSurahs { get; }
     public bool HasTiming { get; }
     public bool IsFeatured { get; }
@@ -123,10 +135,10 @@ public sealed class EditionItem : IDisposable
     }
 
     /// <summary>A provider- and revision-scoped snapshot for history and collections.</summary>
-    public Recording Recording(int chapterId, string reciterName)
+    public Recording Recording(int chapterId, ReciterItem reciter)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        using var native = _native.Recording(chapterId, reciterName);
+        using var native = _native.Recording(chapterId, reciter.Name, reciter.ArabicName);
         return Core.Recording.From(native);
     }
 
@@ -146,6 +158,11 @@ public sealed class ChapterItem
     public required string ArabicName { get; init; }
     public required int VersesCount { get; init; }
 
+    public string DisplayName => L.IsArabic ? ArabicName : Name;
+
+    /// <summary>The Arabic name beside the display name; none in the Arabic interface.</summary>
+    public string? SecondaryName => L.IsArabic ? null : ArabicName;
+
     internal static ChapterItem From(Chapter chapter) => new()
     {
         Id = chapter.Id,
@@ -159,20 +176,26 @@ public sealed class ChapterItem
 /// <summary>A saved surah in one edition: what history and collections keep.</summary>
 public sealed record Recording(
     string Provider, int EditionId, int ChapterId, int ReciterId,
-    string ReciterName, string Style, string Riwayah, string? Revision)
+    string ReciterName, string Style, string Riwayah, string? Revision,
+    string? ReciterArabicName = null, string? ArabicStyle = null, string? ArabicRiwayah = null)
 {
     /// <summary>Mirrors the shared core's SurahRecording.sameTrack: one surah in one provider edition.</summary>
     public bool SameTrack(Recording? other) =>
         other is not null && Provider == other.Provider && EditionId == other.EditionId && ChapterId == other.ChapterId;
 
-    public string RiwayahShortName => Text.ShortRiwayah(Riwayah);
+    // Recordings saved before the Arabic interface have no Arabic snapshots and show in English.
+    public string DisplayReciterName => L.IsArabic ? ReciterArabicName ?? ReciterName : ReciterName;
+    public string DisplayStyle => L.IsArabic ? ArabicStyle ?? Style : Style;
+    public string RiwayahShortName => Text.ShortRiwayah(L.IsArabic ? ArabicRiwayah ?? Riwayah : Riwayah);
 
     internal static Recording From(SurahRecording native) => new(
         native.Provider, native.EditionId, native.ChapterId, native.ReciterId,
-        native.ReciterName, native.Style, native.Riwayah, native.Revision);
+        native.ReciterName, native.Style, native.Riwayah, native.Revision,
+        native.ReciterArabicName, native.ArabicStyle, native.ArabicRiwayah);
 
     internal SurahRecording ToNative() =>
-        new(EditionId, ChapterId, ReciterId, ReciterName, Style, Riwayah, Provider, Revision);
+        new(EditionId, ChapterId, ReciterId, ReciterName, Style, Riwayah, Provider, Revision,
+            ReciterArabicName, ArabicStyle, ArabicRiwayah);
 }
 
 public sealed record Session(Recording Recording, long PositionMs, long DurationMs, int? Ayah, double HeardFraction, long LastPlayedAtMs)
@@ -195,12 +218,19 @@ public sealed record Session(Recording Recording, long PositionMs, long Duration
 
 public sealed record CollectionEntry(Recording Recording, long AddedAtMs);
 
-public sealed record FavoriteReciterInfo(string Provider, int ReciterId, string Name, long AddedAtMs);
+public sealed record FavoriteReciterInfo(string Provider, int ReciterId, string Name, long AddedAtMs, string? ArabicName = null)
+{
+    public string DisplayName => L.IsArabic ? ArabicName ?? Name : Name;
+}
 
 public sealed record CollectionInfo(
     string Id, string Name, IReadOnlyList<CollectionEntry> Items, long UpdatedAtMs,
     IReadOnlyList<FavoriteReciterInfo> Reciters, bool IsFavorites)
 {
+    /// <summary>The name to show: Favorites in the interface language, otherwise the listener's own name.</summary>
+    public string Title => IsFavorites ? L.T("Favorites") : Name;
+
+
     internal static CollectionInfo From(RecitationCollection native)
     {
         IReadOnlyList<CollectionItem>? items = null;
@@ -218,7 +248,7 @@ public sealed record CollectionInfo(
                     return new CollectionEntry(Recording.From(recording), item.AddedAtMs);
                 }).ToList(),
                 native.UpdatedAtMs,
-                reciters.Select(r => new FavoriteReciterInfo(r.Provider, r.ReciterId, r.Name, r.AddedAtMs)).ToList(),
+                reciters.Select(r => new FavoriteReciterInfo(r.Provider, r.ReciterId, r.Name, r.AddedAtMs, r.ArabicName)).ToList(),
                 native.IsFavorites);
         }
         finally
@@ -237,7 +267,7 @@ public sealed class QueueItem(ReciterItem reciter, EditionItem edition, ChapterI
     public ReciterItem Reciter { get; } = reciter;
     public EditionItem Edition { get; } = edition;
     public ChapterItem Chapter { get; } = chapter;
-    public Recording Recording => _recording ??= Edition.Recording(Chapter.Id, Reciter.Name);
+    public Recording Recording => _recording ??= Edition.Recording(Chapter.Id, Reciter);
     public string AudioUrl => Edition.AudioUrl(Chapter.Id);
 }
 

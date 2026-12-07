@@ -31,6 +31,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Framewor
 install -m 755 "$bin_dir/TilawaMac" "$app/Contents/MacOS/TilawaMac"
 install -m 644 Sources/TilawaMac/Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 ditto "$sparkle_fw" "$app/Contents/Frameworks/Sparkle.framework"
+xcrun xcstringstool compile Localizable.xcstrings --output-directory "$app/Contents/Resources"
 
 build_version="${SPARKLE_BUILD_VERSION:-${GITHUB_RUN_NUMBER:-1}}"
 cat > "$app/Contents/Info.plist" <<EOF
@@ -41,6 +42,8 @@ cat > "$app/Contents/Info.plist" <<EOF
     <key>CFBundleIdentifier</key><string>com.hashem.Tilawa</string>
     <key>CFBundleExecutable</key><string>TilawaMac</string>
     <key>CFBundleName</key><string>Tilawa</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>ar</string></array>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>AppIcon.icns</string>
     <key>CFBundleShortVersionString</key><string>$version</string>

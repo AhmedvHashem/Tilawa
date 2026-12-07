@@ -53,8 +53,24 @@ struct ArabicGlyph: View {
     }
 }
 
+/// A tile's letter or number, in the interface language: Arabic in the Quran
+/// font, centred on its drawn shape, and anything else in the system serif.
+struct TileGlyph: View {
+    let text: String
+    let size: CGFloat
+
+    var body: some View {
+        if text.isArabic {
+            ArabicGlyph(text: text, size: size)
+        } else {
+            Text(text).font(.system(size: size * 0.8, design: .serif))
+        }
+    }
+}
+
 extension Theme {
     @MainActor private static var inkOffsets: [String: CGFloat] = [:]
+
 
     /// How far, per point of font size, to move `text` so its drawn shape sits
     /// at the centre of its line box.
@@ -85,6 +101,14 @@ enum AppearanceChoice: String, CaseIterable {
 
     static let key = "appearance"
 
+    var title: LocalizedStringKey {
+        switch self {
+        case .system: "System"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
     var appKitAppearance: NSAppearance? {
         switch self {
         case .system: nil
@@ -100,7 +124,13 @@ enum AccentChoice: String, CaseIterable {
 
     static let key = "accent"
 
-    var title: String { rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .system: String(localized: "System")
+        case .green: String(localized: "Green")
+        case .gold: String(localized: "Gold")
+        }
+    }
 
     var color: Color {
         switch self {
@@ -152,24 +182,34 @@ extension NSColor {
     }
 }
 
-/// Arabic-Indic digits, for surah numbers.
-func arabicIndic(_ value: Int32) -> String {
-    String(String(value).map { Character(UnicodeScalar(UInt32($0.asciiValue! - 48) + 0x0660)!) })
-}
-
 extension Double {
     /// `0:22`, `2:12:40`, or `--:--` while an item is still loading.
     var clockTime: String {
         guard isFinite, self >= 0 else { return "--:--" }
         let total = Int(self)
         return total >= 3600
-            ? String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
-            : String(format: "%d:%02d", total / 60, total % 60)
+            ? String(format: "%d:%02d:%02d", locale: .current, total / 3600, total / 60 % 60, total % 60)
+            : String(format: "%d:%02d", locale: .current, total / 60, total % 60)
     }
 }
 
 extension String {
+    /// Written in Arabic script, so drawn in the Quran font.
+    var isArabic: Bool { unicodeScalars.first.map { (0x0600...0x06FF).contains($0.value) } ?? false }
+
+    /// Arabic-Indic digits as ASCII, so a search for "٢" finds surah 2.
+    var asciiDigits: String {
+        String(String.UnicodeScalarView(unicodeScalars.map { scalar in
+            switch scalar.value {
+            case 0x0660...0x0669: Unicode.Scalar(scalar.value - 0x0660 + 0x30)!
+            case 0x06F0...0x06F9: Unicode.Scalar(scalar.value - 0x06F0 + 0x30)!
+            default: scalar
+            }
+        }))
+    }
+
     /// Case- and mark-insensitive form for matching, never for display: folds
+
     /// Latin diacritics and Arabic harakat and hamza seats alike.
     var searchKey: String { folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil) }
 
@@ -210,7 +250,7 @@ struct LetterTile: View {
         let tile = Theme.tiles[Int(seed.magnitude) % Theme.tiles.count]
         ZStack {
             tile.background
-            ArabicGlyph(text: letter, size: fontSize)
+            TileGlyph(text: letter, size: fontSize)
                 .foregroundStyle(tile.ink.opacity(0.9))
         }
         .frame(width: size, height: size)
@@ -220,12 +260,14 @@ struct LetterTile: View {
 }
 
 extension Reciter {
-    /// First letter of the Arabic name, falling back to the English one.
-    var initial: String { String((arabicName.first ?? name.first) ?? " ") }
+    /// First letter of the name in the interface language.
+    var initial: String { String(displayName.first ?? " ") }
+
 
     /// The family name for tight spots, like the design's "Al-Husary":
     /// the last word, with a leading "Al" or "Abdul" kept.
     var shortName: String {
+        if Interface.isArabic { return arabicName.split(separator: " ").last.map(String.init) ?? arabicName }
         let words = name.split(separator: " ")
         guard words.count > 1 else { return name }
         let keep = ["Al", "Abdul", "El"].contains(words[words.count - 2]) ? 2 : 1
@@ -241,7 +283,7 @@ struct NumberTile: View {
     var radius: CGFloat = 7
 
     var body: some View {
-        ArabicGlyph(text: arabicIndic(number), size: fontSize)
+        TileGlyph(text: number.formatted(), size: fontSize)
             .foregroundStyle(Theme.ornamentBorder)
             .frame(width: size, height: size)
             .background(Theme.ornamentSurface, in: RoundedRectangle(cornerRadius: radius))
@@ -280,7 +322,7 @@ struct OrnamentTile<Content: View>: View {
 /// The design's capsule actions: accent for the primary one, card for the rest.
 /// Liquid Glass buttons on macOS 26; the design's flat capsules below it.
 struct PillButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let symbol: String?
     var isPrimary = false
     let action: () -> Void
@@ -336,7 +378,7 @@ extension View {
 
 /// A status capsule: "Āyah timing verified", the player's ayah position.
 struct CapsuleTag: View {
-    let title: String
+    let title: LocalizedStringKey
     var symbol: String? = nil
     @Environment(\.tilawaAccent) private var accent
 
@@ -355,7 +397,7 @@ struct CapsuleTag: View {
 
 /// A small tag: Verse Sync, Featured, Full Audio.
 struct Tag: View {
-    let title: String
+    let title: LocalizedStringKey
     var symbol: String? = nil
     var tint: Color? = nil
     var fill: Color? = nil
@@ -375,7 +417,7 @@ struct Tag: View {
 
 /// Section title with a quiet count beside it.
 struct SectionHeading: View {
-    let title: String
+    let title: LocalizedStringKey
     var detail: String? = nil
     var size: CGFloat = 20
 
@@ -428,9 +470,9 @@ struct ProgressTrack: View {
 /// Loading, empty, no-results and failure states, centered in the content area.
 struct StateMessage: View {
     let symbol: String
-    let title: String
-    var message: String? = nil
-    var actionTitle: String? = nil
+    let title: LocalizedStringKey
+    var message: LocalizedStringKey? = nil
+    var actionTitle: LocalizedStringKey? = nil
     var action: (() -> Void)? = nil
 
     var body: some View {

@@ -11,14 +11,25 @@
 
     <!-- A selected list row: the accent, as macOS selects; High Contrast uses the system highlight. -->
     <ResourceDictionary.ThemeDictionaries>
+        <!-- TilawaTitleBarFadeBrush: the window base (Fluent's SolidBackgroundFillColorBase, which
+             Mica sits on) over the caption buttons, fading out below them. -->
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="TilawaRowSelectedBrush" Color="{ThemeResource SystemAccentColorDark1}" Opacity="0.2" />
+            <LinearGradientBrush x:Key="TilawaTitleBarFadeBrush" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Offset="0.5" Color="#FFF3F3F3" />
+                <GradientStop Offset="1" Color="#00F3F3F3" />
+            </LinearGradientBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="TilawaRowSelectedBrush" Color="{ThemeResource SystemAccentColorLight2}" Opacity="0.2" />
+            <LinearGradientBrush x:Key="TilawaTitleBarFadeBrush" StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Offset="0.5" Color="#FF202020" />
+                <GradientStop Offset="1" Color="#00202020" />
+            </LinearGradientBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="TilawaRowSelectedBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="TilawaTitleBarFadeBrush" Color="{ThemeResource SystemColorWindowColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
@@ -92,10 +103,9 @@
         <Setter Property="MinHeight" Value="34" />
         <Setter Property="Padding" Value="14,6" />
     </Style>
-    <Style x:Key="LayerBorder" TargetType="Border">
-        <Setter Property="Background" Value="{ThemeResource LayerFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
-        <Setter Property="BorderThickness" Value="1,0,0,0" />
+    <!-- Over the queue where its list passes under the title bar. -->
+    <Style x:Key="TitleBarFade" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TilawaTitleBarFadeBrush}" />
     </Style>
     <Style x:Key="PlayerBarBorder" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource AcrylicInAppFillColorDefaultBrush}" />

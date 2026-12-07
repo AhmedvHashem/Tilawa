@@ -30,13 +30,13 @@ struct SurahRow<Detail: View, Actions: View>: View {
         HStack(spacing: 12) {
             // Grip, favorite, play, then the surah.
             if showsDragHandle { DragHandle() }
-            FavoriteButton(recording: recording, name: chapter.name)
-            RowPlayButton(player: nowPlaying.player, isCurrent: isCurrent, name: chapter.name) {
+            FavoriteButton(recording: recording, name: chapter.displayName)
+            RowPlayButton(player: nowPlaying.player, isCurrent: isCurrent, name: chapter.displayName) {
                 select()
                 isCurrent ? nowPlaying.togglePlay() : play()
             }
             .disabled(!isAvailable)
-            SurahTitle(title: chapter.name, arabic: chapter.arabicName, recording: linksToRecording ? recording : nil)
+            SurahTitle(title: chapter.displayName, arabic: chapter.secondaryName, recording: linksToRecording ? recording : nil)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(isCurrent ? accent : .primary)
                 .frame(width: 250, alignment: .leading)
@@ -44,7 +44,7 @@ struct SurahRow<Detail: View, Actions: View>: View {
             if isCurrent { PlayingBars() }
             SurahLength(url: audio).frame(width: 52, alignment: .trailing)
 
-            RowMenu(label: "More actions for \(chapter.name)") { actions }
+            RowMenu(label: "More actions for \(chapter.displayName)") { actions }
         }
         .padding(.horizontal, 12)
         .frame(height: 44)
@@ -55,7 +55,7 @@ struct SurahRow<Detail: View, Actions: View>: View {
         .onHover { isHovered = $0 }
         .contextMenu { actions }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(chapter.name), \(chapter.arabicName)")
+        .accessibilityLabel(chapter.spokenName)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction(named: "Play") {
             guard isAvailable else { return }
@@ -255,22 +255,32 @@ struct SurahTitle: View {
     var body: some View {
         Group {
             if let recording, let edition = catalog.edition(of: recording) {
-                NameLink(action: { router.openRecording(edition, chapterId: recording.chapterId) }) { label(underlined: $0) }
-                    .accessibilityLabel(title)
-                    .accessibilityHint("Show this surah in its recording")
+                NameLink(action: { router.openRecording(edition, chapterId: recording.chapterId) }) {
+                    NamePair(title: title, arabic: arabic, arabicSize: arabicSize, underlined: $0)
+                }
+                .accessibilityLabel(title)
+                .accessibilityHint("Show this surah in its recording")
             } else {
-                label(underlined: false)
+                NamePair(title: title, arabic: arabic, arabicSize: arabicSize)
             }
         }
         .lineLimit(1)
     }
+}
 
-    /// One underline under both names. Each font draws its own at a different
-    /// depth (Amiri's sits lower), so the line is drawn here, 2pt under the
-    /// English baseline, across the English and Arabic names alike.
-    private func label(underlined: Bool) -> some View {
+/// A name with its Arabic name after it. The Arabic name trims first.
+/// A link draws one underline under both: each font draws its own at a
+/// different depth (Amiri's sits lower), so the line is drawn here, 2pt under
+/// the English baseline, across the English and Arabic names alike.
+struct NamePair: View {
+    let title: String
+    var arabic: String? = nil
+    var arabicSize: CGFloat = 14
+    var underlined = false
+
+    var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
+            Text(title).layoutPriority(1)
             if let arabic {
                 Text(arabic).arabic(arabicSize).foregroundStyle(Theme.labelSecondary)
             }
@@ -286,6 +296,29 @@ struct SurahTitle: View {
     }
 }
 
+/// The reciter's name and Arabic name, together linked to their page.
+struct ReciterName: View {
+    let recording: SurahRecording
+    var arabicSize: CGFloat = 12
+
+    @EnvironmentObject private var catalog: Catalog
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
+        Group {
+            if let reciter = catalog.reciter(of: recording) {
+                NameLink(action: { router.open(.reciter(reciter)) }) {
+                    NamePair(title: reciter.displayName, arabic: reciter.secondaryName, arabicSize: arabicSize, underlined: $0)
+                }
+                .accessibilityLabel(reciter.displayName)
+            } else {
+                Text(recording.displayReciterName)
+            }
+        }
+        .lineLimit(1)
+    }
+}
+
 /// "Reciter · Style", each linking to its page: the reciter, and the recording.
 struct RecordingByline: View {
     let recording: SurahRecording
@@ -294,21 +327,26 @@ struct RecordingByline: View {
     @EnvironmentObject private var catalog: Catalog
     @EnvironmentObject private var router: AppRouter
 
+    // Spacing, not spaces, around each dot: a space at the edge of a Text is
+    // lost in right-to-left layout.
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             if let reciter = catalog.reciter(of: recording) {
-                NameLink(title: reciter.name) { router.open(.reciter(reciter)) }
+                NameLink(title: reciter.displayName) { router.open(.reciter(reciter)) }
             } else {
-                Text(recording.reciterName)
+                Text(recording.displayReciterName)
             }
-            Text(" · ")
+            Text(verbatim: "·")
             if let edition = catalog.edition(of: recording) {
-                NameLink(title: edition.style) { router.openRecording(edition) }
+                NameLink(title: edition.displayStyle) { router.openRecording(edition) }
                     .layoutPriority(1)
             } else {
-                Text(recording.style)
+                Text(recording.displayStyle)
             }
-            if showsRiwayah { Text(" · \(recording.riwayahShortName)") }
+            if showsRiwayah {
+                Text(verbatim: "·")
+                Text(catalog.riwayahShortName(of: recording))
+            }
         }
         .lineLimit(1)
     }
@@ -368,7 +406,8 @@ struct ReciterFavoriteButton: View {
 
     var body: some View {
         let isFavorite = userLibrary.isFavorite(reciter)
-        let label = isFavorite ? "Remove from Favorites" : "Add to Favorites"
+        let label: LocalizedStringKey = isFavorite ? "Remove from Favorites" : "Add to Favorites"
+
         let heart = Image(systemName: isFavorite ? "heart.fill" : "heart")
             .font(.system(size: controlSize == .large ? 13 : 11, weight: .semibold))
             .foregroundStyle(isFavorite ? accent : .primary)
@@ -379,7 +418,7 @@ struct ReciterFavoriteButton: View {
         }
         .help(label)
         .accessibilityLabel(label)
-        .accessibilityValue(reciter.name)
+        .accessibilityValue(reciter.displayName)
         if #available(macOS 26, *) {
             button
                 .buttonStyle(.glass)
@@ -401,7 +440,7 @@ struct ReciterFavoriteButton: View {
 /// A row's ⋯ menu. The dots take the accent while the pointer is over the
 /// row, which says so through `isRowHovered`.
 struct RowMenu<Actions: View>: View {
-    let label: String
+    let label: LocalizedStringKey
     var width: CGFloat = 28
     @ViewBuilder let actions: Actions
 

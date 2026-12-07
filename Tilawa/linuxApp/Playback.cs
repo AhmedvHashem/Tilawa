@@ -264,14 +264,14 @@ internal sealed class Playback : IDisposable
             if (result.Url == null)
             {
                 Diagnostics.Log($"Surah unavailable: {result.Error}");
-                Fail(result.Error ?? "This surah could not be loaded.", result.Retryable);
+                Fail(result.Error ?? L.T("This surah could not be loaded."), result.Retryable);
                 return;
             }
 
             pipeline = Gst.ElementFactory.Make("playbin", null);
             if (pipeline == null)
             {
-                Fail("The GStreamer playback plugin is unavailable.", false);
+                Fail(L.T("The GStreamer playback plugin is unavailable."), false);
                 return;
             }
             using var uri = new GObject.Value(result.Url);
@@ -282,7 +282,7 @@ internal sealed class Playback : IDisposable
             activityAt = Stopwatch.GetTimestamp();
             if (pipeline.SetState(Gst.State.Paused) == Gst.StateChangeReturn.Failure)
             {
-                Fail("This surah could not be opened.", true);
+                Fail(L.T("This surah could not be opened."), true);
                 return;
             }
         }
@@ -292,7 +292,7 @@ internal sealed class Playback : IDisposable
             if (!token.IsCancellationRequested)
             {
                 Console.Error.WriteLine(error);
-                Fail("This surah could not be opened. Check your connection and try again.", true);
+                Fail(L.T("This surah could not be opened. Check your connection and try again."), true);
             }
             return;
         }
@@ -309,7 +309,7 @@ internal sealed class Playback : IDisposable
             case Gst.MessageType.Error:
                 // ponytail: Gir.Core 0.8.1 can't parse the GError; log its domain and code once it can.
                 Diagnostics.Log("Playback failed: GStreamer error");
-                Fail("Playback failed. Check your connection or audio output and try again.", true);
+                Fail(L.T("Playback failed. Check your connection or audio output and try again."), true);
                 break;
             case Gst.MessageType.Eos:
                 Position = Duration;
@@ -351,7 +351,7 @@ internal sealed class Playback : IDisposable
                 // GStreamer selects a new clock on the next transition to Playing.
                 if (pipeline.SetState(Gst.State.Paused) == Gst.StateChangeReturn.Failure
                     || pipeline.SetState(Gst.State.Playing) == Gst.StateChangeReturn.Failure)
-                    Fail("The audio output was interrupted. Choose an output and try again.", true);
+                    Fail(L.T("The audio output was interrupted. Choose an output and try again."), true);
                 break;
             case Gst.MessageType.RequestState:
                 message.ParseRequestState(out var requested);
@@ -388,7 +388,7 @@ internal sealed class Playback : IDisposable
         if (pipeline != null && State is PlaybackState.Preparing or PlaybackState.Buffering
             && Stopwatch.GetElapsedTime(activityAt) > TimeSpan.FromSeconds(35))
         {
-            Fail("Playback timed out. Check your connection and try again.", true);
+            Fail(L.T("Playback timed out. Check your connection and try again."), true);
         }
         if (prepared && State == PlaybackState.Playing)
         {

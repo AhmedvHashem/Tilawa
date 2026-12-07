@@ -16,9 +16,10 @@ namespace TilawaWindows.Core;
 /// </summary>
 public static class Diagnostics
 {
-    public const string ConsentMessage =
-        "Tilawa can send crash reports and anonymous launch counts, with your Windows version, so problems get fixed. " +
-        "They never include what you listen to or search for. You can change this in Settings.";
+    // One literal: the English text is the translation key.
+    public static string ConsentMessage => L.T("Tilawa can send crash reports and anonymous launch counts, with your Windows version, so problems get fixed. They never include what you listen to or search for. You can change this in Settings.");
+
+
 
     private static readonly string LogPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tilawa", "windows.log");

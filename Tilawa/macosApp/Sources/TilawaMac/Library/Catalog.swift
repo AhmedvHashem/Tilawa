@@ -13,7 +13,7 @@ struct QueueItem: Equatable {
     let chapter: Chapter
 
     var recording: SurahRecording {
-        edition.recording(chapterId: chapter.id, reciterName: reciter.name)
+        edition.recording(chapterId: chapter.id, reciterName: reciter.name, reciterArabicName: reciter.arabicName)
     }
 }
 
@@ -42,7 +42,7 @@ final class Catalog: ObservableObject {
     private var queueByEdition: [CatalogKey: [QueueItem]] = [:]
     private let library: QuranLibrary
 
-    private static let styleOrder = ["Murattal", "Mujawwad", "Muʿallim"]
+    private static let styleOrder = ["Murattal", "Mujawwad", "Muʿallim", "مرتل", "مجود", "معلم"]
 
     init(library: QuranLibrary) { self.library = library }
 
@@ -92,7 +92,7 @@ final class Catalog: ObservableObject {
 
         for (key, list) in grouped {
             var seenStyles = Set<String>()
-            let uniqueStyles = list.map(\.style).filter { seenStyles.insert($0).inserted }
+            let uniqueStyles = list.map(\.displayStyle).filter { seenStyles.insert($0).inserted }
             styles[key] = uniqueStyles
                 .sorted { (Self.styleOrder.firstIndex(of: $0) ?? .max) < (Self.styleOrder.firstIndex(of: $1) ?? .max) }
                 .prefix(3)
@@ -123,7 +123,7 @@ final class Catalog: ObservableObject {
             .prefix(4)
             .compactMap { id, _ in riwayahNames[id].map { (id: id, name: $0) } }
         styleOptions = styleCounts
-            .sorted { ($0.value, $1.key) > ($0.value, $0.key) }
+            .sorted { ($0.value, $1.key) > ($1.value, $0.key) }
             .prefix(3)
             .map(\.key)
     }
@@ -151,7 +151,12 @@ final class Catalog: ObservableObject {
 
     /// The catalog's current name for a saved recording's reciter, else the saved snapshot.
     func reciterName(of recording: SurahRecording) -> String {
-        reciter(of: recording)?.name ?? recording.reciterName
+        reciter(of: recording)?.displayName ?? recording.displayReciterName
+    }
+
+    /// The catalog's short riwayah for a saved recording, else the saved snapshot's.
+    func riwayahShortName(of recording: SurahRecording) -> String {
+        edition(of: recording)?.riwayahShortName ?? recording.riwayahShortName
     }
 
     func reciter(of recording: SurahRecording) -> Reciter? {
@@ -224,18 +229,49 @@ extension RecitationEdition {
     }
 }
 
+// Quran content names in the interface language. An Arabic interface shows
+// the Arabic name alone; any other shows its own name with the Arabic after it.
+
+extension Reciter {
+    var displayName: String { Interface.isArabic ? arabicName : name }
+    /// The Arabic name beside the name, or nil in the Arabic interface.
+    var secondaryName: String? { Interface.isArabic ? nil : arabicName }
+    var spokenName: String { secondaryName.map { "\(displayName), \($0)" } ?? displayName }
+}
+
+extension Chapter {
+    var displayName: String { Interface.isArabic ? arabicName : name }
+    var secondaryName: String? { Interface.isArabic ? nil : arabicName }
+    var spokenName: String { secondaryName.map { "\(displayName), \($0)" } ?? displayName }
+}
+
+extension RecitationEdition {
+    var displayStyle: String { Interface.isArabic ? arabicStyle : style }
+}
+
 extension Riwayah {
-    var shortName: String { shortRiwayah(name) }
+    var displayName: String { Interface.isArabic ? arabicName : name }
+    var shortName: String { shortRiwayah(displayName) }
+}
+
+extension FavoriteReciter {
+    var displayName: String { Interface.isArabic ? arabicName ?? name : name }
 }
 
 extension SurahRecording {
-    var riwayahShortName: String { shortRiwayah(riwayah) }
+    /// The saved names, for a recording no longer in the catalog. Documents
+    /// written before the Arabic interface hold English names only.
+    var displayReciterName: String { Interface.isArabic ? reciterArabicName ?? reciterName : reciterName }
+    var displayStyle: String { Interface.isArabic ? arabicStyle ?? style : style }
+    var riwayahShortName: String { shortRiwayah(Interface.isArabic ? arabicRiwayah ?? riwayah : riwayah) }
 }
 
-/// `Ḥafṣ` from `Ḥafṣ ʿan ʿĀṣim`; also reads names saved before the formal spelling (`Hafs A'n Assem`).
+/// `Ḥafṣ` from `Ḥafṣ ʿan ʿĀṣim` and `حفص` from `حفص عن عاصم`; also reads names
+/// saved before the formal spelling (`Hafs A'n Assem`).
 private func shortRiwayah(_ name: String) -> String {
     var slice = name[...]
-    if let idx = slice.range(of: " ʿan ")?.lowerBound { slice = slice[..<idx] }
-    if let idx = slice.range(of: " A'n ")?.lowerBound { slice = slice[..<idx] }
+    for separator in [" ʿan ", " A'n ", " عن "] {
+        if let idx = slice.range(of: separator)?.lowerBound { slice = slice[..<idx] }
+    }
     return String(slice)
 }

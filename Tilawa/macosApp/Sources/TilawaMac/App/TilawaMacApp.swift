@@ -2,7 +2,6 @@ import AppKit
 import Shared
 import SwiftUI
 
-@main
 struct TilawaMacApp: App {
     // Owned, not observed: an App that observes these re-runs its body on every
     // change, which rebuilt the whole window five times a second during playback.
@@ -122,6 +121,7 @@ private struct RootView: View {
     let userLibrary: UserLibrary
     let nowPlaying: NowPlaying
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.layoutDirection) private var layoutDirection
 
     @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
     @AppStorage(Diagnostics.consentKey) private var shareDiagnostics: Bool?
@@ -188,9 +188,8 @@ private struct RootView: View {
                     PlaylistQueueView()
                         .inspectorColumnWidth(min: 270, ideal: 310, max: 420)
                         .toolbar {
-                            if #available(macOS 26, *) {
-                                ToolbarSpacer(.flexible)
-                            }
+                            // Open, the button keeps to the queue's inner edge,
+                            // as the sidebar's does.
                             ToolbarItem(placement: .primaryAction) {
                                 queueToggleButton
                             }
@@ -215,9 +214,9 @@ private struct RootView: View {
     }
 
     private var queueToggleButton: some View {
-        let title = router.showsQueue ? "Hide Queue" : "Show Queue"
+        let title: LocalizedStringKey = router.showsQueue ? "Hide Queue" : "Show Queue"
         return Button { router.showsQueue.toggle() } label: {
-            Label(title, systemImage: "sidebar.right")
+            Label(title, systemImage: layoutDirection == .rightToLeft ? "sidebar.left" : "sidebar.right")
         }
         .help(title)
     }
@@ -267,7 +266,8 @@ private struct RootView: View {
         Diagnostics.apply(sharing: sharing)
     }
 
-    private var namingTitle: String { router.naming?.collectionId == nil ? "New Collection" : "Rename Collection" }
+    private var namingTitle: LocalizedStringKey { router.naming?.collectionId == nil ? "New Collection" : "Rename Collection" }
+
 
     private var isNaming: Binding<Bool> {
         Binding(get: { router.naming != nil }, set: { if !$0 { router.naming = nil } })

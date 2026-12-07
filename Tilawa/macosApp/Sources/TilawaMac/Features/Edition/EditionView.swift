@@ -35,13 +35,14 @@ struct EditionView: View {
                     scroll.scrollTo(chapter.id, anchor: .center)
                 }
         }
-        .navigationTitle("\(edition.style) · \(edition.riwayahShortName)")
+        .navigationTitle("\(edition.displayStyle) · \(edition.riwayahShortName)")
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                let back = router.backTitle { userLibrary.collection($0)?.name }
+                let back = router.backTitle { userLibrary.collection($0)?.title }
+
                 Button(action: { dismiss() }) {
-                    Label(back, systemImage: "chevron.left")
+                    Label(back, systemImage: "chevron.backward")
                         .labelStyle(.titleAndIcon)
                 }
                 .keyboardShortcut("[", modifiers: .command)
@@ -106,7 +107,7 @@ struct EditionView: View {
     private func hero(_ queue: [QueueItem]) -> some View {
         HStack(alignment: .bottom, spacing: 20) {
             OrnamentTile {
-                ArabicGlyph(text: String(arabicStyle?.first ?? "م"), size: 56)
+                ArabicGlyph(text: String(edition.arabicStyle.first ?? "م"), size: 56)
                     .foregroundStyle(Theme.ornamentBorder)
             }
 
@@ -117,16 +118,16 @@ struct EditionView: View {
                     .kerning(0.6)
                     .foregroundStyle(Theme.labelSecondary)
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text(edition.style).font(.system(size: 30, weight: .bold))
+                    Text(edition.displayStyle).font(.system(size: 30, weight: .bold))
                     if let arabicStyle {
                         Text(arabicStyle).arabic(24).foregroundStyle(Theme.labelSecondary)
                     }
                 }
                 .accessibilityAddTraits(.isHeader)
-                HStack(spacing: 0) {
+                HStack(spacing: 4) {
                     if let reciter = catalog.reciter(of: edition) {
-                        NameLink(title: reciter.name) { router.open(.reciter(reciter)) }
-                        Text(" · ")
+                        NameLink(title: reciter.displayName) { router.open(.reciter(reciter)) }
+                        Text(verbatim: "·")
                     }
                     Text(metadata(queue))
                 }
@@ -149,21 +150,19 @@ struct EditionView: View {
     private func metadata(_ queue: [QueueItem]) -> String {
         let ayat = queue.reduce(0) { $0 + Int($1.chapter.versesCount) }
         return [
-            edition.riwayah.name,
-            queue.count == 1 ? "1 surah" : "\(queue.count) surahs",
-            "\(ayat.formatted()) āyāt",
+            edition.riwayah.displayName,
+            String(localized: "\(queue.count) surahs"),
+            String(localized: "\(ayat) āyāt"),
         ]
-        .compactMap { $0 }
         .joined(separator: " · ")
+
     }
 
-    /// Arabic names for the styles the catalog uses; others show English only.
-    private var arabicStyle: String? {
-        ["Murattal": "مرتل", "Mujawwad": "مجود", "Muʿallim": "معلم"][edition.style]
-    }
+    /// The style's Arabic name beside it, or nil in the Arabic interface.
+    private var arabicStyle: String? { Interface.isArabic ? nil : edition.arabicStyle }
 
     private func matches(_ chapter: Chapter, trimmed: String) -> Bool {
-        trimmed == "\(chapter.id)" ||
+        trimmed.asciiDigits == "\(chapter.id)" ||
             chapter.name.matches(trimmed) || chapter.translatedName.matches(trimmed) || chapter.arabicName.matches(trimmed)
     }
 }

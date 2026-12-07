@@ -190,13 +190,14 @@ public sealed class NowPlaying : IDisposable
             if (track == null || !Uri.TryCreate(track.TrackUrl, UriKind.Absolute, out var url))
             {
                 Diagnostics.Log($"Surah unavailable: {failure?.Code.ToString() ?? "no track"}");
-                ErrorMessage = failure?.Message ?? "This surah can't be played right now.";
+                ErrorMessage = failure != null ? Text.Failure(failure.Code) : L.T("This surah can't be played right now.");
+
                 Changed?.Invoke();
                 return;
             }
             SetTiming(track.Timing);
             Player.Load(url,
-                new PlaybackMetadata(item.Chapter.Name, item.Reciter.Name, $"{item.Edition.RiwayahName} · {item.Edition.Style}"),
+                new PlaybackMetadata(item.Chapter.DisplayName, item.Reciter.DisplayName, $"{item.Edition.RiwayahDisplayName} · {item.Edition.DisplayStyle}"),
                 positionMs / 1000.0, autoplay: true);
             Changed?.Invoke();
 
@@ -224,7 +225,7 @@ public sealed class NowPlaying : IDisposable
             if (_disposed || generation != _loadGeneration) return;
             Diagnostics.Log($"Surah failed to load: {error.GetType().Name}");
             IsLoading = false;
-            ErrorMessage = "Couldn't load this surah. Try again.";
+            ErrorMessage = L.T("Couldn't load this surah. Try again.");
             Changed?.Invoke();
         }
     }

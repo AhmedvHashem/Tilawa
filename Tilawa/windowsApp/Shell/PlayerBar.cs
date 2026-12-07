@@ -65,7 +65,8 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         var nowPlaying = Services.NowPlaying;
         var player = Services.Player;
 
-        // Leading: the surah, its reciter and style.
+        // Leading: the surah and its reciter, each with its Arabic name.
+
         _title.HorizontalContentAlignment = HorizontalAlignment.Left;
         AutomationProperties.SetLiveSetting(_error, AutomationLiveSetting.Assertive);
         var info = V.VStack(2, _title, _byline, _error);
@@ -78,8 +79,8 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         });
 
         // Centre: transport and the seek row.
-        _previous = V.IconButton(Glyph.Previous, "Previous āyah or surah (Ctrl+Left)", nowPlaying.Previous, 32, 14);
-        _next = V.IconButton(Glyph.Next, "Next āyah or surah (Ctrl+Right)", nowPlaying.Next, 32, 14);
+        _previous = V.IconButton(Glyph.Previous, L.T("Previous āyah or surah (Ctrl+Left)"), nowPlaying.Previous, 32, 14);
+        _next = V.IconButton(Glyph.Next, L.T("Next āyah or surah (Ctrl+Right)"), nowPlaying.Next, 32, 14);
         var glyph = new Grid();
         glyph.Add(_playIcon, _ring);
         _play = new Button
@@ -91,7 +92,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         _transport = V.HStack(8, _previous, _play, _next);
         _transport.HorizontalAlignment = HorizontalAlignment.Center;
 
-        AutomationProperties.SetName(_seek, "Position");
+        AutomationProperties.SetName(_seek, L.T("Position"));
         _seek.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _scrubbing = true), true);
         _seek.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => EndScrub()), true);
         _seek.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndScrub()), true);
@@ -112,12 +113,14 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         seekRow.Add(_elapsed.At(0), track.At(1), _duration.At(2));
         var center = V.VStack(2, _transport, seekRow);
         center.VerticalAlignment = VerticalAlignment.Center;
+        // Playback controls and the timeline keep their direction in right-to-left languages.
+        center.FlowDirection = FlowDirection.LeftToRight;
 
         // Trailing: the āyah, buffering or a retry, then volume.
-        _buffering = V.HStack(8, _bufferingRing, V.Secondary("Buffering…"));
-        _retry = V.Button("Retry", null, Services.NowPlaying.Retry);
+        _buffering = V.HStack(8, _bufferingRing, V.Secondary(L.T("Buffering…")));
+        _retry = V.Button(L.T("Retry"), null, Services.NowPlaying.Retry);
         var volume = new Slider { Width = 72, Minimum = 0, Maximum = 100, Value = 100, VerticalAlignment = VerticalAlignment.Center };
-        volume.Named("Volume").ValueChanged += (_, e) => Services.Player.Volume = e.NewValue / 100;
+        volume.Named(L.T("Volume")).ValueChanged += (_, e) => Services.Player.Volume = e.NewValue / 100;
         var trailing = V.HStack(12, _ayah, _buffering, _retry, _queueToggle, V.HStack(7, V.Icon(Glyph.Volume, 12, "SecondaryIcon"), volume));
         trailing.HorizontalAlignment = HorizontalAlignment.Right;
         AutomationProperties.SetLiveSetting(_ayah, AutomationLiveSetting.Polite);
@@ -128,9 +131,9 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 260 });
         grid.Add(_leading.At(0), center.At(1), trailing.At(2));
         Content = new Border { Style = V.Style("PlayerBarBorder"), MinHeight = 84, Padding = new Thickness(18, 8, 18, 8), Child = grid };
-        AutomationProperties.SetName(this, "Player");
+        AutomationProperties.SetName(this, L.T("Player"));
         AutomationProperties.SetLandmarkType(this, AutomationLandmarkType.Custom);
-        AutomationProperties.SetLocalizedLandmarkType(this, "Player");
+        AutomationProperties.SetLocalizedLandmarkType(this, L.T("Player"));
 
         nowPlaying.Changed += Update;
         player.Changed += Update;
@@ -176,8 +179,8 @@ public sealed partial class PlayerBar : UserControl, IDisposable
             ShowItem(item);
         }
 
-        var error = nowPlaying.ErrorMessage ?? (player.State == PlaybackState.Failed ? "Couldn't play this surah" : null);
-        _error.Text = error ?? (item == null ? "Choose a reciter to start listening" : "");
+        var error = nowPlaying.ErrorMessage ?? (player.State == PlaybackState.Failed ? L.T("Couldn't play this surah") : null);
+        _error.Text = error ?? (item == null ? L.T("Choose a reciter to start listening") : "");
         _error.Style = V.Style(error != null ? "CriticalText" : "SecondaryText");
         _error.Visibility = _error.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (error != _announcedError)
@@ -199,7 +202,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         _ring.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
         _playIcon.Visibility = isBusy ? Visibility.Collapsed : Visibility.Visible;
         _playIcon.Glyph = player.IsPlaying ? Glyph.Pause : Glyph.Play;
-        _play.Tip(player.IsActive ? "Pause (Space)" : "Play (Space)");
+        _play.Tip(player.IsActive ? L.T("Pause (Space)") : L.T("Play (Space)"));
 
         _seek.IsEnabled = item != null && player.Duration > 0;
         _updating = true;
@@ -247,14 +250,14 @@ public sealed partial class PlayerBar : UserControl, IDisposable
             var empty = new Grid();
             empty.Add(new Rectangle { Style = V.Style("EmptyTile") }, V.Icon(Glyph.Music, 18, "TertiaryIcon"));
             _tile.Content = empty;
-            _title.Content = V.Text("Not Playing", 13.5, "SecondaryText", semibold: true);
+            _title.Content = V.Text(L.T("Not Playing"), 13.5, "SecondaryText", semibold: true);
             _byline.Content = null;
             return;
         }
         _tile.Content = V.NumberTile(item.Chapter.Id, 52, 22);
-        var title = V.Text(item.Chapter.Name, 13.5, semibold: true);
-        _title.Content = V.Link(title, () => Services.Router.OpenRecording(item.Edition, item.Chapter.Id), item.Chapter.Name);
-        _byline.Content = V.Byline(item.Recording);
+        var title = V.WithArabic(V.Text(item.Chapter.DisplayName, 13.5, semibold: true), item.Chapter.SecondaryName, 14.5);
+        _title.Content = V.Link(title, () => Services.Router.OpenRecording(item.Edition, item.Chapter.Id), item.Chapter.DisplayName);
+        _byline.Content = V.ReciterName(item.Recording);
     }
 
     /// <summary>Five times a second while playing: slider moves smoothly, text/UIA update once per second.</summary>
@@ -270,7 +273,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
             _lastDurationSec = durationSec;
             var elapsedText = hasItem ? Text.ClockTime(player.Elapsed) : "";
             _elapsed.Text = elapsedText;
-            AutomationProperties.SetItemStatus(_seek, hasItem ? $"{elapsedText} of {Text.ClockTime(player.Duration)}" : "");
+            AutomationProperties.SetItemStatus(_seek, hasItem ? L.F("{0} of {1}", elapsedText, Text.ClockTime(player.Duration)) : "");
         }
         if (_scrubbing) return;
         _updating = true;
@@ -286,8 +289,8 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         _ayah.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show && _ayah.Child is TextBlock text)
         {
-            text.Text = $"Āyah {ayah} of {item!.Chapter.VersesCount}";
-            AutomationProperties.SetName(_ayah, $"Ayah {ayah} of {item.Chapter.VersesCount}");
+            text.Text = L.F("Āyah {0} of {1}", ayah, item!.Chapter.VersesCount);
+            AutomationProperties.SetName(_ayah, L.F("Ayah {0} of {1}", ayah, item.Chapter.VersesCount));
         }
     }
 

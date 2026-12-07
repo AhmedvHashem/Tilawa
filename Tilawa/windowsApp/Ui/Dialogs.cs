@@ -34,7 +34,7 @@ public static class Dialogs
     public static async Task<string?> Name(XamlRoot? root, string title, string primary, string initial = "")
     {
         if (root == null) return null;
-        var box = new TextBox { Header = "Name", Text = initial, PlaceholderText = "Collection name" };
+        var box = new TextBox { Header = L.T("Name"), Text = initial, PlaceholderText = L.T("Collection name") };
         var dialog = Dialog(root, title, primary);
         dialog.Content = box;
         dialog.DefaultButton = ContentDialogButton.Primary;
@@ -49,8 +49,9 @@ public static class Dialogs
         XamlRoot = root,
         Title = title,
         PrimaryButtonText = primary,
-        CloseButtonText = "Cancel",
+        CloseButtonText = L.T("Cancel"),
         RequestedTheme = (root.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default,
+        FlowDirection = (root.Content as FrameworkElement)?.FlowDirection ?? FlowDirection.LeftToRight,
         Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"],
     };
 

@@ -21,6 +21,7 @@ data class Reciter(
 data class Riwayah(
     val id: Int?,
     val name: String,
+    val arabicName: String = name,
 )
 
 /** A specific recording edition by a reciter in a riwayah and style. */
@@ -36,6 +37,7 @@ data class RecitationEdition(
     val isFeatured: Boolean = false,
     val provider: String = DEFAULT_PROVIDER,
     val revision: String = defaultRecordingRevision(provider, id, serverBaseUrl),
+    val arabicStyle: String = style,
 ) {
     /** Bitmask of available surahs 1..64 (bit `id - 1`) for compact FFI transfer. */
     val availableSurahsLow: Long
@@ -61,7 +63,7 @@ data class RecitationEdition(
     fun audioUrl(chapterId: Int): String = surahAudioUrl(serverBaseUrl, chapterId)
 
     /** Builds a provider- and revision-scoped snapshot for history and collections. */
-    fun recording(chapterId: Int, reciterName: String): SurahRecording = SurahRecording(
+    fun recording(chapterId: Int, reciterName: String, reciterArabicName: String): SurahRecording = SurahRecording(
         editionId = id,
         chapterId = chapterId,
         reciterId = reciterId,
@@ -70,6 +72,9 @@ data class RecitationEdition(
         riwayah = riwayah.name,
         provider = provider,
         revision = revision,
+        reciterArabicName = reciterArabicName,
+        arabicStyle = arabicStyle,
+        arabicRiwayah = riwayah.arabicName,
     )
 }
 

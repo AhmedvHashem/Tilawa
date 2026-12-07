@@ -15,7 +15,7 @@ struct ReciterGridView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     let matches = catalog.reciters.filter(matches)
-                    SectionHeading(title: "All reciters", detail: "\(matches.count) of \(catalog.reciters.count)")
+                    SectionHeading(title: "All reciters", detail: String(localized: "\(matches.count) of \(catalog.reciters.count)"))
                         .padding(.bottom, 14)
                     filterBar.padding(.bottom, 20)
                     if matches.isEmpty {
@@ -62,7 +62,7 @@ struct ReciterGridView: View {
     private var riwayahPicker: some View {
         FilterChips(
             title: "Riwayah",
-            options: [(Int32?.none, "All riwayat")] + catalog.riwayahOptions.map { (Int32?.some($0.id), $0.name) },
+            options: [(Int32?.none, String(localized: "All riwayat"))] + catalog.riwayahOptions.map { (Int32?.some($0.id), $0.name) },
             selection: $riwayahId
         )
     }
@@ -71,7 +71,7 @@ struct ReciterGridView: View {
     private var otherFilters: some View {
         FilterChips(
             title: "Recitation style",
-            options: [(String?.none, "All recordings")] + catalog.styleOptions.map { (String?.some($0), $0) },
+            options: [(String?.none, String(localized: "All recordings"))] + catalog.styleOptions.map { (String?.some($0), $0) },
             selection: $style
         )
 
@@ -101,7 +101,7 @@ struct ReciterGridView: View {
         guard isFiltering else { return true }
         return catalog.editions(of: reciter).contains { edition in
             (riwayahId == nil || edition.riwayah.id?.int32Value == riwayahId) &&
-                (style == nil || edition.style == style) &&
+                (style == nil || edition.displayStyle == style) &&
                 (!syncOnly || edition.hasTiming)
         }
     }
@@ -181,11 +181,13 @@ private struct ReciterCard: View {
                     .overlay(alignment: .bottom) { Theme.hairline.frame(height: 0.5) }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(reciter.name)
+                    Text(reciter.displayName)
                         .font(.system(size: 13, weight: .semibold))
-                    Text(reciter.arabicName)
-                        .arabic(14)
-                        .foregroundStyle(Theme.labelSecondary)
+                    if let arabic = reciter.secondaryName {
+                        Text(arabic)
+                            .arabic(14)
+                            .foregroundStyle(Theme.labelSecondary)
+                    }
                     HStack(spacing: 6) {
                         Text(styles)
                             .font(.system(size: 11))
@@ -219,8 +221,9 @@ private struct ReciterCard: View {
         .contextMenu {
             Button(isFavorite ? "Remove from Favorites" : "Add to Favorites") { userLibrary.toggleFavorite(reciter) }
         }
-        .accessibilityLabel("\(reciter.name), \(reciter.arabicName)")
-        .accessibilityValue(hasSync ? "\(styles), Verse Sync" : styles)
+        .accessibilityLabel(reciter.spokenName)
+        .accessibilityValue(hasSync ? String(localized: "\(styles), Verse Sync") : styles)
+
         .accessibilityHint("Show riwayat and recording styles")
         .accessibilityAction(named: isFavorite ? "Remove from Favorites" : "Add to Favorites") {
             userLibrary.toggleFavorite(reciter)
@@ -239,7 +242,7 @@ extension Sequence where Element: Hashable {
 /// One filter group as Liquid Glass chips; the selected chip is prominent
 /// glass. A segmented control below macOS 26.
 struct FilterChips<Value: Hashable>: View {
-    let title: String
+    let title: LocalizedStringKey
     let options: [(value: Value, label: String)]
     @Binding var selection: Value
 
@@ -282,7 +285,7 @@ struct FilterChips<Value: Hashable>: View {
 
 /// An on/off filter in the same glass as `FilterChips`.
 struct FilterToggle: View {
-    let title: String
+    let title: LocalizedStringKey
     let symbol: String
     @Binding var isOn: Bool
 

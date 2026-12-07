@@ -26,12 +26,12 @@ public sealed partial class HomePage : PageView
         {
             var catalog = Services.Catalog;
             var featured = catalog.Reciters.Where(r => catalog.Editions(r).Any(e => e.IsFeatured)).ToList();
-            var heading = V.Heading("Featured reciters", out var count);
-            count.Text = featured.Count.ToString();
+            var heading = V.Heading(L.T("Featured reciters"), out var count);
+            count.Text = L.Number(featured.Count);
             if (featured.Count == 0)
             {
                 return V.Scroller(V.VStack(18, heading,
-                    V.StateMessage(Glyph.Person, "No reciters available", "No featured reciters are currently in the catalogue.")),
+                    V.StateMessage(Glyph.Person, L.T("No reciters available"), L.T("No featured reciters are currently in the catalogue."))),
                     new Thickness(32, 24, 32, 32));
             }
             _grid = new ReciterGrid();
@@ -47,7 +47,7 @@ public sealed partial class HomePage : PageView
         });
     }
 
-    public override string Title => "Home";
+    public override string Title => L.T("Home");
 
     public override void OnShown()
     {
@@ -80,7 +80,7 @@ public sealed partial class RecitersPage : PageView
 
     public RecitersPage()
     {
-        _clear = new Button { Content = "Clear", Style = V.Style("SubtleButton"), Padding = new Thickness(10, 4, 10, 4), MinHeight = 28 };
+        _clear = new Button { Content = L.T("Clear"), Style = V.Style("SubtleButton"), Padding = new Thickness(10, 4, 10, 4), MinHeight = 28 };
         _clear.Click += (_, _) => Clear();
         _gate = new CatalogGate(Build);
         Content = _gate;
@@ -92,9 +92,9 @@ public sealed partial class RecitersPage : PageView
         });
     }
 
-    public override string Title => "Reciters";
+    public override string Title => L.T("Reciters");
 
-    public override string? SearchPrompt => "Search reciters";
+    public override string? SearchPrompt => L.T("Search reciters");
 
     public override void OnShown()
     {
@@ -111,28 +111,28 @@ public sealed partial class RecitersPage : PageView
 
     private UIElement Build()
     {
-        var heading = V.Heading("All reciters", out _count);
+        var heading = V.Heading(L.T("All reciters"), out _count);
 
         var riwayat = new WrapPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
-        foreach (var (id, label) in Services.Catalog.TopRiwayat.Prepend(((int?)null, "All riwayat")))
+        foreach (var (id, label) in Services.Catalog.TopRiwayat.Prepend(((int?)null, L.T("All riwayat"))))
         {
             var chip = Chip(label, () => { _riwayahId = id; Filter(); });
             _riwayahChips.Add((id, chip));
             riwayat.Children.Add(chip);
         }
-        AutomationProperties.SetName(riwayat, "Riwayah");
+        AutomationProperties.SetName(riwayat, L.T("Riwayah"));
 
         var styles = new WrapPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
-        foreach (var style in Services.Catalog.TopStyles.Cast<string?>().Prepend(null))
+        foreach (var (style, label) in Services.Catalog.TopStyles.Prepend(((string?)null, L.T("All recordings"))))
         {
-            var chip = Chip(style ?? "All recordings", () => { _styleFilter = style; Filter(); });
+            var chip = Chip(label, () => { _styleFilter = style; Filter(); });
             _styleChips.Add((style, chip));
             styles.Children.Add(chip);
         }
-        AutomationProperties.SetName(styles, "Recitation style");
+        AutomationProperties.SetName(styles, L.T("Recitation style"));
 
-        _syncChip.Content = V.HStack(6, V.Waveform(10), new TextBlock { Text = "Verse Sync" });
-        _syncChip.Tip("Only reciters with verified ayah timing");
+        _syncChip.Content = V.HStack(6, V.Waveform(10), new TextBlock { Text = L.T("Verse Sync") });
+        _syncChip.Tip(L.T("Only reciters with verified ayah timing"));
         _syncChip.Click += (_, _) => Filter();
 
         var divider1 = new Rectangle { Width = 1, Height = 18, Style = V.Style("Hairline") };
@@ -187,16 +187,16 @@ public sealed partial class RecitersPage : PageView
                 if (Matches(reciter, trimmed, filtering, syncOnly)) matches.Add(reciter);
             }
         }
-        _count.Text = $"{matches.Count} of {catalog.Reciters.Count}";
+        _count.Text = L.F("{0} of {1}", matches.Count, catalog.Reciters.Count);
         if (catalog.Reciters.Count == 0)
         {
-            _results.Content = V.StateMessage(Glyph.Person, "No reciters available", "The catalogue currently lists no reciters.");
+            _results.Content = V.StateMessage(Glyph.Person, L.T("No reciters available"), L.T("The catalogue currently lists no reciters."));
             return;
         }
         if (matches.Count == 0)
         {
-            _results.Content = V.StateMessage(Glyph.Search, "No reciters match", "Try another name, or clear the filters.",
-                "Clear Filters", Clear);
+            _results.Content = V.StateMessage(Glyph.Search, L.T("No reciters match"), L.T("Try another name, or clear the filters."),
+                L.T("Clear Filters"), Clear);
             return;
         }
         _grid.Show(matches);
@@ -297,7 +297,7 @@ public sealed partial class ReciterCard : Grid
     private readonly TextBlock _nameText = V.Text("", 13.5, semibold: true);
     private readonly TextBlock _arabicText = V.Arabic("", 14);
     private readonly TextBlock _stylesText = V.Secondary("", 11);
-    private readonly Border _syncTag = V.Tag("Sync");
+    private readonly Border _syncTag = V.Tag(L.T("Sync"));
     private readonly Button _cardButton;
     private readonly Button _heart;
     private readonly FontIcon _heartIcon = V.Icon(Glyph.Heart, 13);
@@ -310,7 +310,7 @@ public sealed partial class ReciterCard : Grid
 
     public ReciterCard()
     {
-        _tileLetter = new TextBlock { FontSize = 58, Opacity = 0.9 };
+        _tileLetter = new TextBlock { Opacity = 0.9 };
         _tile = new Border
         {
             Height = 150,
@@ -360,13 +360,13 @@ public sealed partial class ReciterCard : Grid
         {
             if (_reciter is not { } reciter) return;
             var library = Services.UserLibrary;
-            items.Add(V.Item(library.IsFavorite(reciter) ? "Remove from Favorites" : "Add to Favorites",
+            items.Add(V.Item(library.IsFavorite(reciter) ? L.T("Remove from Favorites") : L.T("Add to Favorites"),
                 () => library.ToggleFavorite(reciter)));
             if (Services.Catalog.PreferredEdition(reciter) is { } edition)
             {
                 items.Add(new MenuFlyoutSeparator());
-                items.Add(V.Item("Play Complete Muṣḥaf", () => Services.NowPlaying.Play(Services.Catalog.Queue(edition))));
-                items.Add(V.Item("Shuffle Surahs", () => Services.NowPlaying.Shuffle(Services.Catalog.Queue(edition))));
+                items.Add(V.Item(L.T("Play Complete Muṣḥaf"), () => Services.NowPlaying.Play(Services.Catalog.Queue(edition))));
+                items.Add(V.Item(L.T("Shuffle Surahs"), () => Services.NowPlaying.Shuffle(Services.Catalog.Queue(edition))));
             }
         });
     }
@@ -385,16 +385,18 @@ public sealed partial class ReciterCard : Grid
 
         _tile.Style = V.Style($"Tile{index}Border");
         _tileLetter.Style = V.Style($"Tile{index}Ink");
-        _tileLetter.Text = reciter.Initial;
-        _nameText.Text = reciter.Name;
-        _arabicText.Text = reciter.ArabicName;
+        V.TileText(_tileLetter, reciter.Initial, 58);
+
+        _nameText.Text = reciter.DisplayName;
+        _arabicText.Text = reciter.SecondaryName ?? "";
+        _arabicText.Visibility = reciter.SecondaryName == null ? Visibility.Collapsed : Visibility.Visible;
         _stylesText.Text = styles;
         _syncTag.Visibility = hasSync ? Visibility.Visible : Visibility.Collapsed;
 
-        _cardButton.Named($"{reciter.Name}, {reciter.ArabicName}");
+        _cardButton.Named(reciter.SecondaryName == null ? reciter.DisplayName : $"{reciter.DisplayName}, {reciter.SecondaryName}");
         AutomationProperties.SetHelpText(_cardButton, hasSync
-            ? $"{styles}, Verse Sync. Shows riwayat and recording styles"
-            : $"{styles}. Shows riwayat and recording styles");
+            ? L.F("{0}, Verse Sync. Shows riwayat and recording styles", styles)
+            : L.F("{0}. Shows riwayat and recording styles", styles));
 
         Refresh();
     }
@@ -421,7 +423,7 @@ public sealed partial class ReciterCard : Grid
         _heart.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         _heartIcon.Glyph = isFavorite ? Glyph.HeartFill : Glyph.Heart;
         _heartIcon.Style = isFavorite ? V.Style("AccentIcon") : null;
-        _heart.Tip(isFavorite ? "Remove from Favorites" : "Add to Favorites");
-        AutomationProperties.SetName(_heart, isFavorite ? $"Remove {reciter.Name} from Favorites" : $"Add {reciter.Name} to Favorites");
+        _heart.Tip(isFavorite ? L.T("Remove from Favorites") : L.T("Add to Favorites"));
+        AutomationProperties.SetName(_heart, isFavorite ? L.F("Remove {0} from Favorites", reciter.DisplayName) : L.F("Add {0} to Favorites", reciter.DisplayName));
     }
 }

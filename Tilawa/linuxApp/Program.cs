@@ -8,6 +8,11 @@ GLib.UnhandledException.SetHandler(error =>
     Environment.Exit(1);
 });
 
+var language = MainWindow.SavedLanguage;
+L.Start(language);
+// GTK and libadwaita translate their own text by LANGUAGE, when the runtime has that translation.
+if (language != null) SetEnv("LANGUAGE", language, 1);
+
 var arabicFont = Path.Combine(AppContext.BaseDirectory, "fonts", "NotoNaskhArabic-Regular.ttf");
 if (AddApplicationFont(IntPtr.Zero, arabicFont) == 0)
     Console.Error.WriteLine("The bundled Arabic font could not be loaded.");
@@ -26,7 +31,12 @@ var application = Adw.Application.New("com.hashem.Tilawa", Gio.ApplicationFlags.
 MainWindow? window = null;
 application.OnActivate += (_, _) =>
 {
-    window ??= new MainWindow(application);
+    if (window == null)
+    {
+        // GTK sets the default direction from the system language when it starts.
+        Gtk.Widget.SetDefaultDirection(L.IsArabic ? Gtk.TextDirection.Rtl : Gtk.TextDirection.Ltr);
+        window = new MainWindow(application);
+    }
     window.Present();
     window.AskToShare();
 };
@@ -40,3 +50,7 @@ return exitCode;
 
 [DllImport("libfontconfig.so.1", EntryPoint = "FcConfigAppFontAddFile")]
 static extern int AddApplicationFont(IntPtr config, [MarshalAs(UnmanagedType.LPUTF8Str)] string file);
+
+// Environment.SetEnvironmentVariable does not reach native code on Linux.
+[DllImport("libc", EntryPoint = "setenv")]
+static extern int SetEnv([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value, int overwrite);

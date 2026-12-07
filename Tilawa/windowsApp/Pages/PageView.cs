@@ -121,8 +121,9 @@ public sealed partial class CatalogGate : ContentControl
             {
                 _wasLoading = false;
                 var message = catalog.Reciters.Count == 0
-                    ? "Catalogue loaded with no reciters."
-                    : $"{catalog.Reciters.Count} reciters loaded.";
+                    ? L.T("Catalogue loaded with no reciters.")
+                    : L.N(catalog.Reciters.Count, "{0} reciter loaded.", "{0} reciters loaded.")
+;
                 FrameworkElementAutomationPeer.FromElement(this)?.RaiseNotificationEvent(
                     AutomationNotificationKind.ActionCompleted,
                     AutomationNotificationProcessing.MostRecent,
@@ -133,13 +134,13 @@ public sealed partial class CatalogGate : ContentControl
         else if (catalog.Failure != null)
         {
             _wasLoading = false;
-            Content = V.StateMessage(Glyph.Warning, "Couldn't reach the catalogue", "Check your connection and try again.",
-                "Try Again", () => _ = catalog.LoadAsync(Services.ShutdownToken));
+            Content = V.StateMessage(Glyph.Warning, L.T("Couldn't reach the catalogue"), L.T("Check your connection and try again."),
+                L.T("Try Again"), () => _ = catalog.LoadAsync(Services.ShutdownToken));
         }
         else
         {
             _wasLoading = true;
-            Content = V.Loading("Loading reciters");
+            Content = V.Loading(L.T("Loading reciters"));
         }
     }
 }

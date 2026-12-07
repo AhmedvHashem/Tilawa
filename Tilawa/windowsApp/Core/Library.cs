@@ -193,7 +193,7 @@ public sealed class UserLibrary(DispatcherQueue dispatcher)
     {
         if (EnsureLibrary() is not { } library) return;
         if (IsFavorite(reciter)) library.RemoveFavoriteReciter(reciter.Provider, reciter.Id, Text.NowMs);
-        else library.AddFavoriteReciter(reciter.Provider, reciter.Id, reciter.Name, Text.NowMs);
+        else library.AddFavoriteReciter(reciter.Provider, reciter.Id, reciter.Name, reciter.ArabicName, Text.NowMs);
         Refresh(library);
     }
 

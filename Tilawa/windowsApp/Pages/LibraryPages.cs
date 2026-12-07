@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using Microsoft.UI.Xaml;
@@ -36,8 +37,8 @@ public sealed partial class HistoryPage : PageView
 
     public HistoryPage()
     {
-        _clear = V.Button("Clear History", null, ConfirmClear);
-        _page.Children.Add(V.Heading("History", out _count, _clear));
+        _clear = V.Button(L.T("Clear History"), null, ConfirmClear);
+        _page.Children.Add(V.Heading(L.T("History"), out _count, _clear));
         _page.Add(_empty, _continue, _groups);
         Content = V.Scroller(_page, new Thickness(32, 24, 32, 32));
         WatchHistory(OnDataChanged);
@@ -57,9 +58,9 @@ public sealed partial class HistoryPage : PageView
         OnDispose(DetachTick);
     }
 
-    public override string Title => "History";
+    public override string Title => L.T("History");
 
-    public override string? SearchPrompt => "Search history";
+    public override string? SearchPrompt => L.T("Search history");
 
     public override void OnShown()
     {
@@ -130,8 +131,8 @@ public sealed partial class HistoryPage : PageView
         if (continuing == null && earlier.Count == 0)
         {
             _count.Text = "";
-            _empty.Content ??= V.StateMessage(Glyph.History, "Nothing played yet",
-                "Surahs you listen to appear here, newest first, so you can pick up where you stopped.");
+            _empty.Content ??= V.StateMessage(Glyph.History, L.T("Nothing played yet"),
+                L.T("Surahs you listen to appear here, newest first, so you can pick up where you stopped."));
             _continue.Content = null;
             _continueSignature = "";
             ShowGroups([], showEmptyMatches: false);
@@ -153,7 +154,7 @@ public sealed partial class HistoryPage : PageView
         UpdatePosition(resumable);
 
         var shown = trimmed.Length == 0 ? earlier : earlier.Where(s => Matches(s.Recording, trimmed)).ToList();
-        _count.Text = Text.Plural(shown.Count, "session", "sessions");
+        _count.Text = L.N(shown.Count, "{0} session", "{0} sessions");
         ShowGroups(shown, showEmptyMatches: earlier.Count > 0 || shownContinuing == null);
     }
 
@@ -172,24 +173,24 @@ public sealed partial class HistoryPage : PageView
             else if (session != null) Resume(session);
         };
 
-        var names = V.SurahTitle(chapter?.Name ?? $"Surah {recording.ChapterId}", chapter?.ArabicName, out var title, 17, 17);
+        var names = V.SurahTitle(chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId), chapter?.SecondaryName, out var title, 17, 17);
         title.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         UIElement titleCell = catalog.Edition(recording) is { } edition
             ? V.Link(names, () => Services.Router.OpenRecording(edition, recording.ChapterId), title.Text)
             : names;
         _position = V.Text("", 12, "AccentText", semibold: true);
         var text = V.VStack(4,
-            V.Text("CONTINUE LISTENING", 11, "KickerText"),
-            V.HStack(10, titleCell, item?.Edition.HasTiming == true ? V.Tag("Sync") : null),
+            V.Text(L.T("CONTINUE LISTENING"), 11, "KickerText"),
+            V.HStack(10, titleCell, item?.Edition.HasTiming == true ? V.Tag(L.T("Sync")) : null),
             V.Byline(recording, showsRiwayah: true, size: 12.5),
             _position);
         text.VerticalAlignment = VerticalAlignment.Center;
 
-        var button = V.Button(canPause ? "Pause" : "Resume", canPause ? Glyph.Pause : Glyph.Play,
+        var button = V.Button(canPause ? L.T("Pause") : L.T("Resume"), canPause ? Glyph.Pause : Glyph.Play,
             canPause ? (Action)Services.Player.Pause : () => resume?.Invoke(), accent: true);
         button.IsEnabled = resume != null;
         button.VerticalAlignment = VerticalAlignment.Center;
-        var more = V.MoreButton(V.Menu(items => Menus.Recording(items, recording, resume)), "More actions");
+        var more = V.MoreButton(V.Menu(items => Menus.Recording(items, recording, resume)), L.T("More actions"));
         more.VerticalAlignment = VerticalAlignment.Center;
 
         var grid = V.Columns(18, 72, "*", "auto", "auto");
@@ -229,9 +230,9 @@ public sealed partial class HistoryPage : PageView
             isStopped = true;
         }
         var lead = ayah is int a && verses is int v
-            ? $"Āyah {a} of {v}"
-            : isStopped ? $"Stopped at {Text.ClockTime(elapsed)}" : Text.ClockTime(elapsed);
-        var formatted = duration > elapsed ? $"{lead} · {Text.ClockTime(duration - elapsed)} left" : lead;
+            ? L.F("Āyah {0} of {1}", a, v)
+            : isStopped ? L.F("Stopped at {0}", Text.ClockTime(elapsed)) : Text.ClockTime(elapsed);
+        var formatted = duration > elapsed ? lead + " · " + L.F("{0} left", Text.ClockTime(duration - elapsed)) : lead;
         if (formatted != _lastPositionText)
         {
             _lastPositionText = formatted;
@@ -258,7 +259,7 @@ public sealed partial class HistoryPage : PageView
         _groupRows.Clear();
         _groups.Children.Clear();
         if (sessions.Count == 0 && showEmptyMatches && Query.Trim().Length > 0)
-            _groups.Children.Add(V.Secondary($"No session matches “{Query}”"));
+            _groups.Children.Add(V.Secondary(L.F("No session matches “{0}”", Query)));
         foreach (var group in groups)
         {
             var rows = new ObservableCollection<RowItem>();
@@ -293,7 +294,7 @@ public sealed partial class HistoryPage : PageView
         if (trimmedQuery.Length == 0) return true;
         var catalog = Services.Catalog;
         var chapter = catalog.Chapter(recording.ChapterId);
-        return catalog.ReciterName(recording).MatchesTrimmed(trimmedQuery) ||
+        return catalog.ReciterName(recording).MatchesTrimmed(trimmedQuery) || recording.ReciterName.MatchesTrimmed(trimmedQuery) ||
             (chapter != null && (chapter.Name.MatchesTrimmed(trimmedQuery) || chapter.ArabicName.MatchesTrimmed(trimmedQuery) || chapter.TranslatedName.MatchesTrimmed(trimmedQuery)));
     }
 
@@ -301,7 +302,7 @@ public sealed partial class HistoryPage : PageView
     {
         try
         {
-            if (await Dialogs.Confirm(XamlRoot, "Clear all listening history?", "Every resume point on this PC is removed.", "Clear History"))
+            if (await Dialogs.Confirm(XamlRoot, L.T("Clear all listening history?"), L.T("Every resume point on this PC is removed."), L.T("Clear History")))
                 Services.History.Clear();
         }
         catch (Exception)
@@ -325,22 +326,22 @@ public sealed partial class HistoryPage : PageView
             var chapter = catalog.Chapter(recording.ChapterId);
             var isAvailable = catalog.Item(recording) != null;
             Action? play = isAvailable ? () => resume(_session) : null;
-            var title = chapter?.Name ?? $"Surah {recording.ChapterId}";
+            var title = chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId);
 
             _heard.Width = 78;
             _heard.TextAlignment = TextAlignment.Right;
             _when.Width = 62;
             _when.TextAlignment = TextAlignment.Right;
             _when.VerticalAlignment = VerticalAlignment.Center;
-            var remove = V.IconButton(Glyph.Close, "Remove from History", () => Services.History.Remove(_session), 28, 10);
-            var detail = V.HStack(12, isAvailable ? V.Tag(recording.RiwayahShortName, accent: false) : V.Secondary("Unavailable", 11.5), _heard);
+            var remove = V.IconButton(Glyph.Close, L.T("Remove from History"), () => Services.History.Remove(_session), 28, 10);
+            var detail = V.HStack(12, isAvailable ? V.Tag(catalog.RiwayahShortName(recording), accent: false) : V.Secondary(L.T("Unavailable"), 11.5), _heard);
             detail.HorizontalAlignment = HorizontalAlignment.Right;
-            Row = new SurahRow(recording, title, chapter?.ArabicName, null, play, detail,
+            Row = new SurahRow(recording, title, chapter?.SecondaryName, null, play, detail,
                 items =>
                 {
                     Menus.Recording(items, recording, play);
                     items.Add(new MenuFlyoutSeparator());
-                    items.Add(V.Item("Remove from History", () => Services.History.Remove(_session)));
+                    items.Add(V.Item(L.T("Remove from History"), () => Services.History.Remove(_session)));
                 },
                 linksToRecording: true,
                 trailing: V.HStack(6, _when, remove),
@@ -353,7 +354,7 @@ public sealed partial class HistoryPage : PageView
         public void Update(Session session)
         {
             _session = session;
-            var heard = $"{Math.Round(session.HeardFraction * 100)}% heard";
+            var heard = L.F("{0}% heard", Math.Round(session.HeardFraction * 100));
             var when = Text.HistoryTime(session.LastPlayedAtMs);
             if (_heard.Text != heard) _heard.Text = heard;
             if (_when.Text != when) _when.Text = when;
@@ -412,7 +413,7 @@ public sealed partial class CollectionPage : PageView
         };
 
         _list = new VirtualListView(
-            Collection?.Name ?? "Collection",
+            Collection?.Title ?? L.T("Collection"),
             "VirtualSurahRowTemplate",
             "CardRowItem",
             (container, root, item, showsDivider) => ((VirtualSurahRow)root).Bind(container, (SurahRowModel)item, showsDivider, _visibleCts.Token),
@@ -440,9 +441,9 @@ public sealed partial class CollectionPage : PageView
 
     private CollectionInfo? Collection => Services.UserLibrary.Collection(_id);
 
-    public override string Title => Collection?.Name ?? "Collection";
+    public override string Title => Collection?.Title ?? L.T("Collection");
 
-    public override string? SearchPrompt => _isFavorites ? "Search favorites" : "Filter in collection";
+    public override string? SearchPrompt => _isFavorites ? L.T("Search favorites") : L.T("Filter in collection");
 
     public override void OnShown()
     {
@@ -510,11 +511,11 @@ public sealed partial class CollectionPage : PageView
             _tableHeaderCard.Visibility = Visibility.Collapsed;
             _footer.Visibility = Visibility.Collapsed;
             _shown.Clear();
-            _emptyHost.Content = V.StateMessage(Glyph.Folder, "This collection no longer exists");
+            _emptyHost.Content = V.StateMessage(Glyph.Folder, L.T("This collection no longer exists"));
             return;
         }
 
-        AutomationProperties.SetName(_list, collection.Name);
+        AutomationProperties.SetName(_list, collection.Title);
         var items = collection.IsFavorites ? collection.Items.Reverse().ToList() : collection.Items.ToList();
         var playable = items.Select(i => Services.Catalog.Item(i.Recording)).OfType<QueueItem>().ToList();
         _heroHost.Content = Hero(collection, playable);
@@ -522,8 +523,8 @@ public sealed partial class CollectionPage : PageView
         if (items.Count == 0 && collection.Reciters.Count == 0)
         {
             _emptyHost.Content = collection.IsFavorites
-                ? V.StateMessage(Glyph.Heart, "No favorites yet", "Use the heart on any surah or reciter.")
-                : V.StateMessage(Glyph.List, "This collection is empty", "Use ⋯ on any surah and choose Add to Collection.");
+                ? V.StateMessage(Glyph.Heart, L.T("No favorites yet"), L.T("Use the heart on any surah or reciter."))
+                : V.StateMessage(Glyph.List, L.T("This collection is empty"), L.T("Use ⋯ on any surah and choose Add to Collection."));
             _recitersHost.Content = null;
             _recitationsSectionHost.Content = null;
             _tableHeaderCard.Visibility = Visibility.Collapsed;
@@ -544,8 +545,8 @@ public sealed partial class CollectionPage : PageView
             var unavailable = item == null;
             _allModels.Add(new SurahRowModel(
                 recording,
-                chapter?.Name ?? $"Surah {recording.ChapterId}",
-                chapter?.ArabicName,
+                chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId),
+                chapter?.SecondaryName,
                 item?.AudioUrl,
                 play,
                 detailText: null,
@@ -557,8 +558,8 @@ public sealed partial class CollectionPage : PageView
                     var order = Collection?.Items.Select(i => SurahRow.RowKey(i.Recording)).ToList() ?? [];
                     var index = order.IndexOf(SurahRow.RowKey(recording));
                     menuItems.Add(new MenuFlyoutSeparator());
-                    menuItems.Add(V.Item("Move Up", () => Services.UserLibrary.MoveItem(_id, index, index - 1), index > 0));
-                    menuItems.Add(V.Item("Move Down", () => Services.UserLibrary.MoveItem(_id, index, index + 1), index >= 0 && index < order.Count - 1));
+                    menuItems.Add(V.Item(L.T("Move Up"), () => Services.UserLibrary.MoveItem(_id, index, index - 1), index > 0));
+                    menuItems.Add(V.Item(L.T("Move Down"), () => Services.UserLibrary.MoveItem(_id, index, index + 1), index >= 0 && index < order.Count - 1));
                 },
                 linksToRecording: true,
                 trailingText: addedText,
@@ -566,7 +567,7 @@ public sealed partial class CollectionPage : PageView
         }
 
         _recitationsSectionHost.Content = collection.IsFavorites && items.Count > 0
-            ? V.Section("Recitations", items.Count.ToString())
+            ? V.Section(L.T("Recitations"), L.Number(items.Count))
             : null;
         _recitationsSectionHost.Visibility = _recitationsSectionHost.Content != null ? Visibility.Visible : Visibility.Collapsed;
 
@@ -586,7 +587,7 @@ public sealed partial class CollectionPage : PageView
                 if (i % 2 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 grid.Add(FavoriteReciterTile(reciters[i]).At(i % 2, i / 2));
             }
-            _recitersHost.Content = V.VStack(10, V.Section("Reciters", reciters.Count.ToString()), grid);
+            _recitersHost.Content = V.VStack(10, V.Section(L.T("Reciters"), L.Number(reciters.Count)), grid);
             _recitersHost.Visibility = Visibility.Visible;
         }
         else
@@ -602,7 +603,7 @@ public sealed partial class CollectionPage : PageView
             _footer.Visibility = Visibility.Collapsed;
             if (reciters.Count == 0 && trimmed.Length > 0)
             {
-                var noMatch = V.Secondary($"No favorite matches “{Query}”");
+                var noMatch = V.Secondary(L.F("No favorite matches “{0}”", Query));
                 noMatch.HorizontalAlignment = HorizontalAlignment.Center;
                 noMatch.Margin = new Thickness(0, 34, 0, 34);
                 _emptyHost.Content = noMatch;
@@ -620,7 +621,7 @@ public sealed partial class CollectionPage : PageView
         if (_columnHeaderHost.Content == null || _lastCanReorder != canReorder)
         {
             _lastCanReorder = canReorder;
-            _columnHeaderHost.Content = SurahRow.Header("Reciter", !collection.IsFavorites, collection.IsFavorites ? "Added" : null, 90);
+            _columnHeaderHost.Content = SurahRow.Header(L.T("Reciter"), !collection.IsFavorites, collection.IsFavorites ? L.T("Added") : null, 90);
         }
 
         var filtered = trimmed.Length == 0
@@ -634,7 +635,7 @@ public sealed partial class CollectionPage : PageView
         if (selected != null && filtered.Contains(selected)) _list.SelectedItem = selected;
         _list.RefreshDividers();
 
-        _noMatch.Text = $"No recitation matches “{Query}”";
+        _noMatch.Text = L.F("No recitation matches “{0}”", Query);
         _noMatch.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         _tableHeaderCard.Visibility = Visibility.Visible;
         _footer.Visibility = Visibility.Visible;
@@ -652,27 +653,28 @@ public sealed partial class CollectionPage : PageView
             ? V.OrnamentTile(V.Icon(Glyph.Star, 40, "AccentIcon"), favorites: true)
             : V.OrnamentTile(new TextBlock { Text = "ﷲ", FontSize = 44, Style = V.Style("OrnamentInk") });
         var reciterCount = collection.Items.Select(i => (i.Recording.Provider, i.Recording.ReciterId)).Distinct().Count();
-        var metadata = $"{Text.Plural(collection.Items.Count, "recitation", "recitations")} · {Text.Plural(reciterCount, "reciter", "reciters")}";
-        if (!collection.IsFavorites && collection.UpdatedAtMs > 0) metadata += $" · updated {Text.Relative(collection.UpdatedAtMs)}";
+        var metadata = L.N(collection.Items.Count, "{0} recitation", "{0} recitations") + " · " + L.N(reciterCount, "{0} reciter", "{0} reciters");
+        if (!collection.IsFavorites && collection.UpdatedAtMs > 0) metadata += " · " + Text.Updated(collection.UpdatedAtMs);
 
-        var playAll = V.Button("Play All", Glyph.Play, () => Services.NowPlaying.Play(playable), accent: true);
-        var shuffle = V.Button("Shuffle", Glyph.Shuffle, () => Services.NowPlaying.Shuffle(playable));
+        var playAll = V.Button(L.T("Play All"), Glyph.Play, () => Services.NowPlaying.Play(playable), accent: true);
+        var shuffle = V.Button(L.T("Shuffle"), Glyph.Shuffle, () => Services.NowPlaying.Shuffle(playable));
         playAll.IsEnabled = shuffle.IsEnabled = playable.Count > 0;
         var actions = V.HStack(8, playAll, shuffle);
         if (!collection.IsFavorites)
         {
             var more = V.MoreButton(V.Menu(items =>
             {
-                items.Add(V.Item("Rename…", () => Services.Router.Rename(collection)));
-                items.Add(V.Item("Delete…", () => Services.Router.Delete(collection)));
-            }), "Rename or delete this collection");
+                items.Add(V.Item(L.T("Rename…"), () => Services.Router.Rename(collection)));
+                items.Add(V.Item(L.T("Delete…"), () => Services.Router.Delete(collection)));
+            }), L.T("Rename or delete this collection"));
             actions.Children.Add(more);
         }
         actions.Margin = new Thickness(0, 5, 0, 0);
 
-        var name = V.Text(collection.Name, 28, semibold: true);
+        var name = V.Text(collection.Title, 28, semibold: true);
+
         AutomationProperties.SetHeadingLevel(name, AutomationHeadingLevel.Level1);
-        var text = V.VStack(9, V.Text(collection.IsFavorites ? "PINNED COLLECTION" : "COLLECTION", 11, "KickerText"),
+        var text = V.VStack(9, V.Text(collection.IsFavorites ? L.T("Pinned collection").ToUpper(CultureInfo.CurrentCulture) : L.T("Collection").ToUpper(CultureInfo.CurrentCulture), 11, "KickerText"),
             name, V.Secondary(metadata, 12.5), actions);
         text.VerticalAlignment = VerticalAlignment.Bottom;
         text.Margin = new Thickness(0, 0, 0, 4);
@@ -695,29 +697,29 @@ public sealed partial class CollectionPage : PageView
     {
         var catalog = Services.Catalog;
         var reciter = catalog.Reciter(favorite);
-        var name = reciter?.Name ?? favorite.Name;
+        var name = reciter?.DisplayName ?? favorite.DisplayName;
         var text = V.VStack(3, V.Text(name, 13, semibold: true));
         if (reciter != null)
         {
-            text.Children.Add(V.Arabic(reciter.ArabicName, 13));
+            if (reciter.SecondaryName != null) text.Children.Add(V.Arabic(reciter.SecondaryName, 13));
             text.Children.Add(V.Secondary(catalog.Styles(reciter), 11));
         }
         else
         {
-            text.Children.Add(V.Secondary("Unavailable", 11));
+            text.Children.Add(V.Secondary(L.T("Unavailable"), 11));
         }
         text.VerticalAlignment = VerticalAlignment.Center;
-        var letter = reciter?.Initial ?? (favorite.Name.Length > 0 ? favorite.Name[..1] : " ");
+        var letter = reciter?.Initial ?? (name.Length > 0 ? name[..1] : " ");
         var content = V.Columns(12, 48, "*");
         content.Add(V.LetterTile(letter, favorite.ReciterId, 26, 48, 8).At(0), text.At(1));
         content.Margin = new Thickness(0, 0, 36, 0);
 
         var card = new Button { Style = V.Style("CardButton"), Padding = new Thickness(10), Content = content, IsEnabled = reciter != null };
-        card.Named(reciter == null ? $"{favorite.Name}, unavailable" : $"{reciter.Name}, {reciter.ArabicName}");
+        card.Named(reciter == null ? L.F("{0}, unavailable", name) : reciter.SecondaryName == null ? name : $"{name}, {reciter.SecondaryName}");
         if (reciter != null) card.Click += (_, _) => Services.Router.OpenReciter(reciter);
-        var heart = V.IconButton(Glyph.HeartFill, "Remove from Favorites", () => Services.UserLibrary.RemoveFavoriteReciter(favorite), 28, 12);
+        var heart = V.IconButton(Glyph.HeartFill, L.T("Remove from Favorites"), () => Services.UserLibrary.RemoveFavoriteReciter(favorite), 28, 12);
         ((FontIcon)heart.Content).Style = V.Style("AccentIcon");
-        AutomationProperties.SetName(heart, $"Remove {name} from Favorites");
+        AutomationProperties.SetName(heart, L.F("Remove {0} from Favorites", name));
         heart.HorizontalAlignment = HorizontalAlignment.Right;
         heart.Margin = new Thickness(0, 0, 8, 0);
         var tile = new Grid();
@@ -730,7 +732,7 @@ public sealed partial class CollectionPage : PageView
         if (trimmedQuery.Length == 0) return true;
         var catalog = Services.Catalog;
         var chapter = catalog.Chapter(recording.ChapterId);
-        return catalog.ReciterName(recording).MatchesTrimmed(trimmedQuery) ||
+        return catalog.ReciterName(recording).MatchesTrimmed(trimmedQuery) || recording.ReciterName.MatchesTrimmed(trimmedQuery) ||
             (chapter != null && (chapter.Name.MatchesTrimmed(trimmedQuery) || chapter.ArabicName.MatchesTrimmed(trimmedQuery) || chapter.TranslatedName.MatchesTrimmed(trimmedQuery)));
     }
 
@@ -738,12 +740,17 @@ public sealed partial class CollectionPage : PageView
         trimmedQuery.Length == 0 ||
         (Services.Catalog.Reciter(favorite) is { } reciter
             ? reciter.Name.MatchesTrimmed(trimmedQuery) || reciter.ArabicName.MatchesTrimmed(trimmedQuery)
-            : favorite.Name.MatchesTrimmed(trimmedQuery));
+            : favorite.Name.MatchesTrimmed(trimmedQuery) || favorite.ArabicName?.MatchesTrimmed(trimmedQuery) == true);
 }
 
-/// <summary>Settings › General: the app theme and accent colour, applied at once and kept across launches.</summary>
+/// <summary>
+/// Settings › General: the app theme and accent colour, applied at once and kept across launches,
+/// and the interface language, which applies when Tilawa next opens.
+/// </summary>
 public sealed partial class SettingsPage : PageView
 {
+    private static readonly string? LaunchedLanguage = Services.Preferences.Language;
+    private static readonly string?[] Languages = [null, "en", "ar"];
     private readonly List<(AccentChoice Choice, Ellipse Swatch)> _swatches = [];
     private readonly TextBlock? _updateDescription;
     private readonly Button? _updateAction;
@@ -751,31 +758,56 @@ public sealed partial class SettingsPage : PageView
     public SettingsPage()
     {
         var preferences = Services.Preferences;
-        var theme = new ComboBox { MinWidth = 200, ItemsSource = new[] { "System", "Light", "Dark" } };
+        var theme = new ComboBox { MinWidth = 200, ItemsSource = new[] { L.T("System"), L.T("Light"), L.T("Dark") } };
         theme.SelectedIndex = (int)preferences.Appearance;
         theme.SelectionChanged += (_, _) =>
         {
             if (theme.SelectedIndex >= 0) preferences.Appearance = (AppearanceChoice)theme.SelectedIndex;
         };
-        AutomationProperties.SetName(theme, "App theme");
+        AutomationProperties.SetName(theme, L.T("App theme"));
 
         var accents = new RadioButtons { MaxColumns = 3 };
         foreach (var choice in Enum.GetValues<AccentChoice>())
         {
             var swatch = new Ellipse { Width = 16, Height = 16 };
             _swatches.Add((choice, swatch));
+            var name = choice switch { AccentChoice.Green => L.T("Green"), AccentChoice.Gold => L.T("Gold"), _ => L.T("System") };
             accents.Items.Add(new RadioButton
             {
-                Content = V.HStack(8, swatch, new TextBlock { Text = choice.ToString() }),
+                Content = V.HStack(8, swatch, new TextBlock { Text = name }),
                 MinWidth = 96,
-            }.Named($"{choice} accent"));
+            }.Named(L.F("{0} accent", name)));
+
         }
         accents.SelectedIndex = (int)preferences.Accent;
         accents.SelectionChanged += (_, _) =>
         {
             if (accents.SelectedIndex >= 0) preferences.Accent = (AccentChoice)accents.SelectedIndex;
         };
-        AutomationProperties.SetName(accents, "Accent color");
+        AutomationProperties.SetName(accents, L.T("Accent color"));
+
+        // Each language is named in itself.
+        var language = new ComboBox { MinWidth = 200, ItemsSource = new[] { L.T("System"), "English", "العربية" } };
+        language.SelectedIndex = Array.IndexOf(Languages, preferences.Language);
+        AutomationProperties.SetName(language, L.T("Language"));
+        var restart = new InfoBar
+        {
+            Message = L.T("Tilawa changes language when it opens again."),
+            IsClosable = false,
+            ActionButton = new Button { Content = L.T("Restart Now") },
+        };
+        ((Button)restart.ActionButton).Click += (_, _) =>
+        {
+            Services.NowPlaying.SaveSession();
+            Services.History.Flush();
+            Microsoft.Windows.AppLifecycle.AppInstance.Restart("");
+        };
+        language.SelectionChanged += (_, _) =>
+        {
+            if (language.SelectedIndex < 0) return;
+            preferences.Language = Languages[language.SelectedIndex];
+            restart.IsOpen = preferences.Language != LaunchedLanguage;
+        };
 
         // Only packaged MSIX builds (App Installer or Microsoft Store) expose update controls.
         UIElement? updatesHeading = null, autoUpdates = null, checkUpdates = null;
@@ -783,7 +815,7 @@ public sealed partial class SettingsPage : PageView
         {
             var auto = new ToggleSwitch { IsOn = preferences.AutoCheckUpdates };
             auto.Toggled += (_, _) => preferences.AutoCheckUpdates = auto.IsOn;
-            AutomationProperties.SetName(auto, "Check for updates automatically");
+            AutomationProperties.SetName(auto, L.T("Check for updates automatically"));
 
             _updateAction = new Button();
             _updateAction.Click += (_, _) =>
@@ -792,10 +824,10 @@ public sealed partial class SettingsPage : PageView
                 if (updates.State is UpdateState.Available or UpdateState.ReadyToRestart) _ = updates.ApplyUpdateAsync();
                 else _ = updates.CheckAsync(userInitiated: true, Services.ShutdownToken);
             };
-            updatesHeading = Spaced(V.Section("Updates"), 16);
-            autoUpdates = SettingRow("\uE895", "Check for updates automatically",
-                "Check on launch and show a banner when a new version is ready.", auto);
-            checkUpdates = SettingRow("\uE777", "App updates", "", _updateAction, out _updateDescription);
+            updatesHeading = Spaced(V.Section(L.T("Updates")), 16);
+            autoUpdates = SettingRow("\uE895", L.T("Check for updates automatically"),
+                L.T("Check on launch and show a banner when a new version is ready."), auto);
+            checkUpdates = SettingRow("\uE777", L.T("App updates"), "", _updateAction, out _updateDescription);
         }
 
         // Only a build that can send reports offers the choice.
@@ -804,17 +836,20 @@ public sealed partial class SettingsPage : PageView
         {
             var share = new ToggleSwitch { IsOn = preferences.ShareDiagnostics == true };
             share.Toggled += (_, _) => preferences.ShareDiagnostics = share.IsOn;
-            AutomationProperties.SetName(share, "Share crash reports");
-            privacy = Spaced(V.Section("Privacy"), 16);
-            sharing = SettingRow("\uE9D9", "Share crash reports",
-                "Crash reports and anonymous launch counts, with your Windows version. Never what you listen to or search for.", share);
+            AutomationProperties.SetName(share, L.T("Share crash reports"));
+            privacy = Spaced(V.Section(L.T("Privacy")), 16);
+            sharing = SettingRow("\uE9D9", L.T("Share crash reports"),
+                L.T("Crash reports and anonymous launch counts, with your Windows version. Never what you listen to or search for."), share);
         }
 
         var page = V.VStack(8,
-            V.Heading("Settings", out _),
-            Spaced(V.Section("Appearance"), 16),
-            SettingRow("", "App theme", "System follows your Windows setting. Light and Dark apply at once.", theme),
-            SettingRow("", "Accent color", "Buttons, the selected item and the player. System uses your Windows accent.", accents),
+            V.Heading(L.T("Settings"), out _),
+            Spaced(V.Section(L.T("Appearance")), 16),
+            SettingRow("", L.T("App theme"), L.T("System follows your Windows setting. Light and Dark apply at once."), theme),
+            SettingRow("", L.T("Accent color"), L.T("Buttons, the selected item and the player. System uses your Windows accent."), accents),
+            Spaced(V.Section(L.T("Language")), 16),
+            SettingRow("\uF2B7", L.T("Language"), L.T("System follows your Windows display language."), language),
+            restart,
             updatesHeading,
             autoUpdates,
             checkUpdates,
@@ -836,19 +871,19 @@ public sealed partial class SettingsPage : PageView
     {
         if (_updateDescription == null || _updateAction == null) return;
         var updates = Services.Updates;
-        var version = updates.CurrentVersion is { Length: > 0 } v ? $"Version {v}" : "Installed package";
+        var version = updates.CurrentVersion is { Length: > 0 } v ? L.F("Version {0}", v) : L.T("Installed package");
         _updateDescription.Text = updates.StatusMessage ?? version;
         _updateAction.IsEnabled = updates.State is not (UpdateState.Checking or UpdateState.Downloading);
         _updateAction.Content = updates.State switch
         {
-            UpdateState.Checking => "Checking…",
-            UpdateState.Downloading => "Downloading…",
-            UpdateState.ReadyToRestart => "Restart now",
-            UpdateState.Available when updates.Channel == UpdateChannel.AppInstaller => "Restart to update",
-            UpdateState.Available => "Install update",
-            _ => "Check for updates",
+            UpdateState.Checking => L.T("Checking…"),
+            UpdateState.Downloading => L.T("Downloading…"),
+            UpdateState.ReadyToRestart => L.T("Restart Now"),
+            UpdateState.Available when updates.Channel == UpdateChannel.AppInstaller => L.T("Restart to update"),
+            UpdateState.Available => L.T("Install update"),
+            _ => L.T("Check for updates"),
         };
-        AutomationProperties.SetName(_updateAction, _updateAction.Content?.ToString() ?? "Check for updates");
+        AutomationProperties.SetName(_updateAction, _updateAction.Content?.ToString() ?? L.T("Check for updates"));
     }
 
     private void UpdateSwatches()
@@ -857,7 +892,7 @@ public sealed partial class SettingsPage : PageView
             swatch.Fill = new SolidColorBrush(ThemeService.Swatch(choice, ActualTheme));
     }
 
-    public override string Title => "Settings";
+    public override string Title => L.T("Settings");
 
     private static T Spaced<T>(T element, double top) where T : FrameworkElement
     {

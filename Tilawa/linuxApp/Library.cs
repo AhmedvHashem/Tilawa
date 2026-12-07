@@ -48,44 +48,78 @@ internal readonly struct SurahBitSet : IReadOnlySet<int>
 
 internal sealed record ReciterInfo(CatalogKey Key, string Name, string Arabic)
 {
-    public string Initial { get; } = StringInfo.GetNextTextElement(Arabic.Length > 0 ? Arabic : Name);
+    /// <summary>The name in the interface language.</summary>
+    public string DisplayName => L.IsArabic ? Arabic : Name;
+
+    /// <summary>The Arabic name beside the display name; none in the Arabic interface.</summary>
+    public string? SecondaryName => L.IsArabic ? null : Arabic;
+
+    /// <summary>First letter of the name in the interface language.</summary>
+    public string Initial => StringInfo.GetNextTextElement(DisplayName.Length > 0 ? DisplayName : Name);
+
     public string NameKey { get; } = Names.SearchKey(Name);
     public string ArabicKey { get; } = Names.SearchKey(Arabic);
 }
 
 internal sealed record ChapterInfo(int Id, string Name, string Translation, string Arabic, int Ayahs)
 {
+    public string DisplayName => L.IsArabic ? Arabic : Name;
+
+    /// <summary>The Arabic name beside the display name; none in the Arabic interface.</summary>
+    public string? SecondaryName => L.IsArabic ? null : Arabic;
+
     public string NameKey { get; } = Names.SearchKey(Name);
     public string TranslationKey { get; } = Names.SearchKey(Translation);
     public string ArabicKey { get; } = Names.SearchKey(Arabic);
 }
 
+/// <summary>One recording edition. <c>Riwayah</c> and <c>Style</c> are English, and filter and sort.</summary>
 internal sealed record EditionInfo(
     CatalogKey Key, CatalogKey Reciter, string Riwayah, string Style, string Revision,
-    IReadOnlySet<int> Available, bool Timed, bool Featured, RecitationEdition Core);
+    IReadOnlySet<int> Available, bool Timed, bool Featured, RecitationEdition Core,
+    string ArabicRiwayah, string ArabicStyle)
+{
+    public string DisplayRiwayah => L.IsArabic ? ArabicRiwayah : Riwayah;
+    public string DisplayStyle => L.IsArabic ? ArabicStyle : Style;
+}
 
 internal sealed record Recording(
-    CatalogKey Edition, int ChapterId, CatalogKey Reciter, string ReciterName, string Style, string Riwayah, string? Revision)
+    CatalogKey Edition, int ChapterId, CatalogKey Reciter, string ReciterName, string Style, string Riwayah, string? Revision,
+    string? ReciterArabicName = null, string? ArabicStyle = null, string? ArabicRiwayah = null)
 {
     public (CatalogKey Edition, int Chapter) Key => (Edition, ChapterId);
-    public SurahRecording ToCore() => new(Edition.Id, ChapterId, Reciter.Id, ReciterName, Style, Riwayah, Edition.Provider, Revision);
+
+    // Recordings saved before the Arabic interface have no Arabic snapshots and show in English.
+    public string DisplayReciterName => L.IsArabic ? ReciterArabicName ?? ReciterName : ReciterName;
+    public string DisplayStyle => L.IsArabic ? ArabicStyle ?? Style : Style;
+    public string DisplayRiwayah => L.IsArabic ? ArabicRiwayah ?? Riwayah : Riwayah;
+
+    public SurahRecording ToCore() => new(Edition.Id, ChapterId, Reciter.Id, ReciterName, Style, Riwayah, Edition.Provider, Revision,
+        ReciterArabicName, ArabicStyle, ArabicRiwayah);
 
     public static Recording Read(SurahRecording value) => new(
         new(value.Provider, value.EditionId), value.ChapterId, new(value.Provider, value.ReciterId),
-        value.ReciterName, value.Style, value.Riwayah, value.Revision);
+        value.ReciterName, value.Style, value.Riwayah, value.Revision,
+        value.ReciterArabicName, value.ArabicStyle, value.ArabicRiwayah);
 }
 
 internal sealed record Track(EditionInfo Edition, ChapterInfo Chapter, ReciterInfo Reciter)
 {
-    public Recording Recording => new(Edition.Key, Chapter.Id, Reciter.Key, Reciter.Name, Edition.Style, Edition.Riwayah, Edition.Revision);
+    public Recording Recording => new(Edition.Key, Chapter.Id, Reciter.Key, Reciter.Name, Edition.Style, Edition.Riwayah, Edition.Revision,
+        Reciter.Arabic, Edition.ArabicStyle, Edition.ArabicRiwayah);
 }
 
 internal sealed record Session(Recording Recording, long Position, long Duration, int? Ayah, double Heard, long PlayedAt);
-internal sealed record SavedReciter(CatalogKey Key, string Name);
+internal sealed record SavedReciter(CatalogKey Key, string Name, string? Arabic = null)
+{
+    public string DisplayName => L.IsArabic ? Arabic ?? Name : Name;
+}
 internal sealed record SavedTrack(Recording Recording, long AddedAt);
 internal sealed record Collection(string Id, string Name, long UpdatedAt, SavedTrack[] Items, SavedReciter[] Reciters)
 {
     public bool IsFavorites => Id == RecitationCollection.FavoritesId;
+    /// <summary>The name to show: Favorites in the interface language, or the listener's own name.</summary>
+    public string Title => IsFavorites ? L.T("Favorites") : Name;
 }
 
 internal sealed class Library : IAsyncDisposable
@@ -96,6 +130,8 @@ internal sealed class Library : IAsyncDisposable
     private ILookup<CatalogKey, EditionInfo> editionsByReciter = Array.Empty<EditionInfo>().ToLookup(e => e.Reciter);
     private Dictionary<CatalogKey, EditionInfo> preferredByReciter = [];
     private Dictionary<CatalogKey, string> stylesByReciter = [];
+    private Dictionary<string, string> riwayahLabels = [];
+    private Dictionary<string, string> styleLabels = [];
     private HashSet<CatalogKey> timedReciters = [];
     private Dictionary<CatalogKey, Track[]> queueByEdition = [];
     private Dictionary<int, ChapterInfo> chapterById = [];
@@ -152,13 +188,13 @@ internal sealed class Library : IAsyncDisposable
             using var reciterFailure = recitersResult.Failure;
             if (reciterFailure != null)
             {
-                Failure = reciterFailure.Message;
+                Failure = Names.Failure(reciterFailure.Code);
                 return;
             }
             using var editionFailure = editionsResult.Failure;
             if (editionFailure != null)
             {
-                Failure = editionFailure.Message;
+                Failure = Names.Failure(editionFailure.Code);
                 return;
             }
 
@@ -176,7 +212,7 @@ internal sealed class Library : IAsyncDisposable
                         var info = new EditionInfo(
                             key, new(e.Provider, e.ReciterId), riwayah.Name, e.Style, e.Revision,
                             new SurahBitSet((ulong)e.AvailableSurahsLow, (ulong)e.AvailableSurahsHigh),
-                            e.HasTiming, e.IsFeatured, e);
+                            e.HasTiming, e.IsFeatured, e, riwayah.ArabicName, e.ArabicStyle);
                         entries[key] = info;
                     }
                 }
@@ -192,6 +228,8 @@ internal sealed class Library : IAsyncDisposable
                 var timed = new HashSet<CatalogKey>();
                 var riwayatSet = new HashSet<string>();
                 var styleSet = new HashSet<string>();
+                var riwayahLabels = new Dictionary<string, string>();
+                var styleLabels = new Dictionary<string, string>();
 
                 foreach (var group in byReciter)
                 {
@@ -199,15 +237,15 @@ internal sealed class Library : IAsyncDisposable
                     List<string>? uniqueStyles = null;
                     foreach (var ed in group)
                     {
-                        riwayatSet.Add(ed.Riwayah);
-                        styleSet.Add(ed.Style);
+                        if (riwayatSet.Add(ed.Riwayah)) riwayahLabels[ed.Riwayah] = ed.DisplayRiwayah;
+                        if (styleSet.Add(ed.Style)) styleLabels[ed.Style] = ed.DisplayStyle;
                         if (ed.Timed) timed.Add(group.Key);
                         if (ed.Available.Count > 0 && (best == null
                             || (ed.Featured && !best.Featured)
                             || (ed.Featured == best.Featured && ed.Available.Count > best.Available.Count)))
                             best = ed;
                         uniqueStyles ??= [];
-                        if (!uniqueStyles.Contains(ed.Style)) uniqueStyles.Add(ed.Style);
+                        if (!uniqueStyles.Contains(ed.DisplayStyle)) uniqueStyles.Add(ed.DisplayStyle);
                     }
                     if (best != null) preferred[group.Key] = best;
                     styles[group.Key] = uniqueStyles == null ? "" : string.Join(" · ", uniqueStyles);
@@ -221,6 +259,8 @@ internal sealed class Library : IAsyncDisposable
                     PreferredByReciter: preferred,
                     StylesByReciter: styles,
                     TimedReciters: timed,
+                    RiwayahLabels: riwayahLabels,
+                    StyleLabels: styleLabels,
                     DistinctRiwayat: riwayatSet.Order(StringComparer.CurrentCulture).ToArray(),
                     DistinctStyles: styleSet.Order(StringComparer.CurrentCulture).ToArray());
             }, token);
@@ -233,6 +273,8 @@ internal sealed class Library : IAsyncDisposable
             timedReciters = marshalled.TimedReciters;
             DistinctRiwayat = marshalled.DistinctRiwayat;
             DistinctStyles = marshalled.DistinctStyles;
+            riwayahLabels = marshalled.RiwayahLabels;
+            styleLabels = marshalled.StyleLabels;
             queueByEdition = [];
             Reciters = marshalled.Reciters;
             Loaded = true;
@@ -241,7 +283,7 @@ internal sealed class Library : IAsyncDisposable
         catch (Exception error)
         {
             Console.Error.WriteLine(error);
-            Failure = "The reciter catalog could not be loaded. Check your connection and try again.";
+            Failure = L.T("The reciter catalog could not be loaded. Check your connection and try again.");
         }
         finally
         {
@@ -255,6 +297,15 @@ internal sealed class Library : IAsyncDisposable
     public ChapterInfo? Chapter(int id) => chapterById.GetValueOrDefault(id);
     public IEnumerable<EditionInfo> Editions(CatalogKey reciter) => editionsByReciter[reciter];
     public string ReciterStyles(CatalogKey reciter) => stylesByReciter.GetValueOrDefault(reciter, "");
+
+    /// <summary>A filter's riwayah or style, named in the interface language.</summary>
+    public string RiwayahLabel(string riwayah) => riwayahLabels.GetValueOrDefault(riwayah, riwayah);
+    public string StyleLabel(string style) => styleLabels.GetValueOrDefault(style, style);
+
+    /// <summary>The catalog's current riwayah and style for a saved recording, else the saved snapshots.</summary>
+    public string RiwayahShortName(Recording recording) =>
+        Names.ShortRiwayah(Edition(recording.Edition)?.DisplayRiwayah ?? recording.DisplayRiwayah);
+    public string StyleName(Recording recording) => Edition(recording.Edition)?.DisplayStyle ?? recording.DisplayStyle;
     public bool ReciterHasTiming(CatalogKey reciter) => timedReciters.Contains(reciter);
 
     public EditionInfo? PreferredEdition(CatalogKey reciter) => preferredByReciter.GetValueOrDefault(reciter);
@@ -281,7 +332,8 @@ internal sealed class Library : IAsyncDisposable
         using var result = await core.SurahStreamAsync(track.Chapter.Id, track.Edition.Key.Id, token);
         using var stream = result.Track;
         using var failure = result.Failure;
-        return (stream?.TrackUrl, failure?.Message, failure?.Retryable ?? true);
+        return (stream?.TrackUrl, failure == null ? null : Names.Failure(failure.Code), failure?.Retryable ?? true);
+
     }
 
     public Task<IReadOnlyList<VerseTiming>> Timing(Track track, CancellationToken token) =>
@@ -322,7 +374,7 @@ internal sealed class Library : IAsyncDisposable
     public void ToggleFavorite(ReciterInfo reciter)
     {
         if (IsFavorite(reciter.Key)) core.RemoveFavoriteReciter(reciter.Key.Provider, reciter.Key.Id, Now);
-        else core.AddFavoriteReciter(reciter.Key.Provider, reciter.Key.Id, reciter.Name, Now);
+        else core.AddFavoriteReciter(reciter.Key.Provider, reciter.Key.Id, reciter.Name, reciter.Arabic, Now);
         RefreshCollections();
     }
 
@@ -384,7 +436,7 @@ internal sealed class Library : IAsyncDisposable
                 using var recording = item.Recording;
                 return new SavedTrack(Recording.Read(recording), item.AddedAtMs);
             }),
-            Copy(collection.Reciters, reciter => new SavedReciter(new(reciter.Provider, reciter.ReciterId), reciter.Name)).Reverse().ToArray()));
+            Copy(collection.Reciters, reciter => new SavedReciter(new(reciter.Provider, reciter.ReciterId), reciter.Name, reciter.ArabicName)).Reverse().ToArray()));
 
         var favorites = Collections.Length > 0 ? Collections[0] : null;
         favoriteReciters = favorites == null ? [] : favorites.Reciters.Select(r => r.Key).ToHashSet();
@@ -415,17 +467,8 @@ internal sealed class Library : IAsyncDisposable
 
 internal static class Names
 {
-    private static readonly string[] ArabicIndicTable = BuildArabicIndicTable();
-
-    private static string[] BuildArabicIndicTable()
-    {
-        var table = new string[115];
-        for (var i = 0; i < table.Length; i++) table[i] = FormatArabicIndic(i);
-        return table;
-    }
-
-    private static string FormatArabicIndic(int value) =>
-        new(value.ToString(CultureInfo.InvariantCulture).Select(c => (char)('٠' + c - '0')).ToArray());
+    /// <summary>Written in Arabic script, so drawn in the Arabic face.</summary>
+    public static bool IsArabic(string text) => text.Length > 0 && text[0] is >= '\u0600' and <= '\u06FF';
 
     public static string SearchKey(string value)
     {
@@ -455,28 +498,29 @@ internal static class Names
         || key2.Contains(query, StringComparison.Ordinal)
         || key3.Contains(query, StringComparison.Ordinal);
 
+    /// <summary><c>Ḥafṣ</c> from <c>Ḥafṣ ʿan ʿĀṣim</c>, <c>حفص</c> from <c>حفص عن عاصم</c>.</summary>
     public static string ShortRiwayah(string name)
     {
-        var cut = name.IndexOf(" ʿan ", StringComparison.Ordinal);
-        if (cut < 0) cut = name.IndexOf(" A'n ", StringComparison.Ordinal);
-        return cut >= 0 ? name[..cut] : name;
+        foreach (var separator in new[] { " ʿan ", " A'n ", " عن " })
+        {
+            var cut = name.IndexOf(separator, StringComparison.Ordinal);
+            if (cut >= 0) return name[..cut];
+        }
+        return name;
     }
 
-    public static string ArabicStyle(string style) => style switch
+    /// <summary>What a shared-core failure means, in the interface language.</summary>
+    public static string Failure(QuranErrorCode code) => code switch
     {
-        "Murattal" => "مرتل",
-        "Mujawwad" => "مجود",
-        "Muʿallim" => "معلم",
-        _ => ""
+        QuranErrorCode.Network => L.T("Could not connect. Please try again."),
+        QuranErrorCode.EditionNotFound => L.T("This recording is no longer available."),
+        _ => L.T("This surah is unavailable in the selected recording."),
     };
-
-    public static string Number(int value) =>
-        (uint)value < (uint)ArabicIndicTable.Length ? ArabicIndicTable[value] : FormatArabicIndic(value);
 
     public static string Time(long milliseconds)
     {
         var time = TimeSpan.FromMilliseconds(Math.Max(0, milliseconds));
-        return time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : time.ToString(@"m\:ss");
+        return L.Digits(time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : time.ToString(@"m\:ss"));
     }
     public static DateTime LocalDate(long milliseconds) => DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).LocalDateTime;
 }

@@ -59,16 +59,26 @@ internal static class Widgets
     public static Gtk.Button Icon(string icon, string title, Action action)
     {
         var button = Gtk.Button.NewFromIconName(icon);
+        // Playback icons keep their direction in right-to-left languages; GTK would pick their -rtl variants.
+        if (icon.StartsWith("media-", StringComparison.Ordinal)) button.Child?.SetDirection(Gtk.TextDirection.Ltr);
         button.TooltipText = title;
         button.AddCssClass("flat");
         button.OnClicked += (_, _) => action();
         return button;
     }
 
-    public static Gtk.Button Link(string text, Action action)
+    /// <summary>A link; with <paramref name="arabic"/>, the Arabic name follows inside it.</summary>
+    public static Gtk.Button Link(string text, Action action, string? arabic = null)
     {
         var button = Gtk.Button.New();
-        button.Child = Label(text, "accent");
+        if (string.IsNullOrEmpty(arabic)) button.Child = Label(text, "accent");
+        else
+        {
+            var names = Horizontal(8);
+            names.Append(Label(text, "accent"));
+            names.Append(ArabicLabel(arabic, "dimmed"));
+            button.Child = names;
+        }
         button.AddCssClass("flat");
         button.AddCssClass("tilawa-link");
         button.OnClicked += (_, _) => action();
@@ -128,7 +138,6 @@ internal static class Widgets
     public static Gtk.Label Avatar(ReciterInfo reciter, int size, bool wide = false)
     {
         var label = Tile(reciter.Initial, wide ? -1 : size, size, "tilawa-avatar");
-        label.AddCssClass("tilawa-arabic");
         label.AddCssClass($"tilawa-tile-{(uint)reciter.Key.Id % 6}");
         if (size < 60) label.AddCssClass("compact");
         return label;
@@ -140,10 +149,20 @@ internal static class Widgets
         label.SetSizeRequest(width, height);
         foreach (var css in classes) label.AddCssClass(css);
         label.Valign = Gtk.Align.Center;
+        SetTileText(label, text);
         return label;
     }
 
-    public static Gtk.Label NumberTile(int number) => Tile(Names.Number(number), 34, 34, "tilawa-mushaf-tile");
+    /// <summary>A tile's letter or number, in the interface language: Arabic in the Arabic face, anything else in serif.</summary>
+    public static void SetTileText(Gtk.Label tile, string text)
+    {
+        tile.Label_ = text;
+        if (Names.IsArabic(text)) tile.AddCssClass("tilawa-arabic");
+        else tile.RemoveCssClass("tilawa-arabic");
+    }
+
+    public static Gtk.Label NumberTile(int number) => Tile(L.Number(number), 34, 34, "tilawa-mushaf-tile");
+
 
     public static Gtk.MenuButton MenuButton(Gtk.Widget owner, string icon, string label, Action<Gio.Menu, Action<Gio.Menu, string, Action>> populate)
     {
@@ -252,7 +271,7 @@ internal static class DialogExtensions
 {
     public static Adw.AlertDialog WithClose(this Adw.AlertDialog dialog)
     {
-        dialog.AddResponse("close", "Close");
+        dialog.AddResponse("close", L.T("Close"));
         dialog.CloseResponse = dialog.DefaultResponse = "close";
         return dialog;
     }
