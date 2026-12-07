@@ -296,16 +296,31 @@ internal sealed class Updates : IDisposable
 
     private static string? LookupString(Variant dict, string key)
     {
-        using var type = VariantType.New("s");
-        using var value = dict.LookupValue(key, type);
-        return value?.GetString(out _);
+        using var value = LookupEntry(dict, key);
+        return value != null && value.GetTypeString() == "s" ? value.GetString(out _) : null;
     }
 
     private static uint? LookupUint32(Variant dict, string key)
     {
-        using var type = VariantType.New("u");
-        using var value = dict.LookupValue(key, type);
-        return value?.GetUint32();
+        using var value = LookupEntry(dict, key);
+        return value != null && value.GetTypeString() == "u" ? value.GetUint32() : null;
+    }
+
+    // Gir.Core 0.8.1 wraps a NULL return from g_variant_lookup_value into a non-null Variant
+    // handle, triggering a GLib-CRITICAL on missing optional keys (e.g. `progress` when Failed).
+    // Iterate dict entries directly instead.
+    private static Variant? LookupEntry(Variant dict, string key)
+    {
+        var count = dict.NChildren();
+        for (nuint i = 0; i < count; i++)
+        {
+            using var entry = dict.GetChildValue(i);
+            using var entryKey = entry.GetChildValue(0);
+            if (!string.Equals(entryKey.GetString(out _), key, StringComparison.Ordinal)) continue;
+            using var boxed = entry.GetChildValue(1);
+            return boxed.GetVariant();
+        }
+        return null;
     }
 
     private static void AddString(VariantBuilder builder, string key, string value)

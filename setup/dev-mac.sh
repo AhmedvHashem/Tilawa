@@ -65,10 +65,25 @@ if [[ "$build_only" == true ]]; then
 elif [[ "$smoke" == true ]]; then
     swift run InteropSmoke
 elif [[ "$attach" == true ]]; then
-    swift run TilawaMac
+    swift build --product TilawaMac
+    bin_dir=$(swift build --show-bin-path)
+    if [[ ! -d "$bin_dir/Sparkle.framework" ]]; then
+        sparkle_fw=$(find .build/artifacts -maxdepth 6 -path '*/Sparkle.xcframework/macos-*/Sparkle.framework' | head -n 1)
+        if [[ -n "$sparkle_fw" ]]; then
+            ditto "$sparkle_fw" "$bin_dir/Sparkle.framework"
+        fi
+    fi
+    exec "$bin_dir/TilawaMac"
 else
     swift build --product TilawaMac
-    bin_path="$(swift build --show-bin-path)/TilawaMac"
+    bin_dir=$(swift build --show-bin-path)
+    if [[ ! -d "$bin_dir/Sparkle.framework" ]]; then
+        sparkle_fw=$(find .build/artifacts -maxdepth 6 -path '*/Sparkle.xcframework/macos-*/Sparkle.framework' | head -n 1)
+        if [[ -n "$sparkle_fw" ]]; then
+            ditto "$sparkle_fw" "$bin_dir/Sparkle.framework"
+        fi
+    fi
+    bin_path="$bin_dir/TilawaMac"
     nohup "$bin_path" </dev/null >/dev/null 2>&1 &
     pid=$!
     disown "$pid" 2>/dev/null || true

@@ -18,7 +18,10 @@ bin_dir=$(swift build --configuration release --show-bin-path)
 
 sparkle_fw="$bin_dir/Sparkle.framework"
 if [[ ! -d "$sparkle_fw" ]]; then
-    echo "Expected Sparkle.framework in $bin_dir." >&2
+    sparkle_fw=$(find .build/artifacts -maxdepth 6 -path '*/Sparkle.xcframework/macos-*/Sparkle.framework' | head -n 1)
+fi
+if [[ -z "$sparkle_fw" || ! -d "$sparkle_fw" ]]; then
+    echo "Expected Sparkle.framework in $bin_dir or .build/artifacts." >&2
     exit 1
 fi
 
@@ -50,7 +53,7 @@ cat > "$app/Contents/Info.plist" <<EOF
 EOF
 
 sparkle_key="${SPARKLE_PUBLIC_ED_KEY:-}"
-sparkle_feed="${SPARKLE_FEED_URL:-https://ahmedvhashem.github.io/Tilawa/appcast.xml}"
+sparkle_feed="${SPARKLE_FEED_URL:-https://ahmedvhashem.dev/Tilawa/appcast.xml}"
 if [[ -n "$sparkle_key" && -n "$sparkle_feed" ]]; then
     plutil -insert SUFeedURL -string "$sparkle_feed" "$app/Contents/Info.plist"
     plutil -insert SUPublicEDKey -string "$sparkle_key" "$app/Contents/Info.plist"
