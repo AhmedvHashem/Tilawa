@@ -35,13 +35,13 @@ Tilawa is built for focused Quran listening and contemplation. Browse trusted re
 
 ## Download
 
-**v0.1.2** is the current desktop prerelease. [View release notes on GitHub](https://github.com/AhmedvHashem/Tilawa/releases/tag/v0.1.2)
+**v0.2.0** is the current desktop prerelease. [View release notes on GitHub](https://github.com/AhmedvHashem/Tilawa/releases/tag/v0.2.0)
 
 | Platform | Status | Download |
 | --- | --- | --- |
-| **macOS** (Apple Silicon) | Desktop preview (`v0.1.2`) | [Download for Mac (`.zip`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.1.2/Tilawa-v0.1.2-macos-arm64.zip) |
-| **Windows** (x64) | Desktop preview (`v0.1.2`) | [Download for Windows (`.zip`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.1.2/Tilawa-v0.1.2-windows-x64-portable.zip) |
-| **Linux** (x64) | Desktop preview (`v0.1.2`) | [Download for Linux (`.flatpak`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.1.2/Tilawa-v0.1.2-linux-x64.flatpak) |
+| **macOS** (Apple Silicon) | Desktop preview (`v0.2.0`) | [Download for Mac (`.zip`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.0/Tilawa-v0.2.0-macos-arm64.zip) |
+| **Windows** (x64) | Desktop preview (`v0.2.0`) | [Download for Windows (`.zip`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.0/Tilawa-v0.2.0-windows-x64-portable.zip) |
+| **Linux** (x64) | Desktop preview (`v0.2.0`) | [Download for Linux (`.flatpak`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.0/Tilawa-v0.2.0-linux-x64.flatpak) |
 | **iOS & Android** | *Coming soon* | — |
 
 ### Installation notes
@@ -53,7 +53,7 @@ Tilawa is built for focused Quran listening and contemplation. Browse trusted re
   ```sh
   flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
   flatpak install --user flathub org.gnome.Platform//49
-  flatpak install --user --bundle Tilawa-v0.1.2-linux-x64.flatpak
+  flatpak install --user --bundle Tilawa-v0.2.0-linux-x64.flatpak
   ```
 
   Then launch Tilawa from your application menu or run `flatpak run com.hashem.Tilawa`.
