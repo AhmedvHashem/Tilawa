@@ -13,6 +13,9 @@ publish_options=()
 if [[ -n "${TILAWA_VERSION:-}" ]]; then
     publish_options+=("-p:Version=$TILAWA_VERSION")
 fi
+if [[ -n "${TILAWA_UPDATE_FEED_URL:-}" ]]; then
+    publish_options+=("-p:UpdateFeedUrl=$TILAWA_UPDATE_FEED_URL")
+fi
 dotnet publish "$app_dir/TilawaLinux.csproj" -c Release -r linux-x64 --self-contained true \
     -p:RestorePackagesPath="$stage/packages" -o "$stage/publish" "${publish_options[@]}"
 cp "$app_dir/flatpak/$id."{yml,desktop,metainfo.xml} "$stage"

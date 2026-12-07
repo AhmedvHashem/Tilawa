@@ -49,6 +49,7 @@
   <data name="Delete…" xml:space="preserve"><value>حذف…</value></data>
   <data name="Dismiss" xml:space="preserve"><value>إغلاق</value></data>
   <data name="Don’t Share" xml:space="preserve"><value>عدم المشاركة</value></data>
+  <data name="Download" xml:space="preserve"><value>تنزيل</value></data>
   <data name="Drag to reorder" xml:space="preserve"><value>اسحب لإعادة الترتيب</value></data>
   <data name="Enter" xml:space="preserve"><value>Enter</value></data>
   <data name="Favorites" xml:space="preserve"><value>المفضلة</value></data>
@@ -173,6 +174,7 @@
   <data name="This surah is unavailable in the selected recording." xml:space="preserve"><value>هذه السورة غير متاحة في التسجيل المحدد.</value></data>
   <data name="Tilawa can send crash reports and anonymous launch counts, with your Linux distribution and version, so problems get fixed. They never include what you listen to or search for. You can change this in Preferences." xml:space="preserve"><value>يمكن لتطبيق تلاوة إرسال تقارير الأعطال وأعداد التشغيل المجهولة، مع اسم توزيعة Linux وإصدارها، لإصلاح المشكلات. ولا تتضمن أبدًا ما تستمع إليه أو تبحث عنه. يمكنك تغيير ذلك في التفضيلات.</value></data>
   <data name="Tilawa changes language when it opens again." xml:space="preserve"><value>تتغير لغة تلاوة عند فتح التطبيق مرة أخرى.</value></data>
+  <data name="Tilawa {0} is available." xml:space="preserve"><value>يتوفر الإصدار {0} من تلاوة.</value></data>
   <data name="Today" xml:space="preserve"><value>اليوم</value></data>
   <data name="Try another name or clear the filters." xml:space="preserve"><value>جرّب اسمًا آخر أو امسح عوامل التصفية.</value></data>
   <data name="Try another search." xml:space="preserve"><value>جرّب بحثًا آخر.</value></data>

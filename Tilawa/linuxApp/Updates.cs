@@ -1,15 +1,21 @@
+using System.Globalization;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using GLib;
 
 namespace Tilawa.Linux;
 
-internal enum UpdateState { None, Available, Installing, ReadyToRestart, Failed }
+internal enum UpdateState { None, Available, DownloadAvailable, Installing, ReadyToRestart, Failed }
 
 /// <summary>
 /// Watches for Flatpak updates through the sandbox-safe `org.freedesktop.portal.Flatpak`
 /// UpdateMonitor interface and spawns the latest installed commit on restart.
 ///
-/// Outside a Flatpak sandbox (or when installed from a standalone `.flatpak` bundle without
-/// a remote), this stays quietly inactive and keeps the banner hidden.
+/// Standalone GitHub Releases `.flatpak` builds that opt into `UpdateFeedUrl` also check
+/// `latest.json` once on launch and offer a browser download link when no Flatpak remote
+/// update is already active. Local dev builds and Flathub builds without `UpdateFeedUrl`
+/// never contact an external feed.
 /// </summary>
 internal sealed class Updates : IDisposable
 {
@@ -19,7 +25,17 @@ internal sealed class Updates : IDisposable
     private const string UpdateMonitorInterface = "org.freedesktop.portal.Flatpak.UpdateMonitor";
     private const uint FlatpakSpawnFlagsLatestVersion = 2;
 
-    private readonly Gio.DBusConnection connection;
+    private static readonly HttpClient Http = CreateHttpClient();
+
+    internal sealed record LatestRelease(
+        [property: JsonPropertyName("version")] string? Version,
+        [property: JsonPropertyName("releaseUrl")] string? ReleaseUrl,
+        [property: JsonPropertyName("assets")] LatestAssets? Assets);
+
+    internal sealed record LatestAssets(
+        [property: JsonPropertyName("linuxFlatpak")] string? LinuxFlatpak);
+
+    private readonly Gio.DBusConnection? connection;
     private Gio.DBusProxy? proxy;
     private string? monitorPath;
     private bool disposed;
@@ -27,33 +43,45 @@ internal sealed class Updates : IDisposable
     public UpdateState State { get; private set; }
     public uint Progress { get; private set; }
     public string? Message { get; private set; }
+    public string? DownloadUrl { get; private set; }
 
     public event System.Action? Changed;
 
-    private Updates(Gio.DBusConnection connection)
+    private Updates(Gio.DBusConnection? connection)
     {
         this.connection = connection;
     }
 
     public static Updates? Connect(CancellationToken cancellation)
     {
-        if (!File.Exists("/.flatpak-info")) return null;
-        try
+        var inFlatpak = File.Exists("/.flatpak-info");
+        var feedUri = TryGetFeedUri();
+        if (!inFlatpak && feedUri == null) return null;
+
+        Gio.DBusConnection? connection = null;
+        if (inFlatpak)
         {
-            var connection = Gio.Functions.BusGetSync(Gio.BusType.Session, null);
-            var updates = new Updates(connection);
-            _ = updates.StartAsync(cancellation);
-            return updates;
+            try
+            {
+                connection = Gio.Functions.BusGetSync(Gio.BusType.Session, null);
+            }
+            catch (Exception error)
+            {
+                Diagnostics.Log($"Flatpak update monitor could not connect to session bus: {error.Message}");
+            }
         }
-        catch (Exception error)
-        {
-            Diagnostics.Log($"Flatpak update monitor could not connect to session bus: {error.Message}");
-            return null;
-        }
+
+        if (connection == null && feedUri == null) return null;
+
+        var updates = new Updates(connection);
+        if (connection != null) _ = updates.StartAsync(cancellation);
+        if (feedUri != null) _ = updates.CheckReleaseFeedAsync(feedUri, cancellation);
+        return updates;
     }
 
     private async Task StartAsync(CancellationToken cancellation)
     {
+        if (connection == null) return;
         try
         {
             var uniqueName = connection.GetUniqueName();
@@ -104,9 +132,43 @@ internal sealed class Updates : IDisposable
         }
     }
 
+    private async Task CheckReleaseFeedAsync(System.Uri feedUri, CancellationToken cancellation)
+    {
+        if (!TryGetCurrentVersion(out var currentVersion)) return;
+        try
+        {
+            using var response = await Http.GetAsync(feedUri, HttpCompletionOption.ResponseHeadersRead, cancellation);
+            response.EnsureSuccessStatusCode();
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellation);
+            var latest = await JsonSerializer.DeserializeAsync(stream, UpdatesJson.Default.LatestRelease, cancellation);
+            if (disposed || cancellation.IsCancellationRequested) return;
+
+            // Portal updates from an installed Flatpak remote always take precedence over the JSON feed.
+            if (State is UpdateState.Available or UpdateState.Installing or UpdateState.ReadyToRestart or UpdateState.Failed)
+                return;
+
+            if (latest == null || !TryParseSemVer(latest.Version, out var latestVersion)) return;
+            var downloadUri = ResolveHttpsUri(latest.ReleaseUrl) ?? ResolveHttpsUri(latest.Assets?.LinuxFlatpak);
+            if (latestVersion.CompareTo(currentVersion) > 0 && downloadUri != null)
+            {
+                DownloadUrl = downloadUri.AbsoluteUri;
+                SetState(UpdateState.DownloadAvailable, L.F("Tilawa {0} is available.", latest.Version!.Trim()), 0);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // App shutting down.
+        }
+        catch (Exception error)
+        {
+            if (!disposed && !cancellation.IsCancellationRequested)
+                Diagnostics.Log($"Release feed check skipped: {error.Message}");
+        }
+    }
+
     public async Task InstallUpdateAsync()
     {
-        if (disposed || monitorPath == null || State != UpdateState.Available) return;
+        if (disposed || connection == null || monitorPath == null || State != UpdateState.Available) return;
         SetState(UpdateState.Installing, L.T("Installing update…"), 0);
         try
         {
@@ -135,7 +197,8 @@ internal sealed class Updates : IDisposable
 
     public void Dismiss()
     {
-        if (State == UpdateState.None) return;
+        if (disposed || State == UpdateState.None) return;
+        DownloadUrl = null;
         SetState(UpdateState.None, null, 0);
     }
 
@@ -190,6 +253,7 @@ internal sealed class Updates : IDisposable
 
     private void AttachProxy(string objectPath)
     {
+        if (connection == null) return;
         DetachProxy();
         var next = Gio.DBusProxy.NewSync(
             connection,
@@ -242,11 +306,13 @@ internal sealed class Updates : IDisposable
 
         if (!string.IsNullOrEmpty(local) && !string.Equals(local, running, StringComparison.Ordinal))
         {
+            DownloadUrl = null;
             SetState(UpdateState.ReadyToRestart, L.T("Update ready. Restart Tilawa to use the new version."), 100);
         }
         else if (!string.IsNullOrEmpty(remote) && !string.Equals(remote, running, StringComparison.Ordinal)
             && State is not (UpdateState.Installing or UpdateState.ReadyToRestart))
         {
+            DownloadUrl = null;
             SetState(UpdateState.Available, L.T("A new version of Tilawa is available."), 0);
         }
     }
@@ -286,6 +352,58 @@ internal sealed class Updates : IDisposable
         Message = message;
         Progress = progress;
         Changed?.Invoke();
+    }
+
+    private static HttpClient CreateHttpClient()
+    {
+        var client = new HttpClient { Timeout = System.TimeSpan.FromSeconds(15) };
+        var version = typeof(Updates).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"Tilawa/{version}");
+        return client;
+    }
+
+    private static System.Uri? TryGetFeedUri()
+    {
+        var raw = new[]
+        {
+            typeof(Updates).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "UpdateFeedUrl")?.Value,
+            Environment.GetEnvironmentVariable("TILAWA_UPDATE_FEED_URL"),
+        }.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
+        return ResolveHttpsUri(raw);
+    }
+
+    private static System.Uri? ResolveHttpsUri(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        return System.Uri.TryCreate(raw.Trim(), UriKind.Absolute, out var uri) && uri.Scheme == System.Uri.UriSchemeHttps
+            ? uri
+            : null;
+    }
+
+    private static bool TryGetCurrentVersion(out (int Major, int Minor, int Patch) version)
+    {
+        version = default;
+        if (typeof(Updates).Assembly.GetName().Version is not { } assemblyVersion) return false;
+        version = (assemblyVersion.Major, assemblyVersion.Minor, Math.Max(assemblyVersion.Build, 0));
+        return true;
+    }
+
+    private static bool TryParseSemVer(string? raw, out (int Major, int Minor, int Patch) version)
+    {
+        version = default;
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        var clean = raw.Trim();
+        if (clean.StartsWith('v') || clean.StartsWith('V')) clean = clean[1..];
+        var suffix = clean.IndexOfAny(['-', '+']);
+        if (suffix >= 0) clean = clean[..suffix];
+        var parts = clean.Split('.');
+        if (parts.Length < 3) return false;
+        if (!int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var major) ||
+            !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var minor) ||
+            !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var patch))
+            return false;
+        version = (major, minor, patch);
+        return true;
     }
 
     private static string? ExtractObjectPath(Variant reply)
@@ -334,7 +452,7 @@ internal sealed class Updates : IDisposable
 
     private void CloseMonitor(string? path)
     {
-        if (string.IsNullOrEmpty(path)) return;
+        if (connection == null || string.IsNullOrEmpty(path)) return;
         try
         {
             using var _ = connection.CallSync(
@@ -364,3 +482,7 @@ internal sealed class Updates : IDisposable
         CloseMonitor(path);
     }
 }
+
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(Updates.LatestRelease))]
+internal sealed partial class UpdatesJson : JsonSerializerContext;

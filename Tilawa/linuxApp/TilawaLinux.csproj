@@ -25,6 +25,11 @@
     <AssemblyMetadata Include="SentryDsn" Value="$(SentryDsn)" />
   </ItemGroup>
 
+  <!-- `-p:UpdateFeedUrl=...` enables release-feed notifications for standalone Flatpak bundles. -->
+  <ItemGroup Condition="'$(UpdateFeedUrl)' != ''">
+    <AssemblyMetadata Include="UpdateFeedUrl" Value="$(UpdateFeedUrl)" />
+  </ItemGroup>
+
   <Target Name="CompileGResource" BeforeTargets="PrepareForBuild"
           Inputs="tilawa.gresource.xml;layout.css;@(ThemeSource)"
           Outputs="$(IntermediateOutputPath)tilawa.gresource">

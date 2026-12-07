@@ -699,6 +699,10 @@ internal sealed partial class MainWindow
                 updateBanner.ButtonLabel = L.T("Update");
                 updateBanner.ButtonStyle = Adw.BannerButtonStyle.Suggested;
                 break;
+            case UpdateState.DownloadAvailable:
+                updateBanner.ButtonLabel = L.T("Download");
+                updateBanner.ButtonStyle = Adw.BannerButtonStyle.Suggested;
+                break;
             case UpdateState.Installing:
                 updateBanner.ButtonLabel = "";
                 updateBanner.ButtonStyle = Adw.BannerButtonStyle.Default;
@@ -713,7 +717,7 @@ internal sealed partial class MainWindow
                 break;
         }
         updateBanner.Revealed = true;
-        if (announcedUpdate != updates.State && updates.State is UpdateState.Available or UpdateState.ReadyToRestart or UpdateState.Failed)
+        if (announcedUpdate != updates.State && updates.State is UpdateState.Available or UpdateState.DownloadAvailable or UpdateState.ReadyToRestart or UpdateState.Failed)
         {
             announcedUpdate = updates.State;
             window.Announce(updateBanner.Title, Gtk.AccessibleAnnouncementPriority.Medium);
@@ -728,6 +732,9 @@ internal sealed partial class MainWindow
             case UpdateState.Available:
                 _ = updates.InstallUpdateAsync();
                 break;
+            case UpdateState.DownloadAvailable:
+                if (updates.DownloadUrl is { } url) _ = OpenUpdateDownloadAsync(url);
+                break;
             case UpdateState.ReadyToRestart:
                 RestartRequested = true;
                 application.Quit();
@@ -735,6 +742,19 @@ internal sealed partial class MainWindow
             case UpdateState.Failed:
                 updates.Dismiss();
                 break;
+        }
+    }
+
+    private async Task OpenUpdateDownloadAsync(string url)
+    {
+        try
+        {
+            if (await Gtk.UriLauncher.New(url).LaunchAsync(window))
+                updates?.Dismiss();
+        }
+        catch (Exception error)
+        {
+            Diagnostics.Log($"Could not open update page: {error.Message}");
         }
     }
 
