@@ -89,7 +89,7 @@ public sealed partial class MainWindow : Window
         _searchDebounce = DispatcherQueue.CreateTimer();
         _searchDebounce.Interval = TimeSpan.FromMilliseconds(120);
         _searchDebounce.IsRepeating = false;
-        _searchDebounce.Tick += (_, _) => ApplyDebouncedSearch();
+        _searchDebounce.Tick += (_, _) => Diagnostics.Guard(ApplyDebouncedSearch);
         SearchBox.Loaded += (_, _) => SyncSearchBoxAutomationName();
 
         _playerBar = new PlayerBar();

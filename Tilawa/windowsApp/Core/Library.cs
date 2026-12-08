@@ -33,7 +33,7 @@ public sealed class ListeningHistory(DispatcherQueue dispatcher)
             _library = library;
             loaded = ReadLocked(library);
         }
-        dispatcher.TryEnqueue(() =>
+        dispatcher.Enqueue(() =>
         {
             // Preserve any session recorded before hydration finished.
             if (_sessions.Count == 0)
@@ -156,7 +156,7 @@ public sealed class UserLibrary(DispatcherQueue dispatcher)
     internal void Attach(QuranLibrary library)
     {
         var loaded = Read(library);
-        dispatcher.TryEnqueue(() =>
+        dispatcher.Enqueue(() =>
         {
             _library = library;
             Apply(loaded);

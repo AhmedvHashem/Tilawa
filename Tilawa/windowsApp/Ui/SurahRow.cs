@@ -74,7 +74,7 @@ public abstract partial class RowItem : ListViewItem
     {
         base.OnContentChanged(oldContent, newContent);
         if (!IsVirtual && newContent == null && ReferenceEquals(oldContent, Frame))
-            DispatcherQueue.TryEnqueue(() =>
+            DispatcherQueue.Enqueue(() =>
             {
                 ClearValue(ContentTemplateProperty);
                 Content = Frame;
@@ -136,7 +136,7 @@ public abstract partial class RowItem : ListViewItem
         Divide(rows);
         rows.CollectionChanged += (_, _) => { if (list.Tag is not true) Divide(rows); };
         // The list keeps no accessibility peer for a dropped row (see OnContentChanged); rebinding rebuilds them all.
-        list.DragItemsCompleted += (_, _) => list.DispatcherQueue.TryEnqueue(() =>
+        list.DragItemsCompleted += (_, _) => list.DispatcherQueue.Enqueue(() =>
         {
             var selected = list.SelectedItem;
             list.ItemsSource = null;
