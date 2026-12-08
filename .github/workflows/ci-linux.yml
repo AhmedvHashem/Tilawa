@@ -1,10 +1,8 @@
-name: Tilawa CI
+name: Linux
 
 on:
   workflow_dispatch:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -18,68 +16,9 @@ defaults:
     working-directory: Tilawa
 
 jobs:
-  content:
-    name: Quran content
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Verify bundled Quran data
-        run: python3 scripts/check_content.py
-      - name: Check Strings.resx lists every Windows and Linux interface string
-        run: python3 scripts/sync_strings.py --check
-
-  macos:
-    name: macOS arm64
-    runs-on: macos-15
-    needs: content
-    timeout-minutes: 40
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - name: Run native tests and build macOS app
-        run: ../setup/dev-mac.sh --core --build-only
-      - name: Check the string catalog lists every interface string
-        run: git diff --exit-code -- macosApp/Localizable.xcstrings
-      - name: Run Swift interop smoke test
-        run: ../setup/dev-mac.sh --smoke
-
-  windows:
-    name: Windows x64
-    runs-on: windows-2025
-    needs: content
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 10.0.x
-      - name: Run native tests and build WinUI app
-        run: ..\setup\dev-win.ps1 -Core -BuildOnly
-      - name: Run Windows interop smoke test
-        run: ..\setup\dev-win.ps1 -Smoke
-
   linux:
     name: Linux x64
     runs-on: ubuntu-24.04
-    needs: content
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1,6 +1,8 @@
 # Developing Tilawa
 
-[![Tilawa CI](https://github.com/AhmedvHashem/Tilawa/actions/workflows/platform-ci.yml/badge.svg)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/platform-ci.yml)
+[![macOS](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-macos.yml?event=pull_request&label=macOS)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-macos.yml)
+[![Windows](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-windows.yml?event=pull_request&label=Windows)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-windows.yml)
+[![Linux](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-linux.yml?event=pull_request&label=Linux)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-linux.yml)
 ![Kotlin Multiplatform 2.4.10](https://img.shields.io/badge/Kotlin_Multiplatform-2.4.10-7F52FF?logo=kotlin&logoColor=white)
 
 For desktop downloads, see the [README](../README.md). For current availability and product scope, see [Product status](PRODUCT.md).
@@ -74,7 +76,7 @@ python3 Tilawa/scripts/check_content.py
 .\setup\dev-win.ps1 -Core -BuildOnly
 ```
 
-CI checks the bundled Quran content before building macOS, Windows, and Linux on pull requests, pushes to `main`, and manual runs. The hosted workflows currently cover desktop. [CI workflow](../.github/workflows/platform-ci.yml)
+CI verifies the bundled Quran content and builds macOS, Windows, and Linux in separate workflows on pull requests and manual runs. The hosted workflows currently cover desktop: [Quran content](../.github/workflows/ci-content.yml) · [macOS](../.github/workflows/ci-macos.yml) · [Windows](../.github/workflows/ci-windows.yml) · [Linux](../.github/workflows/ci-linux.yml)
 
 ### Design tokens and boards
 
