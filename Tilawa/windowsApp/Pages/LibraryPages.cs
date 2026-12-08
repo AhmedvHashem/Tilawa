@@ -193,9 +193,9 @@ public sealed partial class HistoryPage : PageView
         var more = V.MoreButton(V.Menu(items => Menus.Recording(items, recording, resume)), L.T("More actions"));
         more.VerticalAlignment = VerticalAlignment.Center;
 
-        var grid = V.Columns(18, 72, "*", "auto", "auto");
+        var grid = V.Columns(18, 88, "*", "auto", "auto");
         grid.Padding = new Thickness(18, 16, 14, 16);
-        grid.Add(V.NumberTile(recording.ChapterId, 72, 30, 8).At(0), text.At(1), button.At(2), more.At(3));
+        grid.Add(V.SurahTile(recording.ChapterId, 88, 12).At(0), text.At(1), button.At(2), more.At(3));
         return V.Card(grid);
     }
 

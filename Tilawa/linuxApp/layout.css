@@ -49,3 +49,10 @@
 .tilawa-reciter-tile.compact {
   padding: 0 3px 2px 3px;
 }
+.tilawa-surah-tile {
+  border-radius: 10px;
+  border: 1px solid alpha(#C9A45C, 0.28);
+}
+.tilawa-surah-tile.large {
+  border-radius: 12px;
+}

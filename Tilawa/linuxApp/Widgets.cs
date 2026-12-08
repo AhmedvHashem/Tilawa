@@ -207,6 +207,28 @@ internal static class Widgets
 
     public static Gtk.Label NumberTile(int number) => Tile(L.Number(number), 34, 34, "tilawa-mushaf-tile");
 
+    /// <summary>Calligraphic surah name from bundled <c>surah-name-v4.ttf</c> drawn cleanly inside a muṣḥaf tile.</summary>
+    public static Gtk.DrawingArea SurahTile(int chapterId, int size) => SurahTile(() => chapterId, size);
+
+    public static Gtk.DrawingArea SurahTile(Func<int?> chapterId, int size)
+    {
+        var area = Gtk.DrawingArea.New();
+        area.ContentWidth = size;
+        area.ContentHeight = size;
+        area.Valign = Gtk.Align.Center;
+        area.Halign = Gtk.Align.Center;
+        area.Overflow = Gtk.Overflow.Hidden;
+        area.AddCssClass("tilawa-mushaf-tile");
+        area.AddCssClass("tilawa-surah-tile");
+        if (size >= 72) area.AddCssClass("large");
+        area.SetDrawFunc((widget, cr, width, height) =>
+        {
+            SurahArtwork.GetWidgetColor(widget.Handle.DangerousGetHandle(), out var color);
+            SurahArtwork.DrawTile(cr.Handle.DangerousGetHandle(), width, height, chapterId(), in color);
+        });
+        return area;
+    }
+
 
     public static Gtk.MenuButton MenuButton(Gtk.Widget owner, string icon, string label, Action<Gio.Menu, Action<Gio.Menu, string, Action>> populate)
     {

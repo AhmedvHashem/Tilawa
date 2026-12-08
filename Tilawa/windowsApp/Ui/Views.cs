@@ -10,8 +10,10 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using TilawaWindows.Core;
+using TilawaWindows.Playback;
 using Windows.UI.Text;
 
 namespace TilawaWindows.Ui;
@@ -226,6 +228,49 @@ public static class V
         };
         AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
         return tile;
+    }
+
+    /// <summary>
+    /// Calligraphic surah artwork tile matching the SMTC thumbnail (warm radial obsidian backdrop and
+    /// vertical metallic-gold surah-name calligraphy). Shared by PlayerBar and History.
+    /// </summary>
+    public static FrameworkElement SurahTile(int? chapterId, double size, double radius = 10)
+    {
+        if (chapterId is not int id)
+        {
+            var empty = new Grid { Width = size, Height = size };
+            empty.Add(
+                new Rectangle { Style = Style("EmptyTile"), RadiusX = radius, RadiusY = radius },
+                Icon(Glyph.Music, Math.Round(size * 0.30), "TertiaryIcon"));
+            AutomationProperties.SetAccessibilityView(empty, AccessibilityView.Raw);
+            return empty;
+        }
+        if (id is < 1 or > 114) return NumberTile(id, size, size * 0.42, radius);
+        if (SurahArtwork.EnsureCachedFile(id) is { } path)
+        {
+            var image = new BitmapImage(new Uri(path))
+            {
+                DecodePixelWidth = (int)Math.Ceiling(size * 2),
+                DecodePixelType = DecodePixelType.Physical,
+            };
+            var tile = new Border
+            {
+                Style = Style("SurahTileBorder"),
+                Width = size,
+                Height = size,
+                CornerRadius = new CornerRadius(radius),
+                Background = new ImageBrush { ImageSource = image, Stretch = Stretch.UniformToFill },
+            };
+            // Match macOS's 0.5pt hairline: keep the border one physical pixel at any Windows DPI scale.
+            tile.Loaded += (_, _) =>
+            {
+                if (tile.XamlRoot is { } root && root.RasterizationScale > 0)
+                    tile.BorderThickness = new Thickness(1 / root.RasterizationScale);
+            };
+            AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
+            return tile;
+        }
+        return NumberTile(id, size, size * 0.42, radius);
     }
 
     /// <summary>The edition and collection hero tile: a centred glyph over a short rule.</summary>

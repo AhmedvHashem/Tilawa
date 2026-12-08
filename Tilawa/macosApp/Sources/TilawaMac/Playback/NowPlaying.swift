@@ -171,6 +171,7 @@ final class NowPlaying: ObservableObject {
             player.load(
                 url,
                 metadata: PlaybackMetadata(
+                    chapterId: item.chapter.id,
                     title: item.chapter.displayName,
                     artist: item.reciter.displayName,
                     album: "\(item.edition.riwayah.displayName) · \(item.edition.displayStyle)"

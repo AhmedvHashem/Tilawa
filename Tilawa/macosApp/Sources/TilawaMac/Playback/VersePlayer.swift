@@ -13,6 +13,7 @@ enum PlaybackState: Equatable {
 }
 
 struct PlaybackMetadata {
+    let chapterId: Int32
     let title: String
     let artist: String
     let album: String
@@ -46,6 +47,7 @@ final class PlaybackController: ObservableObject {
 
     private let player = AVPlayer()
     private var metadata: PlaybackMetadata?
+    private var artwork: MPMediaItemArtwork?
     private var pendingStart: Double = 0
     private var firstAudio: FirstAudio?
     private var timeObserver: Any?
@@ -81,6 +83,11 @@ final class PlaybackController: ObservableObject {
     func load(_ url: URL?, metadata: PlaybackMetadata? = nil, startAt: Double = 0, autoplay: Bool = false) {
         clearItemObservers()
         self.metadata = metadata
+        if let chapterId = metadata?.chapterId, let image = SurahCalligraphy.artworkImage(for: chapterId) {
+            artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        } else {
+            artwork = nil
+        }
         pendingStart = startAt
         clock.elapsed = 0
         duration = 0
@@ -262,7 +269,7 @@ final class PlaybackController: ObservableObject {
     private func updateNowPlaying() {
         guard let metadata else { return }
         let elapsed = player.currentTime().seconds
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [
+        var info: [String: Any] = [
             MPMediaItemPropertyTitle: metadata.title,
             MPMediaItemPropertyArtist: metadata.artist,
             MPMediaItemPropertyAlbumTitle: metadata.album,
@@ -270,6 +277,10 @@ final class PlaybackController: ObservableObject {
             MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed.isFinite ? max(elapsed, 0) : 0,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1 : 0,
         ]
+        if let artwork {
+            info[MPMediaItemPropertyArtwork] = artwork
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         MPNowPlayingInfoCenter.default().playbackState = isPlaying ? .playing : .paused
     }
 }

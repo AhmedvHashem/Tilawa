@@ -75,7 +75,7 @@ struct RecentlyPlayedView: View {
         }
 
         return HStack(spacing: 16) {
-            NumberTile(number: recording.chapterId, size: 72, fontSize: 30, radius: 10)
+            SurahTile(chapterId: recording.chapterId, size: 88, radius: 12)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     SurahTitle(

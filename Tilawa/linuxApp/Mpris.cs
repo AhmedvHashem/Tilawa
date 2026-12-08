@@ -249,6 +249,8 @@ internal sealed class Mpris : IDisposable
             Add(builder, "xesam:artist", Variant.NewStrv([track.Reciter.DisplayName]));
             Add(builder, "xesam:album", Variant.NewString($"{track.Edition.DisplayRiwayah} · {track.Edition.DisplayStyle}"));
             Add(builder, "xesam:trackNumber", Variant.NewInt32(track.Chapter.Id));
+            if (SurahArtwork.ArtworkUri(track.Chapter.Id) is { } artUrl)
+                Add(builder, "mpris:artUrl", Variant.NewString(artUrl));
             if (playback.Duration > 0) Add(builder, "mpris:length", Variant.NewInt64(playback.Duration * 1000));
         }
         return builder.End();

@@ -89,7 +89,7 @@ internal sealed partial class MainWindow
         continueResume.Valign = Gtk.Align.Center;
         continueResume.Sensitive = track != null;
         if (track == null) continueResume.TooltipText = AvailabilityLabel;
-        content.Append(NumberTile(recording.ChapterId));
+        content.Append(SurahTile(recording.ChapterId, 84));
         content.Append(details);
         content.Append(continueResume);
         card.Append(content);

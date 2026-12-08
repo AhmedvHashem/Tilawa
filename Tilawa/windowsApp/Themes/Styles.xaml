@@ -15,6 +15,7 @@
              Mica sits on) over the caption buttons, fading out below them. -->
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="TilawaRowSelectedBrush" Color="{ThemeResource SystemAccentColorDark1}" Opacity="0.2" />
+            <SolidColorBrush x:Key="TilawaSurahTileBorderBrush" Color="#38C9A45C" />
             <LinearGradientBrush x:Key="TilawaTitleBarFadeBrush" StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Offset="0.5" Color="#FFF3F3F3" />
                 <GradientStop Offset="1" Color="#00F3F3F3" />
@@ -22,6 +23,7 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="TilawaRowSelectedBrush" Color="{ThemeResource SystemAccentColorLight2}" Opacity="0.2" />
+            <SolidColorBrush x:Key="TilawaSurahTileBorderBrush" Color="#38C9A45C" />
             <LinearGradientBrush x:Key="TilawaTitleBarFadeBrush" StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Offset="0.5" Color="#FF202020" />
                 <GradientStop Offset="1" Color="#00202020" />
@@ -29,12 +31,14 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="TilawaRowSelectedBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="TilawaSurahTileBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="TilawaTitleBarFadeBrush" Color="{ThemeResource SystemColorWindowColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
     <FontFamily x:Key="QuranFont">Amiri Quran, Segoe UI</FontFamily>
     <FontFamily x:Key="ReciterFont">ms-appx:///Assets/Fonts/TilawaRuqaaInk-Regular.ttf#Tilawa Ruqaa Ink</FontFamily>
+    <FontFamily x:Key="SurahNameFont">ms-appx:///Assets/Fonts/surah-name-v4.ttf#surah-name-v4</FontFamily>
 
     <!-- Text -->
     <Style x:Key="SecondaryText" TargetType="TextBlock">
@@ -168,8 +172,21 @@
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
+    <Style x:Key="SurahTileBorder" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{ThemeResource TilawaSurahTileBorderBrush}" />
+        <Setter Property="BorderThickness" Value="0.5" />
+    </Style>
     <Style x:Key="OrnamentInk" TargetType="TextBlock" BasedOn="{StaticResource TileInk}">
         <Setter Property="Foreground" Value="{ThemeResource TilawaOrnamentBorderBrush}" />
+    </Style>
+    <Style x:Key="SurahTileInk" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource SurahNameFont}" />
+        <Setter Property="Foreground" Value="{ThemeResource TilawaOrnamentBorderBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="TextLineBounds" Value="Full" />
+        <Setter Property="IsTextScaleFactorEnabled" Value="False" />
     </Style>
     <Style x:Key="OrnamentTileBorder" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource TilawaOrnamentSurfaceBrush}" />

@@ -5,7 +5,7 @@ namespace Tilawa.Linux;
 internal sealed partial class MainWindow
 {
     private readonly Gtk.Box playerNames = Vertical(3);
-    private Gtk.Label playerNumber = null!;
+    private Gtk.DrawingArea playerTile = null!;
     private Gtk.Button playerPlay = null!;
     private readonly Gtk.Spinner playerSpinner = Gtk.Spinner.New();
     private Gtk.Button playerPrevious = null!;
@@ -33,12 +33,12 @@ internal sealed partial class MainWindow
     {
         var player = Vertical(3);
         player.AddCssClass("tilawa-player-bar");
-        var controls = Horizontal(8);
-        playerNumber = Tile("–", 36, 36, "tilawa-mushaf-tile");
+        var controls = Horizontal(12);
+        playerTile = SurahTile(() => playback.Current?.Track.Recording.ChapterId, 58);
         playerNames.Hexpand = true;
         playerNames.Valign = Gtk.Align.Center;
         ShowIdlePlayer();
-        controls.Append(playerNumber);
+        controls.Append(playerTile);
         controls.Append(playerNames);
 
         playerPrevious = Icon("media-skip-backward-symbolic", L.T("Previous"), playback.Previous);
@@ -114,7 +114,7 @@ internal sealed partial class MainWindow
             playerIdentity = entry?.Id;
             for (var child = playerNames.GetFirstChild(); child != null; child = playerNames.GetFirstChild()) playerNames.Remove(child);
             var recording = entry?.Track.Recording;
-            SetTileText(playerNumber, recording == null ? "–" : L.Number(recording.ChapterId));
+            playerTile.QueueDraw();
             if (entry == null || recording == null)
             {
                 ShowIdlePlayer();
