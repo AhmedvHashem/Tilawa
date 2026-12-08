@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tilawa · تلاوة — A calm Quran audio player</title>
+  <meta name="description" content="Tilawa is a fast, native Quran audio player for macOS, Windows and Linux. Choose a reciter, riwāyah and style, and listen to complete surahs. Free, private, no account.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F3EFE9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16161A" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://ahmedvhashem.dev/Tilawa/">
+  <link rel="alternate" hreflang="en" href="https://ahmedvhashem.dev/Tilawa/">
+  <link rel="alternate" hreflang="ar" href="https://ahmedvhashem.dev/Tilawa/ar/">
+  <link rel="alternate" hreflang="x-default" href="https://ahmedvhashem.dev/Tilawa/">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/site.css">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Tilawa · تلاوة">
+  <meta property="og:description" content="A calm, native Quran audio player for macOS, Windows and Linux.">
+  <meta property="og:url" content="https://ahmedvhashem.dev/Tilawa/">
+  <meta property="og:image" content="https://ahmedvhashem.dev/Tilawa/assets/screens/macos-edition-queue-light.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <script src="assets/site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="assets/icon.svg" alt="" width="30" height="30">Tilawa</a>
+      <nav aria-label="Sections">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#privacy">Privacy</a>
+        <a class="keep" href="#download">Download</a>
+        <a class="keep" href="ar/" lang="ar" hreflang="ar">العربية</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="wrap hero">
+      <p class="name">
+        <span class="lettering" lang="ar">تلاوة</span>
+        <span class="wordmark">Tilawa</span>
+      </p>
+      <h1>Listen to the Quran, calmly.</h1>
+      <p class="lede">Tilawa is a fast, native Quran audio player for Mac, Windows and Linux. Choose a reciter, a riwāyah and a recitation style, then listen to complete surahs. No account, no feed, no clutter.</p>
+      <div class="cta">
+        <a class="btn primary" id="hero-download" href="#download">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+          <span id="hero-label" data-mac="Download for Mac" data-windows="Download for Windows" data-linux="Download for Linux">Download</span>
+        </a>
+        <a class="btn" href="#download">All platforms</a>
+      </div>
+      <p class="meta"><span data-preview="Desktop preview {v}" data-stable="Version {v}">Desktop preview</span> · Free · English and <span lang="ar">العربية</span></p>
+
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="assets/screens/macos-edition-queue-dark.png">
+        <img class="shot" src="assets/screens/macos-edition-queue-light.png" width="1920" height="1080" fetchpriority="high"
+             alt="Tilawa on macOS playing Al-Baqarah by Saad Al-Ghamdi, with ayah timing and the Now Playing queue open">
+      </picture>
+    </div>
+
+    <section id="features" class="wrap">
+      <p class="kicker">The listening experience</p>
+      <h2>Made for listening and contemplation.</h2>
+      <p class="intro">Everything in Tilawa serves one thing: finding a recitation you trust and staying with it.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>Trusted reciters</h3>
+          <p>Start with featured reciters or search the whole MP3Quran catalog in English, Arabic or transliteration.</p>
+        </article>
+        <article class="card">
+          <h3>Riwāyah and style</h3>
+          <p>Every edition is grouped by riwāyah, then by style: Murattal, Mujawwad or Muʿallim. You always know what you will hear.</p>
+        </article>
+        <article class="card">
+          <h3>A player that stays</h3>
+          <p>The player follows you everywhere in the app. Arrange the queue, play a whole edition, and use your keyboard's media keys.</p>
+        </article>
+        <article class="card">
+          <h3>Verse Sync</h3>
+          <p>Recordings with verified timing show the ayah you are hearing and let you seek straight to the next one.</p>
+        </article>
+        <article class="card">
+          <h3>Pick up where you left off</h3>
+          <p>Continue Listening returns you to the exact moment you stopped, even after a restart. History is grouped by day.</p>
+        </article>
+        <article class="card">
+          <h3>Your own library</h3>
+          <p>Keep reciters and recitations in Favorites, and gather surahs into collections such as Night Recitation.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="screenshots" class="wrap">
+      <p class="kicker">Native everywhere</p>
+      <h2>At home on your computer.</h2>
+      <p class="intro">Each app is built with its own platform's controls, media keys and appearance. The listening is the same everywhere.</p>
+      <div class="tabs" role="tablist" aria-label="Platform">
+        <button role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="true">macOS</button>
+        <button role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="false" tabindex="-1">Windows</button>
+        <button role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">Linux</button>
+      </div>
+      <div class="gallery" id="panel-macos" role="tabpanel" aria-labelledby="tab-macos">
+        <figure>
+          <picture class="frame">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screens/macos-edition-queue-dark.png">
+            <img src="assets/screens/macos-edition-queue-light.png" width="1920" height="1080" loading="lazy" alt="Tilawa on macOS: a recording edition">
+          </picture>
+          <figcaption><b>Recording edition.</b> Al-Baqarah playing, with Verse Sync and the queue open.</figcaption>
+        </figure>
+        <figure>
+          <picture class="frame">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screens/macos-history-dark.png">
+            <img src="assets/screens/macos-history-light.png" width="1920" height="1080" loading="lazy" alt="Tilawa on macOS: History">
+          </picture>
+          <figcaption><b>History.</b> Continue Listening, then sessions grouped by day.</figcaption>
+        </figure>
+        <figure>
+          <picture class="frame">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screens/macos-favorites-dark.png">
+            <img src="assets/screens/macos-favorites-light.png" width="1920" height="1080" loading="lazy" alt="Tilawa on macOS: Favorites">
+          </picture>
+          <figcaption><b>Favorites.</b> Favorite reciters and saved recitations together.</figcaption>
+        </figure>
+        <figure>
+          <picture class="frame">
+            <source media="(prefers-color-scheme: dark)" srcset="assets/screens/macos-collection-dark.png">
+            <img src="assets/screens/macos-collection-light.png" width="1920" height="1080" loading="lazy" alt="Tilawa on macOS: a collection">
+          </picture>
+          <figcaption><b>Collections.</b> Your own collections, in your own order.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="download" class="wrap dl">
+      <p class="kicker">Download</p>
+      <h2>Free, on every desktop.</h2>
+      <p class="intro"><span data-preview="Desktop preview {v}" data-stable="Version {v}">The desktop preview</span> is available now. Each app keeps itself up to date.</p>
+      <div class="grid">
+        <article class="card" data-os="mac">
+          <h3><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9s-2-.9-3.3-.9c-1.7 0-3.3 1-4.1 2.5-1.8 3.1-.5 7.6 1.3 10.1.8 1.2 1.8 2.6 3.1 2.6 1.2-.1 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.3 3-2.5.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.4-.9-2.4-4.1ZM14 5.3c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4Z"/></svg>macOS</h3>
+          <p class="req">Apple Silicon · macOS 13 Ventura or later</p>
+          <div class="btns"><a class="btn primary" data-asset="macos" href="https://github.com/AhmedvHashem/Tilawa/releases">Download for Mac</a></div>
+          <ol>
+            <li>Unzip and move Tilawa to Applications.</li>
+            <li>This preview is unsigned. If macOS blocks it, open System Settings › Privacy &amp; Security and choose Open Anyway (<a href="https://support.apple.com/en-us/102445">Apple's guide</a>).</li>
+          </ol>
+        </article>
+        <article class="card" data-os="windows">
+          <h3><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10 4.5v7H3v-6Zm0 13 7 1v-7H3v6Zm8 1.1 10 1.4v-8.5H11v7.1Zm0-15.2v7.1h10V3L11 4.4Z"/></svg>Windows</h3>
+          <p class="req">x64 · Windows 10 or 11</p>
+          <div class="btns"><a class="btn primary" data-asset="windowsSetup" href="https://github.com/AhmedvHashem/Tilawa/releases">Download for Windows</a></div>
+          <ol>
+            <li>Run the installer. Tilawa adds Start menu and desktop shortcuts.</li>
+            <li>This preview is unsigned. If SmartScreen appears, choose More info › Run anyway.</li>
+          </ol>
+        </article>
+        <article class="card" data-os="linux">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="m7 9 3 2.5L7 14m5 0h4" stroke-linecap="round"/></svg>Linux</h3>
+          <p class="req">x64 · Ubuntu 26.04+, Debian 13+, Fedora 42+</p>
+          <div class="btns">
+            <a class="btn primary" data-asset="linuxDeb" href="https://github.com/AhmedvHashem/Tilawa/releases">Ubuntu / Debian (.deb)</a>
+            <a class="btn" data-asset="linuxRpm" href="https://github.com/AhmedvHashem/Tilawa/releases">Fedora (.rpm)</a>
+          </div>
+          <ul>
+            <li>Open the file in your software center, or install it from a terminal:<pre><code>sudo apt install ./<span data-file="linuxDeb">Tilawa-linux-x64.deb</span>
+sudo dnf install ./<span data-file="linuxRpm">Tilawa-linux-x64.rpm</span></code></pre></li>
+            <li>Installing adds Tilawa's signed repository, so your system updates keep it current.</li>
+          </ul>
+        </article>
+      </div>
+      <div class="card soon">
+        <p><b>iPhone, iPad and Android</b> — coming soon.</p>
+        <p><a id="release-notes" href="https://github.com/AhmedvHashem/Tilawa/releases">Release notes and earlier versions</a></p>
+      </div>
+    </section>
+
+    <section id="privacy" class="wrap">
+      <p class="kicker">Private by default</p>
+      <h2>What you listen to stays with you.</h2>
+      <p class="intro">Listening can reveal belief. Tilawa treats it that way.</p>
+      <div class="privacy">
+        <article class="card">
+          <h3>No account</h3>
+          <p>Open the app and start listening. There is nothing to sign up for.</p>
+        </article>
+        <article class="card">
+          <h3>Your library stays on your device</h3>
+          <p>History, favorites and collections are stored on your computer only.</p>
+        </article>
+        <article class="card">
+          <h3>Crash reports only if you agree</h3>
+          <p>Off until you say yes. Reports never include what you play or search for.</p>
+        </article>
+        <article class="card">
+          <h3>No tracking</h3>
+          <p>No analytics in the app, and no cookies or analytics on this site.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div>
+        <p>Tilawa is free, offered as <span lang="ar">صدقة جارية</span> (sadaqah jariyah) by <a href="https://ahmedvhashem.dev/">Ahmed Hashem</a>.</p>
+        <p>Reciter catalog, audio and ayah timing from <a href="https://www.mp3quran.net/">MP3Quran</a>.</p>
+      </div>
+      <div class="links">
+        <a href="https://github.com/AhmedvHashem/Tilawa">Source code</a>
+        <a href="https://github.com/AhmedvHashem/Tilawa/issues">Report a problem</a>
+        <a href="https://github.com/AhmedvHashem/Tilawa/blob/main/LICENSE">License</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -12,7 +12,7 @@
 ![Kotlin Multiplatform 2.4.10](https://img.shields.io/badge/Kotlin_Multiplatform-2.4.10-7F52FF?logo=kotlin&logoColor=white)
 ![Mobile: iOS and Android coming soon](https://img.shields.io/badge/iOS_%26_Android-Coming_soon-6E7681)
 
-[Overview](#overview) · [Download](#download) · [Screenshots](#screenshots) · [Listening Experience](#the-listening-experience) · [Architecture](docs/DEVELOPMENT.md#architecture) · [Roadmap](docs/PRODUCT.md#whats-next) · [Feedback](#feedback)
+[Website](https://ahmedvhashem.dev/Tilawa/) · [Overview](#overview) · [Download](#download) · [Screenshots](#screenshots) · [Listening Experience](#the-listening-experience) · [Architecture](docs/DEVELOPMENT.md#architecture) · [Roadmap](docs/PRODUCT.md#whats-next) · [Feedback](#feedback)
 
 <br />
 
