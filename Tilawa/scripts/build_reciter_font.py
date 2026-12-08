@@ -16,6 +16,8 @@ import sys
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
+from fontTools.ttLib.reorderGlyphs import reorderGlyphs
+from fontTools.ttLib.tables._g_l_y_f import Glyph
 
 FAMILY = "Tilawa Ruqaa Ink"
 POSTSCRIPT = "TilawaRuqaaInk-Regular"
@@ -23,8 +25,42 @@ FOREGROUND = 0xFFFF
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def ensure_empty_gid1(font: TTFont) -> None:
+    """Keep GID 1 empty for Windows DirectWrite's color-font placeholder slot.
+
+    DirectWrite's TranslateColorGlyphRun emits GID 1 as a blank spacing placeholder
+    in the non-color TrueType layer whenever a color run also contains a non-color
+    glyph such as U+0020 space. Upstream Aref Ruqaa Ink places uni0623 (أ) at GID 1,
+    which caused DirectWrite to stamp أ over every letter of multi-word names.
+    Moving that glyph to the end keeps every SVG glyph ID (2..N-1) unchanged.
+    """
+    for tag in list(font.keys()):
+        _ = font[tag]
+    for name in font.getGlyphOrder():
+        _ = font["glyf"][name]
+
+    order = list(font.getGlyphOrder())
+    gid1 = order[1]
+    if font["glyf"][gid1].numberOfContours == 0:
+        return
+    assert not any(d.startGlyphID <= 1 <= d.endGlyphID for d in font["SVG "].docList), (
+        f"Unexpected SVG entry covering GID 1 ({gid1})"
+    )
+
+    with_null = order + [".null"]
+    font.setGlyphOrder(with_null)
+    font["glyf"][".null"] = Glyph()
+    font["hmtx"][".null"] = (0, 0)
+    font["maxp"].numGlyphs = len(with_null)
+
+    reordered = list(with_null)
+    reordered[1], reordered[-1] = reordered[-1], reordered[1]
+    reorderGlyphs(font, reordered)
+
+
 def main(source: str) -> None:
     font = TTFont(source)
+    ensure_empty_gid1(font)
     palette = font["CPAL"].palettes[0]
 
     def walk(table):
