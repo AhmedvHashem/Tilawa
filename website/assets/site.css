@@ -1,6 +1,7 @@
 @font-face {
   font-family: "Tilawa Ruqaa Ink";
-  src: url("ruqaa-tilawa.woff2") format("woff2");
+  /* WebKit draws COLRv1 and OpenType-SVG glyphs blank or black, so it takes the plain outlines. */
+  src: url("ruqaa-tilawa.woff2") format("woff2") tech(color-COLRv1), url("ruqaa-tilawa-plain.woff2") format("woff2");
   font-display: block;
 }
 :root {
