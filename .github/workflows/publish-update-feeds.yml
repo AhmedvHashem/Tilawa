@@ -3,6 +3,12 @@ name: Publish update feeds
 on:
   release:
     types: [published, edited, deleted]
+  push:
+    branches: [main]
+    paths:
+      - website/**
+      - docs/images/**
+      - .github/workflows/publish-update-feeds.yml
   workflow_dispatch:
 
 permissions:
@@ -115,27 +121,12 @@ jobs:
             --base-url "$UPDATES_BASE_URL"
 
           touch "$site/.nojekyll"
-          cat > "$site/index.html" <<EOF
-          <!doctype html>
-          <html lang="en">
-          <head>
-            <meta charset="utf-8">
-            <title>Tilawa Update Feeds</title>
-          </head>
-          <body>
-            <h1>Tilawa Update Feeds</h1>
-            <ul>
-              <li><a href="appcast.xml">macOS Sparkle appcast (appcast.xml)</a></li>
-              <li><a href="windows/releases.win.json">Windows Velopack feed (windows/releases.win.json)</a></li>
-              <li><a href="tilawa.sources">Linux APT repository config (tilawa.sources)</a></li>
-              <li><a href="tilawa.repo">Linux DNF/RPM repository config (tilawa.repo)</a></li>
-              <li><a href="gpg.asc">Linux package signing GPG public key (gpg.asc)</a></li>
-              <li><a href="latest.json">Latest release metadata (latest.json)</a></li>
-              <li><a href="https://github.com/$GH_REPO/releases">GitHub Releases</a></li>
-            </ul>
-          </body>
-          </html>
-          EOF
+
+          # 5. Product website (index.html reads latest.json for its download links).
+          cp -R website/. "$site/"
+          mkdir -p "$site/assets/screens"
+          cp docs/images/*.png "$site/assets/screens/"
+          cp Tilawa/linuxApp/icons/hicolor/scalable/apps/com.hashem.Tilawa.svg "$site/assets/icon.svg"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/update-feeds
