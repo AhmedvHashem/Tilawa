@@ -99,12 +99,18 @@
       <p class="kicker">Native everywhere</p>
       <h2>At home on your computer.</h2>
       <p class="intro">Each app is built with its own platform's controls, media keys and appearance. The listening is the same everywhere.</p>
-      <div class="tabs" role="tablist" aria-label="Platform">
-        <button role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="true">macOS</button>
-        <button role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="false" tabindex="-1">Windows</button>
-        <button role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">Linux</button>
+      <div class="gallery-bar">
+        <div class="tabs" role="tablist" aria-label="Platform">
+          <button role="tab" id="tab-macos" aria-controls="panel-macos" aria-selected="true">macOS</button>
+          <button role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="false" tabindex="-1">Windows</button>
+          <button role="tab" id="tab-linux" aria-controls="panel-linux" aria-selected="false" tabindex="-1">Linux</button>
+        </div>
+        <div class="gallery-nav">
+          <button type="button" data-step="-1" aria-label="Previous screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+          <button type="button" data-step="1" aria-label="Next screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+        </div>
       </div>
-      <div class="gallery" id="panel-macos" role="tabpanel" aria-labelledby="tab-macos">
+      <div class="gallery" id="panel-macos" role="tabpanel" tabindex="0" aria-labelledby="tab-macos">
         <figure>
           <picture class="frame">
             <source media="(prefers-color-scheme: dark)" srcset="assets/screens/macos-edition-queue-dark.png">
@@ -141,7 +147,7 @@
       <h2>Free, on every desktop.</h2>
       <p class="intro"><span data-preview="Desktop preview {v}" data-stable="Version {v}">The desktop preview</span> is available now. Each app keeps itself up to date.</p>
       <div class="grid">
-        <article class="card" data-os="mac">
+        <article class="card" id="download-mac" data-os="mac">
           <h3><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9s-2-.9-3.3-.9c-1.7 0-3.3 1-4.1 2.5-1.8 3.1-.5 7.6 1.3 10.1.8 1.2 1.8 2.6 3.1 2.6 1.2-.1 1.7-.8 3.2-.8s1.9.8 3.2.8c1.3 0 2.2-1.3 3-2.5.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.4-.9-2.4-4.1ZM14 5.3c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4Z"/></svg>macOS</h3>
           <p class="req">Apple Silicon · macOS 13 Ventura or later</p>
           <div class="btns"><a class="btn primary" data-asset="macos" href="https://github.com/AhmedvHashem/Tilawa/releases">Download for Mac</a></div>
@@ -150,7 +156,7 @@
             <li>This preview is unsigned. If macOS blocks it, open System Settings › Privacy &amp; Security and choose Open Anyway (<a href="https://support.apple.com/en-us/102445">Apple's guide</a>).</li>
           </ol>
         </article>
-        <article class="card" data-os="windows">
+        <article class="card" id="download-windows" data-os="windows">
           <h3><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10 4.5v7H3v-6Zm0 13 7 1v-7H3v6Zm8 1.1 10 1.4v-8.5H11v7.1Zm0-15.2v7.1h10V3L11 4.4Z"/></svg>Windows</h3>
           <p class="req">x64 · Windows 10 or 11</p>
           <div class="btns"><a class="btn primary" data-asset="windowsSetup" href="https://github.com/AhmedvHashem/Tilawa/releases">Download for Windows</a></div>
@@ -159,7 +165,7 @@
             <li>This preview is unsigned. If SmartScreen appears, choose More info › Run anyway.</li>
           </ol>
         </article>
-        <article class="card" data-os="linux">
+        <article class="card" id="download-linux" data-os="linux">
           <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="m7 9 3 2.5L7 14m5 0h4" stroke-linecap="round"/></svg>Linux</h3>
           <p class="req">x64 · Ubuntu 26.04+, Debian 13+, Fedora 42+</p>
           <div class="btns">
