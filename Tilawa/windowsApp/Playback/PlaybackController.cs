@@ -56,7 +56,7 @@ public sealed class PlaybackController : IDisposable
         _dispatcher = dispatcher;
         _timer = dispatcher.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(200);
-        _timer.Tick += (_, _) => ReadPosition();
+        _timer.Tick += (_, _) => Diagnostics.Guard(ReadPosition);
 
         _player.MediaOpened += (sender, _) => OnUi(sender, () =>
         {
@@ -88,15 +88,15 @@ public sealed class PlaybackController : IDisposable
             FailureMessage = string.IsNullOrWhiteSpace(args.ErrorMessage) ? L.T("Playback failed") : args.ErrorMessage;
             SetState(PlaybackState.Failed);
         });
-        _player.PlaybackSession.PlaybackStateChanged += (_, _) => _dispatcher.TryEnqueue(RefreshState);
-        _player.PlaybackSession.NaturalDurationChanged += (_, _) => _dispatcher.TryEnqueue(RefreshDuration);
+        _player.PlaybackSession.PlaybackStateChanged += (_, _) => _dispatcher.Enqueue(RefreshState);
+        _player.PlaybackSession.NaturalDurationChanged += (_, _) => _dispatcher.Enqueue(RefreshDuration);
 
         // Next and previous move through ayat and the queue, which the player doesn't know.
         var commands = _player.CommandManager;
         commands.NextBehavior.EnablingRule = MediaCommandEnablingRule.Always;
         commands.PreviousBehavior.EnablingRule = MediaCommandEnablingRule.Always;
-        commands.NextReceived += (_, args) => { args.Handled = true; _dispatcher.TryEnqueue(() => { if (!_disposed) NextRequested?.Invoke(); }); };
-        commands.PreviousReceived += (_, args) => { args.Handled = true; _dispatcher.TryEnqueue(() => { if (!_disposed) PreviousRequested?.Invoke(); }); };
+        commands.NextReceived += (_, args) => { args.Handled = true; _dispatcher.Enqueue(() => { if (!_disposed) NextRequested?.Invoke(); }); };
+        commands.PreviousReceived += (_, args) => { args.Handled = true; _dispatcher.Enqueue(() => { if (!_disposed) PreviousRequested?.Invoke(); }); };
     }
 
     public PlaybackClock Clock { get; } = new();
@@ -237,7 +237,7 @@ public sealed class PlaybackController : IDisposable
     {
         if (_disposed) return;
         var item = sender.Source;
-        _dispatcher.TryEnqueue(() =>
+        _dispatcher.Enqueue(() =>
         {
             if (!_disposed && item != null && ReferenceEquals(item, _item)) action();
         });

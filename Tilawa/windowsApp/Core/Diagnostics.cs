@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Microsoft.UI.Dispatching;
 using Sentry;
 using Sentry.Protocol;
 
@@ -54,6 +55,9 @@ public static class Diagnostics
         options.Release = $"tilawa-windows@{typeof(Diagnostics).Assembly.GetName().Version?.ToString(3) ?? "dev"}";
         options.IsGlobalModeEnabled = true;
         options.AutoSessionTracking = true;
+        // App.UnhandledException reports through Crash. Sentry's own hook would report the same
+        // exception again where it works (untrimmed builds) and can't work trimmed.
+        options.DisableWinUiUnhandledExceptionIntegration();
         // Crashes, sessions and the first-audio timing. Nothing that could carry what someone
         // listens to or who and where they are: no breadcrumbs, no request URLs, no machine name,
         // time zone or locale.
@@ -112,6 +116,30 @@ public static class Diagnostics
         error.Data[Mechanism.MechanismKey] = source;
         SentrySdk.CaptureException(error);
         SentrySdk.Flush(TimeSpan.FromSeconds(2));
+    }
+
+    /// <summary>
+    /// Queues work on the UI thread. WinUI fails fast on an exception in a DispatcherQueue callback
+    /// without raising Application.UnhandledException, so every TryEnqueue and timer Tick runs
+    /// through Guard, which reports the crash before the process ends.
+    /// </summary>
+    public static bool Enqueue(this DispatcherQueue queue, DispatcherQueueHandler work) =>
+        queue.TryEnqueue(() => Guard(work.Invoke));
+
+    public static bool Enqueue(this DispatcherQueue queue, DispatcherQueuePriority priority, DispatcherQueueHandler work) =>
+        queue.TryEnqueue(priority, () => Guard(work.Invoke));
+
+    public static void Guard(Action work)
+    {
+        try
+        {
+            work();
+        }
+        catch (Exception error)
+        {
+            Crash(error, "DispatcherQueue");
+            throw;
+        }
     }
 }
 

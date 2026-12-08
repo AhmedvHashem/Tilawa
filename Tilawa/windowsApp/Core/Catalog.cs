@@ -54,7 +54,7 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
             }
 
             var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            if (!dispatcher.TryEnqueue(() =>
+            if (!dispatcher.Enqueue(() =>
             {
                 try
                 {
@@ -105,13 +105,13 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
         }
         catch (OperationCanceledException)
         {
-            dispatcher.TryEnqueue(() => { IsLoading = false; if (!_disposed) Changed?.Invoke(); });
+            dispatcher.Enqueue(() => { IsLoading = false; if (!_disposed) Changed?.Invoke(); });
             throw;
         }
         catch (Exception error)
         {
             Diagnostics.Log($"Catalog failed to load: {error.GetType().Name}");
-            dispatcher.TryEnqueue(() =>
+            dispatcher.Enqueue(() =>
             {
                 if (!_disposed)
                 {

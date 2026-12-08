@@ -66,5 +66,9 @@ if [[ -n "$sparkle_key" && -n "$sparkle_feed" ]]; then
     plutil -insert SUPublicEDKey -string "$sparkle_key" "$app/Contents/Info.plist"
     plutil -insert SUEnableAutomaticChecks -bool true "$app/Contents/Info.plist"
 fi
+# A DSN lets this build offer crash reports; without one Tilawa never asks.
+if [[ -n "${SENTRY_DSN:-}" ]]; then
+    plutil -insert SentryDSN -string "$SENTRY_DSN" "$app/Contents/Info.plist"
+fi
 
 plutil -lint "$app/Contents/Info.plist"
