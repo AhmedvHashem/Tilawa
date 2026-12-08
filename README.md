@@ -36,20 +36,16 @@ Tilawa is built for focused Quran listening and contemplation. Browse trusted re
 
 ## Download
 
-**v0.2.5** is the current desktop prerelease. [View release notes on GitHub](https://github.com/AhmedvHashem/Tilawa/releases/tag/v0.2.5)
+Download Tilawa from the **[website](https://ahmedvhashem.dev/Tilawa/#download)** ([العربية](https://ahmedvhashem.dev/Tilawa/ar/#download)). It always offers the latest release, with install steps for each platform.
 
-| Platform | Status | Download |
+| Platform | Requirements | Download |
 | --- | --- | --- |
-| **macOS** (Apple Silicon) | Desktop preview (`v0.2.5`) | [Download for Mac (`.zip`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.5/Tilawa-v0.2.5-macos-arm64.zip) |
-| **Windows** (x64) | Desktop preview (`v0.2.5`) | [Download for Windows (`Setup.exe`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.5/Tilawa-v0.2.5-windows-x64-Setup.exe) |
-| **Linux** (x64) | Desktop preview (`v0.2.5`) | [Ubuntu / Debian (`.deb`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.5/Tilawa-v0.2.5-linux-x64.deb) · [Fedora / RHEL (`.rpm`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.5/Tilawa-v0.2.5-linux-x64.rpm) |
-| **iOS & Android** | *Coming soon* | — |
+| **macOS** | Apple Silicon · macOS 13 or later | [Download for Mac](https://ahmedvhashem.dev/Tilawa/#download-mac) |
+| **Windows** | x64 · Windows 10 or 11 | [Download for Windows](https://ahmedvhashem.dev/Tilawa/#download-windows) |
+| **Linux** | x64 · Ubuntu 26.04+, Debian 13+, Fedora 42+ | [Download `.deb` or `.rpm`](https://ahmedvhashem.dev/Tilawa/#download-linux) |
+| **iOS & Android** | Coming soon | — |
 
-### Installation & updates
-
-- **macOS:** Unzip the download, drag `Tilawa.app` to Applications, and open it. Because this preview is unsigned, macOS may ask you to approve it in **Privacy & Security** ([Apple's guide](https://support.apple.com/en-us/102445)). Future releases update in-app automatically.
-- **Windows:** Run `Tilawa-v0.2.5-windows-x64-Setup.exe` to install Tilawa with Start Menu and Desktop shortcuts and automatic in-app delta updates. Because this preview is unsigned, Windows SmartScreen may ask you to choose **More info → Run anyway** on first install ([Smart App Control info](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)).
-- **Linux (Ubuntu 26.04+ / Debian 13+ / Fedora 42+):** Open the `.deb` or `.rpm` file in your software center to install (or run `sudo apt install ./Tilawa-v0.2.5-linux-x64.deb` / `sudo dnf install ./Tilawa-v0.2.5-linux-x64.rpm`). Installing the package automatically registers Tilawa’s GPG-signed APT/DNF repository so your system Software Updater delivers future updates automatically.
+Each app keeps itself up to date: Sparkle on macOS, the installer's own updates on Windows, and Tilawa's signed APT and DNF repositories on Linux. Release notes and earlier versions are on [GitHub Releases](https://github.com/AhmedvHashem/Tilawa/releases).
 
 ---
 
@@ -67,309 +63,124 @@ Tilawa is built for focused Quran listening and contemplation. Browse trusted re
 
 ## Screenshots
 
-Every desktop app is built natively for its operating system while sharing the same calm listening flow. Screenshots follow your GitHub theme automatically—expand **Preview alternate theme** below any platform to compare Light and Dark.
-
-**Jump to platform:** [macOS](#macos) · [Windows](#windows) · [Linux](#linux)
+Every desktop app is built natively for its operating system while sharing the same calm listening flow. Scroll each row sideways; screenshots follow your Light or Dark theme.
 
 ### macOS
 
 <table>
   <tr>
-    <td width="50%" align="center">
-      <strong>Recording Edition &amp; Queue</strong><br />
-      <sub>Saad Al-Ghamdi (Murattal · Ḥafṣ) playing Al-Baqarah with Verse Sync and Up Next open.</sub>
-      <br /><br />
+    <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-edition-queue-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-edition-queue-light.png" />
-        <img src="docs/images/macos-edition-queue-light.png" alt="Tilawa on macOS playing Al-Baqarah by Saad Al-Ghamdi Murattal with the Now Playing queue open" width="100%" />
+        <img src="docs/images/macos-edition-queue-light.png" alt="Tilawa on macOS playing Al-Baqarah by Saad Al-Ghamdi with Verse Sync and the Now Playing queue open" width="640" />
       </picture>
+      <br /><sub><strong>Recording edition and queue</strong></sub>
     </td>
-    <td width="50%" align="center">
-      <strong>Listening History</strong><br />
-      <sub>Continue Listening card at the top, followed by day-grouped sessions and heard progress.</sub>
-      <br /><br />
+    <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-history-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-history-light.png" />
-        <img src="docs/images/macos-history-light.png" alt="Tilawa on macOS showing Continue Listening and day-grouped listening history" width="100%" />
+        <img src="docs/images/macos-history-light.png" alt="Tilawa on macOS showing Continue Listening and day-grouped listening history" width="640" />
       </picture>
+      <br /><sub><strong>History</strong></sub>
     </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <strong>Favorites</strong><br />
-      <sub>Pinned favorite reciters and saved recitations in one place.</sub>
-      <br /><br />
+    <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-favorites-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-favorites-light.png" />
-        <img src="docs/images/macos-favorites-light.png" alt="Tilawa on macOS showing favorite reciters and saved favorite recitations" width="100%" />
+        <img src="docs/images/macos-favorites-light.png" alt="Tilawa on macOS showing favorite reciters and saved recitations" width="640" />
       </picture>
+      <br /><sub><strong>Favorites</strong></sub>
     </td>
-    <td width="50%" align="center">
-      <strong>Night Recitation Collection</strong><br />
-      <sub>Personal collections like Night Recitation and Ramadan Time with manual reordering.</sub>
-      <br /><br />
+    <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-collection-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-collection-light.png" />
-        <img src="docs/images/macos-collection-light.png" alt="Tilawa on macOS showing the Night Recitation custom collection" width="100%" />
+        <img src="docs/images/macos-collection-light.png" alt="Tilawa on macOS showing the Night Recitation collection" width="640" />
       </picture>
+      <br /><sub><strong>Collection</strong></sub>
     </td>
   </tr>
 </table>
-
-<details>
-  <summary>Preview alternate theme (Light / Dark)</summary>
-  <br />
-  <table>
-    <tr>
-      <td width="50%" align="center">
-        <strong>Recording Edition &amp; Queue</strong><br />
-        <sub>Saad Al-Ghamdi (Murattal · Ḥafṣ) playing Al-Baqarah with Verse Sync and Up Next open.</sub>
-        <br /><br />
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-edition-queue-light.png" />
-          <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-edition-queue-dark.png" />
-          <img src="docs/images/macos-edition-queue-dark.png" alt="Tilawa on macOS playing Al-Baqarah by Saad Al-Ghamdi Murattal with the Now Playing queue open (alternate theme)" width="100%" />
-        </picture>
-      </td>
-      <td width="50%" align="center">
-        <strong>Listening History</strong><br />
-        <sub>Continue Listening card at the top, followed by day-grouped sessions and heard progress.</sub>
-        <br /><br />
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-history-light.png" />
-          <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-history-dark.png" />
-          <img src="docs/images/macos-history-dark.png" alt="Tilawa on macOS showing Continue Listening and day-grouped listening history (alternate theme)" width="100%" />
-        </picture>
-      </td>
-    </tr>
-    <tr>
-      <td width="50%" align="center">
-        <strong>Favorites</strong><br />
-        <sub>Pinned favorite reciters and saved recitations in one place.</sub>
-        <br /><br />
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-favorites-light.png" />
-          <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-favorites-dark.png" />
-          <img src="docs/images/macos-favorites-dark.png" alt="Tilawa on macOS showing favorite reciters and saved favorite recitations (alternate theme)" width="100%" />
-        </picture>
-      </td>
-      <td width="50%" align="center">
-        <strong>Night Recitation Collection</strong><br />
-        <sub>Personal collections like Night Recitation and Ramadan Time with manual reordering.</sub>
-        <br /><br />
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-collection-light.png" />
-          <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-collection-dark.png" />
-          <img src="docs/images/macos-collection-dark.png" alt="Tilawa on macOS showing the Night Recitation custom collection (alternate theme)" width="100%" />
-        </picture>
-      </td>
-    </tr>
-  </table>
-</details>
 
 ### Windows
 
 <table>
   <tr>
-    <td width="50%" align="center">
-      <strong>Recording Edition &amp; Queue</strong><br />
-      <sub>Saad Al-Ghamdi (Murattal · Ḥafṣ) playing Al-Baqarah with Verse Sync and Up Next open.</sub>
-      <br /><br />
+    <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-edition-queue-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/windows-edition-queue-light.png" />
-        <img src="docs/images/windows-edition-queue-light.png" alt="Tilawa on Windows playing Al-Baqarah by Saad Al-Ghamdi Murattal with the Now Playing queue open" width="100%" />
+        <img src="docs/images/windows-edition-queue-light.png" alt="Tilawa on Windows playing Al-Baqarah by Saad Al-Ghamdi with Verse Sync and the Now Playing queue open" width="640" />
       </picture>
+      <br /><sub><strong>Recording edition and queue</strong></sub>
     </td>
-    <td width="50%" align="center">
-      <strong>Listening History</strong><br />
-      <sub>Continue Listening card at the top, followed by day-grouped sessions and heard progress.</sub>
-      <br /><br />
+    <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-history-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/windows-history-light.png" />
-        <img src="docs/images/windows-history-light.png" alt="Tilawa on Windows showing Continue Listening and day-grouped listening history" width="100%" />
+        <img src="docs/images/windows-history-light.png" alt="Tilawa on Windows showing Continue Listening and day-grouped listening history" width="640" />
       </picture>
+      <br /><sub><strong>History</strong></sub>
     </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <strong>Favorites</strong><br />
-      <sub>Pinned favorite reciters and saved recitations in one place.</sub>
-      <br /><br />
+    <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-favorites-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/windows-favorites-light.png" />
-        <img src="docs/images/windows-favorites-light.png" alt="Tilawa on Windows showing favorite reciters and saved favorite recitations" width="100%" />
+        <img src="docs/images/windows-favorites-light.png" alt="Tilawa on Windows showing favorite reciters and saved recitations" width="640" />
       </picture>
+      <br /><sub><strong>Favorites</strong></sub>
     </td>
-    <td width="50%" align="center">
-      <strong>Night Recitation Collection</strong><br />
-      <sub>Personal collections like Night Recitation and Ramadan Time with manual reordering.</sub>
-      <br /><br />
+    <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-collection-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/windows-collection-light.png" />
-        <img src="docs/images/windows-collection-light.png" alt="Tilawa on Windows showing the Night Recitation custom collection" width="100%" />
+        <img src="docs/images/windows-collection-light.png" alt="Tilawa on Windows showing the Night Recitation collection" width="640" />
       </picture>
+      <br /><sub><strong>Collection</strong></sub>
     </td>
   </tr>
 </table>
-
-<details>
-  <summary>Preview alternate theme (Light / Dark)</summary>
-  <br />
-  <table>
-    <tr>
-      <td width="50%" align="center">
-        <strong>Recording Edition &amp; Queue</strong><br />
-        <sub>Saad Al-Ghamdi (Murattal · Ḥafṣ) playing Al-Baqarah with Verse Sync and Up Next open.</sub>
-        <br /><br />
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-edition-queue-light.png" />
-          <source media="(prefers-color-scheme: light)" srcset="docs/images/windows-edition-queue-dark.png" />
-          <img src="docs/images/windows-edition-queue-dark.png" alt="Tilawa on Windows playing Al-Baqarah by Saad Al-Ghamdi Murattal with the Now Playing queue open (alternate theme)" width="100%" />
-        </picture>
-      </td>
-      <td width="50%" align="center">
-        <strong>Listening History</strong><br />
-        <sub>Continue Listening card at the top, followed by day-grouped sessions and heard progress.</sub>
-        <br /><br />
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-history-light.png" />
-          <source media="(prefers-color-scheme: light)" srcset="docs/images/windows-history-dark.png" />
-          <img src="docs/images/windows-history-dark.png" alt="Tilawa on Windows showing Continue Listening and day-grouped listening history (alternate theme)" width="100%" />
-        </picture>
-      </td>
-    </tr>
-    <tr>
-      <td width="50%" align="center">
-        <strong>Favorites</strong><br />
-        <sub>Pinned favorite reciters and saved recitations in one place.</sub>
-        <br /><br />
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-favorites-light.png" />
-          <source media="(prefers-color-scheme: light)" srcset="docs/images/windows-favorites-dark.png" />
-          <img src="docs/images/windows-favorites-dark.png" alt="Tilawa on Windows showing favorite reciters and saved favorite recitations (alternate theme)" width="100%" />
-        </picture>
-      </td>
-      <td width="50%" align="center">
-        <strong>Night Recitation Collection</strong><br />
-        <sub>Personal collections like Night Recitation and Ramadan Time with manual reordering.</sub>
-        <br /><br />
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-collection-light.png" />
-          <source media="(prefers-color-scheme: light)" srcset="docs/images/windows-collection-dark.png" />
-          <img src="docs/images/windows-collection-dark.png" alt="Tilawa on Windows showing the Night Recitation custom collection (alternate theme)" width="100%" />
-        </picture>
-      </td>
-    </tr>
-  </table>
-</details>
 
 ### Linux
 
 <table>
   <tr>
-    <td width="50%" align="center">
-      <strong>Recording Edition &amp; Queue</strong><br />
-      <sub>Saad Al-Ghamdi (Murattal · Ḥafṣ) playing Al-Baqarah with Verse Sync and Up Next open.</sub>
-      <br /><br />
+    <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/linux-edition-queue-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/linux-edition-queue-light.png" />
-        <img src="docs/images/linux-edition-queue-light.png" alt="Tilawa on Linux playing Al-Baqarah by Saad Al-Ghamdi Murattal with the Now Playing queue open" width="100%" />
+        <img src="docs/images/linux-edition-queue-light.png" alt="Tilawa on Linux playing Al-Baqarah by Saad Al-Ghamdi with Verse Sync and the Now Playing queue open" width="640" />
       </picture>
+      <br /><sub><strong>Recording edition and queue</strong></sub>
     </td>
-    <td width="50%" align="center">
-      <strong>Listening History</strong><br />
-      <sub>Continue Listening card at the top, followed by day-grouped sessions and heard progress.</sub>
-      <br /><br />
+    <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/linux-history-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/linux-history-light.png" />
-        <img src="docs/images/linux-history-light.png" alt="Tilawa on Linux showing Continue Listening and day-grouped listening history" width="100%" />
+        <img src="docs/images/linux-history-light.png" alt="Tilawa on Linux showing Continue Listening and day-grouped listening history" width="640" />
       </picture>
+      <br /><sub><strong>History</strong></sub>
     </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <strong>Favorites</strong><br />
-      <sub>Pinned favorite reciters and saved recitations in one place.</sub>
-      <br /><br />
+    <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/linux-favorites-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/linux-favorites-light.png" />
-        <img src="docs/images/linux-favorites-light.png" alt="Tilawa on Linux showing favorite reciters and saved favorite recitations" width="100%" />
+        <img src="docs/images/linux-favorites-light.png" alt="Tilawa on Linux showing favorite reciters and saved recitations" width="640" />
       </picture>
+      <br /><sub><strong>Favorites</strong></sub>
     </td>
-    <td width="50%" align="center">
-      <strong>Night Recitation Collection</strong><br />
-      <sub>Personal collections like Night Recitation and Ramadan Time with manual reordering.</sub>
-      <br /><br />
+    <td align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/linux-collection-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/linux-collection-light.png" />
-        <img src="docs/images/linux-collection-light.png" alt="Tilawa on Linux showing the Night Recitation custom collection" width="100%" />
+        <img src="docs/images/linux-collection-light.png" alt="Tilawa on Linux showing the Night Recitation collection" width="640" />
       </picture>
+      <br /><sub><strong>Collection</strong></sub>
     </td>
   </tr>
 </table>
-
-<details>
-  <summary>Preview alternate theme (Light / Dark)</summary>
-  <br />
-  <table>
-    <tr>
-      <td width="50%" align="center">
-        <strong>Recording Edition &amp; Queue</strong><br />
-        <sub>Saad Al-Ghamdi (Murattal · Ḥafṣ) playing Al-Baqarah with Verse Sync and Up Next open.</sub>
-        <br /><br />
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="docs/images/linux-edition-queue-light.png" />
-          <source media="(prefers-color-scheme: light)" srcset="docs/images/linux-edition-queue-dark.png" />
-          <img src="docs/images/linux-edition-queue-dark.png" alt="Tilawa on Linux playing Al-Baqarah by Saad Al-Ghamdi Murattal with the Now Playing queue open (alternate theme)" width="100%" />
-        </picture>
-      </td>
-      <td width="50%" align="center">
-        <strong>Listening History</strong><br />
-        <sub>Continue Listening card at the top, followed by day-grouped sessions and heard progress.</sub>
-        <br /><br />
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="docs/images/linux-history-light.png" />
-          <source media="(prefers-color-scheme: light)" srcset="docs/images/linux-history-dark.png" />
-          <img src="docs/images/linux-history-dark.png" alt="Tilawa on Linux showing Continue Listening and day-grouped listening history (alternate theme)" width="100%" />
-        </picture>
-      </td>
-    </tr>
-    <tr>
-      <td width="50%" align="center">
-        <strong>Favorites</strong><br />
-        <sub>Pinned favorite reciters and saved recitations in one place.</sub>
-        <br /><br />
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="docs/images/linux-favorites-light.png" />
-          <source media="(prefers-color-scheme: light)" srcset="docs/images/linux-favorites-dark.png" />
-          <img src="docs/images/linux-favorites-dark.png" alt="Tilawa on Linux showing favorite reciters and saved favorite recitations (alternate theme)" width="100%" />
-        </picture>
-      </td>
-      <td width="50%" align="center">
-        <strong>Night Recitation Collection</strong><br />
-        <sub>Personal collections like Night Recitation and Ramadan Time with manual reordering.</sub>
-        <br /><br />
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="docs/images/linux-collection-light.png" />
-          <source media="(prefers-color-scheme: light)" srcset="docs/images/linux-collection-dark.png" />
-          <img src="docs/images/linux-collection-dark.png" alt="Tilawa on Linux showing the Night Recitation custom collection (alternate theme)" width="100%" />
-        </picture>
-      </td>
-    </tr>
-  </table>
-</details>
 
 ---
 

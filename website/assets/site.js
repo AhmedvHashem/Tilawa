@@ -22,6 +22,7 @@ const select = (tab) => {
     t.tabIndex = on ? 0 : -1;
     document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
   }
+  updateNav();
 };
 tabs.forEach((tab, i) => {
   tab.addEventListener("click", () => select(tab));
@@ -34,6 +35,26 @@ tabs.forEach((tab, i) => {
     next.focus();
   });
 });
+
+// Carousel: step the visible strip one screenshot at a time, in reading direction.
+const steps = [...document.querySelectorAll("[data-step]")];
+const visible = () => document.querySelector(".gallery:not([hidden])");
+function updateNav() {
+  const g = visible();
+  const x = Math.abs(g.scrollLeft);
+  steps[0].disabled = x < 4;
+  steps[1].disabled = x + g.clientWidth >= g.scrollWidth - 4;
+}
+for (const b of steps) {
+  b.addEventListener("click", () => {
+    const g = visible();
+    const width = g.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(g).columnGap);
+    const rtl = getComputedStyle(g).direction === "rtl";
+    g.scrollBy({ left: Number(b.dataset.step) * width * (rtl ? -1 : 1) });
+  });
+}
+for (const g of document.querySelectorAll(".gallery")) g.addEventListener("scroll", updateNav, { passive: true });
+updateNav();
 
 // Point the hero button at this visitor's platform.
 const platform = (navigator.userAgentData?.platform || navigator.platform || navigator.userAgent).toLowerCase();
