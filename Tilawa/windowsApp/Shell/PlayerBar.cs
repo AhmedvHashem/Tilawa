@@ -23,7 +23,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
 
     private readonly ContentControl _tile = new()
     {
-        IsTabStop = false, Width = 52, Height = 52,
+        IsTabStop = false, Width = 60, Height = 60,
         HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
     };
     private readonly ContentControl _title = new() { IsTabStop = false };
@@ -71,7 +71,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         AutomationProperties.SetLiveSetting(_error, AutomationLiveSetting.Assertive);
         var info = V.VStack(2, _title, _byline, _error);
         info.VerticalAlignment = VerticalAlignment.Center;
-        _leading = V.Columns(12, 52, "*");
+        _leading = V.Columns(12, 60, "*");
         _leading.Add(_tile.At(0), info.At(1));
         _leadingMenu = V.Menu(items =>
         {
@@ -130,7 +130,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.5, GridUnitType.Star), MinWidth = 280 });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MinWidth = 260 });
         grid.Add(_leading.At(0), center.At(1), trailing.At(2));
-        Content = new Border { Style = V.Style("PlayerBarBorder"), MinHeight = 84, Padding = new Thickness(18, 8, 18, 8), Child = grid };
+        Content = new Border { Style = V.Style("PlayerBarBorder"), MinHeight = 88, Padding = new Thickness(18, 10, 18, 10), Child = grid };
         AutomationProperties.SetName(this, L.T("Player"));
         AutomationProperties.SetLandmarkType(this, AutomationLandmarkType.Custom);
         AutomationProperties.SetLocalizedLandmarkType(this, L.T("Player"));
@@ -245,16 +245,13 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private void ShowItem(QueueItem? item)
     {
         _leading.ContextFlyout = item != null ? _leadingMenu : null;
+        _tile.Content = V.SurahTile(item?.Chapter.Id, 60, 10);
         if (item == null)
         {
-            var empty = new Grid();
-            empty.Add(new Rectangle { Style = V.Style("EmptyTile") }, V.Icon(Glyph.Music, 18, "TertiaryIcon"));
-            _tile.Content = empty;
             _title.Content = V.Text(L.T("Not Playing"), 13.5, "SecondaryText", semibold: true);
             _byline.Content = null;
             return;
         }
-        _tile.Content = V.NumberTile(item.Chapter.Id, 52, 22);
         var title = V.WithArabic(V.Text(item.Chapter.DisplayName, 13.5, semibold: true), item.Chapter.SecondaryName, 14.5);
         _title.Content = V.Link(title, () => Services.Router.OpenRecording(item.Edition, item.Chapter.Id), item.Chapter.DisplayName);
         _byline.Content = V.ReciterName(item.Recording);

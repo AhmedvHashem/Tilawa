@@ -9,7 +9,7 @@ namespace TilawaWindows.Playback;
 
 public enum PlaybackState { Idle, Preparing, Buffering, Playing, Paused, Ended, Failed }
 
-public sealed record PlaybackMetadata(string Title, string Artist, string Album);
+public sealed record PlaybackMetadata(int ChapterId, string Title, string Artist, string Album);
 
 /// <summary>
 /// The playback position, which ticks five times a second, and the ayah at it. Kept apart
@@ -157,6 +157,8 @@ public sealed class PlaybackController : IDisposable
             properties.MusicProperties.Title = metadata.Title;
             properties.MusicProperties.Artist = metadata.Artist;
             properties.MusicProperties.AlbumTitle = metadata.Album;
+            if (SurahArtwork.Thumbnail(metadata.ChapterId) is { } thumbnail)
+                properties.Thumbnail = thumbnail;
             item.ApplyDisplayProperties(properties);
         }
         _source = source;

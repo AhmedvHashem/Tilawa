@@ -23,21 +23,25 @@ enum Theme {
 
     /// Bundled calligraphic reciter face derived from Aref Ruqaa Ink to follow the text color.
     static let reciterArtworkFont = "TilawaRuqaaInk-Regular"
+    /// Bundled QUL calligraphic surah-name face (`U+E001`..`U+E072` for surahs 1..114).
+    static let surahNameFont = "surah-name-v4"
 
     private static var fontsRegistered = false
 
-    /// Registers the bundled reciter calligraphy font once for this process.
+    /// Registers the bundled calligraphy fonts once for this process.
     static func registerBundledFonts() {
         guard !fontsRegistered else { return }
         fontsRegistered = true
         // Packaged .app bundles place resources directly in Contents/Resources; touching
         // SwiftPM's Bundle.module inside a packaged app crashes when built with Xcode 26's accessor.
-        let url = Bundle.main.url(forResource: reciterArtworkFont, withExtension: "ttf")
-            ?? (Bundle.main.bundleURL.pathExtension != "app"
-                ? Bundle.module.url(forResource: reciterArtworkFont, withExtension: "ttf")
-                : nil)
-        if let url {
-            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        for fontName in [reciterArtworkFont, surahNameFont] {
+            let url = Bundle.main.url(forResource: fontName, withExtension: "ttf")
+                ?? (Bundle.main.bundleURL.pathExtension != "app"
+                    ? Bundle.module.url(forResource: fontName, withExtension: "ttf")
+                    : nil)
+            if let url {
+                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+            }
         }
     }
 
@@ -304,6 +308,194 @@ extension Reciter {
         guard words.count > 1 else { return name }
         let keep = ["Al", "Abdul", "El"].contains(words[words.count - 2]) ? 2 : 1
         return keep < words.count ? words.suffix(keep).joined(separator: " ") : name
+    }
+}
+
+/// Vector outlines and OS Now Playing artwork rendered from the bundled `surah-name-v4` font.
+/// Uses `CTFontCreatePathForGlyph` so every surah (including right-overhanging 17, 98, 113) is
+/// optically centered by its true ink bounds without clipping.
+enum SurahCalligraphy {
+    private static let lock = NSLock()
+    private static var cachedFont: CTFont?
+    private static var pathCache: [Int32: (path: CGPath, bounds: CGRect)] = [:]
+    private static var artworkCache: [Int32: NSImage] = [:]
+
+    private static func fontLocked() -> CTFont? {
+        if let cachedFont { return cachedFont }
+        Theme.registerBundledFonts()
+        let font = CTFontCreateWithName(Theme.surahNameFont as CFString, 100, nil)
+        let family = CTFontCopyFamilyName(font) as String
+        guard family.caseInsensitiveCompare(Theme.surahNameFont) == .orderedSame else { return nil }
+        cachedFont = font
+        return font
+    }
+
+    static func glyphPath(for chapterId: Int32) -> (path: CGPath, bounds: CGRect)? {
+        guard (1...114).contains(chapterId) else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        if let cached = pathCache[chapterId] { return cached }
+        guard let font = fontLocked() else { return nil }
+        var scalar = UniChar(0xE000 + chapterId)
+        var glyph: CGGlyph = 0
+        guard CTFontGetGlyphsForCharacters(font, &scalar, &glyph, 1), glyph != 0,
+              let path = CTFontCreatePathForGlyph(font, glyph, nil) else { return nil }
+        let bounds = path.boundingBoxOfPath
+        guard !bounds.isEmpty, bounds.width > 0, bounds.height > 0 else { return nil }
+        let entry = (path, bounds)
+        pathCache[chapterId] = entry
+        return entry
+    }
+
+    static func artworkImage(for chapterId: Int32, size: Int = 512) -> NSImage? {
+        guard (1...114).contains(chapterId) else { return nil }
+        lock.lock()
+        if let cached = artworkCache[chapterId] {
+            lock.unlock()
+            return cached
+        }
+        lock.unlock()
+
+        guard let (path, bounds) = glyphPath(for: chapterId) else { return nil }
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(
+            data: nil,
+            width: size,
+            height: size,
+            bitsPerComponent: 8,
+            bytesPerRow: size * 4,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+
+        let side = CGFloat(size)
+        let bgColors = [
+            CGColor(srgbRed: 0x26 / 255.0, green: 0x1F / 255.0, blue: 0x14 / 255.0, alpha: 1),
+            CGColor(srgbRed: 0x15 / 255.0, green: 0x12 / 255.0, blue: 0x0D / 255.0, alpha: 1),
+        ] as CFArray
+        if let bgGrad = CGGradient(colorsSpace: colorSpace, colors: bgColors, locations: [0, 1]) {
+            let center = CGPoint(x: side / 2, y: side / 2)
+            ctx.drawRadialGradient(
+                bgGrad,
+                startCenter: center,
+                startRadius: 0,
+                endCenter: center,
+                endRadius: side * 0.72,
+                options: [.drawsAfterEndLocation]
+            )
+        }
+
+        let scale = min((side * 0.80) / bounds.width, (side * 0.62) / bounds.height)
+        var transform = CGAffineTransform.identity
+        transform = transform.translatedBy(x: side / 2, y: side / 2)
+        transform = transform.scaledBy(x: scale, y: scale)
+        transform = transform.translatedBy(x: -bounds.midX, y: -bounds.midY)
+        if let fitted = path.copy(using: &transform) {
+            ctx.saveGState()
+            ctx.addPath(fitted)
+            ctx.clip()
+            let goldColors = [
+                CGColor(srgbRed: 0xF0 / 255.0, green: 0xDE / 255.0, blue: 0xAE / 255.0, alpha: 1),
+                CGColor(srgbRed: 0xC9 / 255.0, green: 0xA4 / 255.0, blue: 0x5C / 255.0, alpha: 1),
+            ] as CFArray
+            if let goldGrad = CGGradient(colorsSpace: colorSpace, colors: goldColors, locations: [0, 1]) {
+                let fittedBounds = fitted.boundingBoxOfPath
+                ctx.drawLinearGradient(
+                    goldGrad,
+                    start: CGPoint(x: fittedBounds.midX, y: fittedBounds.maxY),
+                    end: CGPoint(x: fittedBounds.midX, y: fittedBounds.minY),
+                    options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+                )
+            }
+            ctx.restoreGState()
+        }
+
+        guard let cgImage = ctx.makeImage() else { return nil }
+        let image = NSImage(cgImage: cgImage, size: NSSize(width: size, height: size))
+        lock.lock()
+        artworkCache[chapterId] = image
+        lock.unlock()
+        return image
+    }
+}
+
+/// Fitted calligraphic surah-name outline drawn centered inside its frame.
+struct SurahGlyph: Shape {
+    let chapterId: Int32
+    var widthFill: CGFloat = 0.80
+    var heightFill: CGFloat = 0.62
+
+    func path(in rect: CGRect) -> Path {
+        guard let (cgPath, bounds) = SurahCalligraphy.glyphPath(for: chapterId) else { return Path() }
+        let scale = min((rect.width * widthFill) / bounds.width, (rect.height * heightFill) / bounds.height)
+        var transform = CGAffineTransform.identity
+        transform = transform.translatedBy(x: rect.midX, y: rect.midY)
+        // CoreText glyph outlines are Y-up; SwiftUI Shape coordinates are Y-down.
+        transform = transform.scaledBy(x: scale, y: -scale)
+        transform = transform.translatedBy(x: -bounds.midX, y: -bounds.midY)
+        guard let fitted = cgPath.copy(using: &transform) else { return Path() }
+        return Path(fitted)
+    }
+}
+
+/// Calligraphic surah artwork tile matching the OS Now Playing thumbnail (warm radial obsidian
+/// backdrop and vertical metallic-gold surah-name calligraphy). Shared by PlayerBar and History.
+struct SurahTile: View {
+    let chapterId: Int32?
+    var size: CGFloat = 62
+    var radius: CGFloat = 10
+    var shadowed: Bool = false
+
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private static let backdropCenter = Color(nsColor: NSColor(hex: 0x261F14))
+    private static let backdropEdge = Color(nsColor: NSColor(hex: 0x15120D))
+    private static let goldTop = Color(nsColor: NSColor(hex: 0xF0DEAE))
+    private static let goldBottom = Color(nsColor: NSColor(hex: 0xC9A45C))
+    private static let goldBorder = Color(nsColor: NSColor(hex: 0xC9A45C))
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius)
+        ZStack {
+            if let chapterId {
+                RadialGradient(
+                    colors: [Self.backdropCenter, Self.backdropEdge],
+                    center: .center,
+                    startRadius: 0,
+                    endRadius: size * 0.72
+                )
+                if SurahCalligraphy.glyphPath(for: chapterId) != nil {
+                    SurahGlyph(chapterId: chapterId)
+                        .fill(
+                            LinearGradient(
+                                colors: [Self.goldTop, Self.goldBottom],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                } else {
+                    TileGlyph(text: chapterId.formatted(), size: size * 0.42)
+                        .foregroundStyle(Self.goldTop)
+                }
+            } else {
+                Theme.mushafSurface
+                Image(systemName: "music.note")
+                    .font(.system(size: size * 0.30))
+                    .foregroundStyle(Theme.labelTertiary)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .overlay(
+            shape.strokeBorder(
+                chapterId != nil
+                    ? Self.goldBorder.opacity(contrast == .increased ? 0.7 : 0.28)
+                    : Theme.hairline,
+                lineWidth: contrast == .increased ? 1 : 0.5
+            )
+        )
+        .shadow(color: shadowed ? .black.opacity(0.22) : .clear, radius: shadowed ? 3 : 0, y: shadowed ? 1.5 : 0)
+        .accessibilityHidden(true)
     }
 }
 

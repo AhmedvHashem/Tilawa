@@ -1,0 +1,7 @@
+Surah Names v4 (surah-name-v4.ttf)
+Source: QUL (Quranic Universal Library) — https://qul.tarteel.ai/resources/fonts
+URL: https://static-cdn.tarteel.ai/qul/fonts/surah-names/v4/surah-name-v4.ttf
+
+Calligraphic surah name glyphs derived from the King Fahd Glorious Quran
+Printing Complex (KFGQPC) mushaf headings and packaged by Tarteel / QUL.
+Bundled unmodified for rendering surah names in Tilawa.

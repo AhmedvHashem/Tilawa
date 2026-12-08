@@ -29,6 +29,8 @@
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\design\fonts\TilawaRuqaaInk-Regular.ttf" Link="Assets\Fonts\TilawaRuqaaInk-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\design\fonts\OFL.txt" Link="Assets\Fonts\TilawaRuqaaInk-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\design\fonts\surah-name-v4.ttf" Link="Assets\Fonts\surah-name-v4.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\design\fonts\surah-name-v4-NOTICE.txt" Link="Assets\Fonts\surah-name-v4-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
     <!-- Generated from design/tokens.json; edit the tokens, not this file. -->
     <Page Include="..\..\design\windows\TilawaTokens.xaml" Link="Themes\TilawaTokens.xaml" />
   </ItemGroup>

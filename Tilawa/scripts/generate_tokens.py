@@ -62,6 +62,7 @@ def verify_against_macos(tokens: dict) -> None:
         assert sl in home.upper() and sd in home.upper(), f"{name} missing from Home.dc.html"
 
     assert 'reciterArtworkFont' in swift, "Missing reciterArtworkFont in Theme.swift"
+    assert 'surahNameFont' in swift, "Missing surahNameFont in Theme.swift"
 
     # WCAG checks: solid buttons >= 4.0 (all non-gold >= 4.5).
     for name, acc in brand["accents"].items():
@@ -77,6 +78,7 @@ def generate_shared_css(tokens: dict) -> str:
         ":root {",
         f"  --tilawa-font-quran: '{b['typography']['quranFontPrimary']}', 'Scheherazade New', 'Noto Naskh Arabic', serif;",
         f"  --tilawa-font-reciter: '{b['typography']['reciterArtworkFont']}', '{b['typography']['quranFontPrimary']}', 'Noto Naskh Arabic', serif;",
+        f"  --tilawa-font-surah: '{b['typography']['surahNameFont']}', '{b['typography']['quranFontPrimary']}', 'Noto Naskh Arabic', serif;",
         f"  --tilawa-accent-green-light: {b['accents']['green']['light']};",
         f"  --tilawa-accent-green-dark: {b['accents']['green']['dark']};",
         f"  --tilawa-accent-gold-light: {b['accents']['gold']['light']};",

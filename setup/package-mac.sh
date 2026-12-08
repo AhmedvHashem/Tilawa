@@ -32,6 +32,8 @@ install -m 755 "$bin_dir/TilawaMac" "$app/Contents/MacOS/TilawaMac"
 install -m 644 Sources/TilawaMac/Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 install -m 644 Sources/TilawaMac/Resources/TilawaRuqaaInk-Regular.ttf "$app/Contents/Resources/TilawaRuqaaInk-Regular.ttf"
 install -m 644 Sources/TilawaMac/Resources/TilawaRuqaaInk-OFL.txt "$app/Contents/Resources/TilawaRuqaaInk-OFL.txt"
+install -m 644 Sources/TilawaMac/Resources/surah-name-v4.ttf "$app/Contents/Resources/surah-name-v4.ttf"
+install -m 644 Sources/TilawaMac/Resources/surah-name-v4-NOTICE.txt "$app/Contents/Resources/surah-name-v4-NOTICE.txt"
 ditto "$sparkle_fw" "$app/Contents/Frameworks/Sparkle.framework"
 xcrun xcstringstool compile Localizable.xcstrings --output-directory "$app/Contents/Resources"
 

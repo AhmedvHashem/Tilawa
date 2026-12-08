@@ -1,0 +1,318 @@
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Runtime.InteropServices;
+using TilawaWindows.Core;
+using Windows.Storage.Streams;
+
+namespace TilawaWindows.Playback;
+
+/// <summary>
+/// Renders and caches 512×512 calligraphic surah artwork PNGs from the bundled
+/// <c>surah-name-v4.ttf</c> for Windows System Media Transport Controls (SMTC).
+/// Uses the flat GDI+ C API so there are no extra dependencies and Release trimming stays clean.
+/// </summary>
+internal static class SurahArtwork
+{
+    private const int ArtworkSize = 512;
+    private const int PixelFormat32BppArgb = 0x26200A;
+    private const int SmoothingModeAntiAlias = 4;
+    private const int PixelOffsetModeHighQuality = 4;
+    private const int WrapModeTileFlipXY = 3;
+    private const int FillModeWinding = 1;
+    private const string CacheVersion = "v2";
+
+    private static readonly Guid PngEncoderClsid = new("557CF406-1A04-11D3-9A73-0000F81EF32E");
+    private static readonly object RenderGate = new();
+    private static readonly ConcurrentDictionary<int, byte[]> MemoryCache = new();
+    private static IntPtr _gdiplusToken;
+    private static IntPtr _fontCollection;
+    private static IntPtr _fontFamily;
+    private static bool _gdiplusInitialized;
+
+    public static RandomAccessStreamReference? Thumbnail(int chapterId)
+    {
+        try
+        {
+            var png = RenderPngBytes(chapterId);
+            if (png == null || png.Length == 0) return null;
+            var stream = new InMemoryRandomAccessStream();
+            var writer = stream.AsStreamForWrite(0);
+            writer.Write(png, 0, png.Length);
+            writer.Flush();
+            stream.Seek(0);
+            return RandomAccessStreamReference.CreateFromStream(stream);
+        }
+        catch (Exception error)
+        {
+            Diagnostics.Log($"Surah artwork failed for chapter {chapterId}: {error.GetType().Name}");
+            return null;
+        }
+    }
+
+    internal static string? EnsureCachedFile(int chapterId)
+    {
+        if (chapterId is < 1 or > 114) return null;
+        var dir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Tilawa", "Cache", "Artwork", CacheVersion);
+        var target = Path.Combine(dir, $"surah-{chapterId:D3}.png");
+        if (File.Exists(target) && new FileInfo(target).Length > 0) return target;
+
+        lock (RenderGate)
+        {
+            if (File.Exists(target) && new FileInfo(target).Length > 0) return target;
+            if (!EnsureGdiPlusAndFont()) return null;
+            Directory.CreateDirectory(dir);
+            var temp = Path.Combine(dir, $"surah-{chapterId:D3}.{Guid.NewGuid():N}.tmp");
+            try
+            {
+                if (!RenderToFileLocked(chapterId, temp)) return null;
+                File.Move(temp, target, overwrite: true);
+                return target;
+            }
+            catch
+            {
+                try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+                return null;
+            }
+        }
+    }
+
+    private static byte[]? RenderPngBytes(int chapterId)
+    {
+        if (chapterId is < 1 or > 114) return null;
+        if (MemoryCache.TryGetValue(chapterId, out var cached)) return cached;
+        var path = EnsureCachedFile(chapterId);
+        if (path == null) return null;
+        var bytes = File.ReadAllBytes(path);
+        MemoryCache[chapterId] = bytes;
+        return bytes;
+    }
+
+    private static bool EnsureGdiPlusAndFont()
+    {
+        if (!_gdiplusInitialized)
+        {
+            var input = new GdiplusStartupInput { GdiplusVersion = 1 };
+            if (GdiplusStartup(out _gdiplusToken, in input, IntPtr.Zero) != 0) return false;
+            _gdiplusInitialized = true;
+        }
+        if (_fontFamily != IntPtr.Zero) return true;
+
+        var fontPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "surah-name-v4.ttf");
+        if (!File.Exists(fontPath)) return false;
+
+        if (GdipNewPrivateFontCollection(out var collection) != 0 || collection == IntPtr.Zero) return false;
+        if (GdipPrivateAddFontFile(collection, fontPath) != 0)
+        {
+            GdipDeletePrivateFontCollection(ref collection);
+            return false;
+        }
+        var families = new IntPtr[1];
+        if (GdipGetFontCollectionFamilyList(collection, 1, families, out var found) != 0 || found < 1 || families[0] == IntPtr.Zero)
+        {
+            GdipDeletePrivateFontCollection(ref collection);
+            return false;
+        }
+        _fontCollection = collection;
+        _fontFamily = families[0];
+        return true;
+    }
+
+    private static bool RenderToFileLocked(int chapterId, string outputPath)
+    {
+        IntPtr bitmap = IntPtr.Zero;
+        IntPtr graphics = IntPtr.Zero;
+        IntPtr bgPath = IntPtr.Zero;
+        IntPtr bgBrush = IntPtr.Zero;
+        IntPtr glyphPath = IntPtr.Zero;
+        IntPtr format = IntPtr.Zero;
+        IntPtr matrix = IntPtr.Zero;
+        IntPtr goldBrush = IntPtr.Zero;
+
+        try
+        {
+            if (GdipCreateBitmapFromScan0(ArtworkSize, ArtworkSize, 0, PixelFormat32BppArgb, IntPtr.Zero, out bitmap) != 0)
+                return false;
+            if (GdipGetImageGraphicsContext(bitmap, out graphics) != 0)
+                return false;
+
+            GdipSetSmoothingMode(graphics, SmoothingModeAntiAlias);
+            GdipSetPixelOffsetMode(graphics, PixelOffsetModeHighQuality);
+            GdipGraphicsClear(graphics, unchecked((int)0xFF15120D));
+
+            // Warm radial depth matching Tilawa's dark muṣḥaf surface tokens.
+            var radius = ArtworkSize * 0.72f;
+            var offset = ArtworkSize / 2f - radius;
+            if (GdipCreatePath(0, out bgPath) == 0 &&
+                GdipAddPathEllipse(bgPath, offset, offset, radius * 2f, radius * 2f) == 0 &&
+                GdipCreatePathGradientFromPath(bgPath, out bgBrush) == 0)
+            {
+                GdipSetPathGradientCenterColor(bgBrush, unchecked((int)0xFF261F14));
+                var surround = new[] { unchecked((int)0xFF15120D) };
+                var count = 1;
+                GdipSetPathGradientSurroundColorsWithCount(bgBrush, surround, ref count);
+                GdipFillRectangle(graphics, bgBrush, 0, 0, ArtworkSize, ArtworkSize);
+            }
+
+            if (GdipCreatePath(FillModeWinding, out glyphPath) != 0) return false;
+            GdipStringFormatGetGenericTypographic(out format);
+
+            var ch = ((char)(0xE000 + chapterId)).ToString();
+            var layoutRect = new RectF(0, 0, 0, 0);
+            if (GdipAddPathString(glyphPath, ch, ch.Length, _fontFamily, 0, 100f, in layoutRect, format) != 0)
+                return false;
+            if (GdipGetPathWorldBounds(glyphPath, out var bounds, IntPtr.Zero, IntPtr.Zero) != 0 ||
+                bounds.Width <= 0 || bounds.Height <= 0)
+                return false;
+
+            var scale = Math.Min((ArtworkSize * 0.80f) / bounds.Width, (ArtworkSize * 0.62f) / bounds.Height);
+            var midX = bounds.X + bounds.Width / 2f;
+            var midY = bounds.Y + bounds.Height / 2f;
+
+            // Translate glyph center to origin, scale, then translate to canvas center.
+            var dx = ArtworkSize / 2f - midX * scale;
+            var dy = ArtworkSize / 2f - midY * scale;
+            if (GdipCreateMatrix2(scale, 0, 0, scale, dx, dy, out matrix) != 0) return false;
+            if (GdipTransformPath(glyphPath, matrix) != 0) return false;
+            if (GdipGetPathWorldBounds(glyphPath, out var fitted, IntPtr.Zero, IntPtr.Zero) != 0) return false;
+
+            var p1 = new PointF(fitted.X, fitted.Y);
+            var p2 = new PointF(fitted.X, fitted.Y + Math.Max(fitted.Height, 1f));
+            if (GdipCreateLineBrush(in p1, in p2, unchecked((int)0xFFF0DEAE), unchecked((int)0xFFC9A45C), WrapModeTileFlipXY, out goldBrush) != 0)
+                return false;
+            if (GdipFillPath(graphics, goldBrush, glyphPath) != 0)
+                return false;
+
+            var clsid = PngEncoderClsid;
+            return GdipSaveImageToFile(bitmap, outputPath, in clsid, IntPtr.Zero) == 0;
+        }
+        finally
+        {
+            if (goldBrush != IntPtr.Zero) GdipDeleteBrush(goldBrush);
+            if (matrix != IntPtr.Zero) GdipDeleteMatrix(matrix);
+            if (format != IntPtr.Zero) GdipDeleteStringFormat(format);
+            if (glyphPath != IntPtr.Zero) GdipDeletePath(glyphPath);
+            if (bgBrush != IntPtr.Zero) GdipDeleteBrush(bgBrush);
+            if (bgPath != IntPtr.Zero) GdipDeletePath(bgPath);
+            if (graphics != IntPtr.Zero) GdipDeleteGraphics(graphics);
+            if (bitmap != IntPtr.Zero) GdipDisposeImage(bitmap);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GdiplusStartupInput
+    {
+        public uint GdiplusVersion;
+        public IntPtr DebugEventCallback;
+        public int SuppressBackgroundThread;
+        public int SuppressExternalCodecs;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly struct RectF(float x, float y, float width, float height)
+    {
+        public readonly float X = x;
+        public readonly float Y = y;
+        public readonly float Width = width;
+        public readonly float Height = height;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly struct PointF(float x, float y)
+    {
+        public readonly float X = x;
+        public readonly float Y = y;
+    }
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdiplusStartup(out IntPtr token, in GdiplusStartupInput input, IntPtr output);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipNewPrivateFontCollection(out IntPtr fontCollection);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipDeletePrivateFontCollection(ref IntPtr fontCollection);
+
+    [DllImport("gdiplus.dll", CharSet = CharSet.Unicode)]
+    private static extern int GdipPrivateAddFontFile(IntPtr fontCollection, string filename);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipGetFontCollectionFamilyList(IntPtr fontCollection, int numSought, [Out] IntPtr[] gpfamilies, out int numFound);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipCreateBitmapFromScan0(int width, int height, int stride, int format, IntPtr scan0, out IntPtr bitmap);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipDisposeImage(IntPtr image);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipGetImageGraphicsContext(IntPtr image, out IntPtr graphics);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipDeleteGraphics(IntPtr graphics);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipSetSmoothingMode(IntPtr graphics, int smoothingMode);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipSetPixelOffsetMode(IntPtr graphics, int pixelOffsetMode);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipGraphicsClear(IntPtr graphics, int color);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipCreatePath(int brushMode, out IntPtr path);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipDeletePath(IntPtr path);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipAddPathEllipse(IntPtr path, float x, float y, float width, float height);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipCreatePathGradientFromPath(IntPtr path, out IntPtr brush);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipSetPathGradientCenterColor(IntPtr brush, int argb);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipSetPathGradientSurroundColorsWithCount(IntPtr brush, int[] colors, ref int count);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipFillRectangle(IntPtr graphics, IntPtr brush, float x, float y, float width, float height);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipStringFormatGetGenericTypographic(out IntPtr format);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipDeleteStringFormat(IntPtr format);
+
+    [DllImport("gdiplus.dll", CharSet = CharSet.Unicode)]
+    private static extern int GdipAddPathString(IntPtr path, string text, int length, IntPtr family, int style, float emSize, in RectF layoutRect, IntPtr format);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipGetPathWorldBounds(IntPtr path, out RectF bounds, IntPtr matrix, IntPtr pen);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipCreateMatrix2(float m11, float m12, float m21, float m22, float dx, float dy, out IntPtr matrix);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipTransformPath(IntPtr path, IntPtr matrix);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipDeleteMatrix(IntPtr matrix);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipCreateLineBrush(in PointF point1, in PointF point2, int color1, int color2, int wrapMode, out IntPtr brush);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipFillPath(IntPtr graphics, IntPtr brush, IntPtr path);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipDeleteBrush(IntPtr brush);
+
+    [DllImport("gdiplus.dll", CharSet = CharSet.Unicode)]
+    private static extern int GdipSaveImageToFile(IntPtr image, string filename, in Guid clsidEncoder, IntPtr encoderParams);
+}

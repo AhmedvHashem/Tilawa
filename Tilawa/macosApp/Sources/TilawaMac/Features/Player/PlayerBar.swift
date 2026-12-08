@@ -19,7 +19,7 @@ struct PlayerBar: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            trackInfo.frame(width: 250, alignment: .leading)
+            trackInfo.frame(width: 268, alignment: .leading)
             VStack(spacing: 7) {
                 transport
                 seekRow.frame(maxWidth: 460)
@@ -37,20 +37,8 @@ struct PlayerBar: View {
     }
 
     private var trackInfo: some View {
-        HStack(spacing: 11) {
-            ZStack {
-                if let chapter = nowPlaying.current?.chapter {
-                    TileGlyph(text: chapter.id.formatted(), size: 22)
-                        .foregroundStyle(Theme.ornamentBorder)
-                } else {
-                    Image(systemName: "music.note").foregroundStyle(Theme.labelTertiary)
-                }
-            }
-            .frame(width: 52, height: 52)
-            .background(Theme.mushafSurface, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.hairline, lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.18), radius: 2, y: 1)
-            .accessibilityHidden(true)
+        HStack(spacing: 12) {
+            SurahTile(chapterId: nowPlaying.current?.chapter.id, size: 62, radius: 10, shadowed: true)
 
             VStack(alignment: .leading, spacing: 2) {
                 if let item = nowPlaying.current {

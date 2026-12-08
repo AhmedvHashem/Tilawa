@@ -2,6 +2,7 @@
 :root {
   --tilawa-font-quran: 'Amiri Quran', 'Scheherazade New', 'Noto Naskh Arabic', serif;
   --tilawa-font-reciter: 'Tilawa Ruqaa Ink', 'Amiri Quran', 'Noto Naskh Arabic', serif;
+  --tilawa-font-surah: 'surah-name-v4', 'Amiri Quran', 'Noto Naskh Arabic', serif;
   --tilawa-accent-green-light: #1B7A5A;
   --tilawa-accent-green-dark: #3FBF8F;
   --tilawa-accent-gold-light: #97762B;
