@@ -35,28 +35,20 @@ Tilawa is built for focused Quran listening and contemplation. Browse trusted re
 
 ## Download
 
-**v0.2.0** is the current desktop prerelease. [View release notes on GitHub](https://github.com/AhmedvHashem/Tilawa/releases/tag/v0.2.0)
+**v0.2.5** is the current desktop prerelease. [View release notes on GitHub](https://github.com/AhmedvHashem/Tilawa/releases/tag/v0.2.5)
 
 | Platform | Status | Download |
 | --- | --- | --- |
-| **macOS** (Apple Silicon) | Desktop preview (`v0.2.0`) | [Download for Mac (`.zip`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.0/Tilawa-v0.2.0-macos-arm64.zip) |
-| **Windows** (x64) | Desktop preview (`v0.2.0`) | [Download for Windows (`.zip`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.0/Tilawa-v0.2.0-windows-x64-portable.zip) |
-| **Linux** (x64) | Desktop preview (`v0.2.0`) | [Download for Linux (`.flatpak`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.0/Tilawa-v0.2.0-linux-x64.flatpak) |
+| **macOS** (Apple Silicon) | Desktop preview (`v0.2.5`) | [Download for Mac (`.zip`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.5/Tilawa-v0.2.5-macos-arm64.zip) |
+| **Windows** (x64) | Desktop preview (`v0.2.5`) | [Download for Windows (`Setup.exe`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.5/Tilawa-v0.2.5-windows-x64-Setup.exe) |
+| **Linux** (x64) | Desktop preview (`v0.2.5`) | [Ubuntu / Debian (`.deb`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.5/Tilawa-v0.2.5-linux-x64.deb) · [Fedora / RHEL (`.rpm`)](https://github.com/AhmedvHashem/Tilawa/releases/download/v0.2.5/Tilawa-v0.2.5-linux-x64.rpm) |
 | **iOS & Android** | *Coming soon* | — |
 
-### Installation notes
+### Installation & updates
 
-- **macOS:** Unzip the download, drag `Tilawa.app` to Applications, and open it. Because this preview is unsigned, macOS may ask you to approve it in **Privacy & Security** ([Apple's guide](https://support.apple.com/en-us/102445)).
-- **Windows:** Extract the ZIP and open `TilawaWindows.exe`. Windows security settings may prompt or block this unsigned preview ([Smart App Control info](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)).
-- **Linux:** Open the `.flatpak` bundle in your software center, or install it from the folder where you saved the download ([Flatpak setup](https://flatpak.org/setup/)):
-
-  ```sh
-  flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-  flatpak install --user flathub org.gnome.Platform//49
-  flatpak install --user --bundle Tilawa-v0.2.0-linux-x64.flatpak
-  ```
-
-  Then launch Tilawa from your application menu or run `flatpak run com.hashem.Tilawa`.
+- **macOS:** Unzip the download, drag `Tilawa.app` to Applications, and open it. Because this preview is unsigned, macOS may ask you to approve it in **Privacy & Security** ([Apple's guide](https://support.apple.com/en-us/102445)). Future releases update in-app automatically.
+- **Windows:** Run `Tilawa-v0.2.5-windows-x64-Setup.exe` to install Tilawa with Start Menu and Desktop shortcuts and automatic in-app delta updates. Because this preview is unsigned, Windows SmartScreen may ask you to choose **More info → Run anyway** on first install ([Smart App Control info](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)).
+- **Linux (Ubuntu 26.04+ / Debian 13+ / Fedora 42+):** Open the `.deb` or `.rpm` file in your software center to install (or run `sudo apt install ./Tilawa-v0.2.5-linux-x64.deb` / `sudo dnf install ./Tilawa-v0.2.5-linux-x64.rpm`). Installing the package automatically registers Tilawa’s GPG-signed APT/DNF repository so your system Software Updater delivers future updates automatically.
 
 ---
 
