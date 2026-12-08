@@ -17,6 +17,11 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(WindowsPackageType)' == 'None'">
+    <DefineConstants>$(DefineConstants);TILAWA_VELOPACK</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -37,12 +42,17 @@
     <PackageReference Include="Sentry" Version="7.0.1" />
   </ItemGroup>
 
+  <!-- Velopack powers Setup.exe installs and in-app delta auto-updates for unpackaged builds; MSIX/Store builds exclude it. -->
+  <ItemGroup Condition="'$(WindowsPackageType)' == 'None'">
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
   <!-- `-p:SentryDsn=...` lets this build send reports; without it Tilawa never asks. -->
   <ItemGroup Condition="'$(SentryDsn)' != ''">
     <AssemblyMetadata Include="SentryDsn" Value="$(SentryDsn)" />
   </ItemGroup>
 
-  <!-- `-p:UpdateFeedUrl=...` enables release-feed notifications for portable builds. -->
+  <!-- `-p:UpdateFeedUrl=...` enables Velopack in-app delta auto-updates for Setup.exe builds. -->
   <ItemGroup Condition="'$(UpdateFeedUrl)' != ''">
     <AssemblyMetadata Include="UpdateFeedUrl" Value="$(UpdateFeedUrl)" />
   </ItemGroup>

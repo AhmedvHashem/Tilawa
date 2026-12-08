@@ -14,50 +14,76 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+env:
+  UPDATES_BASE_URL: ${{ vars.TILAWA_UPDATES_BASE_URL || 'https://ahmedvhashem.dev/Tilawa' }}
+
 jobs:
   build:
     if: github.event_name != 'release' || !github.event.release.draft
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - name: Collect published release update metadata
+      - name: Install Linux repository indexing tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev apt-utils createrepo-c gnupg
+      - name: Collect published release update metadata and repositories
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
         run: |
           site="$RUNNER_TEMP/update-feeds"
-          meta="$RUNNER_TEMP/sparkle-meta"
-          mkdir -p "$site" "$meta"
+          sparkle_meta="$RUNNER_TEMP/sparkle-meta"
+          vpk_meta="$RUNNER_TEMP/velopack-meta"
+          deb_dir="$RUNNER_TEMP/linux-deb"
+          rpm_dir="$RUNNER_TEMP/linux-rpm"
+          mkdir -p "$site" "$sparkle_meta" "$vpk_meta" "$deb_dir" "$rpm_dir"
 
           releases_json="$RUNNER_TEMP/releases.json"
           gh api "repos/$GH_REPO/releases?per_page=100" --paginate --slurp | jq 'add // []' > "$releases_json"
 
-          # Download Sparkle metadata from published non-prerelease releases, falling back
-          # to published prereleases until the first stable release ships Sparkle metadata.
+          # 1. macOS Sparkle appcast (prefer published stable releases once any carry Sparkle metadata).
           jq -r '
             [.[] | select(.draft == false) | select(any(.assets[]?; .name | endswith("-macos-arm64.sparkle.json")))] as $all
             | ([$all[] | select(.prerelease == false)] | if length > 0 then . else $all end)
             | .[] | .assets[] | select(.name | endswith("-macos-arm64.sparkle.json"))
             | [.name, .browser_download_url] | @tsv
           ' "$releases_json" | while IFS=$'\t' read -r name url; do
-            curl -fsSL "$url" -o "$meta/$name"
+            curl -fsSL "$url" -o "$sparkle_meta/$name"
           done
 
           python3 Tilawa/scripts/generate_appcast.py \
-            --input-dir "$meta" \
+            --input-dir "$sparkle_meta" \
             --output "$site/appcast.xml" \
             --repo "$GH_REPO"
 
+          # 2. Windows Velopack feed (pointing to verified HTTPS GitHub Release .nupkg assets).
+          jq -r '
+            [.[] | select(.draft == false) | select(any(.assets[]?; .name == "releases.win.json"))] as $all
+            | ([$all[] | select(.prerelease == false)] | if length > 0 then . else $all end)
+            | .[] | .tag_name as $tag | .assets[] | select(.name == "releases.win.json")
+            | [$tag, .browser_download_url] | @tsv
+          ' "$releases_json" | while IFS=$'\t' read -r tag url; do
+            curl -fsSL "$url" -o "$vpk_meta/$tag.json"
+          done
+
+          python3 Tilawa/scripts/generate_velopack_feed.py \
+            --releases "$releases_json" \
+            --input-dir "$vpk_meta" \
+            --output "$site/windows/releases.win.json"
+
+          # 3. Latest release metadata JSON for Linux Software Updater notifications and download links.
           python3 Tilawa/scripts/generate_latest.py \
             --releases "$releases_json" \
             --output "$site/latest.json"
 
-          # Publish the latest signed Windows .appinstaller feed when present.
+          # 4. Signed Windows MSIX .appinstaller feed when present on a stable release.
           appinstaller_url=$(jq -r '
             [.[] | select(.draft == false and .prerelease == false)
              | {published_at, asset: (.assets[] | select(.name == "Tilawa.appinstaller"))}]
@@ -75,6 +101,37 @@ jobs:
           PY
           fi
 
+          # 5. GPG-signed Linux APT (.deb) and DNF (.rpm) repositories for the latest published release.
+          latest_deb=$(jq -r '
+            [.[] | select(.draft == false) | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) | select(any(.assets[]?; .name | endswith("-linux-x64.deb")))] as $all
+            | ([$all[] | select(.prerelease == false)] | if length > 0 then . else $all end)
+            | sort_by([(.tag_name | ltrimstr("v") | split(".") | map(tonumber)), (.published_at // "")]) | reverse | first // empty
+            | .assets[] | select(.name | endswith("-linux-x64.deb"))
+            | [.name, .browser_download_url] | @tsv
+          ' "$releases_json" | head -n 1)
+          if [[ -n "$latest_deb" ]]; then
+            IFS=$'\t' read -r deb_name deb_url <<< "$latest_deb"
+            curl -fsSL "$deb_url" -o "$deb_dir/$deb_name"
+          fi
+
+          latest_rpm=$(jq -r '
+            [.[] | select(.draft == false) | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) | select(any(.assets[]?; .name | endswith("-linux-x64.rpm")))] as $all
+            | ([$all[] | select(.prerelease == false)] | if length > 0 then . else $all end)
+            | sort_by([(.tag_name | ltrimstr("v") | split(".") | map(tonumber)), (.published_at // "")]) | reverse | first // empty
+            | .assets[] | select(.name | endswith("-linux-x64.rpm"))
+            | [.name, .browser_download_url] | @tsv
+          ' "$releases_json" | head -n 1)
+          if [[ -n "$latest_rpm" ]]; then
+            IFS=$'\t' read -r rpm_name rpm_url <<< "$latest_rpm"
+            curl -fsSL "$rpm_url" -o "$rpm_dir/$rpm_name"
+          fi
+
+          ./setup/build-linux-repos.sh \
+            --deb-dir "$deb_dir" \
+            --rpm-dir "$rpm_dir" \
+            --output-dir "$site" \
+            --base-url "$UPDATES_BASE_URL"
+
           touch "$site/.nojekyll"
           cat > "$site/index.html" <<EOF
           <!doctype html>
@@ -87,8 +144,12 @@ jobs:
             <h1>Tilawa Update Feeds</h1>
             <ul>
               <li><a href="appcast.xml">macOS Sparkle appcast (appcast.xml)</a></li>
-              <li><a href="latest.json">Latest release metadata (latest.json)</a></li>
+              <li><a href="windows/releases.win.json">Windows Velopack feed (windows/releases.win.json)</a></li>
               <li><a href="Tilawa.appinstaller">Windows MSIX App Installer (Tilawa.appinstaller)</a></li>
+              <li><a href="tilawa.sources">Linux APT repository config (tilawa.sources)</a></li>
+              <li><a href="tilawa.repo">Linux DNF/RPM repository config (tilawa.repo)</a></li>
+              <li><a href="gpg.asc">Linux package signing GPG public key (gpg.asc)</a></li>
+              <li><a href="latest.json">Latest release metadata (latest.json)</a></li>
               <li><a href="https://github.com/$GH_REPO/releases">GitHub Releases</a></li>
             </ul>
           </body>

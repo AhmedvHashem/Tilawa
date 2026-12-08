@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
@@ -6,16 +7,16 @@ using GLib;
 
 namespace Tilawa.Linux;
 
-internal enum UpdateState { None, Available, DownloadAvailable, Installing, ReadyToRestart, Failed }
+internal enum UpdateState { None, Available, SoftwareUpdateAvailable, DownloadAvailable, Installing, ReadyToRestart, Failed }
 
 /// <summary>
 /// Watches for Flatpak updates through the sandbox-safe `org.freedesktop.portal.Flatpak`
 /// UpdateMonitor interface and spawns the latest installed commit on restart.
 ///
-/// Standalone GitHub Releases `.flatpak` builds that opt into `UpdateFeedUrl` also check
-/// `latest.json` once on launch and offer a browser download link when no Flatpak remote
-/// update is already active. Local dev builds and Flathub builds without `UpdateFeedUrl`
-/// never contact an external feed.
+/// Native `.deb` and `.rpm` builds that embed `UpdateFeedUrl` also check `latest.json` once
+/// on launch when no Flatpak portal update is active, opening the system Software Updater
+/// when our APT/DNF repository is configured (or the HTTPS release page otherwise).
+/// Local dev builds and Flathub builds omit `UpdateFeedUrl` and never contact an external feed.
 /// </summary>
 internal sealed class Updates : IDisposable
 {
@@ -24,6 +25,8 @@ internal sealed class Updates : IDisposable
     private const string PortalInterface = "org.freedesktop.portal.Flatpak";
     private const string UpdateMonitorInterface = "org.freedesktop.portal.Flatpak.UpdateMonitor";
     private const uint FlatpakSpawnFlagsLatestVersion = 2;
+    private const string AptSourcePath = "/etc/apt/sources.list.d/tilawa.sources";
+    private const string RpmRepoPath = "/etc/yum.repos.d/tilawa.repo";
 
     private static readonly HttpClient Http = CreateHttpClient();
 
@@ -33,11 +36,14 @@ internal sealed class Updates : IDisposable
         [property: JsonPropertyName("assets")] LatestAssets? Assets);
 
     internal sealed record LatestAssets(
+        [property: JsonPropertyName("linuxDeb")] string? LinuxDeb,
+        [property: JsonPropertyName("linuxRpm")] string? LinuxRpm,
         [property: JsonPropertyName("linuxFlatpak")] string? LinuxFlatpak);
 
     private readonly Gio.DBusConnection? connection;
     private Gio.DBusProxy? proxy;
     private string? monitorPath;
+    private (string Command, string[] Args)? softwareUpdater;
     private bool disposed;
 
     public UpdateState State { get; private set; }
@@ -148,11 +154,15 @@ internal sealed class Updates : IDisposable
                 return;
 
             if (latest == null || !TryParseSemVer(latest.Version, out var latestVersion)) return;
-            var downloadUri = ResolveHttpsUri(latest.ReleaseUrl) ?? ResolveHttpsUri(latest.Assets?.LinuxFlatpak);
+            var downloadUri = ResolveDownloadUri(latest);
             if (latestVersion.CompareTo(currentVersion) > 0 && downloadUri != null)
             {
                 DownloadUrl = downloadUri.AbsoluteUri;
-                SetState(UpdateState.DownloadAvailable, L.F("Tilawa {0} is available.", latest.Version!.Trim()), 0);
+                softwareUpdater = FindSoftwareUpdater();
+                var nextState = softwareUpdater != null
+                    ? UpdateState.SoftwareUpdateAvailable
+                    : UpdateState.DownloadAvailable;
+                SetState(nextState, L.F("Tilawa {0} is available.", latest.Version!.Trim()), 0);
             }
         }
         catch (OperationCanceledException)
@@ -163,6 +173,24 @@ internal sealed class Updates : IDisposable
         {
             if (!disposed && !cancellation.IsCancellationRequested)
                 Diagnostics.Log($"Release feed check skipped: {error.Message}");
+        }
+    }
+
+    public bool TryLaunchSoftwareUpdater()
+    {
+        if (softwareUpdater is not { } updater) return false;
+        try
+        {
+            var info = new ProcessStartInfo(updater.Command) { UseShellExecute = false };
+            foreach (var arg in updater.Args) info.ArgumentList.Add(arg);
+            Process.Start(info);
+            Dismiss();
+            return true;
+        }
+        catch (Exception error)
+        {
+            Diagnostics.Log($"Could not launch {updater.Command}: {error.Message}");
+            return false;
         }
     }
 
@@ -199,6 +227,7 @@ internal sealed class Updates : IDisposable
     {
         if (disposed || State == UpdateState.None) return;
         DownloadUrl = null;
+        softwareUpdater = null;
         SetState(UpdateState.None, null, 0);
     }
 
@@ -307,12 +336,14 @@ internal sealed class Updates : IDisposable
         if (!string.IsNullOrEmpty(local) && !string.Equals(local, running, StringComparison.Ordinal))
         {
             DownloadUrl = null;
+            softwareUpdater = null;
             SetState(UpdateState.ReadyToRestart, L.T("Update ready. Restart Tilawa to use the new version."), 100);
         }
         else if (!string.IsNullOrEmpty(remote) && !string.Equals(remote, running, StringComparison.Ordinal)
             && State is not (UpdateState.Installing or UpdateState.ReadyToRestart))
         {
             DownloadUrl = null;
+            softwareUpdater = null;
             SetState(UpdateState.Available, L.T("A new version of Tilawa is available."), 0);
         }
     }
@@ -354,6 +385,34 @@ internal sealed class Updates : IDisposable
         Changed?.Invoke();
     }
 
+    private static (string Command, string[] Args)? FindSoftwareUpdater()
+    {
+        if (File.Exists("/.flatpak-info")) return null;
+        var hasAptRepo = File.Exists(AptSourcePath);
+        var hasRpmRepo = File.Exists(RpmRepoPath);
+        if (!hasAptRepo && !hasRpmRepo) return null;
+
+        if (hasAptRepo && File.Exists("/usr/bin/update-manager"))
+            return ("/usr/bin/update-manager", []);
+        if (File.Exists("/usr/bin/gnome-software"))
+            return ("/usr/bin/gnome-software", ["--mode=updates"]);
+        if (File.Exists("/usr/bin/plasma-discover"))
+            return ("/usr/bin/plasma-discover", ["--mode", "update"]);
+        return null;
+    }
+
+    private static System.Uri? ResolveDownloadUri(LatestRelease latest)
+    {
+        if (File.Exists(AptSourcePath) && ResolveHttpsUri(latest.Assets?.LinuxDeb) is { } deb)
+            return deb;
+        if (File.Exists(RpmRepoPath) && ResolveHttpsUri(latest.Assets?.LinuxRpm) is { } rpm)
+            return rpm;
+        return ResolveHttpsUri(latest.ReleaseUrl)
+            ?? ResolveHttpsUri(latest.Assets?.LinuxDeb)
+            ?? ResolveHttpsUri(latest.Assets?.LinuxRpm)
+            ?? ResolveHttpsUri(latest.Assets?.LinuxFlatpak);
+    }
+
     private static HttpClient CreateHttpClient()
     {
         var client = new HttpClient { Timeout = System.TimeSpan.FromSeconds(15) };
@@ -366,8 +425,8 @@ internal sealed class Updates : IDisposable
     {
         var raw = new[]
         {
-            typeof(Updates).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "UpdateFeedUrl")?.Value,
             Environment.GetEnvironmentVariable("TILAWA_UPDATE_FEED_URL"),
+            typeof(Updates).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "UpdateFeedUrl")?.Value,
         }.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
         return ResolveHttpsUri(raw);
     }

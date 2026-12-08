@@ -27,7 +27,7 @@
     <AssemblyMetadata Include="SentryDsn" Value="$(SentryDsn)" />
   </ItemGroup>
 
-  <!-- `-p:UpdateFeedUrl=...` enables release-feed notifications for standalone Flatpak bundles. -->
+  <!-- `-p:UpdateFeedUrl=...` enables release-feed notifications for native .deb/.rpm packages. -->
   <ItemGroup Condition="'$(UpdateFeedUrl)' != ''">
     <AssemblyMetadata Include="UpdateFeedUrl" Value="$(UpdateFeedUrl)" />
   </ItemGroup>

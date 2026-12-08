@@ -175,7 +175,6 @@ public sealed partial class MainWindow : Window
             UpdateState.Downloading => L.T("Downloading…"),
             UpdateState.ReadyToRestart => L.T("Restart Now"),
             _ when updates.Channel == UpdateChannel.AppInstaller => L.T("Restart to update"),
-            _ when updates.Channel == UpdateChannel.ReleaseFeed => L.T("Download update"),
             _ => L.T("Install update"),
         };
         var button = new Button { Content = actionLabel, IsEnabled = updates.State != UpdateState.Downloading };

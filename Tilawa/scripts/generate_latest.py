@@ -13,8 +13,11 @@ TAG_RE = re.compile(r"^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{
 
 ASSET_SUFFIXES = (
     ("macos", "-macos-arm64.zip"),
-    ("windowsPortable", "-windows-x64-portable.zip"),
+    ("windowsSetup", "-windows-x64-Setup.exe"),
     ("windowsMsix", "-windows-x64.msix"),
+    ("windowsPortable", "-windows-x64-portable.zip"),
+    ("linuxDeb", "-linux-x64.deb"),
+    ("linuxRpm", "-linux-x64.rpm"),
     ("linuxFlatpak", "-linux-x64.flatpak"),
 )
 
