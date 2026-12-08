@@ -21,14 +21,13 @@ using Velopack.Sources;
 
 namespace TilawaWindows.Core;
 
-public enum UpdateChannel { None, AppInstaller, Store, Velopack }
+public enum UpdateChannel { None, Store, Velopack }
 
 public enum UpdateState { Idle, Checking, UpToDate, Available, Downloading, ReadyToRestart, Failed }
 
 /// <summary>
-/// Native Windows updates across all distribution channels:
+/// Native Windows updates across supported distribution channels:
 /// - Velopack (`Tilawa-Setup.exe`) in-app delta downloads and restart,
-/// - Direct signed MSIX `.appinstaller` (`Package.Current.CheckUpdateAvailabilityAsync`),
 /// - Microsoft Store (`StoreContext`), without declaring the restricted `packageManagement` capability.
 /// Unpackaged Debug builds not installed via Velopack stay quiet and hide update controls.
 /// </summary>
@@ -80,19 +79,6 @@ public sealed class AppUpdater
         {
             var version = current.Id.Version;
             CurrentVersion = $"{version.Major}.{version.Minor}.{version.Build}";
-
-            try
-            {
-                if (current.GetAppInstallerInfo()?.Uri != null)
-                {
-                    Channel = UpdateChannel.AppInstaller;
-                    return;
-                }
-            }
-            catch (Exception error)
-            {
-                Diagnostics.Log($"GetAppInstallerInfo failed: {error.Message}");
-            }
 
             if (current.SignatureKind == PackageSignatureKind.Store)
             {
@@ -152,32 +138,7 @@ public sealed class AppUpdater
         SetState(UpdateState.Checking, L.T("Checking for updates…"));
         try
         {
-            if (Channel == UpdateChannel.AppInstaller)
-            {
-                var result = await Package.Current.CheckUpdateAvailabilityAsync().AsTask(cancellation);
-                if (result.ExtendedError != null)
-                {
-                    Diagnostics.Log($"CheckUpdateAvailabilityAsync error: {result.ExtendedError.Message}");
-                }
-                switch (result.Availability)
-                {
-                    case PackageUpdateAvailability.Available:
-                    case PackageUpdateAvailability.Required:
-                        IsMandatory = result.Availability == PackageUpdateAvailability.Required;
-                        _dismissed = false;
-                        SetState(UpdateState.Available, L.T("Restart Tilawa to install the latest update."));
-                        break;
-                    case PackageUpdateAvailability.NoUpdates:
-                        IsMandatory = false;
-                        SetState(UpdateState.UpToDate, L.T("Tilawa is up to date."));
-                        break;
-                    default:
-                        if (userInitiated) SetState(UpdateState.Failed, L.T("Couldn’t check for updates right now."));
-                        else SetState(UpdateState.Idle, null);
-                        break;
-                }
-            }
-            else if (Channel == UpdateChannel.Store)
+            if (Channel == UpdateChannel.Store)
             {
                 var context = GetStoreContext();
                 var updates = await context.GetAppAndOptionalStorePackageUpdatesAsync().AsTask(cancellation);
@@ -240,8 +201,7 @@ public sealed class AppUpdater
 
     /// <summary>
     /// Applies an available update: downloads delta/full packages and restarts for Velopack installs,
-    /// restarts into App Installer's OnLaunch prompt for `.appinstaller` installs, or invokes
-    /// Microsoft Store's native download/install dialog for Store builds.
+    /// or invokes Microsoft Store's native download/install dialog and restarts for Store builds.
     /// </summary>
     public async Task ApplyUpdateAsync()
     {
@@ -291,7 +251,7 @@ public sealed class AppUpdater
         }
 #endif
 
-        if (Channel == UpdateChannel.AppInstaller || State == UpdateState.ReadyToRestart)
+        if (State == UpdateState.ReadyToRestart)
         {
             RestartToUpdate();
             return;

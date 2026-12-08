@@ -809,7 +809,7 @@ public sealed partial class SettingsPage : PageView
             restart.IsOpen = preferences.Language != LaunchedLanguage;
         };
 
-        // Velopack Setup.exe installs and packaged MSIX builds (App Installer or Microsoft Store) expose update controls.
+        // Velopack Setup.exe installs and Microsoft Store builds expose update controls.
         UIElement? updatesHeading = null, autoUpdates = null, checkUpdates = null;
         if (Services.Updates.IsAvailable)
         {
@@ -879,7 +879,6 @@ public sealed partial class SettingsPage : PageView
             UpdateState.Checking => L.T("Checking…"),
             UpdateState.Downloading => L.T("Downloading…"),
             UpdateState.ReadyToRestart => L.T("Restart Now"),
-            UpdateState.Available when updates.Channel == UpdateChannel.AppInstaller => L.T("Restart to update"),
             UpdateState.Available => L.T("Install update"),
             _ => L.T("Check for updates"),
         };
