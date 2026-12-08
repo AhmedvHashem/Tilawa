@@ -245,7 +245,7 @@ jobs:
           $Prev = $Candidates | Select-Object -First 1
           if ($Prev) {
               $PrevVer = $Prev.tag_name.TrimStart('v')
-              foreach ($Name in @('releases.win.json', "Tilawa-$PrevVer-full.nupkg")) {
+              foreach ($Name in @('releases.win.json', "com.hashem.Tilawa-$PrevVer-full.nupkg")) {
                   $Asset = $Prev.assets | Where-Object { $_.name -eq $Name } | Select-Object -First 1
                   if ($Asset) {
                       Invoke-WebRequest -Uri $Asset.browser_download_url -OutFile (Join-Path $PrevDir $Name)
@@ -400,7 +400,7 @@ jobs:
           assets=(
             "desktop-assets/Tilawa-$TAG-macos-arm64.zip"
             "desktop-assets/Tilawa-$TAG-windows-x64-Setup.exe"
-            "desktop-assets/Tilawa-$VERSION-full.nupkg"
+            "desktop-assets/com.hashem.Tilawa-$VERSION-full.nupkg"
             "desktop-assets/releases.win.json"
             "desktop-assets/Tilawa-$TAG-linux-x64.deb"
             "desktop-assets/Tilawa-$TAG-linux-x64.rpm"
@@ -410,7 +410,7 @@ jobs:
           done
           for optional_asset in \
             "desktop-assets/Tilawa-$TAG-macos-arm64.sparkle.json" \
-            "desktop-assets/Tilawa-$VERSION-delta.nupkg" \
+            "desktop-assets/com.hashem.Tilawa-$VERSION-delta.nupkg" \
             "desktop-assets/Tilawa-$TAG-windows-x64.msix" \
             "desktop-assets/Tilawa.appinstaller"
           do

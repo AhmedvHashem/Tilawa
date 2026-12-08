@@ -69,21 +69,22 @@ try {
     }
 
     & vpk pack `
-        --packId Tilawa `
+        --packId com.hashem.Tilawa `
         --packVersion $Version `
         --packTitle Tilawa `
         --packAuthors 'Ahmed Hashem' `
         --packDir $PublishDir `
         --mainExe TilawaWindows.exe `
         --icon $IconPath `
+        --runtime win-x64 `
         --channel win `
         --shortcuts Desktop,StartMenuRoot `
         --outputDir $VpkDir | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "vpk pack failed with exit code $LASTEXITCODE." }
 
-    $SetupSrc = Join-Path $VpkDir 'Tilawa-win-Setup.exe'
-    $FullSrc = Join-Path $VpkDir "Tilawa-$Version-full.nupkg"
-    $DeltaSrc = Join-Path $VpkDir "Tilawa-$Version-delta.nupkg"
+    $SetupSrc = Join-Path $VpkDir 'com.hashem.Tilawa-win-Setup.exe'
+    $FullSrc = Join-Path $VpkDir "com.hashem.Tilawa-$Version-full.nupkg"
+    $DeltaSrc = Join-Path $VpkDir "com.hashem.Tilawa-$Version-delta.nupkg"
     $FeedSrc = Join-Path $VpkDir 'releases.win.json'
 
     foreach ($Required in @($SetupSrc, $FullSrc, $FeedSrc)) {
