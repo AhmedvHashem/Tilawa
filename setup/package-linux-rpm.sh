@@ -48,7 +48,7 @@ command -v rpmbuild >/dev/null || { echo "rpmbuild (rpm package) is required." >
 
 if [[ -z "$output" ]]; then
     output="$app_dir/bin/packages/Tilawa-v$version-linux-x64.rpm"
-elif [[ -d "$output" || "$output" == */ ]]; then
+elif [[ "$output" != *.rpm ]]; then
     mkdir -p "$output"
     output="${output%/}/Tilawa-v$version-linux-x64.rpm"
 fi
@@ -65,7 +65,7 @@ if [[ -z "$publish_dir" ]]; then
         publish_options+=("-p:UpdateFeedUrl=$TILAWA_UPDATE_FEED_URL")
     fi
     dotnet publish "$app_dir/TilawaLinux.csproj" -c Release -r linux-x64 --self-contained true \
-        -p:RestorePackagesPath="$stage/packages" -o "$publish_dir" "${publish_options[@]}"
+        -p:RestorePackagesPath="$stage/packages" -o "$publish_dir" "${publish_options[@]}" >&2
 fi
 
 test -x "$publish_dir/TilawaLinux"

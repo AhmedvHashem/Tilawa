@@ -47,7 +47,7 @@ try {
         -p:WindowsAppSDKSelfContained=true `
         "-p:Version=$Version" `
         "-p:UpdateFeedUrl=$FeedUrl" `
-        -o $PublishDir
+        -o $PublishDir | Out-Host
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     foreach ($File in @('TilawaWindows.exe', 'Shared.dll', 'coreclr.dll', 'Microsoft.UI.Xaml.dll', 'Velopack.dll')) {
@@ -78,7 +78,7 @@ try {
         --icon $IconPath `
         --channel win `
         --shortcuts Desktop,StartMenuRoot `
-        --outputDir $VpkDir
+        --outputDir $VpkDir | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "vpk pack failed with exit code $LASTEXITCODE." }
 
     $SetupSrc = Join-Path $VpkDir 'Tilawa-win-Setup.exe'
