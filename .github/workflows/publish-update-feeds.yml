@@ -83,25 +83,7 @@ jobs:
             --releases "$releases_json" \
             --output "$site/latest.json"
 
-          # 4. Signed Windows MSIX .appinstaller feed when present on a stable release.
-          appinstaller_url=$(jq -r '
-            [.[] | select(.draft == false and .prerelease == false)
-             | {published_at, asset: (.assets[] | select(.name == "Tilawa.appinstaller"))}]
-            | sort_by(.published_at) | reverse | first | .asset.browser_download_url // empty
-          ' "$releases_json")
-          if [[ -n "$appinstaller_url" ]]; then
-            curl -fsSL "$appinstaller_url" -o "$site/Tilawa.appinstaller"
-            python3 - "$site/Tilawa.appinstaller" <<'PY'
-          import sys
-          from xml.etree import ElementTree as ET
-
-          root = ET.parse(sys.argv[1]).getroot()
-          if not root.tag.endswith("AppInstaller"):
-              raise SystemExit(f"Unexpected root element: {root.tag}")
-          PY
-          fi
-
-          # 5. GPG-signed Linux APT (.deb) and DNF (.rpm) repositories for the latest published release.
+          # 4. GPG-signed Linux APT (.deb) and DNF (.rpm) repositories for the latest published release.
           latest_deb=$(jq -r '
             [.[] | select(.draft == false) | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) | select(any(.assets[]?; .name | endswith("-linux-x64.deb")))] as $all
             | ([$all[] | select(.prerelease == false)] | if length > 0 then . else $all end)
@@ -145,7 +127,6 @@ jobs:
             <ul>
               <li><a href="appcast.xml">macOS Sparkle appcast (appcast.xml)</a></li>
               <li><a href="windows/releases.win.json">Windows Velopack feed (windows/releases.win.json)</a></li>
-              <li><a href="Tilawa.appinstaller">Windows MSIX App Installer (Tilawa.appinstaller)</a></li>
               <li><a href="tilawa.sources">Linux APT repository config (tilawa.sources)</a></li>
               <li><a href="tilawa.repo">Linux DNF/RPM repository config (tilawa.repo)</a></li>
               <li><a href="gpg.asc">Linux package signing GPG public key (gpg.asc)</a></li>

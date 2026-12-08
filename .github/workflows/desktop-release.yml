@@ -278,19 +278,14 @@ jobs:
         env:
           WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-          TAG: ${{ inputs.tag }}
         run: |
           $OutDir = Join-Path $env:RUNNER_TEMP 'tilawa-windows-assets'
           New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
           $AssetName = "Tilawa-v$env:VERSION-windows-x64.msix"
           $Package = Join-Path $OutDir $AssetName
-          $AppInstaller = Join-Path $OutDir 'Tilawa.appinstaller'
           .\setup\package-windows.ps1 `
             -Version $env:VERSION `
-            -OutputFile $Package `
-            -AppInstallerFile $AppInstaller `
-            -AppInstallerUri "$env:UPDATES_BASE_URL/Tilawa.appinstaller" `
-            -MainPackageUri "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/$AssetName"
+            -OutputFile $Package
           winapp tool signtool verify /pa /tw $Package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -411,8 +406,7 @@ jobs:
           for optional_asset in \
             "desktop-assets/Tilawa-$TAG-macos-arm64.sparkle.json" \
             "desktop-assets/com.hashem.Tilawa-$VERSION-delta.nupkg" \
-            "desktop-assets/Tilawa-$TAG-windows-x64.msix" \
-            "desktop-assets/Tilawa.appinstaller"
+            "desktop-assets/Tilawa-$TAG-windows-x64.msix"
           do
             if [[ -s "$optional_asset" ]]; then
               assets+=("$optional_asset")
