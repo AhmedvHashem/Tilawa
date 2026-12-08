@@ -90,6 +90,7 @@ jobs:
           SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY || secrets.SPARKLE_PUBLIC_ED_KEY }}
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
           SPARKLE_FEED_URL: ${{ env.UPDATES_BASE_URL }}/appcast.xml
+          SENTRY_DSN: ${{ vars.SENTRY_DSN_MACOS }}
         run: |
           if [[ -n "$SPARKLE_PUBLIC_ED_KEY" && -z "$SPARKLE_PRIVATE_KEY" ]] || [[ -z "$SPARKLE_PUBLIC_ED_KEY" && -n "$SPARKLE_PRIVATE_KEY" ]]; then
             echo 'Configure both SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY, or leave both unset.' >&2
@@ -100,6 +101,22 @@ jobs:
           fi
           ./setup/dev-mac.sh --core --smoke
           ./setup/package-mac.sh "$VERSION" "$RUNNER_TEMP/tilawa-release"
+      - name: Upload debug symbols to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ahmed-hashem
+          SENTRY_PROJECT: tilawa-macos
+        run: |
+          if [[ -z "$SENTRY_AUTH_TOKEN" ]]; then
+            echo '::warning::SENTRY_AUTH_TOKEN is not configured; macOS crash reports from this release will lack function names and lines.'
+            exit 0
+          fi
+          bin_dir=$(cd Tilawa/macosApp && swift build --configuration release --show-bin-path)
+          dsym="$RUNNER_TEMP/tilawa-dsym/TilawaMac.dSYM"
+          dsymutil "$bin_dir/TilawaMac" -o "$dsym"
+          app_uuid=$(dwarfdump --uuid "$RUNNER_TEMP/tilawa-release/Tilawa.app/Contents/MacOS/TilawaMac" | awk '{print $2}')
+          [[ "$(dwarfdump --uuid "$dsym" | awk '{print $2}')" == "$app_uuid" ]]
+          npx --yes sentry@4.7.0 debug-files upload "$dsym" --type dsym --id "$app_uuid" --require-all
       - name: Sign and notarize the app
         if: ${{ !inputs.unsigned_preview }}
         env:
@@ -257,6 +274,7 @@ jobs:
           WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
           UNSIGNED_PREVIEW: ${{ inputs.unsigned_preview }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN_WINDOWS }}
         run: |
           $OutDir = Join-Path $env:RUNNER_TEMP 'tilawa-windows-assets'
           $PrevDir = Join-Path $env:RUNNER_TEMP 'tilawa-prev-vpk'
@@ -278,6 +296,7 @@ jobs:
         env:
           WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
           WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN_WINDOWS }}
         run: |
           $OutDir = Join-Path $env:RUNNER_TEMP 'tilawa-windows-assets'
           New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
@@ -325,6 +344,7 @@ jobs:
         env:
           LINUX_GPG_PUBLIC_KEY: ${{ vars.LINUX_GPG_PUBLIC_KEY }}
           LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN_LINUX }}
         run: |
           publish_dir="$RUNNER_TEMP/linux-publish"
           out_dir="$RUNNER_TEMP/linux-assets"
@@ -332,6 +352,7 @@ jobs:
           dotnet publish Tilawa/linuxApp/TilawaLinux.csproj -c Release -r linux-x64 --self-contained true \
             "-p:Version=$TILAWA_VERSION" \
             "-p:UpdateFeedUrl=$UPDATES_BASE_URL/latest.json" \
+            "-p:SentryDsn=$SENTRY_DSN" \
             -o "$publish_dir"
 
           deb=$(./setup/package-linux-deb.sh \

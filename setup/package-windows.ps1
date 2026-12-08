@@ -34,8 +34,10 @@ try {
     $Manifest.Package.Properties.PublisherDisplayName = $Certificate.GetNameInfo('SimpleName', $false)
     $Manifest.Save($ManifestPath)
 
+    # A DSN lets this build offer crash reports; without one Tilawa never asks.
+    $SentryArgs = @(if ($env:SENTRY_DSN) { '-p'; "SentryDsn=$env:SENTRY_DSN" })
     winapp package (Join-Path $ProjectDir 'TilawaWindows.csproj') -c Release --arch x64 `
-        --self-contained --no-sign -p 'SelfContained=true' -p "Version=$Version" --output $OutputFile
+        --self-contained --no-sign -p 'SelfContained=true' -p "Version=$Version" @SentryArgs --output $OutputFile
     if ($LASTEXITCODE -ne 0) { throw 'WinApp could not build the MSIX.' }
     winapp sign $OutputFile $CertificatePath --password $env:WINDOWS_CERTIFICATE_PASSWORD `
         --timestamp http://timestamp.digicert.com

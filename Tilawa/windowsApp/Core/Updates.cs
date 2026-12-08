@@ -343,7 +343,7 @@ public sealed class AppUpdater
     private void Notify()
     {
         if (_dispatcher.HasThreadAccess) Changed?.Invoke();
-        else _dispatcher.TryEnqueue(() => Changed?.Invoke());
+        else _dispatcher.Enqueue(() => Changed?.Invoke());
     }
 }
 

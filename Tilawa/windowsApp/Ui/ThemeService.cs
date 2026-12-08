@@ -53,7 +53,7 @@ public static class ThemeService
     }
 
     private static void OnSystemColorsChanged(UISettings sender, object args) =>
-        _dispatcher?.TryEnqueue(() => SystemColorsChanged?.Invoke());
+        _dispatcher?.Enqueue(() => SystemColorsChanged?.Invoke());
 
     /// <summary>Sets the accent ramp before any view exists, so every brush starts in it.</summary>
     public static void ApplyAccent()

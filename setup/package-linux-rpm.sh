@@ -64,6 +64,9 @@ if [[ -z "$publish_dir" ]]; then
     if [[ -n "${TILAWA_UPDATE_FEED_URL:-}" ]]; then
         publish_options+=("-p:UpdateFeedUrl=$TILAWA_UPDATE_FEED_URL")
     fi
+    if [[ -n "${SENTRY_DSN:-}" ]]; then
+        publish_options+=("-p:SentryDsn=$SENTRY_DSN")
+    fi
     dotnet publish "$app_dir/TilawaLinux.csproj" -c Release -r linux-x64 --self-contained true \
         -p:RestorePackagesPath="$stage/packages" -o "$publish_dir" "${publish_options[@]}" >&2
 fi

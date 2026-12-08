@@ -230,7 +230,7 @@ public sealed partial class EditionPage : PageView
         if (model == null) return;
         if (_list.ItemsSource is IList<SurahRowModel> current && !current.Contains(model)) ResetQuery();
         _list.SelectedItem = model;
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.Enqueue(DispatcherQueuePriority.Low, () =>
             _list.ScrollIntoView(model, ScrollIntoViewAlignment.Default));
     }
 

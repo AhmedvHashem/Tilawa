@@ -42,11 +42,14 @@ try {
         } | Copy-Item -Destination $VpkDir -Force
     }
 
+    # A DSN lets this build offer crash reports; without one Tilawa never asks.
+    $SentryArgs = @(if ($env:SENTRY_DSN) { "-p:SentryDsn=$env:SENTRY_DSN" })
     dotnet publish $ProjectPath -c Release -r win-x64 --self-contained `
         -p:WindowsPackageType=None `
         -p:WindowsAppSDKSelfContained=true `
         "-p:Version=$Version" `
         "-p:UpdateFeedUrl=$FeedUrl" `
+        @SentryArgs `
         -o $PublishDir | Out-Host
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
