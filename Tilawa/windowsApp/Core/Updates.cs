@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Reflection;
@@ -13,40 +13,36 @@ using Windows.ApplicationModel;
 using Windows.ApplicationModel.Core;
 using Windows.Services.Store;
 using WinRT.Interop;
+#if TILAWA_VELOPACK
+using Velopack;
+using Velopack.Logging;
+using Velopack.Sources;
+#endif
 
 namespace TilawaWindows.Core;
 
-public enum UpdateChannel { None, AppInstaller, Store, ReleaseFeed }
+public enum UpdateChannel { None, AppInstaller, Store, Velopack }
 
 public enum UpdateState { Idle, Checking, UpToDate, Available, Downloading, ReadyToRestart, Failed }
 
 /// <summary>
-/// Native MSIX update checks for both direct `.appinstaller` installs and Microsoft Store builds,
-/// without requiring the restricted `packageManagement` capability, plus an optional `latest.json`
-/// download-link check for portable Release builds carrying `UpdateFeedUrl` metadata.
-/// Unpackaged Debug builds without a feed stay quiet and hide update controls.
+/// Native Windows updates across all distribution channels:
+/// - Velopack (`Tilawa-Setup.exe`) in-app delta downloads and restart,
+/// - Direct signed MSIX `.appinstaller` (`Package.Current.CheckUpdateAvailabilityAsync`),
+/// - Microsoft Store (`StoreContext`), without declaring the restricted `packageManagement` capability.
+/// Unpackaged Debug builds not installed via Velopack stay quiet and hide update controls.
 /// </summary>
 public sealed class AppUpdater
 {
-    private static readonly HttpClient Http = CreateHttpClient();
-
-    internal sealed record LatestRelease(
-        [property: JsonPropertyName("version")] string? Version,
-        [property: JsonPropertyName("releaseUrl")] string? ReleaseUrl,
-        [property: JsonPropertyName("assets")] LatestAssets? Assets);
-
-    internal sealed record LatestAssets(
-        [property: JsonPropertyName("windowsPortable")] string? WindowsPortable,
-        [property: JsonPropertyName("windowsMsix")] string? WindowsMsix);
-
     private readonly DispatcherQueue _dispatcher;
     private IntPtr _windowHandle;
     private StoreContext? _storeContext;
     private IReadOnlyList<StorePackageUpdate>? _pendingStoreUpdates;
-    private Uri? _feedUri;
-    private Uri? _downloadUri;
-    private (int Major, int Minor, int Patch) _currentSemVer;
-    private bool _hasCurrentSemVer;
+#if TILAWA_VELOPACK
+    private UpdateManager? _velopackManager;
+    private UpdateInfo? _pendingVelopackUpdate;
+    private VelopackAsset? _pendingVelopackRestart;
+#endif
     private bool _dismissed;
 
     public AppUpdater(DispatcherQueue dispatcher)
@@ -65,7 +61,7 @@ public sealed class AppUpdater
     public event Action? Changed;
 
     /// <summary>
-    /// Detects the active packaging or feed channel once the main window exists. Must be called on the UI thread.
+    /// Detects the active packaging or installer channel once the main window exists. Must be called on the UI thread.
     /// </summary>
     public void Initialize(IntPtr windowHandle)
     {
@@ -77,15 +73,13 @@ public sealed class AppUpdater
         }
         catch (Exception)
         {
-            // Unpackaged Debug or portable build: no MSIX identity.
+            // Unpackaged Debug or Velopack install: no MSIX identity.
         }
 
         if (current != null)
         {
             var version = current.Id.Version;
             CurrentVersion = $"{version.Major}.{version.Minor}.{version.Build}";
-            _currentSemVer = (version.Major, version.Minor, version.Build);
-            _hasCurrentSemVer = true;
 
             try
             {
@@ -106,20 +100,35 @@ public sealed class AppUpdater
                 return;
             }
         }
-        else if (typeof(AppUpdater).Assembly.GetName().Version is { } assemblyVersion)
-        {
-            var patch = Math.Max(assemblyVersion.Build, 0);
-            CurrentVersion = $"{assemblyVersion.Major}.{assemblyVersion.Minor}.{patch}";
-            _currentSemVer = (assemblyVersion.Major, assemblyVersion.Minor, patch);
-            _hasCurrentSemVer = true;
-        }
 
-        if (_hasCurrentSemVer && TryGetFeedUri(out var feedUri))
+#if TILAWA_VELOPACK
+        if (current == null && TryGetFeedUri(out var feedUri) && feedUri != null)
         {
-            _feedUri = feedUri;
-            Channel = UpdateChannel.ReleaseFeed;
-            return;
+            try
+            {
+                var manager = new UpdateManager(
+                    new TilawaVelopackSource(feedUri),
+                    new UpdateOptions { ExplicitChannel = "win" });
+                if (manager.IsInstalled)
+                {
+                    _velopackManager = manager;
+                    CurrentVersion = manager.CurrentVersion?.ToNormalizedString()
+                        ?? FormatAssemblyVersion();
+                    Channel = UpdateChannel.Velopack;
+                    if (manager.UpdatePendingRestart is { } pending)
+                    {
+                        _pendingVelopackRestart = pending;
+                        SetState(UpdateState.ReadyToRestart, L.T("Update installed. Restart Tilawa to finish."));
+                    }
+                    return;
+                }
+            }
+            catch (Exception error)
+            {
+                Diagnostics.Log($"Velopack UpdateManager init failed: {error.Message}");
+            }
         }
+#endif
 
         Channel = UpdateChannel.None;
     }
@@ -186,35 +195,36 @@ public sealed class AppUpdater
                     SetState(UpdateState.UpToDate, L.T("Tilawa is up to date."));
                 }
             }
-            else if (Channel == UpdateChannel.ReleaseFeed && _feedUri != null)
+#if TILAWA_VELOPACK
+            else if (Channel == UpdateChannel.Velopack && _velopackManager != null)
             {
-                using var response = await Http.GetAsync(_feedUri, HttpCompletionOption.ResponseHeadersRead, cancellation);
-                response.EnsureSuccessStatusCode();
-                await using var stream = await response.Content.ReadAsStreamAsync(cancellation);
-                var latest = await JsonSerializer.DeserializeAsync(stream, UpdatesJson.Default.LatestRelease, cancellation);
-                if (latest == null || !TryParseSemVer(latest.Version, out var latestVersion))
+                if (_velopackManager.UpdatePendingRestart is { } pending)
                 {
-                    _downloadUri = null;
+                    _pendingVelopackRestart = pending;
+                    _pendingVelopackUpdate = null;
                     IsMandatory = false;
-                    SetState(UpdateState.UpToDate, L.T("Tilawa is up to date."));
+                    _dismissed = false;
+                    SetState(UpdateState.ReadyToRestart, L.T("Update installed. Restart Tilawa to finish."));
                     return;
                 }
 
-                var downloadUri = ResolveHttpsUri(latest.ReleaseUrl) ?? ResolveHttpsUri(latest.Assets?.WindowsPortable);
-                if (latestVersion.CompareTo(_currentSemVer) > 0 && downloadUri != null)
+                var info = await _velopackManager.CheckForUpdatesAsync().WaitAsync(cancellation);
+                if (info != null)
                 {
-                    _downloadUri = downloadUri;
+                    _pendingVelopackUpdate = info;
                     IsMandatory = false;
                     _dismissed = false;
-                    SetState(UpdateState.Available, L.F("Tilawa {0} is available to download.", latest.Version!.Trim()));
+                    var nextVersion = info.TargetFullRelease.Version.ToNormalizedString();
+                    SetState(UpdateState.Available, L.F("Tilawa {0} is available.", nextVersion));
                 }
                 else
                 {
-                    _downloadUri = null;
+                    _pendingVelopackUpdate = null;
                     IsMandatory = false;
                     SetState(UpdateState.UpToDate, L.T("Tilawa is up to date."));
                 }
             }
+#endif
         }
         catch (OperationCanceledException)
         {
@@ -229,36 +239,61 @@ public sealed class AppUpdater
     }
 
     /// <summary>
-    /// Applies an available update: restarts into App Installer's OnLaunch prompt for `.appinstaller`
-    /// installs, invokes Microsoft Store's native download/install dialog for Store builds, or opens
-    /// the HTTPS release page in the browser for portable builds.
+    /// Applies an available update: downloads delta/full packages and restarts for Velopack installs,
+    /// restarts into App Installer's OnLaunch prompt for `.appinstaller` installs, or invokes
+    /// Microsoft Store's native download/install dialog for Store builds.
     /// </summary>
     public async Task ApplyUpdateAsync()
     {
         if (!IsAvailable) return;
 
-        if (Channel == UpdateChannel.AppInstaller || State == UpdateState.ReadyToRestart)
+#if TILAWA_VELOPACK
+        if (Channel == UpdateChannel.Velopack && _velopackManager != null)
         {
-            RestartToUpdate();
-            return;
-        }
+            if (State == UpdateState.ReadyToRestart && _pendingVelopackRestart != null)
+            {
+                Services.SaveBeforeExit();
+                _velopackManager.ApplyUpdatesAndRestart(_pendingVelopackRestart);
+                return;
+            }
 
-        if (Channel == UpdateChannel.ReleaseFeed)
-        {
-            if (_downloadUri == null) return;
+            if (_pendingVelopackUpdate is not { } update) return;
+            SetState(UpdateState.Downloading, L.T("Downloading update…"));
+            var lastPercent = -1;
             try
             {
-                if (!await Windows.System.Launcher.LaunchUriAsync(_downloadUri).AsTask())
-                {
-                    Diagnostics.Log($"Launcher.LaunchUriAsync returned false for {_downloadUri}");
-                    SetState(UpdateState.Failed, L.T("Couldn’t open the download page."));
-                }
+                await _velopackManager.DownloadUpdatesAsync(
+                    update,
+                    percent =>
+                    {
+                        var clamped = Math.Clamp(percent, 0, 100);
+                        if (clamped == lastPercent) return;
+                        lastPercent = clamped;
+                        var text = clamped > 0 ? L.F("Downloading update… {0}%", clamped) : L.T("Downloading update…");
+                        SetState(UpdateState.Downloading, text);
+                    },
+                    Services.ShutdownToken);
+                _pendingVelopackRestart = update.TargetFullRelease;
+                _pendingVelopackUpdate = null;
+                _dismissed = false;
+                SetState(UpdateState.ReadyToRestart, L.T("Update installed. Restart Tilawa to finish."));
+            }
+            catch (OperationCanceledException)
+            {
+                SetState(UpdateState.Idle, null);
             }
             catch (Exception error)
             {
-                Diagnostics.Log($"Launcher.LaunchUriAsync failed: {error.Message}");
-                SetState(UpdateState.Failed, L.T("Couldn’t open the download page."));
+                Diagnostics.Log($"Velopack update download failed: {error.Message}");
+                SetState(UpdateState.Failed, L.T("Update couldn’t be installed. Try again later."));
             }
+            return;
+        }
+#endif
+
+        if (Channel == UpdateChannel.AppInstaller || State == UpdateState.ReadyToRestart)
+        {
+            RestartToUpdate();
             return;
         }
 
@@ -311,20 +346,19 @@ public sealed class AppUpdater
         return context;
     }
 
-    private static HttpClient CreateHttpClient()
+#if TILAWA_VELOPACK
+    private static string? FormatAssemblyVersion()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        var version = typeof(AppUpdater).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
-        client.DefaultRequestHeaders.UserAgent.ParseAdd($"Tilawa/{version}");
-        return client;
+        if (typeof(AppUpdater).Assembly.GetName().Version is not { } version) return null;
+        return $"{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}";
     }
 
     private static bool TryGetFeedUri(out Uri? uri)
     {
         var raw = new[]
         {
-            typeof(AppUpdater).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "UpdateFeedUrl")?.Value,
             Environment.GetEnvironmentVariable("TILAWA_UPDATE_FEED_URL"),
+            typeof(AppUpdater).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "UpdateFeedUrl")?.Value,
         }.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
         uri = ResolveHttpsUri(raw);
         return uri != null;
@@ -337,24 +371,7 @@ public sealed class AppUpdater
             ? uri
             : null;
     }
-
-    private static bool TryParseSemVer(string? raw, out (int Major, int Minor, int Patch) version)
-    {
-        version = default;
-        if (string.IsNullOrWhiteSpace(raw)) return false;
-        var clean = raw.Trim();
-        if (clean.StartsWith('v') || clean.StartsWith('V')) clean = clean[1..];
-        var suffix = clean.IndexOfAny(['-', '+']);
-        if (suffix >= 0) clean = clean[..suffix];
-        var parts = clean.Split('.');
-        if (parts.Length < 3) return false;
-        if (!int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var major) ||
-            !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var minor) ||
-            !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var patch))
-            return false;
-        version = (major, minor, patch);
-        return true;
-    }
+#endif
 
     private void SetState(UpdateState state, string? message)
     {
@@ -370,7 +387,143 @@ public sealed class AppUpdater
     }
 }
 
-/// <summary>The trimmed Release build disables reflection JSON, so the feed shape is source-generated.</summary>
+#if TILAWA_VELOPACK
+/// <summary>
+/// Reads Tilawa's GitHub Pages Velopack feed (`releases.win.json`) and downloads `.nupkg` assets
+/// from their verified HTTPS GitHub Releases URLs, avoiding GitHub API rate limits while letting
+/// Velopack verify SHA-256/SHA-1 checksums and apply binary deltas.
+/// </summary>
+internal sealed class TilawaVelopackSource : IUpdateSource
+{
+    private static readonly HttpClient Http = CreateHttpClient();
+
+    private readonly Uri _feedUri;
+    private readonly Dictionary<string, Uri> _assetUrls = new(StringComparer.OrdinalIgnoreCase);
+
+    public TilawaVelopackSource(Uri feedUri)
+    {
+        _feedUri = feedUri;
+    }
+
+    public async Task<VelopackAssetFeed> GetReleaseFeed(
+        IVelopackLogger logger,
+        string? appId,
+        string channel,
+        Guid? stagingId = null,
+        VelopackAsset? latestLocalRelease = null)
+    {
+        using var response = await Http.GetAsync(_feedUri, HttpCompletionOption.ResponseHeadersRead);
+        response.EnsureSuccessStatusCode();
+        var json = await response.Content.ReadAsStringAsync();
+
+        var parsed = VelopackAssetFeed.FromJson(json);
+        var urlFeed = JsonSerializer.Deserialize(json, VelopackFeedJson.Default.UrlFeed);
+
+        _assetUrls.Clear();
+        var baseUri = new Uri(_feedUri, ".");
+        if (urlFeed?.Assets != null)
+        {
+            foreach (var entry in urlFeed.Assets)
+            {
+                if (string.IsNullOrWhiteSpace(entry.FileName)) continue;
+                var resolved = ResolveDownloadUri(entry.DownloadUrl, entry.FileName, baseUri);
+                if (resolved != null) _assetUrls[entry.FileName] = resolved;
+            }
+        }
+
+        var validAssets = new List<VelopackAsset>();
+        foreach (var asset in parsed.Assets)
+        {
+            if (string.IsNullOrWhiteSpace(asset.FileName)) continue;
+            if (!_assetUrls.ContainsKey(asset.FileName))
+            {
+                var fallback = ResolveDownloadUri(null, asset.FileName, baseUri);
+                if (fallback == null) continue;
+                _assetUrls[asset.FileName] = fallback;
+            }
+            validAssets.Add(asset);
+        }
+
+        return new VelopackAssetFeed { Assets = validAssets.ToArray() };
+    }
+
+    public async Task DownloadReleaseEntry(
+        IVelopackLogger logger,
+        VelopackAsset releaseEntry,
+        string localFile,
+        Action<int> progress,
+        CancellationToken cancelToken = default)
+    {
+        if (!_assetUrls.TryGetValue(releaseEntry.FileName, out var downloadUri))
+        {
+            var baseUri = new Uri(_feedUri, ".");
+            downloadUri = ResolveDownloadUri(null, releaseEntry.FileName, baseUri)
+                ?? throw new InvalidOperationException($"No HTTPS download URL for {releaseEntry.FileName}.");
+        }
+
+        using var response = await Http.GetAsync(downloadUri, HttpCompletionOption.ResponseHeadersRead, cancelToken);
+        response.EnsureSuccessStatusCode();
+
+        var totalBytes = response.Content.Headers.ContentLength ?? releaseEntry.Size;
+        await using var source = await response.Content.ReadAsStreamAsync(cancelToken);
+        await using var destination = new FileStream(localFile, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+
+        var buffer = new byte[81920];
+        long downloaded = 0;
+        var lastPercent = -1;
+        progress(0);
+
+        while (true)
+        {
+            var read = await source.ReadAsync(buffer, cancelToken);
+            if (read == 0) break;
+            await destination.WriteAsync(buffer.AsMemory(0, read), cancelToken);
+            downloaded += read;
+            if (totalBytes > 0)
+            {
+                var percent = (int)Math.Clamp(downloaded * 100 / totalBytes, 0, 100);
+                if (percent != lastPercent)
+                {
+                    lastPercent = percent;
+                    progress(percent);
+                }
+            }
+        }
+
+        progress(100);
+    }
+
+    private static Uri? ResolveDownloadUri(string? rawUrl, string fileName, Uri baseUri)
+    {
+        if (!string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return Uri.TryCreate(rawUrl.Trim(), UriKind.Absolute, out var absolute) && absolute.Scheme == Uri.UriSchemeHttps
+                ? absolute
+                : null;
+        }
+        return Uri.TryCreate(baseUri, Uri.EscapeDataString(fileName), out var relative) && relative.Scheme == Uri.UriSchemeHttps
+            ? relative
+            : null;
+    }
+
+    private static HttpClient CreateHttpClient()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        var version = typeof(AppUpdater).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"Tilawa/{version}");
+        return client;
+    }
+
+    internal sealed record UrlFeed(
+        [property: JsonPropertyName("Assets")] UrlFeedAsset[]? Assets);
+
+    internal sealed record UrlFeedAsset(
+        [property: JsonPropertyName("FileName")] string? FileName,
+        [property: JsonPropertyName("DownloadUrl")] string? DownloadUrl);
+}
+
+/// <summary>The trimmed Release build disables reflection JSON, so feed URLs are source-generated.</summary>
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
-[JsonSerializable(typeof(AppUpdater.LatestRelease))]
-internal sealed partial class UpdatesJson : JsonSerializerContext;
+[JsonSerializable(typeof(TilawaVelopackSource.UrlFeed))]
+internal sealed partial class VelopackFeedJson : JsonSerializerContext;
+#endif

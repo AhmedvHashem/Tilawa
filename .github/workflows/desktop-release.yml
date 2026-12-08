@@ -16,10 +16,10 @@ permissions:
   contents: read
 
 env:
-  WINDOWS_ASSET_SUFFIX: ${{ inputs.unsigned_preview && 'windows-x64-portable.zip' || 'windows-x64.msix' }}
   UPDATES_BASE_URL: ${{ vars.TILAWA_UPDATES_BASE_URL || 'https://ahmedvhashem.dev/Tilawa' }}
   SPARKLE_VERSION: 2.10.1
   SPARKLE_TOOLS_SHA256: 1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
+  VELOPACK_VERSION: 1.2.161
 
 concurrency:
   group: desktop-release-${{ inputs.tag }}
@@ -218,8 +218,61 @@ jobs:
         if: ${{ !inputs.unsigned_preview }}
         with:
           version: v0.8.0
+      - name: Install Velopack CLI
+        run: |
+          dotnet tool install --global vpk --version $env:VELOPACK_VERSION
+          "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Run native tests and interop smoke test
         run: .\setup\dev-win.ps1 -Core -Smoke
+      - name: Fetch previous Velopack package for delta generation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PrevDir = Join-Path $env:RUNNER_TEMP 'tilawa-prev-vpk'
+          New-Item -ItemType Directory -Force -Path $PrevDir | Out-Null
+          $Raw = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp
+          if ($LASTEXITCODE -ne 0) { exit 0 }
+          $Pages = $Raw | ConvertFrom-Json
+          $Releases = @()
+          foreach ($Page in $Pages) { $Releases += @($Page) }
+          $TargetVer = [version]$env:VERSION
+          $Candidates = $Releases | Where-Object {
+              -not $_.draft -and
+              $_.tag_name -match '^v(\d+\.\d+\.\d+)$' -and
+              ([version]$Matches[1] -lt $TargetVer) -and
+              ($_.assets | Where-Object { $_.name -eq 'releases.win.json' })
+          } | Sort-Object -Property { [version]($_.tag_name.TrimStart('v')) } -Descending
+          $Prev = $Candidates | Select-Object -First 1
+          if ($Prev) {
+              $PrevVer = $Prev.tag_name.TrimStart('v')
+              foreach ($Name in @('releases.win.json', "Tilawa-$PrevVer-full.nupkg")) {
+                  $Asset = $Prev.assets | Where-Object { $_.name -eq $Name } | Select-Object -First 1
+                  if ($Asset) {
+                      Invoke-WebRequest -Uri $Asset.browser_download_url -OutFile (Join-Path $PrevDir $Name)
+                  }
+              }
+          }
+      - name: Package Velopack installer and update packages
+        env:
+          WINDOWS_CERTIFICATE_PFX: ${{ secrets.WINDOWS_CERTIFICATE_PFX }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          UNSIGNED_PREVIEW: ${{ inputs.unsigned_preview }}
+        run: |
+          $OutDir = Join-Path $env:RUNNER_TEMP 'tilawa-windows-assets'
+          $PrevDir = Join-Path $env:RUNNER_TEMP 'tilawa-prev-vpk'
+          $ArgsList = @{
+              Version             = $env:VERSION
+              OutputDir           = $OutDir
+              FeedUrl             = "$env:UPDATES_BASE_URL/windows/releases.win.json"
+              PreviousReleasesDir = $PrevDir
+          }
+          if ($env:UNSIGNED_PREVIEW -ne 'true') {
+              $ArgsList['Sign'] = $true
+          }
+          $SetupExe = .\setup\package-windows-velopack.ps1 @ArgsList
+          if ($env:UNSIGNED_PREVIEW -ne 'true') {
+              winapp tool signtool verify /pa /tw $SetupExe
+          }
       - name: Package and verify signed MSIX
         if: ${{ !inputs.unsigned_preview }}
         env:
@@ -229,7 +282,7 @@ jobs:
         run: |
           $OutDir = Join-Path $env:RUNNER_TEMP 'tilawa-windows-assets'
           New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-          $AssetName = "Tilawa-v$env:VERSION-$env:WINDOWS_ASSET_SUFFIX"
+          $AssetName = "Tilawa-v$env:VERSION-windows-x64.msix"
           $Package = Join-Path $OutDir $AssetName
           $AppInstaller = Join-Path $OutDir 'Tilawa.appinstaller'
           .\setup\package-windows.ps1 `
@@ -239,23 +292,6 @@ jobs:
             -AppInstallerUri "$env:UPDATES_BASE_URL/Tilawa.appinstaller" `
             -MainPackageUri "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/$AssetName"
           winapp tool signtool verify /pa /tw $Package
-      - name: Package portable Windows preview
-        if: ${{ inputs.unsigned_preview }}
-        run: |
-          $OutDir = Join-Path $env:RUNNER_TEMP 'tilawa-windows-assets'
-          New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-          $PublishDir = Join-Path $env:RUNNER_TEMP 'Tilawa'
-          dotnet publish .\Tilawa\windowsApp\TilawaWindows.csproj -c Release -r win-x64 --self-contained `
-            -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true "-p:Version=$env:VERSION" `
-            "-p:UpdateFeedUrl=$env:UPDATES_BASE_URL/latest.json" -o $PublishDir
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($File in @('TilawaWindows.exe', 'Shared.dll', 'coreclr.dll', 'Microsoft.UI.Xaml.dll')) {
-              if (-not (Test-Path (Join-Path $PublishDir $File) -PathType Leaf)) {
-                  throw "Portable publish is missing $File."
-              }
-          }
-          $Package = Join-Path $OutDir "Tilawa-v$env:VERSION-$env:WINDOWS_ASSET_SUFFIX"
-          Compress-Archive -Path $PublishDir -DestinationPath $Package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-windows-x64
@@ -282,22 +318,57 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - name: Install Flatpak build and smoke test dependencies
+      - name: Install Linux packaging and smoke test dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y elfutils flatpak flatpak-builder libglib2.0-bin libglib2.0-dev-bin librsvg2-common xvfb xauth
+          sudo apt-get install -y dpkg-dev rpm gnupg elfutils flatpak flatpak-builder libglib2.0-bin libglib2.0-dev-bin librsvg2-common xvfb xauth
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
           flatpak install --user --noninteractive --no-related flathub org.gnome.Platform//49 org.gnome.Sdk//49
-      - name: Run native tests and package and smoke-test the Flatpak
+      - name: Run native tests and headless desktop smoke test
+        run: ./setup/dev-linux.sh --core --flatpak-smoke
+      - name: Package .deb and .rpm installers
         env:
-          TILAWA_UPDATE_FEED_URL: ${{ env.UPDATES_BASE_URL }}/latest.json
+          LINUX_GPG_PUBLIC_KEY: ${{ vars.LINUX_GPG_PUBLIC_KEY }}
+          LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
         run: |
-          ./setup/dev-linux.sh --core --flatpak-smoke
-          cp Tilawa/linuxApp/bin/flatpak/com.hashem.Tilawa.flatpak "$RUNNER_TEMP/Tilawa-v$TILAWA_VERSION-linux-x64.flatpak"
+          publish_dir="$RUNNER_TEMP/linux-publish"
+          out_dir="$RUNNER_TEMP/linux-assets"
+          mkdir -p "$out_dir"
+          dotnet publish Tilawa/linuxApp/TilawaLinux.csproj -c Release -r linux-x64 --self-contained true \
+            "-p:Version=$TILAWA_VERSION" \
+            "-p:UpdateFeedUrl=$UPDATES_BASE_URL/latest.json" \
+            -o "$publish_dir"
+
+          deb=$(./setup/package-linux-deb.sh \
+            --version "$TILAWA_VERSION" \
+            --publish-dir "$publish_dir" \
+            --output "$out_dir" \
+            --repo-url "$UPDATES_BASE_URL/apt")
+          dpkg-deb --info "$deb"
+          dpkg-deb --contents "$deb" | grep -q '/opt/tilawa/TilawaLinux'
+          dpkg-deb --contents "$deb" | grep -q '/usr/bin/tilawa'
+          dpkg-deb --contents "$deb" | grep -q '/usr/share/applications/com.hashem.Tilawa.desktop'
+
+          rpm_args=(
+            --version "$TILAWA_VERSION"
+            --publish-dir "$publish_dir"
+            --output "$out_dir"
+            --repo-url "$UPDATES_BASE_URL/rpm/x86_64/"
+          )
+          if [[ -n "$LINUX_GPG_PRIVATE_KEY" ]]; then
+            rpm_args+=(--sign)
+          else
+            echo '::warning::LINUX_GPG_PRIVATE_KEY is not configured; building unsigned .rpm package.'
+          fi
+          rpm_pkg=$(./setup/package-linux-rpm.sh "${rpm_args[@]}")
+          rpm -qpi "$rpm_pkg"
+          rpm -qpl "$rpm_pkg" | grep -q '/opt/tilawa/TilawaLinux'
+          rpm -qpl "$rpm_pkg" | grep -q '/usr/bin/tilawa'
+          rpm -qpl "$rpm_pkg" | grep -q '/usr/share/applications/com.hashem.Tilawa.desktop'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-linux-x64
-          path: ${{ runner.temp }}/Tilawa-v${{ needs.prepare.outputs.version }}-linux-x64.flatpak
+          path: ${{ runner.temp }}/linux-assets/*
           if-no-files-found: error
 
   attach:
@@ -318,6 +389,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           COMMIT: ${{ needs.prepare.outputs.commit }}
           UNSIGNED_PREVIEW: ${{ inputs.unsigned_preview }}
         run: |
@@ -327,14 +399,19 @@ jobs:
           fi
           assets=(
             "desktop-assets/Tilawa-$TAG-macos-arm64.zip"
-            "desktop-assets/Tilawa-$TAG-$WINDOWS_ASSET_SUFFIX"
-            "desktop-assets/Tilawa-$TAG-linux-x64.flatpak"
+            "desktop-assets/Tilawa-$TAG-windows-x64-Setup.exe"
+            "desktop-assets/Tilawa-$VERSION-full.nupkg"
+            "desktop-assets/releases.win.json"
+            "desktop-assets/Tilawa-$TAG-linux-x64.deb"
+            "desktop-assets/Tilawa-$TAG-linux-x64.rpm"
           )
           for asset in "${assets[@]}"; do
             test -s "$asset"
           done
           for optional_asset in \
             "desktop-assets/Tilawa-$TAG-macos-arm64.sparkle.json" \
+            "desktop-assets/Tilawa-$VERSION-delta.nupkg" \
+            "desktop-assets/Tilawa-$TAG-windows-x64.msix" \
             "desktop-assets/Tilawa.appinstaller"
           do
             if [[ -s "$optional_asset" ]]; then
@@ -342,10 +419,8 @@ jobs:
             fi
           done
           release_flags=()
-          conflicting_asset="Tilawa-$TAG-windows-x64-portable.zip"
           if [[ "$UNSIGNED_PREVIEW" == true ]]; then
             release_flags=(--prerelease)
-            conflicting_asset="Tilawa-$TAG-windows-x64.msix"
           fi
           lookup_error=$(mktemp)
           if release=$(gh release view "$TAG" --json isDraft,assets 2>"$lookup_error"); then
@@ -353,8 +428,8 @@ jobs:
               echo 'The release is already published. Prepare a draft before publishing.' >&2
               exit 1
             fi
-            if jq -e --arg name "$conflicting_asset" 'any(.assets[]; .name == $name)' <<< "$release" >/dev/null; then
-              echo 'The draft already contains a Windows asset for the other signing mode.' >&2
+            if [[ "$UNSIGNED_PREVIEW" == true ]] && jq -e --arg name "Tilawa-$TAG-windows-x64.msix" 'any(.assets[]; .name == $name)' <<< "$release" >/dev/null; then
+              echo 'The draft already contains a signed MSIX asset.' >&2
               exit 1
             fi
             if [[ "$UNSIGNED_PREVIEW" == true ]]; then

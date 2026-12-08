@@ -10,6 +10,8 @@ nuget_cache="${NUGET_PACKAGES:-$HOME/.nuget/packages}/tilawa.core"
 build_core=false
 run_tests=true
 smoke=false
+deb_mode=false
+rpm_mode=false
 flatpak_mode=false
 flatpak_smoke=false
 build_only=false
@@ -23,6 +25,8 @@ Options:
   --core           Rebuild shared KMP core, pack Tilawa.Core NuGet, and evict NuGet cache
   --no-test        With --core, skip :shared:linuxX64Test for faster iteration
   --smoke          Run InteropSmoke against linux-x64 libShared.so
+  --deb            Build x64 .deb installer package
+  --rpm            Build x64 .rpm installer package
   --flatpak        Build, install, and launch the x64 Flatpak (use --build-only to skip launch)
   --flatpak-smoke  Build, install, and run headless MPRIS Flatpak smoke test (same as CI)
   --build-only     Build without launching
@@ -36,6 +40,8 @@ while [[ $# -gt 0 ]]; do
         --core) build_core=true ;;
         --no-test) run_tests=false ;;
         --smoke) smoke=true ;;
+        --deb) deb_mode=true ;;
+        --rpm) rpm_mode=true ;;
         --flatpak) flatpak_mode=true ;;
         --flatpak-smoke) flatpak_smoke=true ;;
         --build-only) build_only=true ;;
@@ -65,7 +71,11 @@ if [[ "$build_core" == true ]]; then
     rm -rf "$nuget_cache"
 fi
 
-if [[ "$flatpak_smoke" == true ]]; then
+if [[ "$deb_mode" == true ]]; then
+    "$script_dir/package-linux-deb.sh"
+elif [[ "$rpm_mode" == true ]]; then
+    "$script_dir/package-linux-rpm.sh"
+elif [[ "$flatpak_smoke" == true ]]; then
     "$script_dir/package-linux.sh"
     flatpak install --user --noninteractive --reinstall --bundle linuxApp/bin/flatpak/com.hashem.Tilawa.flatpak
     xvfb-run -a dbus-run-session -- linuxApp/flatpak/smoke.sh \

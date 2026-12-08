@@ -696,6 +696,7 @@ internal sealed partial class MainWindow
         switch (updates.State)
         {
             case UpdateState.Available:
+            case UpdateState.SoftwareUpdateAvailable:
                 updateBanner.ButtonLabel = L.T("Update");
                 updateBanner.ButtonStyle = Adw.BannerButtonStyle.Suggested;
                 break;
@@ -717,7 +718,7 @@ internal sealed partial class MainWindow
                 break;
         }
         updateBanner.Revealed = true;
-        if (announcedUpdate != updates.State && updates.State is UpdateState.Available or UpdateState.DownloadAvailable or UpdateState.ReadyToRestart or UpdateState.Failed)
+        if (announcedUpdate != updates.State && updates.State is UpdateState.Available or UpdateState.SoftwareUpdateAvailable or UpdateState.DownloadAvailable or UpdateState.ReadyToRestart or UpdateState.Failed)
         {
             announcedUpdate = updates.State;
             window.Announce(updateBanner.Title, Gtk.AccessibleAnnouncementPriority.Medium);
@@ -731,6 +732,10 @@ internal sealed partial class MainWindow
         {
             case UpdateState.Available:
                 _ = updates.InstallUpdateAsync();
+                break;
+            case UpdateState.SoftwareUpdateAvailable:
+                if (!updates.TryLaunchSoftwareUpdater() && updates.DownloadUrl is { } fallbackUrl)
+                    _ = OpenUpdateDownloadAsync(fallbackUrl);
                 break;
             case UpdateState.DownloadAvailable:
                 if (updates.DownloadUrl is { } url) _ = OpenUpdateDownloadAsync(url);
