@@ -6,9 +6,10 @@
 
 **A fast, calm, native Quran audio player for macOS, Windows, and Linux.**
 
-[![Tilawa CI](https://github.com/AhmedvHashem/Tilawa/actions/workflows/platform-ci.yml/badge.svg)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/platform-ci.yml)
+[![macOS](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-macos.yml?event=pull_request&label=macOS)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-macos.yml)
+[![Windows](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-windows.yml?event=pull_request&label=Windows)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-windows.yml)
+[![Linux](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-linux.yml?event=pull_request&label=Linux)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-linux.yml)
 ![Kotlin Multiplatform 2.4.10](https://img.shields.io/badge/Kotlin_Multiplatform-2.4.10-7F52FF?logo=kotlin&logoColor=white)
-![Platforms: macOS, Windows, Linux](https://img.shields.io/badge/Desktop-macOS_%7C_Windows_%7C_Linux-1B7A5A)
 ![Mobile: iOS and Android coming soon](https://img.shields.io/badge/iOS_%26_Android-Coming_soon-6E7681)
 
 [Overview](#overview) · [Download](#download) · [Screenshots](#screenshots) · [Listening Experience](#the-listening-experience) · [Architecture](docs/DEVELOPMENT.md#architecture) · [Roadmap](docs/PRODUCT.md#whats-next) · [Feedback](#feedback)
