@@ -25,6 +25,7 @@ final class NowPlaying: ObservableObject {
     private var timingStarts: [Int64] = []
     private var subscriptions: Set<AnyCancellable> = []
     private var loadGeneration = 0
+    private var autoplayOnLoad = true
     private var lastSaved = Date.distantPast
 
     init(library: QuranLibrary, player: PlaybackController, history: ListeningHistory) {
@@ -47,6 +48,18 @@ final class NowPlaying: ObservableObject {
             .publisher(for: NSApplication.willTerminateNotification)
             .sink { [weak self] _ in self?.saveSession() }
             .store(in: &subscriptions)
+
+        let workspace = NSWorkspace.shared
+        let center = workspace.notificationCenter
+        let sleepObserver = center.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: workspace, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.autoplayOnLoad = false
+                self?.player.pause()
+            }
+        }
+        subscriptions.insert(AnyCancellable { center.removeObserver(sleepObserver) })
 
         player.onFinish = { [weak self] in self?.advance() }
         player.onNext = { [weak self] in self?.next() }
@@ -129,6 +142,7 @@ final class NowPlaying: ObservableObject {
         saveSession()
         loadGeneration += 1
         let generation = loadGeneration
+        autoplayOnLoad = true
         player.clear()
         if let items { queue = items }
         index = newIndex
@@ -162,7 +176,7 @@ final class NowPlaying: ObservableObject {
                     album: "\(item.edition.riwayah.displayName) · \(item.edition.displayStyle)"
                 ),
                 startAt: Double(positionMs) / 1000,
-                autoplay: true
+                autoplay: autoplayOnLoad
             )
             if !hasTiming, item.edition.hasTiming,
                let fetched = try? await library.surahTiming(chapterId: item.chapter.id, editionId: item.edition.id),
