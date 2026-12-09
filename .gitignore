@@ -105,3 +105,6 @@ Tilawa/macosApp/.build/
 mutagen.yml
 mutagen.yml.lock
 __pycache__/
+
+# Local output, such as setup/screenshots.sh captures
+/build/

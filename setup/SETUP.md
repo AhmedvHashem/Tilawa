@@ -13,6 +13,7 @@ Tilawa uses **macOS (Apple Silicon)** as the sole primary development machine an
 | `dev-mac.sh` | Fast macOS build/run loop (`--core`, `--no-test`, `--tokens`, `--smoke`, `--build-only`, `--attach`). |
 | `dev-win.ps1` | Fast Windows unpackaged Debug loop (`-Core`, `-NoTest`, `-Smoke`, `-BuildOnly`, `-Attach`). |
 | `dev-linux.sh` | Fast Ubuntu native + Flatpak loop (`--core`, `--no-test`, `--smoke`, `--flatpak`, `--flatpak-smoke`, `--build-only`, `--attach`). |
+| `screenshots.sh` | From macOS: builds, opens and captures the Windows and Linux apps on their signed-in desktops over SSH (`windows`, `linux`, `--wait`). Runs `screenshot-windows.ps1` and `screenshot-linux.py` on the remotes. |
 
 All setup scripts check each component before installing and are safe to re-run. All `dev-*` runners launch the app **detached** so your terminal returns immediately (pass `--attach` / `-Attach` to keep logs attached to the terminal).
 
@@ -101,12 +102,41 @@ ssh ubuntu-dev "~/Code/Hashem/TilawaBuild/setup/dev-linux.sh --smoke"
 ssh ubuntu-dev "~/Code/Hashem/TilawaBuild/setup/dev-linux.sh --core --flatpak-smoke"
 ```
 
+### Open and capture the remote apps from macOS
+```bash
+./setup/screenshots.sh                    # Windows and Linux
+./setup/screenshots.sh linux --wait 15    # one machine; wait longer before capturing
+```
+For each machine the script flushes Mutagen, builds the current sources with the `dev-*` runner, quits any running Tilawa (it runs as one instance, so a running build would only show its own window), opens the new build on the signed-in desktop and waits `--wait` seconds (default 10) for the catalog. It then copies two PNGs into gitignored `build/screenshots/` on macOS:
+
+| File | Contents |
+|---|---|
+| `windows-full.png`, `linux-full.png` | The whole desktop, every display |
+| `windows-app.png`, `linux-app.png` | The Tilawa window alone, at its physical pixel size |
+
+Hosts and remote paths come from the `windows` and `ubuntu` sessions in `mutagen.yml`. The app stays open afterwards, so you can keep checking it over RDP.
+
+How each side reaches the desktop:
+- **Windows** (`screenshot-windows.ps1`): SSH runs in Session 0, which has no desktop. The script starts TilawaWindows, then itself with `-Capture`, as *Interactive* scheduled tasks, which run in the signed-in user's session, and removes both tasks afterwards. A task cannot take the foreground, so the capture raises Tilawa above other windows before taking the screen with GDI and cropping the window to its DWM frame bounds.
+- **Ubuntu** (`screenshot-linux.py`): it takes `WAYLAND_DISPLAY` and the session bus from the systemd user manager, launches through `dev-linux.sh`, captures the screen through the screenshot portal (`org.freedesktop.portal.Screenshot`, non-interactive) and records the focused window, which is Tilawa just after launch, through Mutter's screencast API and a one-frame GStreamer `pipewiresrc` pipeline. The window frame arrives inside a screen-sized transparent buffer, so the script crops it to the window's opaque area.
+
+Requirements:
+- A user signed in on each desktop, at the console or over RDP, with the screen unlocked. A locked or signed-out desktop has nothing to capture.
+- **Ubuntu, once:** GNOME asks before an unsandboxed process takes a screenshot, and over SSH nobody can answer. Grant it in the portal's permission store from an SSH shell:
+  ```bash
+  export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus
+  gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore \
+    --object-path /org/freedesktop/impl/portal/PermissionStore \
+    --method org.freedesktop.impl.portal.PermissionStore.SetPermission screenshot true screenshot '' "['yes']"
+  ```
+  This lets any unsandboxed process in that session take silent screenshots. Revoke it with `--method org.freedesktop.impl.portal.PermissionStore.DeletePermission screenshot screenshot ''`. Without it `screenshot-linux.py` stops before asking, because an unanswered *Allow Apps to Take Screenshots?* dialog blocks the portal until the portal services restart (`systemctl --user restart xdg-desktop-portal xdg-desktop-portal-gnome`).
+
 ---
 
 ## 3. Platform notes & gotchas
 
 - **Stale `Tilawa.Core` NuGet cache:** `Tilawa.Core` stays pinned at `0.2.0` during development (`Tilawa/shared/build/nuget`). `dev-win.ps1 -Core` and `dev-linux.sh --core` automatically delete the cached `tilawa.core` directory from the global NuGet cache (`~/.nuget/packages/tilawa.core` or `%USERPROFILE%\.nuget\packages\tilawa.core`) after `:shared:packNuget`. If you run `gradlew :shared:packNuget` manually, clear that folder before running `dotnet`.
 - **Ubuntu 26.04 native vs. Flatpak:** Ubuntu 26.04 ships GTK 4.20+ and libadwaita 1.8+, so `dev-linux.sh` runs directly via `dotnet run` for instant UI iteration. Use `--flatpak` or `--flatpak-smoke` before PRs/releases to match CI and the GNOME 49 Flatpak runtime.
-- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio.
+- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `./setup/screenshots.sh windows` opens the build on the signed-in desktop from macOS without an RDP terminal.
 - **Mutagen needs `cmd.exe` as the Windows SSH shell:** Mutagen 0.18 cannot install its agent when Windows OpenSSH's default shell is PowerShell. In an elevated PowerShell, run `Set-ItemProperty HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\Windows\System32\cmd.exe`. The `ssh … "powershell -File …"` commands above work under either shell.
 - **Verify sync:** `mutagen sync list` should show `Watching for changes` for both sessions. `mutagen sync flush --all` blocks until both are current. A file created on macOS should appear on Ubuntu and Windows within about 2 seconds.
