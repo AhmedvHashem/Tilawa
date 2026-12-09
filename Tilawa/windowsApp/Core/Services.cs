@@ -62,6 +62,7 @@ public static class Services
     {
         try { NowPlaying.SaveSession(); } catch (Exception) { }
         try { History.Flush(); } catch (Exception) { }
+        Shell.TrayIcon.Remove();
     }
 
     /// <summary>

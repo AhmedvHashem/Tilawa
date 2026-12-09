@@ -104,6 +104,7 @@
   <data name="Nothing played yet" xml:space="preserve"><value>لم يُشغَّل شيء بعد</value></data>
   <data name="Now Playing" xml:space="preserve"><value>قيد التشغيل</value></data>
   <data name="Only reciters with verified ayah timing" xml:space="preserve"><value>القرّاء الذين لهم توقيت آيات موثّق فقط</value></data>
+  <data name="Open Tilawa" xml:space="preserve"><value>فتح تلاوة</value></data>
   <data name="Pause" xml:space="preserve"><value>إيقاف مؤقت</value></data>
   <data name="Pause (Space)" xml:space="preserve"><value>إيقاف مؤقت (مسافة)</value></data>
   <data name="Pause {0}" xml:space="preserve"><value>إيقاف {0} مؤقتًا</value></data>
@@ -123,6 +124,7 @@
   <data name="Queue" xml:space="preserve"><value>قائمة التشغيل</value></data>
   <data name="Queue actions" xml:space="preserve"><value>إجراءات قائمة التشغيل</value></data>
   <data name="Queue actions for {0}" xml:space="preserve"><value>إجراءات قائمة التشغيل لـ {0}</value></data>
+  <data name="Quit Tilawa" xml:space="preserve"><value>إنهاء تلاوة</value></data>
   <data name="Recitation style" xml:space="preserve"><value>أسلوب التلاوة</value></data>
   <data name="Recitations" xml:space="preserve"><value>التلاوات</value></data>
   <data name="Reciter" xml:space="preserve"><value>القارئ</value></data>
@@ -168,6 +170,7 @@
   <data name="This recording is no longer available." xml:space="preserve"><value>لم يعد هذا التسجيل متاحًا.</value></data>
   <data name="This surah can't be played right now." xml:space="preserve"><value>لا يمكن تشغيل هذه السورة الآن.</value></data>
   <data name="This surah is unavailable in the selected recording." xml:space="preserve"><value>هذه السورة غير متاحة في التسجيل المحدد.</value></data>
+  <data name="Tilawa" xml:space="preserve"><value>تلاوة</value></data>
   <data name="Tilawa can send crash reports and anonymous launch counts, with your Windows version, so problems get fixed. They never include what you listen to or search for. You can change this in Settings." xml:space="preserve"><value>يمكن لتطبيق تلاوة إرسال تقارير الأعطال وأعداد التشغيل المجهولة، مع إصدار Windows، لإصلاح المشكلات. ولا تتضمن أبدًا ما تستمع إليه أو تبحث عنه. يمكنك تغيير ذلك في الإعدادات.</value></data>
   <data name="Tilawa changes language when it opens again." xml:space="preserve"><value>تتغير لغة تلاوة عند فتح التطبيق مرة أخرى.</value></data>
   <data name="Tilawa is up to date." xml:space="preserve"><value>تطبيق تلاوة محدَّث.</value></data>

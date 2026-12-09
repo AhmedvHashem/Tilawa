@@ -798,9 +798,10 @@ public sealed partial class SettingsPage : PageView
         };
         ((Button)restart.ActionButton).Click += (_, _) =>
         {
-            Services.NowPlaying.SaveSession();
-            Services.History.Flush();
+            Services.SaveBeforeExit();
+            // Restart returns only when it fails.
             Microsoft.Windows.AppLifecycle.AppInstance.Restart("");
+            Shell.TrayIcon.Show();
         };
         language.SelectionChanged += (_, _) =>
         {

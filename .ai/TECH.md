@@ -726,6 +726,7 @@ Status: active. The macOS feature set landed unpackaged on 2026-12-05.
 - The trimmed Release build, run unpackaged on 2026-12-05, loaded the catalog, played a timed surah with its āyah position, paused, reported to SMTC and saved settings.
 - The catalog failure state was checked on 2026-12-05 by failing the first load with a temporary Debug switch, since removed: Home and Reciters showed "Couldn't reach the catalogue" with Try Again, History and Favorites stayed readable, and Try Again loaded the catalog on both pages without a restart. A real network outage is not yet exercised.
 - The signed MSIX installs and runs on the development machine (2026-12-05). Not yet exercised: the clean MSIX install (Windows Sandbox fails to initialize on the verification host, 0x80070780), a real network outage and a live Narrator pass.
+- Closing the window hides it (`AppWindow.Hide`), and `Shell/TrayIcon` keeps a notification-area icon through `Shell_NotifyIcon`, receiving its messages by subclassing the main window. `Program.Main` makes Tilawa one instance with `AppInstance.FindOrRegisterForKey`, so a second launch shows the hidden window. Every restart ends the process without the normal quit path, so `Services.SaveBeforeExit` removes the icon first and a failed restart restores it (2026-12-09).
 - Contrast: accent text uses the system accent ramp, so a dark system accent in the Dark theme falls to about 2.2:1 (measured with a dark red accent). P10's contrast check must cover it.
 
 ### T7 — Implement Linux v1
@@ -743,6 +744,8 @@ Tasks:
 - [x] Bind the library destinations to the shared durable store through the generated bindings.
 - [x] Implement every required state from `PRODUCT.md` with keyboard and Orca support.
 - [x] Produce and clean-install an x64 Flatpak.
+
+Closing the window while audio plays hides it (`close-request`), and GApplication's single instance and MPRIS Raise present it again (2026-12-09).
 
 The installed x64 Flatpak passed the v1 journey in emulated GNOME Wayland and X11 sessions. Verification covered catalog search and combined filters, edition selection, timed and untimed playback, navigation during playback, queue and library actions, native GNOME media controls, and resume at the saved position after restart. Single-click selection and double-click or Enter playback worked. Empty and unavailable library states were exercised with saved-data fixtures. A successful empty catalog was verified with a catalog fixture.
 

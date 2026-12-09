@@ -82,7 +82,8 @@ public sealed partial class MainWindow : Window
         SetTitleBar(AppTitleBar);
         // The title bar is 48 tall with its search box; Standard caption buttons stay 32 and sit short of it.
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
+        var iconPath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
+        AppWindow.SetIcon(iconPath);
         SystemBackdrop = new MicaBackdrop();
         SizeWindow();
 
@@ -122,23 +123,15 @@ public sealed partial class MainWindow : Window
             // The mouse's back button.
             if (e.GetCurrentPoint(Root).Properties.IsXButton1Pressed) Services.Router.GoBack();
         };
-        AppWindow.Closing += async (_, args) =>
+        // Closing hides the window and Tilawa keeps running, as on macOS. The tray icon, or
+        // launching Tilawa again (App.OnLaunched), shows it; the tray icon's menu quits.
+        AppWindow.Closing += (_, args) =>
         {
             if (_closedCleanly) return;
             args.Cancel = true;
-            if (_closing) return;
-            _closing = true;
-            try
-            {
-                DisposeUi();
-                await Services.ShutdownAsync();
-            }
-            finally
-            {
-                _closedCleanly = true;
-                Close();
-            }
+            AppWindow.Hide();
         };
+        TrayIcon.Add(WinRT.Interop.WindowNative.GetWindowHandle(this), iconPath, Reveal, Quit);
         Closed += (_, _) =>
         {
             DisposeUi();
@@ -148,6 +141,31 @@ public sealed partial class MainWindow : Window
         ShowQueue();
         SyncUpdateBanner();
         Root.Loaded += OnRootLoaded;
+    }
+
+    /// <summary>Brings the window back when Tilawa is launched again, hidden or minimized.</summary>
+    public void Reveal()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } presenter) presenter.Restore();
+        AppWindow.Show();
+        Activate();
+    }
+
+    /// <summary>Saves the session, releases the shared core and ends Tilawa.</summary>
+    private async void Quit()
+    {
+        if (_closing) return;
+        _closing = true;
+        try
+        {
+            DisposeUi();
+            await Services.ShutdownAsync();
+        }
+        finally
+        {
+            _closedCleanly = true;
+            Close();
+        }
     }
 
     private async void OnRootLoaded(object sender, RoutedEventArgs e)
@@ -232,6 +250,7 @@ public sealed partial class MainWindow : Window
         _stacks.Clear();
         _playerBar.Dispose();
         _queuePane.Dispose();
+        TrayIcon.Remove();
     }
 
     // Window
