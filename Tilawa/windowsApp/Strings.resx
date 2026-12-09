@@ -104,6 +104,7 @@
   <data name="Nothing played yet" xml:space="preserve"><value>Nothing played yet</value></data>
   <data name="Now Playing" xml:space="preserve"><value>Now Playing</value></data>
   <data name="Only reciters with verified ayah timing" xml:space="preserve"><value>Only reciters with verified ayah timing</value></data>
+  <data name="Open Tilawa" xml:space="preserve"><value>Open Tilawa</value></data>
   <data name="Pause" xml:space="preserve"><value>Pause</value></data>
   <data name="Pause (Space)" xml:space="preserve"><value>Pause (Space)</value></data>
   <data name="Pause {0}" xml:space="preserve"><value>Pause {0}</value></data>
@@ -123,6 +124,7 @@
   <data name="Queue" xml:space="preserve"><value>Queue</value></data>
   <data name="Queue actions" xml:space="preserve"><value>Queue actions</value></data>
   <data name="Queue actions for {0}" xml:space="preserve"><value>Queue actions for {0}</value></data>
+  <data name="Quit Tilawa" xml:space="preserve"><value>Quit Tilawa</value></data>
   <data name="Recitation style" xml:space="preserve"><value>Recitation style</value></data>
   <data name="Recitations" xml:space="preserve"><value>Recitations</value></data>
   <data name="Reciter" xml:space="preserve"><value>Reciter</value></data>
@@ -168,6 +170,7 @@
   <data name="This recording is no longer available." xml:space="preserve"><value>This recording is no longer available.</value></data>
   <data name="This surah can't be played right now." xml:space="preserve"><value>This surah can't be played right now.</value></data>
   <data name="This surah is unavailable in the selected recording." xml:space="preserve"><value>This surah is unavailable in the selected recording.</value></data>
+  <data name="Tilawa" xml:space="preserve"><value>Tilawa</value></data>
   <data name="Tilawa can send crash reports and anonymous launch counts, with your Windows version, so problems get fixed. They never include what you listen to or search for. You can change this in Settings." xml:space="preserve"><value>Tilawa can send crash reports and anonymous launch counts, with your Windows version, so problems get fixed. They never include what you listen to or search for. You can change this in Settings.</value></data>
   <data name="Tilawa changes language when it opens again." xml:space="preserve"><value>Tilawa changes language when it opens again.</value></data>
   <data name="Tilawa is up to date." xml:space="preserve"><value>Tilawa is up to date.</value></data>

@@ -293,6 +293,7 @@ public sealed class AppUpdater
         if (reason != AppRestartFailureReason.RestartPending)
         {
             Diagnostics.Log($"AppInstance.Restart returned {reason}");
+            Shell.TrayIcon.Show();
             SetState(UpdateState.Failed, L.T("Close and reopen Tilawa to finish installing the update."));
         }
     }

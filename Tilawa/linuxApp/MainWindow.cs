@@ -235,6 +235,14 @@ internal sealed partial class MainWindow
                 if (queuePane.ShowSidebar) RenderQueue();
             }
         };
+        // While audio plays, closing hides the window so listening continues, as on macOS.
+        // Launching Tilawa again or MPRIS Raise presents it; Quit ends it.
+        window.OnCloseRequest += (_, _) =>
+        {
+            if (!playback.WantsPlayback) return false;
+            window.SetVisible(false);
+            return true;
+        };
         playback.Changed += PlaybackChanged;
         playback.ClockChanged += UpdatePlayerClock;
         mpris = Mpris.Connect(playback, Present, application.Quit);

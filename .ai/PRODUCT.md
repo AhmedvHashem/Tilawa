@@ -142,6 +142,15 @@ Phones use a compact bar that expands into the primary playback surface.
 - Upcoming surahs can be reordered by dragging or with Move Up and Move Down. A dragged row is selected and lifts above the list, and its slot is outlined where it will land. Their menu offers Remove from Queue. Clear empties the upcoming list while the current surah continues.
 - Queue edits apply to the current listening session. Playback follows the edited order and stops when the queue ends. Editions play as separate surah tracks.
 
+### Closing the window
+
+Decided 2026-12-09.
+
+- Closing the window never stops listening. Playback, the queue and the native system media controls carry on, and Quit ends Tilawa.
+- macOS keeps Tilawa in the Dock, which opens the window again.
+- Windows keeps Tilawa in the notification area, always, as on macOS. Selecting the icon, or launching Tilawa again, opens the window; the icon's menu offers Open Tilawa and Quit Tilawa. Tilawa runs as one instance.
+- Linux follows GNOME's background playback: closing the window while audio plays hides it, and launching Tilawa again or the system media controls bring it back. With nothing playing, closing quits. GNOME has no tray icon.
+
 ### 1. Home
 
 Purpose: the landing screen. In version 1 it holds the curated featured reciters (added 2026-11-23).
@@ -969,6 +978,7 @@ Technical dependency: T8.
 | Search and filter | `.searchable` field plus filter chips | `SearchBar` plus `FilterChip` | `.searchable` plus a filter menu | `AutoSuggestBox` plus filter controls | `Adw.EntryRow` search plus toggle filters |
 | Material and depth | Translucent blurred chrome over a window wall | Material 3 surfaces and tonal elevation | System materials | Mica and acrylic | Adwaita styles; opaque where no equivalent exists |
 | System playback | Apple Now Playing and media keys | Media notification and system session | Control Center and lock screen | Windows media controls | MPRIS desktop controls |
+| Closing the window | Stays in the Dock | Not applicable | Not applicable | Hides to a notification-area icon | Hides while audio plays |
 | Crash-report consent | First-launch alert and a Settings toggle | Not built | Not built | First-launch `ContentDialog` and a Settings `ToggleSwitch` | First-launch `Adw.AlertDialog` and a Preferences `Adw.SwitchRow` |
 
 This table defines equivalent product roles, not component dimensions or pixel specifications.

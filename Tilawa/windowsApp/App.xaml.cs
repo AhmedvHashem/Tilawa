@@ -36,8 +36,12 @@ public partial class App : Application
         Services.Start(DispatcherQueue.GetForCurrentThread());
         // Before any view exists, so every brush starts in the chosen accent.
         ThemeService.ApplyAccent();
-        _window = new MainWindow();
-        _window.Activate();
+        var window = new MainWindow();
+        _window = window;
+        // A second launch redirects here (Program.Main), including while closing hid the window.
+        var dispatcher = DispatcherQueue.GetForCurrentThread();
+        Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().Activated += (_, _) => dispatcher.Enqueue(window.Reveal);
+        window.Activate();
         _ = Services.Catalog.LoadAsync(Services.ShutdownToken);
     }
 }
