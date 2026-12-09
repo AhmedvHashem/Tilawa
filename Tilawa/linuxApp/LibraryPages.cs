@@ -234,7 +234,11 @@ internal sealed partial class MainWindow
         var actions = PlayActions(tracks);
         if (edition.Timed) actions.Append(Label(L.T("Verse Sync"), "tilawa-ayah-pill"));
         details.Append(actions);
-        body.Append(Hero(Tile(edition.ArabicStyle.Length > 0 ? edition.ArabicStyle[..1] : "م", 102, 102, "tilawa-avatar", "tilawa-ornament-tile"), details));
+        var reciter = library.Reciter(edition.Reciter);
+        Gtk.Widget heroTile = reciter != null
+            ? Avatar(reciter, 102)
+            : Tile(edition.ArabicStyle.Length > 0 ? edition.ArabicStyle[..1] : "م", 102, 102, "tilawa-avatar", "tilawa-ornament-tile");
+        body.Append(Hero(heroTile, details));
 
         var query = Query;
         var shown = new List<(Track Track, int Index)>(tracks.Length);

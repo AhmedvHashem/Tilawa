@@ -106,9 +106,15 @@ struct EditionView: View {
 
     private func hero(_ queue: [QueueItem]) -> some View {
         HStack(alignment: .bottom, spacing: 20) {
-            OrnamentTile {
-                ArabicGlyph(text: String(edition.arabicStyle.first ?? "م"), size: 56)
-                    .foregroundStyle(Theme.ornamentBorder)
+            if let reciter = catalog.reciter(of: edition) {
+                ReciterTile(artworkName: reciter.artworkName, size: 148, fontSize: 52, radius: 14)
+                    .shadow(color: .black.opacity(0.12), radius: 1.5, y: 1)
+                    .shadow(color: .black.opacity(0.25), radius: 18, y: 18)
+            } else {
+                OrnamentTile {
+                    ArabicGlyph(text: String(edition.arabicStyle.first ?? "م"), size: 56)
+                        .foregroundStyle(Theme.ornamentBorder)
+                }
             }
 
             VStack(alignment: .leading, spacing: 9) {

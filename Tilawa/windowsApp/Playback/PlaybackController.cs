@@ -1,6 +1,7 @@
 using System;
 using Microsoft.UI.Dispatching;
 using TilawaWindows.Core;
+using TilawaWindows.Ui;
 using Windows.Media;
 using Windows.Media.Core;
 using Windows.Media.Playback;
@@ -45,6 +46,7 @@ public sealed class PlaybackController : IDisposable
     private readonly DispatcherQueueTimer _timer;
     private MediaSource? _source;
     private MediaPlaybackItem? _item;
+    private PlaybackMetadata? _metadata;
     private double _pendingStart;
     private bool _pendingAutoplay;
     private FirstAudio? _firstAudio;
@@ -97,6 +99,7 @@ public sealed class PlaybackController : IDisposable
         commands.PreviousBehavior.EnablingRule = MediaCommandEnablingRule.Always;
         commands.NextReceived += (_, args) => { args.Handled = true; _dispatcher.Enqueue(() => { if (!_disposed) NextRequested?.Invoke(); }); };
         commands.PreviousReceived += (_, args) => { args.Handled = true; _dispatcher.Enqueue(() => { if (!_disposed) PreviousRequested?.Invoke(); }); };
+        ThemeService.AccentChanged += RefreshArtwork;
     }
 
     public PlaybackClock Clock { get; } = new();
@@ -138,6 +141,7 @@ public sealed class PlaybackController : IDisposable
         var previousSource = _source;
         _source = null;
         _item = null;
+        _metadata = null;
         _player.Source = null;
         previousSource?.Dispose();
 
@@ -150,17 +154,8 @@ public sealed class PlaybackController : IDisposable
 
         var source = MediaSource.CreateFromUri(url);
         var item = new MediaPlaybackItem(source);
-        if (metadata != null)
-        {
-            var properties = item.GetDisplayProperties();
-            properties.Type = MediaPlaybackType.Music;
-            properties.MusicProperties.Title = metadata.Title;
-            properties.MusicProperties.Artist = metadata.Artist;
-            properties.MusicProperties.AlbumTitle = metadata.Album;
-            if (SurahArtwork.Thumbnail(metadata.ChapterId) is { } thumbnail)
-                properties.Thumbnail = thumbnail;
-            item.ApplyDisplayProperties(properties);
-        }
+        _metadata = metadata;
+        if (metadata != null) ApplyDisplayProperties(item, metadata);
         _source = source;
         _item = item;
         _player.Source = item;
@@ -226,10 +221,29 @@ public sealed class PlaybackController : IDisposable
         var previousSource = _source;
         _source = null;
         _item = null;
+        _metadata = null;
         _player.Source = null;
         previousSource?.Dispose();
         State = PlaybackState.Idle;
         _timer.Stop();
+    }
+
+    private static void ApplyDisplayProperties(MediaPlaybackItem item, PlaybackMetadata metadata)
+    {
+        var properties = item.GetDisplayProperties();
+        properties.Type = MediaPlaybackType.Music;
+        properties.MusicProperties.Title = metadata.Title;
+        properties.MusicProperties.Artist = metadata.Artist;
+        properties.MusicProperties.AlbumTitle = metadata.Album;
+        if (SurahArtwork.Thumbnail(metadata.ChapterId) is { } thumbnail)
+            properties.Thumbnail = thumbnail;
+        item.ApplyDisplayProperties(properties);
+    }
+
+    private void RefreshArtwork()
+    {
+        if (_disposed || _item == null || _metadata == null) return;
+        ApplyDisplayProperties(_item, _metadata);
     }
 
     /// <summary>Runs MediaPlayer's worker-thread events on the UI thread, ignoring a replaced item's.</summary>
@@ -312,6 +326,7 @@ public sealed class PlaybackController : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        ThemeService.AccentChanged -= RefreshArtwork;
         _timer.Stop();
         var source = _source;
         _source = null;

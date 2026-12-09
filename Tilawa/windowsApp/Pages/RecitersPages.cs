@@ -325,6 +325,7 @@ public sealed partial class ReciterCard : Grid
                 Child = _tileLetter,
             },
         };
+        V.ApplyArtworkBackdrop(_tile, withHairlineBorder: false);
         AutomationProperties.SetAccessibilityView(_tile, AccessibilityView.Raw);
 
         _stylesText.TextTrimming = TextTrimming.CharacterEllipsis;

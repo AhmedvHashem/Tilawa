@@ -139,6 +139,7 @@ private struct RootView: View {
             }
             .tint(accent.color)
             .environment(\.tilawaAccent, accent.color)
+            .onChange(of: accent) { _ in nowPlaying.player.refreshArtwork() }
             .task {
                 if Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") == nil,
                    let url = Bundle.module.url(forResource: "AppIcon", withExtension: "icns") {

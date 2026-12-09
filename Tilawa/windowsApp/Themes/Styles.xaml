@@ -15,7 +15,10 @@
              Mica sits on) over the caption buttons, fading out below them. -->
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="TilawaRowSelectedBrush" Color="{ThemeResource SystemAccentColorDark1}" Opacity="0.2" />
-            <SolidColorBrush x:Key="TilawaSurahTileBorderBrush" Color="#38C9A45C" />
+            <SolidColorBrush x:Key="TilawaSurahTileBorderBrush" Color="{ThemeResource SystemAccentColorDark1}" Opacity="0.24" />
+            <SolidColorBrush x:Key="TilawaObsidianBrush" Color="#FF121214" />
+            <!-- DirectWrite COLR palette 0xFFFF requires a SolidColorBrush; the font's own COLR alpha layers provide the ink shading. -->
+            <SolidColorBrush x:Key="TilawaGoldLeafBrush" Color="#FFE2C88E" />
             <LinearGradientBrush x:Key="TilawaTitleBarFadeBrush" StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Offset="0.5" Color="#FFF3F3F3" />
                 <GradientStop Offset="1" Color="#00F3F3F3" />
@@ -23,7 +26,9 @@
         </ResourceDictionary>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="TilawaRowSelectedBrush" Color="{ThemeResource SystemAccentColorLight2}" Opacity="0.2" />
-            <SolidColorBrush x:Key="TilawaSurahTileBorderBrush" Color="#38C9A45C" />
+            <SolidColorBrush x:Key="TilawaSurahTileBorderBrush" Color="{ThemeResource SystemAccentColorLight2}" Opacity="0.24" />
+            <SolidColorBrush x:Key="TilawaObsidianBrush" Color="#FF121214" />
+            <SolidColorBrush x:Key="TilawaGoldLeafBrush" Color="#FFE2C88E" />
             <LinearGradientBrush x:Key="TilawaTitleBarFadeBrush" StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Offset="0.5" Color="#FF202020" />
                 <GradientStop Offset="1" Color="#00202020" />
@@ -32,6 +37,8 @@
         <ResourceDictionary x:Key="HighContrast">
             <SolidColorBrush x:Key="TilawaRowSelectedBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="TilawaSurahTileBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TilawaObsidianBrush" Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="TilawaGoldLeafBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="TilawaTitleBarFadeBrush" Color="{ThemeResource SystemColorWindowColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
@@ -151,7 +158,7 @@
 
     <!-- Domain tiles -->
     <Style x:Key="ReciterTileBorder" TargetType="Border">
-        <Setter Property="Background" Value="{ThemeResource TilawaAccentSoftBrush}" />
+        <Setter Property="Background" Value="{ThemeResource TilawaObsidianBrush}" />
     </Style>
     <Style x:Key="TileInk" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource QuranFont}" />
@@ -161,7 +168,7 @@
     </Style>
     <Style x:Key="ReciterTileInk" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource ReciterFont}" />
-        <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource TilawaGoldLeafBrush}" />
         <Setter Property="HorizontalAlignment" Value="Center" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="TextAlignment" Value="Center" />

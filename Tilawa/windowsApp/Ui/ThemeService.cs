@@ -32,6 +32,20 @@ public static class ThemeService
 
     /// <summary>Raised on the UI thread when Windows' accent color or high-contrast mode changes.</summary>
     public static event Action? SystemColorsChanged;
+    /// <summary>Raised on the UI thread after the app accent or theme is applied.</summary>
+    public static event Action? AccentChanged;
+
+    public static bool IsHighContrast => Accessibility.HighContrast;
+
+    /// <summary>Vibrant 24-bit RGB accent used to tint the dark obsidian radial artwork glow.</summary>
+    public static uint CurrentAccentRgb() => Services.Preferences.Accent switch
+    {
+        AccentChoice.Green => 0x3FBF8Fu,
+        AccentChoice.Gold => 0xD8B463u,
+        _ => ToRgb(Settings.GetColorValue(UIColorType.Accent)),
+    };
+
+    private static uint ToRgb(Color c) => ((uint)c.R << 16) | ((uint)c.G << 8) | c.B;
 
     /// <summary>Watches Windows accent color and high-contrast changes for the session.</summary>
     public static void WatchSystem(DispatcherQueue dispatcher)
@@ -89,6 +103,7 @@ public static class ThemeService
             _ => Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode,
         };
         ColorCaptions(window, root.ActualTheme);
+        AccentChanged?.Invoke();
     }
 
     /// <summary>

@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Runtime.InteropServices;
 using TilawaWindows.Core;
+using TilawaWindows.Ui;
 using Windows.Storage.Streams;
 
 namespace TilawaWindows.Playback;
@@ -15,26 +16,30 @@ namespace TilawaWindows.Playback;
 internal static class SurahArtwork
 {
     private const int ArtworkSize = 512;
+    private const int BackdropSize = 256;
     private const int PixelFormat32BppArgb = 0x26200A;
     private const int SmoothingModeAntiAlias = 4;
     private const int PixelOffsetModeHighQuality = 4;
     private const int WrapModeTileFlipXY = 3;
     private const int FillModeWinding = 1;
-    private const string CacheVersion = "v2";
+    private const uint ObsidianRgb = 0x121214u;
+    private const string CacheVersion = "v3";
 
     private static readonly Guid PngEncoderClsid = new("557CF406-1A04-11D3-9A73-0000F81EF32E");
     private static readonly object RenderGate = new();
-    private static readonly ConcurrentDictionary<int, byte[]> MemoryCache = new();
+    private static readonly ConcurrentDictionary<(int ChapterId, uint AccentRgb), byte[]> MemoryCache = new();
     private static IntPtr _gdiplusToken;
     private static IntPtr _fontCollection;
     private static IntPtr _fontFamily;
     private static bool _gdiplusInitialized;
 
-    public static RandomAccessStreamReference? Thumbnail(int chapterId)
+    public static RandomAccessStreamReference? Thumbnail(int chapterId) => Thumbnail(chapterId, ThemeService.CurrentAccentRgb());
+
+    public static RandomAccessStreamReference? Thumbnail(int chapterId, uint accentRgb)
     {
         try
         {
-            var png = RenderPngBytes(chapterId);
+            var png = RenderPngBytes(chapterId, accentRgb);
             if (png == null || png.Length == 0) return null;
             var stream = new InMemoryRandomAccessStream();
             var writer = stream.AsStreamForWrite(0);
@@ -50,13 +55,13 @@ internal static class SurahArtwork
         }
     }
 
-    internal static string? EnsureCachedFile(int chapterId)
+    internal static string? EnsureCachedFile(int chapterId) => EnsureCachedFile(chapterId, ThemeService.CurrentAccentRgb());
+
+    internal static string? EnsureCachedFile(int chapterId, uint accentRgb)
     {
         if (chapterId is < 1 or > 114) return null;
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Tilawa", "Cache", "Artwork", CacheVersion);
-        var target = Path.Combine(dir, $"surah-{chapterId:D3}.png");
+        var dir = CacheDirectory();
+        var target = Path.Combine(dir, $"surah-{chapterId:D3}-{accentRgb:X6}.png");
         if (File.Exists(target) && new FileInfo(target).Length > 0) return target;
 
         lock (RenderGate)
@@ -64,10 +69,10 @@ internal static class SurahArtwork
             if (File.Exists(target) && new FileInfo(target).Length > 0) return target;
             if (!EnsureGdiPlusAndFont()) return null;
             Directory.CreateDirectory(dir);
-            var temp = Path.Combine(dir, $"surah-{chapterId:D3}.{Guid.NewGuid():N}.tmp");
+            var temp = Path.Combine(dir, $"surah-{chapterId:D3}-{accentRgb:X6}.{Guid.NewGuid():N}.tmp");
             try
             {
-                if (!RenderToFileLocked(chapterId, temp)) return null;
+                if (!RenderToFileLocked(chapterId, accentRgb, temp)) return null;
                 File.Move(temp, target, overwrite: true);
                 return target;
             }
@@ -79,25 +84,61 @@ internal static class SurahArtwork
         }
     }
 
-    private static byte[]? RenderPngBytes(int chapterId)
+    /// <summary>Renders and caches the 256×256 accent-tinted obsidian radial glow PNG for Reciter tiles.</summary>
+    internal static string? EnsureBackdropFile(uint accentRgb)
+    {
+        var dir = CacheDirectory();
+        var target = Path.Combine(dir, $"backdrop-{accentRgb:X6}.png");
+        if (File.Exists(target) && new FileInfo(target).Length > 0) return target;
+
+        lock (RenderGate)
+        {
+            if (File.Exists(target) && new FileInfo(target).Length > 0) return target;
+            if (!EnsureGdiPlusInitialized()) return null;
+            Directory.CreateDirectory(dir);
+            var temp = Path.Combine(dir, $"backdrop-{accentRgb:X6}.{Guid.NewGuid():N}.tmp");
+            try
+            {
+                if (!RenderBackdropToFileLocked(accentRgb, temp)) return null;
+                File.Move(temp, target, overwrite: true);
+                return target;
+            }
+            catch
+            {
+                try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+                return null;
+            }
+        }
+    }
+
+    private static string CacheDirectory() => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Tilawa", "Cache", "Artwork", CacheVersion);
+
+    private static byte[]? RenderPngBytes(int chapterId, uint accentRgb)
     {
         if (chapterId is < 1 or > 114) return null;
-        if (MemoryCache.TryGetValue(chapterId, out var cached)) return cached;
-        var path = EnsureCachedFile(chapterId);
+        var key = (chapterId, accentRgb);
+        if (MemoryCache.TryGetValue(key, out var cached)) return cached;
+        var path = EnsureCachedFile(chapterId, accentRgb);
         if (path == null) return null;
         var bytes = File.ReadAllBytes(path);
-        MemoryCache[chapterId] = bytes;
+        MemoryCache[key] = bytes;
         return bytes;
+    }
+
+    private static bool EnsureGdiPlusInitialized()
+    {
+        if (_gdiplusInitialized) return true;
+        var input = new GdiplusStartupInput { GdiplusVersion = 1 };
+        if (GdiplusStartup(out _gdiplusToken, in input, IntPtr.Zero) != 0) return false;
+        _gdiplusInitialized = true;
+        return true;
     }
 
     private static bool EnsureGdiPlusAndFont()
     {
-        if (!_gdiplusInitialized)
-        {
-            var input = new GdiplusStartupInput { GdiplusVersion = 1 };
-            if (GdiplusStartup(out _gdiplusToken, in input, IntPtr.Zero) != 0) return false;
-            _gdiplusInitialized = true;
-        }
+        if (!EnsureGdiPlusInitialized()) return false;
         if (_fontFamily != IntPtr.Zero) return true;
 
         var fontPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", "surah-name-v4.ttf");
@@ -120,12 +161,77 @@ internal static class SurahArtwork
         return true;
     }
 
-    private static bool RenderToFileLocked(int chapterId, string outputPath)
+    private static int MixArgb(uint baseRgb, uint accentRgb, float t)
+    {
+        var br = (int)((baseRgb >> 16) & 0xFF);
+        var bg = (int)((baseRgb >> 8) & 0xFF);
+        var bb = (int)(baseRgb & 0xFF);
+        var ar = (int)((accentRgb >> 16) & 0xFF);
+        var ag = (int)((accentRgb >> 8) & 0xFF);
+        var ab = (int)(accentRgb & 0xFF);
+        var r = Math.Clamp((int)MathF.Round(br + (ar - br) * t), 0, 255);
+        var g = Math.Clamp((int)MathF.Round(bg + (ag - bg) * t), 0, 255);
+        var b = Math.Clamp((int)MathF.Round(bb + (ab - bb) * t), 0, 255);
+        return unchecked((int)(0xFF000000u | ((uint)r << 16) | ((uint)g << 8) | (uint)b));
+    }
+
+    private static void DrawRadialBackdropLocked(IntPtr graphics, int size, uint accentRgb)
+    {
+        var centerColor = MixArgb(ObsidianRgb, accentRgb, 0.16f);
+        var edgeColor = MixArgb(ObsidianRgb, accentRgb, 0.03f);
+        GdipGraphicsClear(graphics, edgeColor);
+
+        IntPtr bgPath = IntPtr.Zero;
+        IntPtr bgBrush = IntPtr.Zero;
+        try
+        {
+            var radius = size * 0.72f;
+            var offset = size / 2f - radius;
+            if (GdipCreatePath(0, out bgPath) == 0 &&
+                GdipAddPathEllipse(bgPath, offset, offset, radius * 2f, radius * 2f) == 0 &&
+                GdipCreatePathGradientFromPath(bgPath, out bgBrush) == 0)
+            {
+                GdipSetPathGradientCenterColor(bgBrush, centerColor);
+                var surround = new[] { edgeColor };
+                var count = 1;
+                GdipSetPathGradientSurroundColorsWithCount(bgBrush, surround, ref count);
+                GdipFillRectangle(graphics, bgBrush, 0, 0, size, size);
+            }
+        }
+        finally
+        {
+            if (bgBrush != IntPtr.Zero) GdipDeleteBrush(bgBrush);
+            if (bgPath != IntPtr.Zero) GdipDeletePath(bgPath);
+        }
+    }
+
+    private static bool RenderBackdropToFileLocked(uint accentRgb, string outputPath)
     {
         IntPtr bitmap = IntPtr.Zero;
         IntPtr graphics = IntPtr.Zero;
-        IntPtr bgPath = IntPtr.Zero;
-        IntPtr bgBrush = IntPtr.Zero;
+        try
+        {
+            if (GdipCreateBitmapFromScan0(BackdropSize, BackdropSize, 0, PixelFormat32BppArgb, IntPtr.Zero, out bitmap) != 0)
+                return false;
+            if (GdipGetImageGraphicsContext(bitmap, out graphics) != 0)
+                return false;
+            GdipSetSmoothingMode(graphics, SmoothingModeAntiAlias);
+            GdipSetPixelOffsetMode(graphics, PixelOffsetModeHighQuality);
+            DrawRadialBackdropLocked(graphics, BackdropSize, accentRgb);
+            var clsid = PngEncoderClsid;
+            return GdipSaveImageToFile(bitmap, outputPath, in clsid, IntPtr.Zero) == 0;
+        }
+        finally
+        {
+            if (graphics != IntPtr.Zero) GdipDeleteGraphics(graphics);
+            if (bitmap != IntPtr.Zero) GdipDisposeImage(bitmap);
+        }
+    }
+
+    private static bool RenderToFileLocked(int chapterId, uint accentRgb, string outputPath)
+    {
+        IntPtr bitmap = IntPtr.Zero;
+        IntPtr graphics = IntPtr.Zero;
         IntPtr glyphPath = IntPtr.Zero;
         IntPtr format = IntPtr.Zero;
         IntPtr matrix = IntPtr.Zero;
@@ -140,21 +246,7 @@ internal static class SurahArtwork
 
             GdipSetSmoothingMode(graphics, SmoothingModeAntiAlias);
             GdipSetPixelOffsetMode(graphics, PixelOffsetModeHighQuality);
-            GdipGraphicsClear(graphics, unchecked((int)0xFF15120D));
-
-            // Warm radial depth matching Tilawa's dark muṣḥaf surface tokens.
-            var radius = ArtworkSize * 0.72f;
-            var offset = ArtworkSize / 2f - radius;
-            if (GdipCreatePath(0, out bgPath) == 0 &&
-                GdipAddPathEllipse(bgPath, offset, offset, radius * 2f, radius * 2f) == 0 &&
-                GdipCreatePathGradientFromPath(bgPath, out bgBrush) == 0)
-            {
-                GdipSetPathGradientCenterColor(bgBrush, unchecked((int)0xFF261F14));
-                var surround = new[] { unchecked((int)0xFF15120D) };
-                var count = 1;
-                GdipSetPathGradientSurroundColorsWithCount(bgBrush, surround, ref count);
-                GdipFillRectangle(graphics, bgBrush, 0, 0, ArtworkSize, ArtworkSize);
-            }
+            DrawRadialBackdropLocked(graphics, ArtworkSize, accentRgb);
 
             if (GdipCreatePath(FillModeWinding, out glyphPath) != 0) return false;
             GdipStringFormatGetGenericTypographic(out format);
@@ -171,7 +263,6 @@ internal static class SurahArtwork
             var midX = bounds.X + bounds.Width / 2f;
             var midY = bounds.Y + bounds.Height / 2f;
 
-            // Translate glyph center to origin, scale, then translate to canvas center.
             var dx = ArtworkSize / 2f - midX * scale;
             var dy = ArtworkSize / 2f - midY * scale;
             if (GdipCreateMatrix2(scale, 0, 0, scale, dx, dy, out matrix) != 0) return false;
@@ -194,8 +285,6 @@ internal static class SurahArtwork
             if (matrix != IntPtr.Zero) GdipDeleteMatrix(matrix);
             if (format != IntPtr.Zero) GdipDeleteStringFormat(format);
             if (glyphPath != IntPtr.Zero) GdipDeletePath(glyphPath);
-            if (bgBrush != IntPtr.Zero) GdipDeleteBrush(bgBrush);
-            if (bgPath != IntPtr.Zero) GdipDeletePath(bgPath);
             if (graphics != IntPtr.Zero) GdipDeleteGraphics(graphics);
             if (bitmap != IntPtr.Zero) GdipDisposeImage(bitmap);
         }

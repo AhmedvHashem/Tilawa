@@ -21,6 +21,17 @@ enum Theme {
     static let ornamentBorder = Color(light: 0xB08A3E, dark: 0xC9A45C)
     static let playerSurface = Color(light: 0xECECEC, dark: 0x232326)
 
+    // Illuminated muṣḥaf artwork palette (Option 3): obsidian base + gold-leaf calligraphy.
+    static let artworkObsidian = Color(nsColor: NSColor(hex: 0x121214))
+    static let goldLeafTop = Color(nsColor: NSColor(hex: 0xF0DEAE))
+    static let goldLeafInk = Color(nsColor: NSColor(hex: 0xE2C88E))
+    static let goldLeafBottom = Color(nsColor: NSColor(hex: 0xC9A45C))
+    static let goldLeafGradient = LinearGradient(
+        colors: [goldLeafTop, goldLeafBottom],
+        startPoint: .top,
+        endPoint: .bottom
+    )
+
     /// Bundled calligraphic reciter face derived from Aref Ruqaa Ink to follow the text color.
     static let reciterArtworkFont = "TilawaRuqaaInk-Regular"
     /// Bundled QUL calligraphic surah-name face (`U+E001`..`U+E072` for surahs 1..114).
@@ -154,6 +165,34 @@ enum AccentChoice: String, CaseIterable {
         }
     }
 
+    static var current: AccentChoice {
+        AccentChoice(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .system
+    }
+
+    /// Vibrant sRGB accent components used to tint the dark obsidian radial glow on OS artwork.
+    func artworkAccentRGB() -> (r: CGFloat, g: CGFloat, b: CGFloat, hex: String) {
+        switch self {
+        case .green:
+            return (0x3F / 255.0, 0xBF / 255.0, 0x8F / 255.0, "3FBF8F")
+        case .gold:
+            return (0xD8 / 255.0, 0xB4 / 255.0, 0x63 / 255.0, "D8B463")
+        case .system:
+            var resolved = NSColor(hex: 0x0A84FF)
+            if let dark = NSAppearance(named: .darkAqua) {
+                dark.performAsCurrentDrawingAppearance {
+                    if let srgb = NSColor.controlAccentColor.usingColorSpace(.sRGB) {
+                        resolved = srgb
+                    }
+                }
+            }
+            let r = resolved.redComponent
+            let g = resolved.greenComponent
+            let b = resolved.blueComponent
+            let hex = String(format: "%02X%02X%02X", Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded()))
+            return (r, g, b, hex)
+        }
+    }
+
     // Built once: a new dynamic color never equals the last, so the accent
     // environment changed on every root update and re-rendered every view
     // that reads it.
@@ -252,7 +291,29 @@ extension View {
 
 // MARK: - Artwork
 
-/// Calligraphic reciter artwork set in Tilawa Ruqaa Ink, tinted with the active app accent.
+/// Shared Option 3 artwork backdrop: dark obsidian base with an accent-tinted radial glow.
+struct ArtworkBackdrop: View {
+    @Environment(\.tilawaAccent) private var accent
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let centerOpacity: Double = colorScheme == .dark ? 0.16 : 0.22
+        GeometryReader { geo in
+            ZStack {
+                Theme.artworkObsidian
+                RadialGradient(
+                    colors: [accent.opacity(centerOpacity), accent.opacity(0.03)],
+                    center: .center,
+                    startRadius: 0,
+                    endRadius: max(geo.size.width, geo.size.height) * 0.72
+                )
+            }
+        }
+    }
+}
+
+/// Calligraphic reciter artwork set in Tilawa Ruqaa Ink with gold-leaf ink over the accent-tinted
+/// dark obsidian radial backdrop.
 struct ReciterTile: View {
     let artworkName: String
     var size: CGFloat? = nil
@@ -260,7 +321,6 @@ struct ReciterTile: View {
     var radius: CGFloat = 0
 
     @Environment(\.tilawaAccent) private var accent
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -268,16 +328,14 @@ struct ReciterTile: View {
         let wraps = !compact && artworkName.count > 12 && artworkName.contains(" ")
         let effectiveSize = wraps ? fontSize * 0.72 : fontSize
         let horizontalPadding = compact ? 5 : max(14, fontSize * 0.30)
-        let washOpacity: Double = contrast == .increased
-            ? (colorScheme == .dark ? 0.10 : 0.06)
-            : (colorScheme == .dark ? 0.16 : 0.11)
 
         ZStack {
-            Theme.card
-            accent.opacity(washOpacity)
+            ArtworkBackdrop()
+            // CoreText COLR palette 0xFFFF reads a solid foreground color; the font's own COLR
+            // layers provide the brushed ink shading.
             Text(artworkName)
                 .font(.custom(Theme.reciterArtworkFont, size: effectiveSize))
-                .foregroundStyle(accent)
+                .foregroundStyle(Theme.goldLeafInk)
                 .multilineTextAlignment(.center)
                 .lineSpacing(wraps ? -effectiveSize * 0.42 : 0)
                 .lineLimit(wraps ? 2 : 1)
@@ -290,8 +348,14 @@ struct ReciterTile: View {
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: radius))
         .overlay {
-            if contrast == .increased {
+            if radius > 0 {
                 RoundedRectangle(cornerRadius: radius)
+                    .strokeBorder(
+                        accent.opacity(contrast == .increased ? 0.7 : 0.28),
+                        lineWidth: contrast == .increased ? 1 : 0.5
+                    )
+            } else if contrast == .increased {
+                Rectangle()
                     .strokeBorder(accent.opacity(0.6), lineWidth: 1)
             }
         }
@@ -318,7 +382,7 @@ enum SurahCalligraphy {
     private static let lock = NSLock()
     private static var cachedFont: CTFont?
     private static var pathCache: [Int32: (path: CGPath, bounds: CGRect)] = [:]
-    private static var artworkCache: [Int32: NSImage] = [:]
+    private static var artworkCache: [String: NSImage] = [:]
 
     private static func fontLocked() -> CTFont? {
         if let cachedFont { return cachedFont }
@@ -347,10 +411,15 @@ enum SurahCalligraphy {
         return entry
     }
 
-    static func artworkImage(for chapterId: Int32, size: Int = 512) -> NSImage? {
+    static func artworkImage(
+        for chapterId: Int32,
+        accent: (r: CGFloat, g: CGFloat, b: CGFloat, hex: String) = AccentChoice.current.artworkAccentRGB(),
+        size: Int = 512
+    ) -> NSImage? {
         guard (1...114).contains(chapterId) else { return nil }
+        let cacheKey = "\(chapterId)-\(accent.hex)"
         lock.lock()
-        if let cached = artworkCache[chapterId] {
+        if let cached = artworkCache[cacheKey] {
             lock.unlock()
             return cached
         }
@@ -369,10 +438,18 @@ enum SurahCalligraphy {
         ) else { return nil }
 
         let side = CGFloat(size)
-        let bgColors = [
-            CGColor(srgbRed: 0x26 / 255.0, green: 0x1F / 255.0, blue: 0x14 / 255.0, alpha: 1),
-            CGColor(srgbRed: 0x15 / 255.0, green: 0x12 / 255.0, blue: 0x0D / 255.0, alpha: 1),
-        ] as CFArray
+        let obsR: CGFloat = 0x12 / 255.0
+        let obsG: CGFloat = 0x12 / 255.0
+        let obsB: CGFloat = 0x14 / 255.0
+        func mix(_ t: CGFloat) -> CGColor {
+            CGColor(
+                srgbRed: obsR + (accent.r - obsR) * t,
+                green: obsG + (accent.g - obsG) * t,
+                blue: obsB + (accent.b - obsB) * t,
+                alpha: 1
+            )
+        }
+        let bgColors = [mix(0.16), mix(0.03)] as CFArray
         if let bgGrad = CGGradient(colorsSpace: colorSpace, colors: bgColors, locations: [0, 1]) {
             let center = CGPoint(x: side / 2, y: side / 2)
             ctx.drawRadialGradient(
@@ -413,7 +490,7 @@ enum SurahCalligraphy {
         guard let cgImage = ctx.makeImage() else { return nil }
         let image = NSImage(cgImage: cgImage, size: NSSize(width: size, height: size))
         lock.lock()
-        artworkCache[chapterId] = image
+        artworkCache[cacheKey] = image
         lock.unlock()
         return image
     }
@@ -438,44 +515,28 @@ struct SurahGlyph: Shape {
     }
 }
 
-/// Calligraphic surah artwork tile matching the OS Now Playing thumbnail (warm radial obsidian
-/// backdrop and vertical metallic-gold surah-name calligraphy). Shared by PlayerBar and History.
+/// Calligraphic surah artwork tile matching the OS Now Playing thumbnail (dark obsidian base,
+/// accent-tinted radial glow, and gold-leaf surah-name calligraphy). Shared by PlayerBar and History.
 struct SurahTile: View {
     let chapterId: Int32?
     var size: CGFloat = 62
     var radius: CGFloat = 10
     var shadowed: Bool = false
 
+    @Environment(\.tilawaAccent) private var accent
     @Environment(\.colorSchemeContrast) private var contrast
-
-    private static let backdropCenter = Color(nsColor: NSColor(hex: 0x261F14))
-    private static let backdropEdge = Color(nsColor: NSColor(hex: 0x15120D))
-    private static let goldTop = Color(nsColor: NSColor(hex: 0xF0DEAE))
-    private static let goldBottom = Color(nsColor: NSColor(hex: 0xC9A45C))
-    private static let goldBorder = Color(nsColor: NSColor(hex: 0xC9A45C))
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius)
         ZStack {
             if let chapterId {
-                RadialGradient(
-                    colors: [Self.backdropCenter, Self.backdropEdge],
-                    center: .center,
-                    startRadius: 0,
-                    endRadius: size * 0.72
-                )
+                ArtworkBackdrop()
                 if SurahCalligraphy.glyphPath(for: chapterId) != nil {
                     SurahGlyph(chapterId: chapterId)
-                        .fill(
-                            LinearGradient(
-                                colors: [Self.goldTop, Self.goldBottom],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
+                        .fill(Theme.goldLeafGradient)
                 } else {
                     TileGlyph(text: chapterId.formatted(), size: size * 0.42)
-                        .foregroundStyle(Self.goldTop)
+                        .foregroundStyle(Theme.goldLeafTop)
                 }
             } else {
                 Theme.mushafSurface
@@ -489,7 +550,7 @@ struct SurahTile: View {
         .overlay(
             shape.strokeBorder(
                 chapterId != nil
-                    ? Self.goldBorder.opacity(contrast == .increased ? 0.7 : 0.28)
+                    ? accent.opacity(contrast == .increased ? 0.7 : 0.28)
                     : Theme.hairline,
                 lineWidth: contrast == .increased ? 1 : 0.5
             )
