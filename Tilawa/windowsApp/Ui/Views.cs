@@ -195,6 +195,39 @@ public static class V
         return block;
     }
 
+    /// <summary>
+    /// Applies the Option 3 accent-tinted dark obsidian radial glow backdrop to a reciter tile,
+    /// keeping it synced when the user switches accents in Settings.
+    /// </summary>
+    public static void ApplyArtworkBackdrop(Border tile, bool withHairlineBorder = false)
+    {
+        if (withHairlineBorder) tile.Style = Style("SurahTileBorder");
+        void Refresh()
+        {
+            if (ThemeService.IsHighContrast)
+            {
+                tile.ClearValue(Border.BackgroundProperty);
+            }
+            else if (SurahArtwork.EnsureBackdropFile(ThemeService.CurrentAccentRgb()) is { } path)
+            {
+                tile.Background = new ImageBrush
+                {
+                    ImageSource = new BitmapImage(new Uri(path)),
+                    Stretch = Stretch.Fill,
+                };
+            }
+            if (withHairlineBorder && tile.XamlRoot is { } root && root.RasterizationScale > 0)
+                tile.BorderThickness = new Thickness(ThemeService.IsHighContrast ? 1 : 1 / root.RasterizationScale);
+        }
+        Refresh();
+        tile.Loaded += (_, _) =>
+        {
+            Refresh();
+            ThemeService.AccentChanged += Refresh;
+        };
+        tile.Unloaded += (_, _) => ThemeService.AccentChanged -= Refresh;
+    }
+
     public static Border ReciterTile(string artworkName, double fontSize, double? size = null, double radius = 0)
     {
         var compact = size is double sideLen && sideLen < 96;
@@ -211,6 +244,7 @@ public static class V
                 Child = text,
             },
         };
+        ApplyArtworkBackdrop(tile, withHairlineBorder: radius > 0);
         if (size is double side) { tile.Width = side; tile.Height = side; }
         AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
         return tile;
@@ -231,8 +265,8 @@ public static class V
     }
 
     /// <summary>
-    /// Calligraphic surah artwork tile matching the SMTC thumbnail (warm radial obsidian backdrop and
-    /// vertical metallic-gold surah-name calligraphy). Shared by PlayerBar and History.
+    /// Calligraphic surah artwork tile matching the SMTC thumbnail (dark obsidian base, accent-tinted
+    /// radial glow, and gold-leaf surah-name calligraphy). Shared by PlayerBar and History.
     /// </summary>
     public static FrameworkElement SurahTile(int? chapterId, double size, double radius = 10)
     {
@@ -246,27 +280,42 @@ public static class V
             return empty;
         }
         if (id is < 1 or > 114) return NumberTile(id, size, size * 0.42, radius);
-        if (SurahArtwork.EnsureCachedFile(id) is { } path)
+        if (SurahArtwork.EnsureCachedFile(id) is { } initialPath)
         {
-            var image = new BitmapImage(new Uri(path))
-            {
-                DecodePixelWidth = (int)Math.Ceiling(size * 2),
-                DecodePixelType = DecodePixelType.Physical,
-            };
+            var decodePx = (int)Math.Ceiling(size * 2);
             var tile = new Border
             {
                 Style = Style("SurahTileBorder"),
                 Width = size,
                 Height = size,
                 CornerRadius = new CornerRadius(radius),
-                Background = new ImageBrush { ImageSource = image, Stretch = Stretch.UniformToFill },
             };
-            // Match macOS's 0.5pt hairline: keep the border one physical pixel at any Windows DPI scale.
+            void Refresh(string? knownPath = null)
+            {
+                var path = knownPath ?? SurahArtwork.EnsureCachedFile(id);
+                if (path != null)
+                {
+                    tile.Background = new ImageBrush
+                    {
+                        ImageSource = new BitmapImage(new Uri(path))
+                        {
+                            DecodePixelWidth = decodePx,
+                            DecodePixelType = DecodePixelType.Physical,
+                        },
+                        Stretch = Stretch.UniformToFill,
+                    };
+                }
+                if (tile.XamlRoot is { } root && root.RasterizationScale > 0)
+                    tile.BorderThickness = new Thickness(ThemeService.IsHighContrast ? 1 : 1 / root.RasterizationScale);
+            }
+            void OnAccentChanged() => Refresh();
+            Refresh(initialPath);
             tile.Loaded += (_, _) =>
             {
-                if (tile.XamlRoot is { } root && root.RasterizationScale > 0)
-                    tile.BorderThickness = new Thickness(1 / root.RasterizationScale);
+                Refresh();
+                ThemeService.AccentChanged += OnAccentChanged;
             };
+            tile.Unloaded += (_, _) => ThemeService.AccentChanged -= OnAccentChanged;
             AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
             return tile;
         }

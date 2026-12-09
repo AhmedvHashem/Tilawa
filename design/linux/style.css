@@ -64,9 +64,10 @@ window.tilawa-accent-gold {
 row.tilawa-now-playing {
   background-color: alpha(var(--accent-bg-color), 0.08);
 }
-/* Reciter artwork tiles follow the live app accent. */
+/* Reciter artwork tiles: obsidian base, accent-tinted radial glow, gold-leaf calligraphy. */
 .tilawa-reciter-tile {
-  background-color: var(--card-bg-color);
-  background-image: linear-gradient(alpha(var(--accent-bg-color), 0.14), alpha(var(--accent-bg-color), 0.14));
-  color: var(--accent-color);
+  background-color: #121214;
+  background-image: radial-gradient(circle at center, alpha(var(--accent-bg-color), 0.16) 0%, alpha(var(--accent-bg-color), 0.03) 72%, transparent 100%);
+  color: #E2C88E;
+  border: 1px solid alpha(var(--accent-bg-color), 0.28);
 }

@@ -51,7 +51,7 @@ internal sealed class Mpris : IDisposable
     private uint ownerId;
     private PlayerProperties? last;
 
-    private sealed record PlayerProperties(string Status, Guid? Id, long Duration, double Volume,
+    private sealed record PlayerProperties(string Status, Guid? Id, long Duration, uint AccentRgb, double Volume,
         bool CanNext, bool CanPrevious, bool CanPlay, bool CanPause, bool CanSeek);
 
     private Mpris(Playback playback, Action raise, Action quit)
@@ -265,9 +265,11 @@ internal sealed class Mpris : IDisposable
             builder.AddValue(entry);
     }
 
+    public void RefreshArtwork() => Publish();
+
     private void Publish()
     {
-        var current = new PlayerProperties(PlayStatus, playback.Current?.Id, playback.Duration, playback.Volume,
+        var current = new PlayerProperties(PlayStatus, playback.Current?.Id, playback.Duration, SurahArtwork.ActiveAccentRgb, playback.Volume,
             playback.CanNext, playback.CanPrevious, playback.CanPlay && (playback.State != PlaybackState.Failed || playback.Retryable),
             playback.Current != null, playback.CanSeek);
         var previous = last;
@@ -276,7 +278,7 @@ internal sealed class Mpris : IDisposable
         using var type = VariantType.New("a{sv}");
         using var builder = VariantBuilder.New(type);
         Changed("PlaybackStatus", current.Status != previous?.Status);
-        Changed("Metadata", current.Id != previous?.Id || current.Duration != previous?.Duration);
+        Changed("Metadata", current.Id != previous?.Id || current.Duration != previous?.Duration || current.AccentRgb != previous?.AccentRgb);
         Changed("Volume", current.Volume != previous?.Volume);
         Changed("CanGoNext", current.CanNext != previous?.CanNext);
         Changed("CanGoPrevious", current.CanPrevious != previous?.CanPrevious);

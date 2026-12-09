@@ -650,6 +650,27 @@ internal sealed partial class MainWindow
         window.RemoveCssClass("tilawa-accent-green");
         window.RemoveCssClass("tilawa-accent-gold");
         if (preferences.Accent > 0) window.AddCssClass(preferences.Accent == 1 ? "tilawa-accent-green" : "tilawa-accent-gold");
+        SurahArtwork.ActiveAccentRgb = preferences.Accent switch
+        {
+            1 => 0x3FBF8Fu,
+            2 => 0xD8B463u,
+            _ => ResolveSystemAccentRgb(),
+        };
+        playerTile?.QueueDraw();
+        mpris?.RefreshArtwork();
+    }
+
+    private uint ResolveSystemAccentRgb()
+    {
+        if (playerTile is { } tile && tile.GetMapped())
+        {
+            SurahArtwork.GetWidgetColor(tile.Handle.DangerousGetHandle(), out var c);
+            var r = (uint)Math.Clamp((int)MathF.Round(c.Red * 255f), 0, 255);
+            var g = (uint)Math.Clamp((int)MathF.Round(c.Green * 255f), 0, 255);
+            var b = (uint)Math.Clamp((int)MathF.Round(c.Blue * 255f), 0, 255);
+            if (r != 0 || g != 0 || b != 0) return (r << 16) | (g << 8) | b;
+        }
+        return 0x3584E4u;
     }
 
     private void FocusArea(Gtk.Widget[] areas, int direction)

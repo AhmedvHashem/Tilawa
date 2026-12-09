@@ -12,28 +12,31 @@ internal static class SurahArtwork
     private const int ArtworkSize = 512;
     private const int CairoFormatArgb32 = 0;
     private const int CairoFillRuleWinding = 0;
-    private const string CacheVersion = "v2";
+    private const string CacheVersion = "v3";
 
     private static readonly object RenderGate = new();
-    private static readonly Dictionary<int, string> UriCache = [];
+    private static readonly Dictionary<(int ChapterId, uint AccentRgb), string> UriCache = [];
+
+    /// <summary>Active 24-bit sRGB accent used to tint MPRIS artwork thumbnails.</summary>
+    public static uint ActiveAccentRgb { get; set; } = 0x3584E4u;
 
     /// <summary>Draws the calligraphic surah artwork tile matching the MPRIS thumbnail.</summary>
-    public static void DrawTile(IntPtr cairoContext, int width, int height, int? chapterId, in GdkRgba color)
+    public static void DrawTile(IntPtr cairoContext, int width, int height, int? chapterId, in GdkRgba accentColor)
     {
         if (width <= 0 || height <= 0) return;
 
         if (chapterId is not int id || id < 1 || id > 114)
         {
-            DrawIdle(cairoContext, width, height, color);
+            DrawIdle(cairoContext, width, height);
             return;
         }
 
-        if (!DrawArtwork(cairoContext, width, height, id))
-            DrawFallbackNumber(cairoContext, width, height, id, color);
+        if (!DrawArtwork(cairoContext, width, height, id, accentColor.Red, accentColor.Green, accentColor.Blue))
+            DrawFallbackNumber(cairoContext, width, height, id);
     }
 
-    /// <summary>Shared radial obsidian + metallic-gold surah calligraphy renderer for tiles and MPRIS PNGs.</summary>
-    private static bool DrawArtwork(IntPtr cr, double width, double height, int chapterId)
+    /// <summary>Shared Option 3 radial obsidian + accent glow + gold-leaf surah calligraphy renderer.</summary>
+    private static bool DrawArtwork(IntPtr cr, double width, double height, int chapterId, double ar, double ag, double ab)
     {
         var layout = PangoCairoCreateLayout(cr);
         var desc = PangoFontDescriptionFromString("surah-name-v4 100px");
@@ -44,10 +47,13 @@ internal static class SurahArtwork
             var cx = width / 2.0;
             var cy = height / 2.0;
             var radius = Math.Max(width, height) * 0.72;
+            const double obsR = 0x12 / 255.0;
+            const double obsG = 0x12 / 255.0;
+            const double obsB = 0x14 / 255.0;
 
             bgPattern = CairoPatternCreateRadial(cx, cy, 0, cx, cy, radius);
-            CairoPatternAddColorStopRgb(bgPattern, 0, 0x26 / 255.0, 0x1F / 255.0, 0x14 / 255.0);
-            CairoPatternAddColorStopRgb(bgPattern, 1, 0x15 / 255.0, 0x12 / 255.0, 0x0D / 255.0);
+            CairoPatternAddColorStopRgb(bgPattern, 0, obsR + (ar - obsR) * 0.16, obsG + (ag - obsG) * 0.16, obsB + (ab - obsB) * 0.16);
+            CairoPatternAddColorStopRgb(bgPattern, 1, obsR + (ar - obsR) * 0.03, obsG + (ag - obsG) * 0.03, obsB + (ab - obsB) * 0.03);
             CairoSave(cr);
             CairoSetSource(cr, bgPattern);
             CairoPaint(cr);
@@ -94,7 +100,7 @@ internal static class SurahArtwork
         }
     }
 
-    private static void DrawIdle(IntPtr cr, int width, int height, in GdkRgba color)
+    private static void DrawIdle(IntPtr cr, int width, int height)
     {
         var layout = PangoCairoCreateLayout(cr);
         var desc = PangoFontDescriptionFromString("serif 16px");
@@ -104,7 +110,7 @@ internal static class SurahArtwork
             PangoLayoutSetText(layout, "–", -1);
             PangoLayoutGetPixelSize(layout, out var tw, out var th);
             CairoSave(cr);
-            CairoSetSourceRgba(cr, color.Red, color.Green, color.Blue, color.Alpha * 0.65);
+            CairoSetSourceRgba(cr, 0xC9 / 255.0, 0xA4 / 255.0, 0x5C / 255.0, 0.55);
             CairoMoveTo(cr, (width - tw) / 2.0, (height - th) / 2.0);
             PangoCairoShowLayout(cr, layout);
             CairoRestore(cr);
@@ -116,7 +122,7 @@ internal static class SurahArtwork
         }
     }
 
-    private static void DrawFallbackNumber(IntPtr cr, int width, int height, int chapterId, in GdkRgba color)
+    private static void DrawFallbackNumber(IntPtr cr, int width, int height, int chapterId)
     {
         var text = L.Number(chapterId);
         var layout = PangoCairoCreateLayout(cr);
@@ -128,7 +134,7 @@ internal static class SurahArtwork
             PangoLayoutSetText(layout, text, -1);
             PangoLayoutGetPixelSize(layout, out var tw, out var th);
             CairoSave(cr);
-            CairoSetSourceRgba(cr, color.Red, color.Green, color.Blue, color.Alpha);
+            CairoSetSourceRgba(cr, 0xE2 / 255.0, 0xC8 / 255.0, 0x8E / 255.0, 1.0);
             CairoMoveTo(cr, (width - tw) / 2.0, (height - th) / 2.0);
             PangoCairoShowLayout(cr, layout);
             CairoRestore(cr);
@@ -141,39 +147,42 @@ internal static class SurahArtwork
     }
 
     /// <summary>Returns a <c>file://</c> URI to a cached 512×512 surah artwork PNG for MPRIS <c>mpris:artUrl</c>.</summary>
-    public static string? ArtworkUri(int chapterId)
+    public static string? ArtworkUri(int chapterId) => ArtworkUri(chapterId, ActiveAccentRgb);
+
+    public static string? ArtworkUri(int chapterId, uint accentRgb)
     {
         if (chapterId is < 1 or > 114) return null;
         lock (RenderGate)
         {
-            if (UriCache.TryGetValue(chapterId, out var cached) && File.Exists(new Uri(cached).LocalPath))
+            var key = (chapterId, accentRgb);
+            if (UriCache.TryGetValue(key, out var cached) && File.Exists(new Uri(cached).LocalPath))
                 return cached;
 
-            var path = EnsureCachedFileLocked(chapterId);
+            var path = EnsureCachedFileLocked(chapterId, accentRgb);
             if (path == null) return null;
             var uri = new Uri(path).AbsoluteUri;
-            UriCache[chapterId] = uri;
+            UriCache[key] = uri;
             return uri;
         }
     }
 
-    private static string? EnsureCachedFileLocked(int chapterId)
+    private static string? EnsureCachedFileLocked(int chapterId, uint accentRgb)
     {
         var cacheBase = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
         if (string.IsNullOrWhiteSpace(cacheBase))
             cacheBase = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache");
 
         var dir = Path.Combine(cacheBase, "tilawa", "artwork", CacheVersion);
-        var target = Path.Combine(dir, $"surah-{chapterId:D3}.png");
+        var target = Path.Combine(dir, $"surah-{chapterId:D3}-{accentRgb:X6}.png");
         if (File.Exists(target) && new FileInfo(target).Length > 0) return target;
 
         try
         {
             Directory.CreateDirectory(dir);
-            var temp = Path.Combine(dir, $"surah-{chapterId:D3}.{Guid.NewGuid():N}.tmp.png");
+            var temp = Path.Combine(dir, $"surah-{chapterId:D3}-{accentRgb:X6}.{Guid.NewGuid():N}.tmp.png");
             try
             {
-                if (!RenderThumbnailToFile(chapterId, temp)) return null;
+                if (!RenderThumbnailToFile(chapterId, accentRgb, temp)) return null;
                 File.Move(temp, target, overwrite: true);
                 return target;
             }
@@ -190,13 +199,16 @@ internal static class SurahArtwork
         }
     }
 
-    private static bool RenderThumbnailToFile(int chapterId, string outputPath)
+    private static bool RenderThumbnailToFile(int chapterId, uint accentRgb, string outputPath)
     {
         var surface = CairoImageSurfaceCreate(CairoFormatArgb32, ArtworkSize, ArtworkSize);
         var cr = CairoCreate(surface);
         try
         {
-            return DrawArtwork(cr, ArtworkSize, ArtworkSize, chapterId)
+            var ar = ((accentRgb >> 16) & 0xFF) / 255.0;
+            var ag = ((accentRgb >> 8) & 0xFF) / 255.0;
+            var ab = (accentRgb & 0xFF) / 255.0;
+            return DrawArtwork(cr, ArtworkSize, ArtworkSize, chapterId, ar, ag, ab)
                 && CairoSurfaceWriteToPng(surface, outputPath) == 0;
         }
         finally

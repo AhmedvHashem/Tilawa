@@ -1,3 +1,4 @@
+import AppKit
 import AVFoundation
 import Combine
 import MediaPlayer
@@ -54,6 +55,7 @@ final class PlaybackController: ObservableObject {
     private var playerStateObserver: NSKeyValueObservation?
     private var itemObservers: [NSKeyValueObservation] = []
     private var notificationObservers: [NSObjectProtocol] = []
+    private var accentObserver: NSObjectProtocol?
     private var remoteTargets: [(MPRemoteCommand, Any)] = []
 
     init() {
@@ -70,12 +72,18 @@ final class PlaybackController: ObservableObject {
             DispatchQueue.main.async { self?.refreshState() }
         }
         configureRemoteCommands()
+        accentObserver = NotificationCenter.default.addObserver(
+            forName: NSColor.systemColorsDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshArtwork() }
+        }
     }
 
     deinit {
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         itemObservers.forEach { $0.invalidate() }
         notificationObservers.forEach(NotificationCenter.default.removeObserver)
+        if let accentObserver { NotificationCenter.default.removeObserver(accentObserver) }
         remoteTargets.forEach { command, target in command.removeTarget(target) }
     }
 
@@ -139,6 +147,17 @@ final class PlaybackController: ObservableObject {
     func restart() { seek(to: 0) }
 
     func clear() { load(nil) }
+
+    /// Re-renders Now Playing artwork when the app or system accent changes.
+    func refreshArtwork() {
+        guard let chapterId = metadata?.chapterId else { return }
+        if let image = SurahCalligraphy.artworkImage(for: chapterId) {
+            artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+        } else {
+            artwork = nil
+        }
+        updateNowPlaying()
+    }
 
     private func observe(_ item: AVPlayerItem) {
         itemObservers = [

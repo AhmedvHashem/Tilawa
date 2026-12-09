@@ -242,20 +242,22 @@ public sealed partial class EditionPage : PageView
     private UIElement Hero()
     {
         var catalog = Services.Catalog;
+        var reciter = catalog.Reciter(_edition);
         // The style's Arabic name beside it; none in the Arabic interface.
         var arabicStyle = L.IsArabic ? null : _edition.ArabicStyle;
-        var tile = V.OrnamentTile(new TextBlock
-        {
-            Text = _edition.ArabicStyle.Length > 0 ? _edition.ArabicStyle[..1] : "م",
-            FontSize = 56,
-            Style = V.Style("OrnamentInk"),
-        });
+        FrameworkElement tile = reciter != null
+            ? V.ReciterTile(reciter.ArtworkName, 52, size: 148, radius: 14)
+            : V.OrnamentTile(new TextBlock
+            {
+                Text = _edition.ArabicStyle.Length > 0 ? _edition.ArabicStyle[..1] : "م",
+                FontSize = 56,
+                Style = V.Style("OrnamentInk"),
+            });
 
         var title = V.HStack(12, V.Text(_edition.DisplayStyle, 28, semibold: true), arabicStyle == null ? null : V.Arabic(arabicStyle, 24));
         AutomationProperties.SetHeadingLevel((UIElement)title.Children[0], AutomationHeadingLevel.Level1);
         var ayat = _queue.Sum(i => i.Chapter.VersesCount);
         var metadata = V.HStack(0);
-        var reciter = catalog.Reciter(_edition);
         if (reciter != null) metadata.Children.Add(V.Link(reciter.DisplayName, () => Services.Router.OpenReciter(reciter), 12.5));
         // The separator leads the text: a TextBlock drops trailing spaces.
         metadata.Children.Add(V.Secondary(
