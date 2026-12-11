@@ -8,6 +8,34 @@ struct QueueEntry: Identifiable {
     let item: QueueItem
 }
 
+/// One timing segment of the recording, in seconds. Āyah 0 is an unlabeled
+/// region, such as the opening before āyah 1.
+struct AyahSpan: Equatable {
+    let ayah: Int32
+    let start: Double
+    let end: Double
+}
+
+extension Array where Element == AyahSpan {
+    /// The last span to have started by `time`. The 50 ms margin keeps a seek
+    /// to a span's start inside that span.
+    func index(at time: Double) -> Int? {
+        var low = 0
+        var high = count
+        while low < high {
+            let mid = low + (high - low) / 2
+            if self[mid].start <= time + 0.05 { low = mid + 1 } else { high = mid }
+        }
+        return low > 0 ? low - 1 : nil
+    }
+
+    /// The āyah at `time`, if any: none before āyah 1, in a gap or in an unlabeled region.
+    func ayah(at time: Double) -> Int32? {
+        guard let i = index(at: time), time < self[i].end, self[i].ayah > 0 else { return nil }
+        return self[i].ayah
+    }
+}
+
 /// The queue the player works through and the surah it holds. Lives for the
 /// whole app session, so playback survives every navigation.
 @MainActor
@@ -16,13 +44,17 @@ final class NowPlaying: ObservableObject {
 
     @Published private var queue: [QueueEntry] = []
     @Published private var index: Int?
-    @Published private(set) var markers: [Double] = []
+    /// The surah's timing; empty for an untimed recording.
+    @Published private(set) var spans: [AyahSpan] = []
+    /// Whether the bar shows the āyah lens. Set from the edition when a surah
+    /// opens, so the bar keeps its height while timing loads, then from the
+    /// timing that arrived.
+    @Published private(set) var showsLens = false
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
 
     private let library: QuranLibrary
     private let history: ListeningHistory
-    private var timingStarts: [Int64] = []
     private var subscriptions: Set<AnyCancellable> = []
     private var loadGeneration = 0
     private var autoplayOnLoad = true
@@ -35,9 +67,6 @@ final class NowPlaying: ObservableObject {
 
         player.clock.$elapsed
             .sink { [weak self] elapsed in self?.elapsedChanged(elapsed) }
-            .store(in: &subscriptions)
-        player.$duration
-            .sink { [weak self] duration in self?.refreshMarkers(duration: duration) }
             .store(in: &subscriptions)
         // A pause and the end of a surah are natural resume points.
         player.$state
@@ -62,8 +91,9 @@ final class NowPlaying: ObservableObject {
         subscriptions.insert(AnyCancellable { center.removeObserver(sleepObserver) })
 
         player.onFinish = { [weak self] in self?.advance() }
-        player.onNext = { [weak self] in self?.next() }
-        player.onPrevious = { [weak self] in self?.previous() }
+        // System controls mirror the bar's ⏮ and ⏭, which move by surah.
+        player.onNext = { [weak self] in self?.nextSurah() }
+        player.onPrevious = { [weak self] in self?.previousSurah() }
     }
 
     var current: QueueItem? {
@@ -73,12 +103,16 @@ final class NowPlaying: ObservableObject {
 
     var upcoming: ArraySlice<QueueEntry> { queue.dropFirst((index ?? -1) + 1) }
 
+    /// The queued surahs either side of the current one, which the bar names.
+    var previousItem: QueueItem? { index.flatMap { $0 > 0 ? queue[$0 - 1].item : nil } }
+    var nextItem: QueueItem? { upcoming.first?.item }
+
     var canPlay: Bool { !queue.isEmpty }
 
     /// The ayah at the media position; only a timed recording has one.
     var ayah: Int32? { player.clock.ayah }
 
-    var hasTiming: Bool { !timingStarts.isEmpty }
+    var hasTiming: Bool { !spans.isEmpty }
 
     var volume: Float {
         get { player.volume }
@@ -152,6 +186,7 @@ final class NowPlaying: ObservableObject {
         isLoading = true
 
         let item = queue[newIndex].item
+        showsLens = item.edition.hasTiming
         Task { await load(item, generation: generation, positionMs: positionMs) }
     }
 
@@ -164,7 +199,7 @@ final class NowPlaying: ObservableObject {
             guard let track = result.track, let url = URL(string: track.trackUrl) else {
                 Diagnostics.log.error("Surah unavailable: \(String(describing: result.failure?.code), privacy: .public)")
                 errorMessage = result.failure?.localizedMessage ?? String(localized: "This surah can't be played right now.")
-
+                showsLens = false
                 return
             }
             setTiming(track.timing)
@@ -185,6 +220,7 @@ final class NowPlaying: ObservableObject {
                 setTiming(fetched)
                 elapsedChanged(player.elapsed)
             }
+            if generation == loadGeneration { showsLens = hasTiming }
         } catch is CancellationError {
             return
         } catch {
@@ -192,6 +228,7 @@ final class NowPlaying: ObservableObject {
             Diagnostics.log.error("Surah failed to load: \(error.localizedDescription)")
             isLoading = false
             errorMessage = error.localizedDescription
+            showsLens = false
         }
     }
 
@@ -207,69 +244,43 @@ final class NowPlaying: ObservableObject {
         if current == nil { advance() } else { player.toggle() }
     }
 
-    /// The next ayah in a timed surah, otherwise the next surah.
-    func next() {
-        let target = Int64(player.elapsed * 1000) + 50
-        var low = 0
-        var high = timingStarts.count
-        while low < high {
-            let mid = low + (high - low) / 2
-            if timingStarts[mid] <= target { low = mid + 1 } else { high = mid }
-        }
-        if low < timingStarts.count {
-            player.seek(to: Double(timingStarts[low]) / 1000)
-        } else {
-            advance()
-        }
-    }
+    /// The next surah in the queue; nothing at the end of the queue.
+    func nextSurah() { advance() }
 
-    /// The start of this ayah, otherwise the previous surah.
-    func previous() {
-        if player.elapsed > 2, !timingStarts.isEmpty {
-            let elapsedMs = Int64(player.elapsed * 1000)
-            var low = 0
-            var high = timingStarts.count
-            while low < high {
-                let mid = low + (high - low) / 2
-                if timingStarts[mid] <= elapsedMs { low = mid + 1 } else { high = mid }
-            }
-            if low > 0 {
-                player.seek(to: Double(timingStarts[low - 1]) / 1000)
-                return
-            }
-        }
-        if let index, index > 0 {
+    /// The start of this surah, or the previous surah within its first three seconds.
+    func previousSurah() {
+        if player.elapsed <= 3, let index, index > 0 {
             open(at: index - 1)
         } else {
             player.restart()
         }
     }
 
-    func seek(toFraction fraction: Double) {
+    /// The start of the next āyah.
+    func nextAyah() {
+        let next = spans.index(at: player.elapsed).map { $0 + 1 } ?? 0
+        if spans.indices.contains(next) { player.seek(to: spans[next].start) }
+    }
+
+    /// The start of the previous āyah, or the start of the surah from the first.
+    func previousAyah() {
+        if let current = spans.index(at: player.elapsed), current > 0 {
+            player.seek(to: spans[current - 1].start)
+        } else {
+            player.restart()
+        }
+    }
+
+    func seek(to seconds: Double) {
         guard player.duration > 0 else { return }
-        player.seek(to: fraction * player.duration)
+        player.seek(to: min(max(seconds, 0), player.duration))
     }
 
     private func setTiming(_ segments: [VerseTiming]?) {
-        guard let segments, !segments.isEmpty else {
-            timingStarts = []
-            if !markers.isEmpty { markers = [] }
-            return
+        let spans = (segments ?? []).map {
+            AyahSpan(ayah: $0.verseNumber, start: Double($0.startMs) / 1000, end: Double($0.endMs) / 1000)
         }
-        timingStarts = segments.map(\.startMs)
-        refreshMarkers(duration: player.duration)
-    }
-
-    private func refreshMarkers(duration: Double) {
-        guard !timingStarts.isEmpty, duration > 0 else {
-            if !markers.isEmpty { markers = [] }
-            return
-        }
-        let durationMs = duration * 1000
-        markers = timingStarts.compactMap { startMs in
-            let fraction = Double(startMs) / durationMs
-            return (fraction > 0 && fraction < 1) ? fraction : nil
-        }
+        if self.spans != spans { self.spans = spans }
     }
 
     // MARK: - History

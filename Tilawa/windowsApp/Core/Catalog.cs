@@ -26,8 +26,11 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
     public IReadOnlyList<ReciterItem> Reciters { get; private set; } = [];
     public IReadOnlyList<ChapterItem> Chapters { get; private set; } = [];
     public IReadOnlyList<EditionItem> AllEditions { get; private set; } = [];
+    /// <summary>The filter's chips, by short name, and the rest for its More menu, by full name.</summary>
     public IReadOnlyList<(int? Id, string Label)> TopRiwayat { get; private set; } = [];
+    public IReadOnlyList<(int? Id, string Label)> MoreRiwayat { get; private set; } = [];
     public IReadOnlyList<(string? Style, string Label)> TopStyles { get; private set; } = [];
+    public IReadOnlyList<(string? Style, string Label)> MoreStyles { get; private set; } = [];
     public bool IsLoading { get; private set; }
     public string? Failure { get; private set; }
     public bool IsLoaded { get; private set; }
@@ -79,7 +82,9 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
                         _hasSyncByReciter = result.HasSyncByReciter!;
                         _preferredByReciter = result.PreferredByReciter!;
                         TopRiwayat = result.TopRiwayat!;
+                        MoreRiwayat = result.MoreRiwayat!;
                         TopStyles = result.TopStyles!;
+                        MoreStyles = result.MoreStyles!;
                         AllEditions = result.Editions;
                         Reciters = result.Reciters;
                         IsLoaded = true;
@@ -135,7 +140,9 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
         public HashSet<(string, int)>? HasSyncByReciter;
         public Dictionary<(string, int), EditionItem>? PreferredByReciter;
         public List<(int? Id, string Label)>? TopRiwayat;
+        public List<(int? Id, string Label)>? MoreRiwayat;
         public List<(string? Style, string Label)>? TopStyles;
+        public List<(string? Style, string Label)>? MoreStyles;
         public string? Failure;
     }
 
@@ -181,6 +188,15 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
         using var editions = await editionsTask.ConfigureAwait(false);
         using var editionFailure = editions.Failure;
         var editionHandles = editions.Editions;
+        // The shared core picks the filter's choices, so every app offers the same ones.
+        var topRiwayat = new List<(int? Id, string Label)>();
+        foreach (var riwayah in editions.FilterRiwayat)
+            using (riwayah) topRiwayat.Add((riwayah.Id, Text.ShortRiwayah(L.IsArabic ? riwayah.ArabicName : riwayah.Name)));
+        var moreRiwayat = new List<(int? Id, string Label)>();
+        foreach (var riwayah in editions.MoreRiwayat)
+            using (riwayah) moreRiwayat.Add((riwayah.Id, L.IsArabic ? riwayah.ArabicName : riwayah.Name));
+        var filterStyles = editions.FilterStyles;
+        var moreStyles = editions.MoreStyles;
         if (editionFailure != null || _disposed)
         {
             foreach (var edition in editionHandles) edition.Dispose();
@@ -226,16 +242,12 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
         var stylesByReciter = new Dictionary<(string, int), string>(editionsByReciter.Count);
         var hasSyncByReciter = new HashSet<(string, int)>();
         var preferredByReciter = new Dictionary<(string, int), EditionItem>(editionsByReciter.Count);
-        var riwayahCounts = new Dictionary<int, int>();
-        var riwayahShortNames = new Dictionary<int, string>();
-        var styleCounts = new Dictionary<string, int>(StringComparer.Ordinal);
         var styleLabels = new Dictionary<string, string>(StringComparer.Ordinal);
 
         foreach (var (key, list) in editionsByReciter)
         {
             EditionItem? preferred = null;
             var distinctStyles = new List<string>(list.Count);
-            var seenRiwayat = new HashSet<int>();
             var seenStyles = new HashSet<string>(StringComparer.Ordinal);
             foreach (var e in list)
             {
@@ -249,13 +261,7 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
                 if (seenStyles.Add(e.Style))
                 {
                     distinctStyles.Add(e.Style);
-                    styleCounts[e.Style] = styleCounts.GetValueOrDefault(e.Style) + 1;
                     styleLabels.TryAdd(e.Style, e.DisplayStyle);
-                }
-                if (e.RiwayahId is int rid && seenRiwayat.Add(rid))
-                {
-                    riwayahCounts[rid] = riwayahCounts.GetValueOrDefault(rid) + 1;
-                    riwayahShortNames.TryAdd(rid, e.RiwayahShortName);
                 }
             }
             if (preferred != null) preferredByReciter[key] = preferred;
@@ -263,19 +269,7 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
             stylesByReciter[key] = string.Join(" · ", distinctStyles.Take(3).Select(style => styleLabels[style]));
         }
 
-        var topRiwayat = riwayahCounts
-            .OrderByDescending(kv => kv.Value)
-            .ThenBy(kv => kv.Key.ToString(), StringComparer.Ordinal)
-            .Take(4)
-            .Select(kv => ((int?)kv.Key, riwayahShortNames[kv.Key]))
-            .ToList();
-
-        var topStyles = styleCounts
-            .OrderByDescending(kv => kv.Value)
-            .ThenBy(kv => kv.Key, StringComparer.Ordinal)
-            .Take(3)
-            .Select(kv => ((string?)kv.Key, styleLabels[kv.Key]))
-            .ToList();
+        (string?, string) StyleChoice(string style) => (style, styleLabels.GetValueOrDefault(style, style));
 
         return new LoadResult
         {
@@ -289,7 +283,9 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
             HasSyncByReciter = hasSyncByReciter,
             PreferredByReciter = preferredByReciter,
             TopRiwayat = topRiwayat,
-            TopStyles = topStyles,
+            MoreRiwayat = moreRiwayat,
+            TopStyles = filterStyles.Select(StyleChoice).ToList(),
+            MoreStyles = moreStyles.Select(StyleChoice).ToList(),
         };
     }
 

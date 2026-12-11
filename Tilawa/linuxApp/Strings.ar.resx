@@ -16,8 +16,8 @@
   <data name="Add to Queue" xml:space="preserve"><value>إضافة إلى قائمة التشغيل</value></data>
   <data name="Added {0:d}" xml:space="preserve"><value>أُضيفت {0:d}</value></data>
   <data name="All Reciters" xml:space="preserve"><value>كل القرّاء</value></data>
-  <data name="All Riwayat" xml:space="preserve"><value>كل الروايات</value></data>
-  <data name="All Styles" xml:space="preserve"><value>كل الأساليب</value></data>
+  <data name="All recordings" xml:space="preserve"><value>كل التسجيلات</value></data>
+  <data name="All riwayat" xml:space="preserve"><value>كل الروايات</value></data>
   <data name="Appearance" xml:space="preserve"><value>المظهر</value></data>
   <data name="Back" xml:space="preserve"><value>رجوع</value></data>
   <data name="Browse Reciters" xml:space="preserve"><value>تصفّح القرّاء</value></data>
@@ -55,7 +55,6 @@
   <data name="Favorites" xml:space="preserve"><value>المفضلة</value></data>
   <data name="Featured" xml:space="preserve"><value>مميز</value></data>
   <data name="Featured Reciters" xml:space="preserve"><value>قرّاء مميزون</value></data>
-  <data name="Filter by {0}" xml:space="preserve"><value>التصفية حسب {0}</value></data>
   <data name="Filter collection…" xml:space="preserve"><value>تصفية المجموعة…</value></data>
   <data name="Full Audio" xml:space="preserve"><value>تلاوة كاملة</value></data>
   <data name="General" xml:space="preserve"><value>عام</value></data>
@@ -77,6 +76,9 @@
   <data name="Listening history and saved resume positions will be removed." xml:space="preserve"><value>سيُحذف سجل الاستماع ومواضع المتابعة المحفوظة.</value></data>
   <data name="Loading Catalog" xml:space="preserve"><value>جارٍ تحميل الفهرس</value></data>
   <data name="Main Menu" xml:space="preserve"><value>القائمة الرئيسية</value></data>
+  <data name="More" xml:space="preserve"><value>المزيد</value></data>
+  <data name="More recordings" xml:space="preserve"><value>تسجيلات أخرى</value></data>
+  <data name="More riwayat" xml:space="preserve"><value>روايات أخرى</value></data>
   <data name="Move Down" xml:space="preserve"><value>نقل للأسفل</value></data>
   <data name="Move Up" xml:space="preserve"><value>نقل للأعلى</value></data>
   <data name="New Collection" xml:space="preserve"><value>مجموعة جديدة</value></data>
@@ -95,6 +97,7 @@
   <data name="Now Playing" xml:space="preserve"><value>قيد التشغيل</value></data>
   <data name="Offline" xml:space="preserve"><value>غير متصل</value></data>
   <data name="Offline · The catalog could not be reached" xml:space="preserve"><value>غير متصل · تعذّر الوصول إلى الفهرس</value></data>
+  <data name="Only reciters with verified ayah timing" xml:space="preserve"><value>القرّاء الذين لهم توقيت آيات موثّق فقط</value></data>
   <data name="Open Reciter" xml:space="preserve"><value>فتح القارئ</value></data>
   <data name="Pause" xml:space="preserve"><value>إيقاف مؤقت</value></data>
   <data name="Pause {0}" xml:space="preserve"><value>إيقاف {0} مؤقتًا</value></data>
@@ -139,7 +142,6 @@
   <data name="Restart" xml:space="preserve"><value>إعادة التشغيل</value></data>
   <data name="Resume" xml:space="preserve"><value>متابعة</value></data>
   <data name="Retry" xml:space="preserve"><value>إعادة المحاولة</value></data>
-  <data name="Riwayah" xml:space="preserve"><value>الرواية</value></data>
   <data name="Search" xml:space="preserve"><value>بحث</value></data>
   <data name="Search history…" xml:space="preserve"><value>البحث في السجل…</value></data>
   <data name="Search reciters…" xml:space="preserve"><value>البحث عن قارئ…</value></data>

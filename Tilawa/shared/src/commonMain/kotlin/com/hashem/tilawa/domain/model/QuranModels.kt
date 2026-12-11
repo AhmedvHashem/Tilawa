@@ -181,7 +181,18 @@ enum class QuranErrorCode { NETWORK, EDITION_NOT_FOUND, SURAH_UNAVAILABLE }
 data class QuranFailure(val code: QuranErrorCode, val retryable: Boolean, val message: String)
 
 data class RecitersResult(val reciters: List<Reciter>, val failure: QuranFailure?)
-data class EditionsResult(val editions: List<RecitationEdition>, val failure: QuranFailure?)
+data class EditionsResult(
+    val editions: List<RecitationEdition>,
+    val failure: QuranFailure?,
+    /** From `allEditions()`: the reciter filter's riwayah chips, the four the most reciters record in. */
+    val filterRiwayat: List<Riwayah> = emptyList(),
+    /** From `allEditions()`: every other riwayah, for the filter's More menu, the most reciters first. */
+    val moreRiwayat: List<Riwayah> = emptyList(),
+    /** From `allEditions()`: the reciter filter's style chips, the three the most reciters record in. */
+    val filterStyles: List<String> = emptyList(),
+    /** From `allEditions()`: every other style, for the filter's More menu, the most reciters first. */
+    val moreStyles: List<String> = emptyList(),
+)
 data class SurahResult(val track: PlaybackTrack?, val failure: QuranFailure?)
 
 internal class QuranException(

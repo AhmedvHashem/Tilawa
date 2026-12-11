@@ -16,7 +16,6 @@ namespace TilawaWindows.Playback;
 internal static class SurahArtwork
 {
     private const int ArtworkSize = 512;
-    private const int BackdropSize = 256;
     private const int PixelFormat32BppArgb = 0x26200A;
     private const int SmoothingModeAntiAlias = 4;
     private const int PixelOffsetModeHighQuality = 4;
@@ -73,33 +72,6 @@ internal static class SurahArtwork
             try
             {
                 if (!RenderToFileLocked(chapterId, accentRgb, temp)) return null;
-                File.Move(temp, target, overwrite: true);
-                return target;
-            }
-            catch
-            {
-                try { if (File.Exists(temp)) File.Delete(temp); } catch { }
-                return null;
-            }
-        }
-    }
-
-    /// <summary>Renders and caches the 256×256 accent-tinted obsidian radial glow PNG for Reciter tiles.</summary>
-    internal static string? EnsureBackdropFile(uint accentRgb)
-    {
-        var dir = CacheDirectory();
-        var target = Path.Combine(dir, $"backdrop-{accentRgb:X6}.png");
-        if (File.Exists(target) && new FileInfo(target).Length > 0) return target;
-
-        lock (RenderGate)
-        {
-            if (File.Exists(target) && new FileInfo(target).Length > 0) return target;
-            if (!EnsureGdiPlusInitialized()) return null;
-            Directory.CreateDirectory(dir);
-            var temp = Path.Combine(dir, $"backdrop-{accentRgb:X6}.{Guid.NewGuid():N}.tmp");
-            try
-            {
-                if (!RenderBackdropToFileLocked(accentRgb, temp)) return null;
                 File.Move(temp, target, overwrite: true);
                 return target;
             }
@@ -175,10 +147,13 @@ internal static class SurahArtwork
         return unchecked((int)(0xFF000000u | ((uint)r << 16) | ((uint)g << 8) | (uint)b));
     }
 
+    /// <summary>The obsidian glow's centre and edge, shared by the rendered artwork and the reciter tiles' XAML gradient.</summary>
+    internal static (int Center, int Edge) BackdropArgb(uint accentRgb) =>
+        (MixArgb(ObsidianRgb, accentRgb, 0.16f), MixArgb(ObsidianRgb, accentRgb, 0.03f));
+
     private static void DrawRadialBackdropLocked(IntPtr graphics, int size, uint accentRgb)
     {
-        var centerColor = MixArgb(ObsidianRgb, accentRgb, 0.16f);
-        var edgeColor = MixArgb(ObsidianRgb, accentRgb, 0.03f);
+        var (centerColor, edgeColor) = BackdropArgb(accentRgb);
         GdipGraphicsClear(graphics, edgeColor);
 
         IntPtr bgPath = IntPtr.Zero;
@@ -202,29 +177,6 @@ internal static class SurahArtwork
         {
             if (bgBrush != IntPtr.Zero) GdipDeleteBrush(bgBrush);
             if (bgPath != IntPtr.Zero) GdipDeletePath(bgPath);
-        }
-    }
-
-    private static bool RenderBackdropToFileLocked(uint accentRgb, string outputPath)
-    {
-        IntPtr bitmap = IntPtr.Zero;
-        IntPtr graphics = IntPtr.Zero;
-        try
-        {
-            if (GdipCreateBitmapFromScan0(BackdropSize, BackdropSize, 0, PixelFormat32BppArgb, IntPtr.Zero, out bitmap) != 0)
-                return false;
-            if (GdipGetImageGraphicsContext(bitmap, out graphics) != 0)
-                return false;
-            GdipSetSmoothingMode(graphics, SmoothingModeAntiAlias);
-            GdipSetPixelOffsetMode(graphics, PixelOffsetModeHighQuality);
-            DrawRadialBackdropLocked(graphics, BackdropSize, accentRgb);
-            var clsid = PngEncoderClsid;
-            return GdipSaveImageToFile(bitmap, outputPath, in clsid, IntPtr.Zero) == 0;
-        }
-        finally
-        {
-            if (graphics != IntPtr.Zero) GdipDeleteGraphics(graphics);
-            if (bitmap != IntPtr.Zero) GdipDisposeImage(bitmap);
         }
     }
 

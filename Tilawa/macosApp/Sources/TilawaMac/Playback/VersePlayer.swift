@@ -25,9 +25,16 @@ struct PlaybackMetadata {
 /// position re-render on each tick.
 @MainActor
 final class PlaybackClock: ObservableObject {
-    @Published var elapsed: Double = 0
+    @Published var elapsed: Double = 0 { didSet { tickedAt = Date() } }
     /// The ayah at the position; only a timed recording has one.
     @Published var ayah: Int32?
+    private var tickedAt = Date()
+
+    /// The position at `date`. While playing it runs on from the last tick, at
+    /// most one tick's worth, so a moving view can draw between ticks.
+    func position(at date: Date, playing: Bool) -> Double {
+        playing ? elapsed + min(max(date.timeIntervalSince(tickedAt), 0), 0.25) : elapsed
+    }
 }
 
 /// The app-owned player. Its observed AVFoundation state is the only playback truth.

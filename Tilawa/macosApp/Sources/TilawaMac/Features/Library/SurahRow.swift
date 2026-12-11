@@ -296,10 +296,9 @@ struct NamePair: View {
     }
 }
 
-/// The reciter's name and Arabic name, together linked to their page.
+/// The reciter's name, linked to their page.
 struct ReciterName: View {
     let recording: SurahRecording
-    var arabicSize: CGFloat = 12
 
     @EnvironmentObject private var catalog: Catalog
     @EnvironmentObject private var router: AppRouter
@@ -307,10 +306,7 @@ struct ReciterName: View {
     var body: some View {
         Group {
             if let reciter = catalog.reciter(of: recording) {
-                NameLink(action: { router.open(.reciter(reciter)) }) {
-                    NamePair(title: reciter.displayName, arabic: reciter.secondaryName, arabicSize: arabicSize, underlined: $0)
-                }
-                .accessibilityLabel(reciter.displayName)
+                NameLink(title: reciter.displayName) { router.open(.reciter(reciter)) }
             } else {
                 Text(recording.displayReciterName)
             }

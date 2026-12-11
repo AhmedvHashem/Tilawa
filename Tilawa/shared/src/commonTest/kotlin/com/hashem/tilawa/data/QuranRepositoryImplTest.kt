@@ -184,6 +184,13 @@ class QuranRepositoryImplTest {
                                   "rewaya_id": 999,
                                   "server": "https://server6.mp3quran.net/special/",
                                   "surah_list": "1"
+                                },
+                                {
+                                  "id": 104,
+                                  "name": "حفص عن عاصم - بالتوسط - Almusshaf Al Mojawwad",
+                                  "rewaya_id": 1,
+                                  "server": "https://server6.mp3quran.net/akdr_mujawwad/",
+                                  "surah_list": "1"
                                 }
                               ]
                             }
@@ -237,7 +244,7 @@ class QuranRepositoryImplTest {
         )
 
         val editions = repo.editions(1)
-        assertEquals(3, editions.size)
+        assertEquals(4, editions.size)
 
         val e1 = editions[0]
         assertEquals(101, e1.id)
@@ -264,6 +271,11 @@ class QuranRepositoryImplTest {
         assertNull(e3.riwayah.id)
         assertEquals("Special Reading Unknown", e3.style)
         assertFalse(e3.hasTiming)
+
+        // The English catalog names a few recordings in Arabic; the style is the English term after the last dash.
+        val e4 = editions[3]
+        assertEquals("Mujawwad", e4.style)
+        assertEquals("مجود", e4.arabicStyle)
     }
 
     @Test

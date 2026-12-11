@@ -79,9 +79,9 @@ extension View {
     /// Margins pass down through the environment to every scroll view, pushed
     /// pages included; content still scrolls under the bar's glass.
     @available(macOS 14, *)
-    func playerBarClearance() -> some View {
-        contentMargins(.bottom, PlayerBar.height, for: .scrollContent)
-            .contentMargins(.bottom, PlayerBar.height, for: .scrollIndicators)
+    func playerBarClearance(_ height: CGFloat) -> some View {
+        contentMargins(.bottom, height, for: .scrollContent)
+            .contentMargins(.bottom, height, for: .scrollIndicators)
     }
 }
 
