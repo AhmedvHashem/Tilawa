@@ -19,6 +19,7 @@ enum Theme {
     static let mushafSurface = Color(light: 0xFDFBF7, dark: 0x17140F)
     static let ornamentSurface = Color(light: 0xFBF6EC, dark: 0x211B12)
     static let ornamentBorder = Color(light: 0xB08A3E, dark: 0xC9A45C)
+    static let ornamentTitle = Color(light: 0x6B5220, dark: 0xE2C88E)
     static let playerSurface = Color(light: 0xECECEC, dark: 0x232326)
 
     // Illuminated muṣḥaf artwork palette (Option 3): obsidian base + gold-leaf calligraphy.

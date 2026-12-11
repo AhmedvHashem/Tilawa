@@ -20,6 +20,10 @@ import com.hashem.tilawa.domain.model.VerseTiming
 import com.hashem.tilawa.domain.model.verseNumberAt
 import com.hashem.tilawa.domain.model.RecitersResult
 import com.hashem.tilawa.domain.model.EditionsResult
+import com.hashem.tilawa.domain.model.RIWAYAH_CHIPS
+import com.hashem.tilawa.domain.model.STYLE_CHIPS
+import com.hashem.tilawa.domain.model.rankedRiwayat
+import com.hashem.tilawa.domain.model.rankedStyles
 import com.hashem.tilawa.domain.model.SurahResult
 import com.hashem.tilawa.domain.model.QuranFailure
 import com.hashem.tilawa.domain.model.QuranException
@@ -57,11 +61,18 @@ class QuranLibrary {
         return EditionsResult(value.orEmpty(), failure)
     }
 
-    /** Every edition in the catalog, for browsing and filtering reciters by riwayah, style and timing. */
+    /** Every edition in the catalog, for browsing and filtering reciters by riwayah, style and timing, with the filter's choices. */
     @Throws(Exception::class, CancellationException::class)
     suspend fun allEditions(): EditionsResult {
         val (value, failure) = quranRequest { repository.allEditions() }
-        return EditionsResult(value.orEmpty(), failure)
+        val editions = value.orEmpty()
+        val riwayat = rankedRiwayat(editions)
+        val styles = rankedStyles(editions)
+        return EditionsResult(
+            editions, failure,
+            filterRiwayat = riwayat.take(RIWAYAH_CHIPS), moreRiwayat = riwayat.drop(RIWAYAH_CHIPS),
+            filterStyles = styles.take(STYLE_CHIPS), moreStyles = styles.drop(STYLE_CHIPS),
+        )
     }
 
     suspend fun chapters(): List<Chapter> = repository.chapters()

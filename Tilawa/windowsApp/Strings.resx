@@ -80,8 +80,11 @@
   <data name="Library" xml:space="preserve"><value>Library</value></data>
   <data name="Light" xml:space="preserve"><value>Light</value></data>
   <data name="Loading reciters" xml:space="preserve"><value>Loading reciters</value></data>
+  <data name="More" xml:space="preserve"><value>More</value></data>
   <data name="More actions" xml:space="preserve"><value>More actions</value></data>
   <data name="More actions for {0}" xml:space="preserve"><value>More actions for {0}</value></data>
+  <data name="More recordings" xml:space="preserve"><value>More recordings</value></data>
+  <data name="More riwayat" xml:space="preserve"><value>More riwayat</value></data>
   <data name="Move Down" xml:space="preserve"><value>Move Down</value></data>
   <data name="Move Up" xml:space="preserve"><value>Move Up</value></data>
   <data name="Name" xml:space="preserve"><value>Name</value></data>

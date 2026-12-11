@@ -132,6 +132,7 @@ internal class QuranRepositoryImpl(
         /** MP3Quran's Arabic riwayah names, corrected where the provider misspells one. */
         private val ARABIC_RIWAYAH_FIXES = mapOf(19 to "هشام عن ابن عامر")
         private val WHITESPACE = Regex("\\s+")
+        private val ARABIC_LETTER = Regex("[\\u0600-\\u06FF]")
     }
 
     override suspend fun reciters(): List<Reciter> {
@@ -472,6 +473,8 @@ internal class QuranRepositoryImpl(
             .replace(cleanedName, "", ignoreCase = true)
             .replace(REWAYAT_PREFIX_REGEX, "")
             .trim().trim('-', '/', '–').trim()
+            // A few English names are Arabic up to the style ("حفص عن عاصم - بالتوسط - Almusshaf Al Mojawwad").
+            .let { if (ARABIC_LETTER.containsMatchIn(it)) it.substringAfterLast(" - ").trim() else it }
             .ifBlank { "Murattal" }
             .let { PROVIDER_STYLES[it] ?: it }
 }

@@ -137,39 +137,57 @@ internal static class Widgets
 
     private const int PangoScale = 1024;
 
-    public static Gtk.Label Avatar(ReciterInfo reciter, int size, bool wide = false) =>
+    public static Gtk.Widget Avatar(ReciterInfo reciter, int size, bool wide = false) =>
         Avatar(reciter.ArtworkName, size, wide);
 
-    public static Gtk.Label Avatar(string artworkName, int size, bool wide = false)
+    /// <summary>
+    /// The reciter's name in calligraphy, in the tile's gold ink. Drawn through Cairo rather than a label: GTK
+    /// draws the colour font's glyphs untinted, which left the ink white where macOS and Windows show gold.
+    /// </summary>
+    public static Gtk.Widget Avatar(string artworkName, int size, bool wide = false)
     {
         var compact = size < 60;
         var wraps = !compact && artworkName.Length > 12 && artworkName.Contains(' ');
-        var label = Gtk.Label.New(artworkName);
-        label.SetSizeRequest(wide ? 150 : size, size);
-        label.AddCssClass("tilawa-avatar");
-        label.AddCssClass("tilawa-reciter-tile");
-        if (compact) label.AddCssClass("compact");
-        label.Valign = Gtk.Align.Center;
-        label.Justify = Gtk.Justification.Center;
-        label.Wrap = wraps;
-        if (wraps) label.Lines = 2;
+        var tile = Gtk.DrawingArea.New();
+        // A card's tile is at least as wide as a macOS card, which also keeps the reciter's name under it readable.
+        tile.SetSizeRequest(wide ? 200 : size, size);
+        tile.AddCssClass("tilawa-avatar");
+        tile.AddCssClass("tilawa-reciter-tile");
+        if (compact) tile.AddCssClass("compact");
+        tile.Valign = Gtk.Align.Center;
+        AccessibleName(tile, artworkName);
 
         // Fit the calligraphic lettering to the tile's inner bounds so cards never stretch or clip.
-        var boxW = (wide ? 168 : size) - (compact ? 8 : 20);
+        var boxW = (wide ? 200 : size) - (compact ? 8 : 20);
         var boxH = size - (compact ? 6 : 16);
         var basePx = compact ? 18 : (wide ? 46 : 36);
         var minPx = compact ? 9 : 14;
-        var fittedPx = FitReciterArtworkPx(label, artworkName, basePx, minPx, boxW, boxH, wraps);
-        var attrs = Pango.AttrList.New();
-        attrs.Insert(Pango.AttrSize.NewAbsolute(fittedPx * PangoScale));
-        if (wraps) attrs.Insert(Pango.Functions.AttrLineHeightNew(0.76));
-        label.Attributes = attrs;
-        return label;
+        var fittedPx = FitReciterArtworkPx(tile, artworkName, basePx, minPx, boxW, boxH, wraps);
+        tile.SetDrawFunc((widget, cr, width, height) =>
+        {
+            using var layout = widget.CreatePangoLayout(artworkName);
+            using var desc = Pango.FontDescription.FromString($"Tilawa Ruqaa Ink {fittedPx}px");
+            layout.SetFontDescription(desc);
+            layout.SetAlignment(Pango.Alignment.Center);
+            if (wraps)
+            {
+                layout.SetWidth(width * PangoScale);
+                layout.SetWrap(Pango.WrapMode.Word);
+                using var attrs = Pango.AttrList.New();
+                attrs.Insert(Pango.Functions.AttrLineHeightNew(0.76));
+                layout.SetAttributes(attrs);
+            }
+            layout.GetPixelExtents(out _, out var logical);
+            SurahArtwork.GetWidgetColor(widget.Handle.DangerousGetHandle(), out var ink);
+            SurahArtwork.ShowLayout(cr.Handle.DangerousGetHandle(), layout.Handle.DangerousGetHandle(),
+                (width - logical.Width) / 2.0 - logical.X, (height - logical.Height) / 2.0 - logical.Y, in ink);
+        });
+        return tile;
     }
 
-    private static int FitReciterArtworkPx(Gtk.Label label, string text, int basePx, int minPx, int boxW, int boxH, bool wraps)
+    private static int FitReciterArtworkPx(Gtk.Widget widget, string text, int basePx, int minPx, int boxW, int boxH, bool wraps)
     {
-        using var layout = label.CreatePangoLayout(text);
+        using var layout = widget.CreatePangoLayout(text);
         using var desc = Pango.FontDescription.FromString($"Tilawa Ruqaa Ink {basePx}px");
         layout.SetFontDescription(desc);
         if (wraps)

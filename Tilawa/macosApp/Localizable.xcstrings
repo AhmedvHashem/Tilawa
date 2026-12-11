@@ -359,6 +359,7 @@
       }
     },
     "%lld percent" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -1214,6 +1215,16 @@
         }
       }
     },
+    "Ayah" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الآية"
+          }
+        }
+      }
+    },
     "Ayah %d of %d" : {
       "localizations" : {
         "ar" : {
@@ -1347,6 +1358,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "مسح السور التالية"
+          }
+        }
+      }
+    },
+    "Close Volume" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إغلاق مستوى الصوت"
           }
         }
       }
@@ -1732,6 +1753,16 @@
         }
       }
     },
+    "More" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المزيد"
+          }
+        }
+      }
+    },
     "More actions" : {
       "localizations" : {
         "ar" : {
@@ -1812,22 +1843,22 @@
         }
       }
     },
-    "Next" : {
+    "Next Ayah" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "التالي"
+            "value" : "الآية التالية"
           }
         }
       }
     },
-    "Next ayah or surah" : {
+    "Next Surah" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الآية أو السورة التالية"
+            "value" : "السورة التالية"
           }
         }
       }
@@ -2052,22 +2083,22 @@
         }
       }
     },
-    "Previous" : {
+    "Previous Ayah" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "السابق"
+            "value" : "الآية السابقة"
           }
         }
       }
     },
-    "Previous ayah or surah" : {
+    "Previous Surah" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "الآية أو السورة السابقة"
+            "value" : "السورة السابقة"
           }
         }
       }

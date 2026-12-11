@@ -16,8 +16,6 @@ internal sealed partial class MainWindow
             body.Append(CatalogStatus());
             return;
         }
-        if (!featured) body.Append(FilterChips(focusFilter));
-
         var query = Query;
         var filtering = riwayah != null || style != null || timed;
         var reciters = library.Reciters.Where(reciter => featured
@@ -27,6 +25,7 @@ internal sealed partial class MainWindow
             .ToArray();
         body.Append(Section(featured ? L.T("Featured Reciters") : L.T("All Reciters"), featured ? L.Number(reciters.Length) :
             L.F("{0:N0} of {1:N0}", reciters.Length, library.Reciters.Length)));
+        if (!featured) body.Append(FilterChips(focusFilter, filtering));
         if (reciters.Length == 0)
         {
             body.Append(library.Reciters.Length == 0 || featured
@@ -46,42 +45,92 @@ internal sealed partial class MainWindow
         body.Append(cards);
     }
 
-    private Gtk.Widget FilterChips(string? focusFilter)
+    /// <summary>
+    /// The filter bar as the other apps lay it out at this width: the riwayah chips on one row, then the style
+    /// chips, Verse Sync and Clear. A chosen chip takes the accent.
+    /// </summary>
+    private Gtk.Widget FilterChips(string? focusFilter, bool filtering)
     {
-        var chips = WrapControls();
-        AddFilter(L.T("Riwayah"), L.T("All Riwayat"), riwayah, library.DistinctRiwayat, library.RiwayahLabel,
-            value => Names.ShortRiwayah(library.RiwayahLabel(value)), value => riwayah = value);
-        AddFilter(L.T("Style"), L.T("All Styles"), style, library.DistinctStyles, library.StyleLabel, library.StyleLabel, value => style = value);
-        var sync = Gtk.ToggleButton.NewWithLabel(L.T("Verse Sync"));
+        var bar = Vertical(8);
+        var riwayat = ChipRow();
+        AddChips(riwayat, L.T("All riwayat"), L.T("More riwayat"), riwayah, library.FilterRiwayat, library.MoreRiwayat,
+            value => Names.ShortRiwayah(library.RiwayahLabel(value)), library.RiwayahLabel, value => riwayah = value);
+        bar.Append(riwayat);
+
+        var others = ChipRow();
+        AddChips(others, L.T("All recordings"), L.T("More recordings"), style, library.FilterStyles, library.MoreStyles,
+            library.StyleLabel, library.StyleLabel, value => style = value);
+        var divider = Gtk.Separator.New(Gtk.Orientation.Vertical);
+        divider.SetSizeRequest(1, 18);
+        divider.Valign = Gtk.Align.Center;
+        divider.MarginStart = divider.MarginEnd = 4;
+        others.Append(divider);
+        var syncLabel = Adw.ButtonContent.New();
+        syncLabel.IconName = "tilawa-waveform-symbolic";
+        syncLabel.Label = L.T("Verse Sync");
+        var sync = Gtk.ToggleButton.New();
+        sync.Child = syncLabel;
         sync.Active = timed;
-        sync.AddCssClass("pill");
+        sync.TooltipText = L.T("Only reciters with verified ayah timing");
+        sync.AddCssClass("tilawa-chip");
         sync.OnToggled += (_, _) => { timed = sync.Active; RenderBody(false, focusFilter: L.T("Verse Sync")); };
         RestoreFocus(sync, L.T("Verse Sync"));
-        chips.Append(sync);
-        if (riwayah != null || style != null || timed)
-        {
-            var clear = Button(L.T("Clear Filters"), () => ClearFilters(clearSearch: false));
-            clear.AddCssClass("flat");
-            chips.Append(clear);
-        }
-        return chips;
+        others.Append(sync);
+        var clear = Gtk.Button.NewWithLabel(L.T("Clear"));
+        clear.OnClicked += (_, _) => ClearFilters(clearSearch: false);
+        clear.AddCssClass("flat");
+        clear.AddCssClass("tilawa-chip");
+        clear.Sensitive = filtering;
+        others.Append(clear);
+        bar.Append(others);
+        return bar;
 
-        void AddFilter(string name, string all, string? selected, string[] options, Func<string, string> optionName, Func<string, string> shortName, Action<string?> choose)
+        static Adw.WrapBox ChipRow()
         {
-            var holder = Horizontal();
-            var filter = MenuButton(holder, null!, L.F("Filter by {0}", name), (menu, item) =>
+            var row = Adw.WrapBox.New();
+            row.ChildSpacing = row.LineSpacing = 6;
+            row.Halign = Gtk.Align.Start;
+            return row;
+        }
+
+        // One chip per choice. A group keeps at most one active, like radio buttons, and the rarer choices sit in
+        // a More menu after it, which takes the chosen one's name.
+        void AddChips(Adw.WrapBox row, string all, string moreName, string? selected, string[] options, string[] more,
+            Func<string, string> label, Func<string, string> fullLabel, Action<string?> choose)
+        {
+            Gtk.ToggleButton? first = null;
+            foreach (var option in options.Prepend(null))
             {
-                item(menu, all, () => { choose(null); RenderBody(false, focusFilter: name); });
-                foreach (var option in options)
-                    item(menu, optionName(option), () => { choose(option); RenderBody(false, focusFilter: name); });
+                var text = option == null ? all : label(option);
+                var chip = Gtk.ToggleButton.NewWithLabel(text);
+                chip.AddCssClass("tilawa-chip");
+                if (first == null) first = chip; else chip.SetGroup(first);
+                chip.Active = option == selected;
+                chip.OnToggled += (_, _) =>
+                {
+                    if (!chip.Active) return;
+                    choose(option);
+                    RenderBody(false, focusFilter: text);
+                };
+                RestoreFocus(chip, text);
+                row.Append(chip);
+            }
+            if (more.Length == 0) return;
+            var holder = Horizontal();
+            var button = MenuButton(holder, null!, moreName, (menu, item) =>
+            {
+                foreach (var option in more)
+                    item(menu, fullLabel(option), () => { choose(option); RenderBody(false, focusFilter: moreName); });
             });
-            filter.Label = selected == null ? name : shortName(selected);
-            filter.AddCssClass("pill");
-            filter.RemoveCssClass("flat");
-            if (selected != null) filter.AddCssClass("suggested-action");
-            RestoreFocus(filter, name);
-            holder.Append(filter);
-            chips.Append(holder);
+            var chosen = selected != null && more.Contains(selected);
+            button.Label = chosen ? fullLabel(selected!) : L.T("More");
+            AccessibleName(button, chosen ? fullLabel(selected!) : moreName);
+            button.RemoveCssClass("flat");
+            button.AddCssClass("tilawa-chip");
+            if (chosen) button.AddCssClass("tilawa-chosen");
+            RestoreFocus(button, moreName);
+            holder.Append(button);
+            row.Append(holder);
         }
 
         void RestoreFocus(Gtk.Widget control, string name)
@@ -94,7 +143,7 @@ internal sealed partial class MainWindow
     {
         (riwayah, style, timed) = (null, null, false);
         if (clearSearch) CurrentPage.Query = search.Text_ = "";
-        RenderBody(false, focusFilter: L.T("Riwayah"));
+        RenderBody(false, focusFilter: L.T("All riwayat"));
     }
 
     private Gtk.Widget ReciterCard(ReciterInfo reciter)

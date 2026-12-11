@@ -32,8 +32,12 @@ final class Catalog: ObservableObject {
     @Published private(set) var failure: String?
 
     private(set) var editionsByReciter: [CatalogKey: [RecitationEdition]] = [:]
+    /// The riwayah filter's chips, by short name, and the rest for its More menu, by full name.
     private(set) var riwayahOptions: [(id: Int32, name: String)] = []
-    private(set) var styleOptions: [String] = []
+    private(set) var moreRiwayahOptions: [(id: Int32, name: String)] = []
+    /// The canonical style, filtered on, and its name in the interface language.
+    private(set) var styleOptions: [(style: String, name: String)] = []
+    private(set) var moreStyleOptions: [(style: String, name: String)] = []
     private var recitersById: [CatalogKey: Reciter] = [:]
     private var editionsById: [CatalogKey: RecitationEdition] = [:]
     private var stylesByReciter: [CatalogKey: String] = [:]
@@ -75,6 +79,18 @@ final class Catalog: ObservableObject {
             )
             queueByEdition = [:]
             rebuildDerivedCaches(from: grouped)
+            // The shared core picks the choices, so every app offers the same ones.
+            riwayahOptions = editions.filterRiwayat.compactMap { riwayah in
+                riwayah.id.map { (id: $0.int32Value, name: riwayah.shortName) }
+            }
+            moreRiwayahOptions = editions.moreRiwayat.compactMap { riwayah in
+                riwayah.id.map { (id: $0.int32Value, name: riwayah.displayName) }
+            }
+            let styleName = { (style: String) in
+                (style: style, name: editions.editions.first { $0.style == style }?.displayStyle ?? style)
+            }
+            styleOptions = editions.filterStyles.map(styleName)
+            moreStyleOptions = editions.moreStyles.map(styleName)
             self.reciters = reciters.reciters
         } catch {
             Diagnostics.log.error("Catalog failed to load: \(error.localizedDescription)")
@@ -86,9 +102,6 @@ final class Catalog: ObservableObject {
         var styles: [CatalogKey: String] = [:]
         var syncFlags: [CatalogKey: Bool] = [:]
         var preferred: [CatalogKey: RecitationEdition] = [:]
-        var riwayahCounts: [Int32: Int] = [:]
-        var riwayahNames: [Int32: String] = [:]
-        var styleCounts: [String: Int] = [:]
 
         for (key, list) in grouped {
             var seenStyles = Set<String>()
@@ -99,29 +112,11 @@ final class Catalog: ObservableObject {
                 .joined(separator: " · ")
             syncFlags[key] = list.contains(where: \.hasTiming)
             preferred[key] = RecordingOrder.sorted(list).first
-
-            var seenRiwayat = Set<Int32>()
-            for edition in list {
-                if let id = edition.riwayah.id?.int32Value {
-                    if riwayahNames[id] == nil { riwayahNames[id] = edition.riwayah.shortName }
-                    if seenRiwayat.insert(id).inserted { riwayahCounts[id, default: 0] += 1 }
-                }
-            }
-            for style in seenStyles { styleCounts[style, default: 0] += 1 }
         }
 
         stylesByReciter = styles
         hasSyncByReciter = syncFlags
         preferredEditionByReciter = preferred
-        // Ties break by value so the chips never reorder between renders.
-        riwayahOptions = riwayahCounts
-            .sorted { ($0.value, "\($1.key)") > ($1.value, "\($0.key)") }
-            .prefix(4)
-            .compactMap { id, _ in riwayahNames[id].map { (id: id, name: $0) } }
-        styleOptions = styleCounts
-            .sorted { ($0.value, $1.key) > ($1.value, $0.key) }
-            .prefix(3)
-            .map(\.key)
     }
 
     private func loadChaptersIfNeeded() async throws -> [Chapter] {

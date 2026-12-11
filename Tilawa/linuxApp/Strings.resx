@@ -16,8 +16,8 @@
   <data name="Add to Queue" xml:space="preserve"><value>Add to Queue</value></data>
   <data name="Added {0:d}" xml:space="preserve"><value>Added {0:d}</value></data>
   <data name="All Reciters" xml:space="preserve"><value>All Reciters</value></data>
-  <data name="All Riwayat" xml:space="preserve"><value>All Riwayat</value></data>
-  <data name="All Styles" xml:space="preserve"><value>All Styles</value></data>
+  <data name="All recordings" xml:space="preserve"><value>All recordings</value></data>
+  <data name="All riwayat" xml:space="preserve"><value>All riwayat</value></data>
   <data name="Appearance" xml:space="preserve"><value>Appearance</value></data>
   <data name="Back" xml:space="preserve"><value>Back</value></data>
   <data name="Browse Reciters" xml:space="preserve"><value>Browse Reciters</value></data>
@@ -55,7 +55,6 @@
   <data name="Favorites" xml:space="preserve"><value>Favorites</value></data>
   <data name="Featured" xml:space="preserve"><value>Featured</value></data>
   <data name="Featured Reciters" xml:space="preserve"><value>Featured Reciters</value></data>
-  <data name="Filter by {0}" xml:space="preserve"><value>Filter by {0}</value></data>
   <data name="Filter collection…" xml:space="preserve"><value>Filter collection…</value></data>
   <data name="Full Audio" xml:space="preserve"><value>Full Audio</value></data>
   <data name="General" xml:space="preserve"><value>General</value></data>
@@ -77,6 +76,9 @@
   <data name="Listening history and saved resume positions will be removed." xml:space="preserve"><value>Listening history and saved resume positions will be removed.</value></data>
   <data name="Loading Catalog" xml:space="preserve"><value>Loading Catalog</value></data>
   <data name="Main Menu" xml:space="preserve"><value>Main Menu</value></data>
+  <data name="More" xml:space="preserve"><value>More</value></data>
+  <data name="More recordings" xml:space="preserve"><value>More recordings</value></data>
+  <data name="More riwayat" xml:space="preserve"><value>More riwayat</value></data>
   <data name="Move Down" xml:space="preserve"><value>Move Down</value></data>
   <data name="Move Up" xml:space="preserve"><value>Move Up</value></data>
   <data name="New Collection" xml:space="preserve"><value>New Collection</value></data>
@@ -95,6 +97,7 @@
   <data name="Now Playing" xml:space="preserve"><value>Now Playing</value></data>
   <data name="Offline" xml:space="preserve"><value>Offline</value></data>
   <data name="Offline · The catalog could not be reached" xml:space="preserve"><value>Offline · The catalog could not be reached</value></data>
+  <data name="Only reciters with verified ayah timing" xml:space="preserve"><value>Only reciters with verified ayah timing</value></data>
   <data name="Open Reciter" xml:space="preserve"><value>Open Reciter</value></data>
   <data name="Pause" xml:space="preserve"><value>Pause</value></data>
   <data name="Pause {0}" xml:space="preserve"><value>Pause {0}</value></data>
@@ -139,7 +142,6 @@
   <data name="Restart" xml:space="preserve"><value>Restart</value></data>
   <data name="Resume" xml:space="preserve"><value>Resume</value></data>
   <data name="Retry" xml:space="preserve"><value>Retry</value></data>
-  <data name="Riwayah" xml:space="preserve"><value>Riwayah</value></data>
   <data name="Search" xml:space="preserve"><value>Search</value></data>
   <data name="Search history…" xml:space="preserve"><value>Search history…</value></data>
   <data name="Search reciters…" xml:space="preserve"><value>Search reciters…</value></data>

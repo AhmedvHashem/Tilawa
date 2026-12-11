@@ -227,6 +227,19 @@ internal static class SurahArtwork
         public float Alpha;
     }
 
+    /// <summary>
+    /// Draws a Pango layout at (x, y) in a solid colour. Cairo inks a colour font's foreground layers with it;
+    /// GTK's own text rendering leaves them white.
+    /// </summary>
+    internal static void ShowLayout(IntPtr cr, IntPtr layout, double x, double y, in GdkRgba color)
+    {
+        CairoSave(cr);
+        CairoSetSourceRgba(cr, color.Red, color.Green, color.Blue, color.Alpha);
+        CairoMoveTo(cr, x, y);
+        PangoCairoShowLayout(cr, layout);
+        CairoRestore(cr);
+    }
+
     [DllImport("libgtk-4.so.1", EntryPoint = "gtk_widget_get_color")]
     internal static extern void GetWidgetColor(IntPtr widget, out GdkRgba color);
 

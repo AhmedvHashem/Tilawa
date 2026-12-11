@@ -67,6 +67,8 @@ public sealed partial class RecitersPage : PageView
     private readonly ReciterGrid _grid = new();
     private readonly List<(int? Id, ToggleButton Chip)> _riwayahChips = [];
     private readonly List<(string? Style, ToggleButton Chip)> _styleChips = [];
+    private MoreChip? _moreRiwayat;
+    private MoreChip? _moreStyles;
     private readonly ToggleButton _syncChip = new() { Style = V.Style("FilterChip") };
     private readonly Button _clear;
     private readonly ContentControl _results = new()
@@ -121,6 +123,12 @@ public sealed partial class RecitersPage : PageView
             _riwayahChips.Add((id, chip));
             riwayat.Children.Add(chip);
         }
+        var moreRiwayat = Services.Catalog.MoreRiwayat;
+        if (moreRiwayat.Count > 0)
+        {
+            _moreRiwayat = new MoreChip(moreRiwayat.Select(r => r.Label).ToList(), L.T("More riwayat"), i => { _riwayahId = moreRiwayat[i].Id; Filter(); });
+            riwayat.Children.Add(_moreRiwayat.Chip);
+        }
         AutomationProperties.SetName(riwayat, L.T("Riwayah"));
 
         var styles = new WrapPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
@@ -129,6 +137,12 @@ public sealed partial class RecitersPage : PageView
             var chip = Chip(label, () => { _styleFilter = style; Filter(); });
             _styleChips.Add((style, chip));
             styles.Children.Add(chip);
+        }
+        var moreStyles = Services.Catalog.MoreStyles;
+        if (moreStyles.Count > 0)
+        {
+            _moreStyles = new MoreChip(moreStyles.Select(s => s.Label).ToList(), L.T("More recordings"), i => { _styleFilter = moreStyles[i].Style; Filter(); });
+            styles.Children.Add(_moreStyles.Chip);
         }
         AutomationProperties.SetName(styles, L.T("Recitation style"));
 
@@ -144,14 +158,18 @@ public sealed partial class RecitersPage : PageView
         others.Children.Add(_syncChip);
         others.Children.Add(_clear);
         var filters = V.HStack(10, riwayat, divider1, others);
-        // One row when it fits; otherwise the riwayah chips get a row of their own and both rows wrap as needed.
-        SizeChanged += (_, _) =>
+        // One row when both groups fit; otherwise the riwayah chips get a row of their own and both rows wrap as
+        // needed. A chosen More choice widens its chip, so the groups' sizes count as well as the page's.
+        void Fit()
         {
-            var wide = ActualWidth >= 1000;
+            var wide = riwayat.NaturalWidth + 21 + others.NaturalWidth <= ActualWidth - 64;
             filters.Orientation = wide ? Orientation.Horizontal : Orientation.Vertical;
             divider1.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
             divider2.Visibility = ActualWidth >= 600 ? Visibility.Visible : Visibility.Collapsed;
-        };
+        }
+        SizeChanged += (_, _) => Fit();
+        riwayat.SizeChanged += (_, _) => Fit();
+        others.SizeChanged += (_, _) => Fit();
 
         Filter();
         return V.Scroller(V.VStack(18, heading, filters, _results), new Thickness(32, 24, 32, 32));
@@ -164,11 +182,58 @@ public sealed partial class RecitersPage : PageView
         return chip;
     }
 
+    /// <summary>The chip after a group's chips: it opens a menu of the rarer choices and takes the chosen one's name.</summary>
+    private sealed class MoreChip
+    {
+        public readonly ToggleButton Chip = new() { Style = V.Style("FilterChip") };
+        private readonly TextBlock _text = new();
+        private readonly List<RadioMenuFlyoutItem> _items = [];
+        private readonly List<string> _labels;
+        private readonly string _name;
+        private int _chosen = -1;
+
+        /// <param name="name">What a screen reader calls the chip until a choice gives it a name, since both groups' chips read More.</param>
+        public MoreChip(List<string> labels, string name, Action<int> select)
+        {
+            _labels = labels;
+            _name = name;
+            Chip.Content = V.HStack(6, _text, V.Icon(Glyph.ChevronDown, 10));
+            var menu = new MenuFlyout();
+            var group = Guid.NewGuid().ToString();
+            for (var i = 0; i < labels.Count; i++)
+            {
+                var index = i;
+                var item = new RadioMenuFlyoutItem { Text = labels[i], GroupName = group };
+                item.Click += (_, _) => select(index);
+                _items.Add(item);
+                menu.Items.Add(item);
+            }
+            // The toggle shows whether a choice from the menu is active, so a click opens the menu instead of toggling.
+            Chip.Click += (_, _) =>
+            {
+                Chip.IsChecked = _chosen >= 0;
+                menu.ShowAt(Chip, new FlyoutShowOptions { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft });
+            };
+            Show(-1);
+        }
+
+        public void Show(int chosen)
+        {
+            _chosen = chosen;
+            for (var i = 0; i < _items.Count; i++) _items[i].IsChecked = i == chosen;
+            _text.Text = chosen >= 0 ? _labels[chosen] : L.T("More");
+            Chip.IsChecked = chosen >= 0;
+            AutomationProperties.SetName(Chip, chosen >= 0 ? _labels[chosen] : _name);
+        }
+    }
+
     private void Filter()
     {
         if (!Services.Catalog.IsLoaded || _count == null) return;
         foreach (var (id, chip) in _riwayahChips) chip.IsChecked = id == _riwayahId;
         foreach (var (style, chip) in _styleChips) chip.IsChecked = style == _styleFilter;
+        _moreRiwayat?.Show(Services.Catalog.MoreRiwayat.ToList().FindIndex(r => r.Id == _riwayahId));
+        _moreStyles?.Show(Services.Catalog.MoreStyles.ToList().FindIndex(s => s.Style == _styleFilter));
         _clear.IsEnabled = IsFiltering;
 
         var catalog = Services.Catalog;
@@ -397,7 +462,10 @@ public sealed partial class ReciterCard : Grid
         _arabicText.Text = reciter.SecondaryName ?? "";
         _arabicText.Visibility = reciter.SecondaryName == null ? Visibility.Collapsed : Visibility.Visible;
         _stylesText.Text = styles;
-        _syncTag.Visibility = hasSync ? Visibility.Visible : Visibility.Collapsed;
+        // Hidden, not collapsed: the tag is taller than the styles line, and UniformGridLayout
+        // centres a taller card in its cell, which knocks the row out of line.
+        _syncTag.Opacity = hasSync ? 1 : 0;
+        AutomationProperties.SetAccessibilityView(_syncTag, hasSync ? AccessibilityView.Content : AccessibilityView.Raw);
 
         _cardButton.Named(reciter.SecondaryName == null ? reciter.DisplayName : $"{reciter.DisplayName}, {reciter.SecondaryName}");
         AutomationProperties.SetHelpText(_cardButton, hasSync

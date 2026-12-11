@@ -61,3 +61,20 @@
 .tilawa-surah-tile.large {
   border-radius: 12px;
 }
+
+/* Reciter filter chips, compact as on the other apps. The chosen one takes the accent. */
+button.tilawa-chip,
+menubutton.tilawa-chip > button {
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+}
+button.tilawa-chip:checked,
+menubutton.tilawa-chip.tilawa-chosen > button {
+  background-color: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+}
+button.tilawa-chip:checked:hover,
+menubutton.tilawa-chip.tilawa-chosen > button:hover {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 88%, var(--accent-fg-color));
+}

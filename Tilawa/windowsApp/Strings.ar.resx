@@ -80,8 +80,11 @@
   <data name="Library" xml:space="preserve"><value>المكتبة</value></data>
   <data name="Light" xml:space="preserve"><value>فاتح</value></data>
   <data name="Loading reciters" xml:space="preserve"><value>جارٍ تحميل القرّاء</value></data>
+  <data name="More" xml:space="preserve"><value>المزيد</value></data>
   <data name="More actions" xml:space="preserve"><value>إجراءات أخرى</value></data>
   <data name="More actions for {0}" xml:space="preserve"><value>إجراءات أخرى لـ {0}</value></data>
+  <data name="More recordings" xml:space="preserve"><value>تسجيلات أخرى</value></data>
+  <data name="More riwayat" xml:space="preserve"><value>روايات أخرى</value></data>
   <data name="Move Down" xml:space="preserve"><value>نقل للأسفل</value></data>
   <data name="Move Up" xml:space="preserve"><value>نقل للأعلى</value></data>
   <data name="Name" xml:space="preserve"><value>الاسم</value></data>

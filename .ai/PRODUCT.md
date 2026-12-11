@@ -122,21 +122,32 @@ Version 1 has five library screens and one persistent component. Every library s
 
 The player bar is a component, not a screen. It is present on every screen.
 
-Content, from leading to trailing edge:
+Content, in three rows (decided 2026-12-09):
 
-- Current surah number, in the interface language's digits.
-- Surah name with its Arabic name, then the reciter's name with their Arabic name on a second line. Each pair is one link: the surah opens its recording, the reciter their page. The style is not shown (decided 2026-12-07).
-- Play/pause, previous and next.
-- Elapsed time, a scrubber and duration.
-- Timing-aware seek markers for timed recordings; a plain continuous scrubber otherwise.
-- An ayah position, for example `Āyah 1 of 7`, for a timed recording only.
-- Volume where the platform normally exposes it.
+- **Time rule**, along the top: elapsed time, a plain scrubber over the whole surah and the duration. It is the same for every recording, timed or not.
+- **Controls**, in the middle, from leading to trailing edge (decided 2026-12-11):
+  - Play/pause, alone.
+  - At the bar's centre, a capsule holding previous surah, the current surah and next surah. The current surah stays at the centre, and the buttons stay in place as the names change.
+  - The current surah is its name in calligraphy, above the surah name and the reciter's name. The Arabic interface shows the reciter alone, since the calligraphy names the surah. The calligraphy and the surah name open the recording, and the reciter opens their page. The style is not shown (decided 2026-12-07).
+  - Previous and next surah each name the queued surah they lead to, in faded calligraphy that comes up under the pointer. A surah with no neighbour shows the button alone. Previous restarts the surah after its first three seconds.
+  - Volume where the platform normally exposes it: a speaker button showing the level, which opens a slider.
+  - Every control shows the pointer over it and the press.
+- **Āyah lens**, along the bottom, for a timed recording only:
+  - The surah's āyāt on a rule that slides under a medallion fixed at its centre. The medallion holds the number of the āyah playing, which is the bar's āyah position, and none during an intro or a gap.
+  - A dot marks the end of each āyah, with its number above, as in a muṣḥaf.
+  - Dragging slides the rule. Clicking goes to the start of the āyah clicked, or of the āyah whose number was clicked.
+  - Previous and next āyah buttons sit at either end.
+  - The rule shows about three points per second. A short surah is zoomed until all of it fits in half the lens.
+
+An untimed recording has no lens, so its bar is shorter.
 
 Rules:
 
 - The bar reflects observed player state, never the last button pressed.
 - With no recording loaded, Play is available when the queue contains surahs.
 - Native system media controls mirror the bar outside the application.
+
+Status (2026-12-09): macOS shows this bar. Windows and Linux still show the earlier one: a surah tile, a seek bar with āyah markers, an `Āyah X of Y` tag, and previous and next buttons that move by āyah in a timed surah. This is a tracked parity gap.
 
 Phones use a compact bar that expands into the primary playback surface.
 
@@ -176,6 +187,7 @@ Content:
 - Screen title and a reciter search field.
 - An "All reciters" section header with a shown-of-total count.
 - Filter chips: riwayah, recitation style and Verse Sync. A clear control resets them. The chips wrap onto a second row when the window is narrow.
+- The riwayah chips are the four riwayat the most reciters record, and the style chips the three most recorded styles, most first. A More menu after each group lists the rest by full name, and takes the name of the one chosen. The shared core picks them, so every platform offers the same choices (decided 2026-12-11).
 - One card or native list item per reciter: initial-letter avatar, English name, Arabic name, available styles and a Verse Sync badge when verified timing exists.
 - A heart that appears on a card's artwork on hover, and Add to Favorites in the card's context menu, keep the reciter in Favorites. The heart stays filled while the reciter is a favorite.
 - Every reciter, always. Featured reciters keep their editorial order at the top of the catalog but have no separate section here; that section is Home.
@@ -499,7 +511,7 @@ This list is content configuration. It can be revised without changing the produ
 
 ### Existing audio timing
 
-- Preserve the current timing-aware seek markers and ayah position as-is.
+- Preserve timing-aware seeking and the ayah position, which the āyah lens shows on macOS (2026-12-09).
 - Continue using a plain scrubber when timing is unavailable or invalid.
 - Defer timing and text-synchronization changes until the recording-revision binding is proved.
 

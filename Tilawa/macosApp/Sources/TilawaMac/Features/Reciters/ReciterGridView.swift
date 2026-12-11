@@ -63,6 +63,7 @@ struct ReciterGridView: View {
         FilterChips(
             title: "Riwayah",
             options: [(Int32?.none, String(localized: "All riwayat"))] + catalog.riwayahOptions.map { (Int32?.some($0.id), $0.name) },
+            more: catalog.moreRiwayahOptions.map { (Int32?.some($0.id), $0.name) },
             selection: $riwayahId
         )
     }
@@ -71,7 +72,8 @@ struct ReciterGridView: View {
     private var otherFilters: some View {
         FilterChips(
             title: "Recitation style",
-            options: [(String?.none, String(localized: "All recordings"))] + catalog.styleOptions.map { (String?.some($0), $0) },
+            options: [(String?.none, String(localized: "All recordings"))] + catalog.styleOptions.map { (String?.some($0.style), $0.name) },
+            more: catalog.moreStyleOptions.map { (String?.some($0.style), $0.name) },
             selection: $style
         )
 
@@ -101,7 +103,7 @@ struct ReciterGridView: View {
         guard isFiltering else { return true }
         return catalog.editions(of: reciter).contains { edition in
             (riwayahId == nil || edition.riwayah.id?.int32Value == riwayahId) &&
-                (style == nil || edition.displayStyle == style) &&
+                (style == nil || edition.style == style) &&
                 (!syncOnly || edition.hasTiming)
         }
     }
@@ -240,10 +242,12 @@ extension Sequence where Element: Hashable {
 }
 
 /// One filter group as Liquid Glass chips; the selected chip is prominent
-/// glass. A segmented control below macOS 26.
+/// glass. A segmented control below macOS 26. The rarer choices sit in a
+/// More menu after the chips, which takes the chosen one's name.
 struct FilterChips<Value: Hashable>: View {
     let title: LocalizedStringKey
     let options: [(value: Value, label: String)]
+    var more: [(value: Value, label: String)] = []
     @Binding var selection: Value
 
     var body: some View {
@@ -255,19 +259,42 @@ struct FilterChips<Value: Hashable>: View {
                     ForEach(options.indices, id: \.self) { index in
                         chip(options[index])
                     }
+                    if !more.isEmpty {
+                        let menu = moreMenu.menuStyle(.button).buttonBorderShape(.capsule)
+                        if chosenMore != nil { menu.buttonStyle(.glassProminent) } else { menu.buttonStyle(.glass).tint(nil) }
+                    }
                 }
             }
             .fixedSize()
             .accessibilityElement(children: .contain)
             .accessibilityLabel(title)
         } else {
-            Picker(title, selection: $selection) {
-                ForEach(options.indices, id: \.self) { Text(options[$0].label).tag(options[$0].value) }
+            HStack(spacing: 6) {
+                Picker(title, selection: $selection) {
+                    ForEach(options.indices, id: \.self) { Text(options[$0].label).tag(options[$0].value) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                if !more.isEmpty { moreMenu }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
             .fixedSize()
         }
+    }
+
+    private var chosenMore: (value: Value, label: String)? { more.first { $0.value == selection } }
+
+    private var moreMenu: some View {
+        Menu {
+            Picker(title, selection: $selection) {
+                ForEach(more.indices, id: \.self) { Text(more[$0].label).tag(more[$0].value) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            Text(chosenMore?.label ?? String(localized: "More"))
+        }
+        .fixedSize()
+        .accessibilityAddTraits(chosenMore != nil ? .isSelected : [])
     }
 
     @available(macOS 26, *)

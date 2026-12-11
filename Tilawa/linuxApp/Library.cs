@@ -138,8 +138,11 @@ internal sealed class Library : IAsyncDisposable
 
     public ReciterInfo[] Reciters { get; private set; } = [];
     public ChapterInfo[] Chapters { get; private set; } = [];
-    public string[] DistinctRiwayat { get; private set; } = [];
-    public string[] DistinctStyles { get; private set; } = [];
+    /// <summary>The reciter filter's chips, and the rest for its More menus. The shared core picks them, so every app offers the same ones.</summary>
+    public string[] FilterRiwayat { get; private set; } = [];
+    public string[] MoreRiwayat { get; private set; } = [];
+    public string[] FilterStyles { get; private set; } = [];
+    public string[] MoreStyles { get; private set; } = [];
     public Collection[] Collections { get; private set; } = [];
     public Session[] Sessions { get; private set; } = [];
     public Collection Favorites => Collections[0];
@@ -224,8 +227,6 @@ internal sealed class Library : IAsyncDisposable
                 var preferred = new Dictionary<CatalogKey, EditionInfo>(reciters.Length);
                 var styles = new Dictionary<CatalogKey, string>(reciters.Length);
                 var timed = new HashSet<CatalogKey>();
-                var riwayatSet = new HashSet<string>();
-                var styleSet = new HashSet<string>();
                 var riwayahLabels = new Dictionary<string, string>();
                 var styleLabels = new Dictionary<string, string>();
 
@@ -235,8 +236,8 @@ internal sealed class Library : IAsyncDisposable
                     List<string>? uniqueStyles = null;
                     foreach (var ed in group)
                     {
-                        if (riwayatSet.Add(ed.Riwayah)) riwayahLabels[ed.Riwayah] = ed.DisplayRiwayah;
-                        if (styleSet.Add(ed.Style)) styleLabels[ed.Style] = ed.DisplayStyle;
+                        riwayahLabels.TryAdd(ed.Riwayah, ed.DisplayRiwayah);
+                        styleLabels.TryAdd(ed.Style, ed.DisplayStyle);
                         if (ed.Timed) timed.Add(group.Key);
                         if (ed.Available.Count > 0 && (best == null
                             || (ed.Featured && !best.Featured)
@@ -259,8 +260,10 @@ internal sealed class Library : IAsyncDisposable
                     TimedReciters: timed,
                     RiwayahLabels: riwayahLabels,
                     StyleLabels: styleLabels,
-                    DistinctRiwayat: riwayatSet.Order(StringComparer.CurrentCulture).ToArray(),
-                    DistinctStyles: styleSet.Order(StringComparer.CurrentCulture).ToArray());
+                    FilterRiwayat: Copy(editionsResult.FilterRiwayat, r => r.Name),
+                    MoreRiwayat: Copy(editionsResult.MoreRiwayat, r => r.Name),
+                    FilterStyles: editionsResult.FilterStyles.ToArray(),
+                    MoreStyles: editionsResult.MoreStyles.ToArray());
             }, token);
 
             reciterById = marshalled.ReciterById;
@@ -269,8 +272,10 @@ internal sealed class Library : IAsyncDisposable
             preferredByReciter = marshalled.PreferredByReciter;
             stylesByReciter = marshalled.StylesByReciter;
             timedReciters = marshalled.TimedReciters;
-            DistinctRiwayat = marshalled.DistinctRiwayat;
-            DistinctStyles = marshalled.DistinctStyles;
+            FilterRiwayat = marshalled.FilterRiwayat;
+            MoreRiwayat = marshalled.MoreRiwayat;
+            FilterStyles = marshalled.FilterStyles;
+            MoreStyles = marshalled.MoreStyles;
             riwayahLabels = marshalled.RiwayahLabels;
             styleLabels = marshalled.StyleLabels;
             queueByEdition = [];

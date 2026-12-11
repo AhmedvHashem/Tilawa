@@ -25,7 +25,7 @@ public static class Glyph
         Close = "", Chevron = "", Shuffle = "", Previous = "", Next = "",
         Volume = "", Add = "", Home = "", Person = "", History = "",
         List = "", Star = "", Search = "", Warning = "", Music = "",
-        Playing = "", Grip = "", Folder = "";
+        Playing = "", Grip = "", Folder = "", ChevronDown = "";
 }
 
 /// <summary>Builders for the small views every page shares.</summary>
@@ -195,6 +195,28 @@ public static class V
         return block;
     }
 
+    private static (uint Rgb, RadialGradientBrush Brush)? _backdrop;
+
+    /// <summary>
+    /// The glow as a XAML gradient, one brush for every tile. An ImageBrush of a rendered PNG
+    /// went blank on every theme switch, and showed the card's gray until it decoded.
+    /// </summary>
+    private static RadialGradientBrush Backdrop(uint accentRgb)
+    {
+        if (_backdrop?.Rgb != accentRgb)
+        {
+            var (center, edge) = SurahArtwork.BackdropArgb(accentRgb);
+            var brush = new RadialGradientBrush { RadiusX = 0.72, RadiusY = 0.72 };
+            brush.GradientStops.Add(new GradientStop { Color = Argb(center), Offset = 0 });
+            brush.GradientStops.Add(new GradientStop { Color = Argb(edge), Offset = 1 });
+            _backdrop = (accentRgb, brush);
+        }
+        return _backdrop.Value.Brush;
+    }
+
+    private static Windows.UI.Color Argb(int argb) =>
+        Microsoft.UI.ColorHelper.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb);
+
     /// <summary>
     /// Applies the Option 3 accent-tinted dark obsidian radial glow backdrop to a reciter tile,
     /// keeping it synced when the user switches accents in Settings.
@@ -208,13 +230,9 @@ public static class V
             {
                 tile.ClearValue(Border.BackgroundProperty);
             }
-            else if (SurahArtwork.EnsureBackdropFile(ThemeService.CurrentAccentRgb()) is { } path)
+            else
             {
-                tile.Background = new ImageBrush
-                {
-                    ImageSource = new BitmapImage(new Uri(path)),
-                    Stretch = Stretch.Fill,
-                };
+                tile.Background = Backdrop(ThemeService.CurrentAccentRgb());
             }
             if (withHairlineBorder && tile.XamlRoot is { } root && root.RasterizationScale > 0)
                 tile.BorderThickness = new Thickness(ThemeService.IsHighContrast ? 1 : 1 / root.RasterizationScale);
@@ -531,15 +549,20 @@ public sealed partial class WrapPanel : Panel
     public double HorizontalSpacing { get; set; } = 6;
     public double VerticalSpacing { get; set; } = 8;
 
+    /// <summary>The width of every child on one line, as of the last measure.</summary>
+    public double NaturalWidth { get; private set; }
+
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
     {
         var maxWidth = double.IsInfinity(availableSize.Width) ? double.MaxValue : availableSize.Width;
         double x = 0, y = 0, lineHeight = 0, width = 0;
+        NaturalWidth = 0;
         foreach (var child in Children)
         {
             if (child.Visibility == Visibility.Collapsed) continue;
             child.Measure(new Windows.Foundation.Size(maxWidth, double.PositiveInfinity));
             var size = child.DesiredSize;
+            NaturalWidth += (NaturalWidth > 0 ? HorizontalSpacing : 0) + size.Width;
             if (x > 0 && x + HorizontalSpacing + size.Width > maxWidth)
             {
                 y += lineHeight + VerticalSpacing;
@@ -556,7 +579,9 @@ public sealed partial class WrapPanel : Panel
 
     protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
     {
-        var maxWidth = finalSize.Width;
+        // Layout rounding can arrange the panel a fraction narrower than it measured. Without the
+        // slack the last child wrapped onto a line below the panel, under whatever comes next.
+        var maxWidth = finalSize.Width + 1;
         double x = 0, y = 0, lineHeight = 0;
         var line = new List<(UIElement Element, double X, Windows.Foundation.Size Size)>();
         void Flush()

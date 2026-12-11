@@ -97,10 +97,18 @@ private struct TilawaCommands: Commands {
         CommandMenu("Playback") {
             Button(player.isActive ? "Pause" : "Play", action: nowPlaying.togglePlay)
                 .disabled(!nowPlaying.canPlay)
-            Button("Previous", action: player.previous)
+            Button("Previous Surah", action: nowPlaying.previousSurah)
                 .keyboardShortcut(.leftArrow, modifiers: [.command])
-            Button("Next", action: player.next)
+                .disabled(nowPlaying.current == nil)
+            Button("Next Surah", action: nowPlaying.nextSurah)
                 .keyboardShortcut(.rightArrow, modifiers: [.command])
+                .disabled(nowPlaying.upcoming.isEmpty)
+            Button("Previous Ayah", action: nowPlaying.previousAyah)
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                .disabled(!nowPlaying.hasTiming)
+            Button("Next Ayah", action: nowPlaying.nextAyah)
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                .disabled(!nowPlaying.hasTiming)
             Button(router.showsQueue ? "Hide Queue" : "Show Queue") { router.showsQueue.toggle() }
             Divider()
             Button("Go to Reciter") {
@@ -126,6 +134,8 @@ private struct RootView: View {
 
     @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
     @AppStorage(Diagnostics.consentKey) private var shareDiagnostics: Bool?
+    /// Follows the bar, which grows by the āyah lens for a timed recording.
+    @State private var barHeight = PlayerBar.height(showsLens: false)
 
     var body: some View {
         shell
@@ -140,6 +150,7 @@ private struct RootView: View {
             .tint(accent.color)
             .environment(\.tilawaAccent, accent.color)
             .onChange(of: accent) { _ in nowPlaying.player.refreshArtwork() }
+            .onReceive(nowPlaying.$showsLens.removeDuplicates()) { barHeight = PlayerBar.height(showsLens: $0) }
             .task {
                 if Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") == nil,
                    let url = Bundle.module.url(forResource: "AppIcon", withExtension: "icns") {
@@ -160,8 +171,8 @@ private struct RootView: View {
     private var shell: some View {
         if #available(macOS 26, *) {
             split
-                .playerBarClearance()
-                .background(FloatingPlayerBar(content: playerBar))
+                .playerBarClearance(barHeight)
+                .background(FloatingPlayerBar(height: barHeight, content: playerBar))
         } else {
             VStack(spacing: 0) {
                 split
@@ -314,16 +325,22 @@ private func focusToolbarSearch() {
 /// to the rows beneath and was covered by pushed pages. As a later sibling of
 /// the content view, this one is on top for drawing and for clicks alike.
 private struct FloatingPlayerBar<Content: View>: NSViewRepresentable {
+    let height: CGFloat
     let content: Content
 
     final class Coordinator {
         var bar: NSHostingView<Content>?
+        var heightConstraint: NSLayoutConstraint?
+        var height: CGFloat
         var content: Content
 
-        init(content: Content) { self.content = content }
+        init(height: CGFloat, content: Content) {
+            self.height = height
+            self.content = content
+        }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(content: content) }
+    func makeCoordinator() -> Coordinator { Coordinator(height: height, content: content) }
 
     func makeNSView(context: Context) -> NSView {
         let anchor = WindowAnchor()
@@ -339,13 +356,15 @@ private struct FloatingPlayerBar<Content: View>: NSViewRepresentable {
             bar.sizingOptions = []
             bar.translatesAutoresizingMaskIntoConstraints = false
             frame.addSubview(bar, positioned: .above, relativeTo: page)
+            let height = bar.heightAnchor.constraint(equalToConstant: coordinator.height)
             NSLayoutConstraint.activate([
                 bar.leadingAnchor.constraint(equalTo: page.leadingAnchor),
                 bar.trailingAnchor.constraint(equalTo: page.trailingAnchor),
                 bar.bottomAnchor.constraint(equalTo: page.bottomAnchor),
-                bar.heightAnchor.constraint(equalToConstant: PlayerBar.height),
+                height,
             ])
             coordinator.bar = bar
+            coordinator.heightConstraint = height
         }
         return anchor
     }
@@ -353,6 +372,10 @@ private struct FloatingPlayerBar<Content: View>: NSViewRepresentable {
     func updateNSView(_ view: NSView, context: Context) {
         context.coordinator.content = content
         context.coordinator.bar?.rootView = content
+        context.coordinator.height = height
+        if context.coordinator.heightConstraint?.constant != height {
+            context.coordinator.heightConstraint?.constant = height
+        }
     }
 
     static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
