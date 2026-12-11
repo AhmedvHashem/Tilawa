@@ -297,7 +297,7 @@ private struct Octagram: Shape {
         let inner = outer * 0.7654
         var path = Path()
         for k in 0..<16 {
-            let angle = (Double(k) * 22.5 - 90) * .pi / 180
+            let angle = (CGFloat(k) * 22.5 - 90) * .pi / 180
             let radius = k.isMultiple(of: 2) ? outer : inner
             let point = CGPoint(x: rect.midX + radius * cos(angle), y: rect.midY + radius * sin(angle))
             if k == 0 { path.move(to: point) } else { path.addLine(to: point) }
