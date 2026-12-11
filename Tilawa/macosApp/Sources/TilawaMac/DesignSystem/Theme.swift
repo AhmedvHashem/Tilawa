@@ -569,23 +569,6 @@ struct SurahTile: View {
     }
 }
 
-/// The surah number on the muṣḥaf ornament surface.
-struct NumberTile: View {
-    let number: Int32
-    var size: CGFloat = 28
-    var fontSize: CGFloat = 13
-    var radius: CGFloat = 7
-
-    var body: some View {
-        TileGlyph(text: number.formatted(), size: fontSize)
-            .foregroundStyle(Theme.ornamentBorder)
-            .frame(width: size, height: size)
-            .background(Theme.ornamentSurface, in: RoundedRectangle(cornerRadius: radius))
-            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Theme.hairline, lineWidth: 0.5))
-            .accessibilityHidden(true)
-    }
-}
-
 /// The large ornament tile heading an edition or a collection.
 struct OrnamentTile<Content: View>: View {
     var surface = Theme.ornamentSurface

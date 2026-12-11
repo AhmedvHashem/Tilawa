@@ -1,6 +1,6 @@
 # Tilawa application stack
 
-Status: authoritative target architecture. Updated 2026-12-10.
+Status: authoritative target architecture. Updated 2026-12-11.
 
 This document is the only technical architecture source of truth for Tilawa. Product behavior and features are defined in [PRODUCT.md](PRODUCT.md).
 
@@ -160,7 +160,7 @@ Primary references: [SKIE](https://skie.touchlab.co/intro), [SwiftUI navigation]
 | Downloads | Deferred with the product feature; background `URLSession` and atomic replacement when it returns |
 | Materials | Liquid Glass on macOS 26+: system sidebar, toolbar, search and segmented controls, a full-width glass player bar floating over the content, glass (`.glass`, `.glassProminent`) action buttons, and reciter filters as glass chips (`FilterChips`). Content cards stay opaque. The bar lives in its own `NSHostingView`, added to the window's frame view above the content view (`FloatingPlayerBar`). `NavigationSplitView`'s columns are AppKit views stacked over anything SwiftUI floats on top of them, so a SwiftUI overlay or `safeAreaInset` let clicks through to rows beneath and was covered by pushed pages. Scroll views get the bar's height as bottom `contentMargins` so every page ends above it Below macOS 26 the same views fall back to flat fills through `DesignSystem/Glass.swift` and `PillButton` |
 | SDK stamp | `Package.swift` links with `-platform_version macos 13.0 26.0`. SwiftPM's default `swiftbuild` backend otherwise stamps the deployment target (13.0) as the SDK version, and AppKit then runs the app in pre-26 compatibility mode with no Liquid Glass chrome. Check with `otool -l .build/debug/TilawaMac \| grep -A5 LC_BUILD_VERSION` |
-| Lists | Card lists of surah rows for the edition, history and collection screens |
+| Lists | Card lists of surah rows, without column headers. One `SurahRow` serves the reciter page, Favorites, collections, History and the queue |
 | Search | `.searchable` with native filter controls |
 | Distribution | Signed and notarized macOS application for Apple Silicon, updated via Sparkle 2 |
 
@@ -300,7 +300,7 @@ The English text is the key on every platform, so an untranslated string shows i
 - In C#, `L.T("Play All")` is plain text, `L.F("Pause {0}", name)` takes values, and `L.N(count, "{0} surah", "{0} surahs")` picks the plural form. A translation adds one entry per plural form, keyed `"{0} surahs|few"`. Keys must be literals, and must not differ only in case, since `.resx` names are case-insensitive.
 - Apps show failures by `QuranErrorCode`, in their own words. The shared core's `QuranFailure.message` is for logs only.
 - Content names, such as reciter, surah, riwayah and style names, come from the shared core, not the string tables. It supplies Arabic beside English: `Reciter.arabicName`, `Chapter.arabicName`, `Riwayah.arabicName` and `RecitationEdition.arabicStyle`, the Arabic catalog's muṣḥaf name without its riwayah. Saved `SurahRecording` items keep `reciterArabicName`, `arabicStyle` and `arabicRiwayah` snapshots, and `FavoriteReciter` keeps `arabicName`. All are null in documents written earlier, and apps prefer the live catalog's name.
-- Each app decides the display name in one place per model (`displayName`, `secondaryName` and `displayStyle` on macOS; `DisplayName`, `SecondaryName` and `DisplayStyle` in C#). In Arabic the secondary name is null.
+- Each app decides the display name in one place per model (`displayName`, `secondaryName` on chapters, and `displayStyle` on macOS; `DisplayName`, `SecondaryName` and `DisplayStyle` in C#). Reciter names carry no secondary Arabic text outside Arabic (macOS updated 2026-12-11; Windows and Linux pending parity); in Arabic, chapter secondary names are also null.
 - `.resx` translations sit beside each table as `Strings.ar.resx`. `sync_strings.py` prunes keys the code no longer uses and reports untranslated ones. Arabic plural keys carry the CLDR forms `zero`, `one`, `two`, `few`, `many` and `other`, and `L.N` picks the form by the CLDR rule.
 
 ### Choosing the language
@@ -650,7 +650,7 @@ Acceptance: the `PRODUCT.md` v1 acceptance journey passes on macOS ARM64 and bec
 Status: active. The redesign landed on 2026-11-23.
 
 - `Catalog` loads reciters, every edition and the chapters once for the app. `ListeningHistory` and `UserLibrary` republish the shared history and collections, kept apart because playback saves progress every 10 seconds and only History shows it. `NowPlaying` owns the queue: play all, shuffle, continue to the next surah and resume at a stored position.
-- Queue and collection rows reorder with an in-window lift (`RowLift`), not a system drag: macOS draws a system drag image translucent. The lifted row follows the pointer opaque, its slot shows where it will land, and the gesture reads the current order, since it keeps the closures it started with. Each upcoming queue entry has a stable ID so repeated recordings can be moved or removed independently. Other platforms will adopt the corresponding controls in T4–T7.
+- Queue, Favorites and collection rows reorder with an in-window lift (`RowLift`), not a system drag: macOS draws a system drag image translucent. The lifted row follows the pointer opaque, its slot shows where it will land, and the gesture reads the current order, since it keeps the closures it started with. Each upcoming queue entry has a stable ID so repeated recordings can be moved or removed independently. Favorites shows its stored order reversed, so a new favorite lands on top, and moves look up indexes in the stored order. Other platforms will adopt the corresponding controls in T4–T7.
 - Sessions save on pause, on the end of a surah, before switching surahs, every 10 seconds of playback and on quit.
 - Space toggles playback through a key monitor that ignores text input; a bare-Space menu shortcut would swallow spaces in search and name fields.
 - Surah lengths are read from each audio file by `AVURLAsset` when a row appears (`SurahLength`), because MP3Quran lists none. It is the same length the player bar shows, and matched a full frame count on constant-bitrate files; a file that changes bitrate part-way can read a few seconds off (two uploads of Alafasy's Al-Baqarah read 17s apart). The shared core builds the file URL (`RecitationEdition.audioUrl`). Lengths are cached for the session only. Other platforms read them through their own player engine.

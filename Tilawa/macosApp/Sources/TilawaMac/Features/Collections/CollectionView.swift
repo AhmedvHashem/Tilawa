@@ -1,8 +1,9 @@
 import Shared
 import SwiftUI
 
-/// Favorites and user collections. Favorites lists newest first; a user
-/// collection keeps its manual order, which dragging a row changes.
+/// Favorites and user collections. Both keep a manual order, which dragging a
+/// row changes; Favorites shows its stored order reversed, so a new favorite
+/// lands at the top.
 struct CollectionView: View {
     let collectionId: String
 
@@ -149,27 +150,18 @@ struct CollectionView: View {
     }
 
     private func list(_ collection: RecitationCollection, items: [CollectionItem], playable: [QueueItem]) -> some View {
-        let isManual = !collection.isFavorites
+        // The order on screen, read fresh: the drag keeps the closure it started with.
+        let order = { () -> [SurahRecording] in
+            let stored = userLibrary.collection(collection.id)?.items.map(\.recording) ?? []
+            return collection.isFavorites ? stored.reversed() : stored
+        }
+        let shown = items.enumerated().filter { matches($0.element.recording) }
         return VStack(spacing: 0) {
-            ColumnHeader {
-                if isManual && query.isEmpty { Color.clear.frame(width: 14, height: 1) }
-                Color.clear.frame(width: 14, height: 1)
-                Color.clear.frame(width: 26, height: 1)
-                Text("Surah").frame(width: 250, alignment: .leading)
-                Text("Reciter").frame(maxWidth: .infinity, alignment: .leading)
-                if !isManual { Text("Added").frame(width: 90, alignment: .trailing) }
-                Text("Time").frame(width: 52, alignment: .trailing)
-                Color.clear.frame(width: 28, height: 1)
-            }
-            let order = { userLibrary.collection(collection.id)?.items.map(\.recording) ?? [] }
-            let shown = items.enumerated().filter { matches($0.element.recording) }
             ForEach(shown, id: \.element.recording) { offset, entry in
                 row(entry, at: offset, of: items, in: collection, playable: playable)
-                    .reorderable(entry.recording, order: order, isEnabled: isManual && query.isEmpty,
+                    .reorderable(entry.recording, order: order, isEnabled: query.isEmpty,
                                  dragging: $dragging, lift: lift) { from, to in
-                        let order = order()
-                        guard let source = order.firstIndex(of: from), let destination = order.firstIndex(of: to) else { return }
-                        userLibrary.moveItem(in: collection.id, from: source, to: destination)
+                        move(from, to: to, in: collection.id)
                     }
                     .rowDivider(entry.recording != shown.last?.element.recording)
             }
@@ -186,7 +178,6 @@ struct CollectionView: View {
     @ViewBuilder
     private func row(_ entry: CollectionItem, at offset: Int, of items: [CollectionItem],
                      in collection: RecitationCollection, playable: [QueueItem]) -> some View {
-        let isManual = !collection.isFavorites
         if let chapter = catalog.chapter(entry.recording.chapterId) {
             let item = catalog.item(for: entry.recording)
             let play = { () -> Void in
@@ -195,44 +186,64 @@ struct CollectionView: View {
             }
             SurahRow(
                 recording: entry.recording,
-                showsDragHandle: isManual && query.isEmpty,
+                showsDragHandle: query.isEmpty,
                 linksToRecording: true,
                 chapter: chapter,
                 isCurrent: nowPlaying.isCurrent(entry.recording),
                 isSelected: selection == entry.recording,
                 isAvailable: item != nil,
                 audio: item?.audioURL,
+                titleWidth: 240,
                 select: { selection = entry.recording },
                 play: play
             ) {
-                HStack {
-                    HStack(spacing: 0) {
-                        if item == nil { Text("Unavailable · ") }
-                        RecordingByline(recording: entry.recording)
-                    }
+                // The surah column takes its room first; the reciter keeps enough to read.
+                ReciterName(recording: entry.recording)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.labelSecondary)
+                    .frame(minWidth: 60, maxWidth: .infinity, alignment: .leading)
+                Text(catalog.riwayahShortName(of: entry.recording))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.labelSecondary)
                     .lineLimit(1)
-                    Spacer(minLength: 8)
-                    if !isManual {
-                        Text(addedLabel(entry.addedAtMs))
-                            .font(.system(size: 11))
-                            .foregroundStyle(Theme.labelSecondary)
-                            .frame(width: 90, alignment: .trailing)
+                    .frame(width: SurahColumns.riwayah, alignment: .leading)
+                Group {
+                    if item == nil {
+                        Text("Unavailable")
+                    } else {
+                        RecordingName(recording: entry.recording)
                     }
+                }
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.labelSecondary)
+                .lineLimit(1)
+                .frame(width: SurahColumns.recording, alignment: .leading)
+            } trailing: {
+                if collection.isFavorites {
+                    Text(addedLabel(entry.addedAtMs))
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.labelSecondary)
+                        .lineLimit(1)
+                        .frame(width: SurahColumns.added, alignment: .trailing)
                 }
             } actions: {
                 RecordingActions(recording: entry.recording, collectionId: collection.id, play: item == nil ? nil : play)
-                if isManual {
-                    // The keyboard and VoiceOver path for reordering; dragging is the pointer one.
-                    Divider()
-                    Button("Move Up") { userLibrary.moveItem(in: collection.id, from: offset, to: offset - 1) }
-                        .disabled(offset == 0)
-                    Button("Move Down") { userLibrary.moveItem(in: collection.id, from: offset, to: offset + 1) }
-                        .disabled(offset == items.count - 1)
-                }
+                // The keyboard and VoiceOver path for reordering; dragging is the pointer one.
+                Divider()
+                Button("Move Up") { move(entry.recording, to: items[offset - 1].recording, in: collection.id) }
+                    .disabled(offset == 0)
+                Button("Move Down") { move(entry.recording, to: items[offset + 1].recording, in: collection.id) }
+                    .disabled(offset == items.count - 1)
             }
         }
+    }
+
+    /// Moves `recording` into `target`'s place. Indexes are looked up in the
+    /// stored order, so this works for Favorites' reversed view as well.
+    private func move(_ recording: SurahRecording, to target: SurahRecording, in id: String) {
+        guard let stored = userLibrary.collection(id)?.items.map(\.recording),
+              let source = stored.firstIndex(of: recording), let destination = stored.firstIndex(of: target) else { return }
+        userLibrary.moveItem(in: id, from: source, to: destination)
     }
 
     private func addedLabel(_ milliseconds: Int64) -> String {
@@ -277,15 +288,10 @@ private struct FavoriteReciterTile: View {
                     artworkName: reciter?.artworkName ?? favorite.artworkName,
                     size: 48, fontSize: 20, radius: 10
                 )
-                // The reciter card's spacing: Arabic needs room below it.
                 VStack(alignment: .leading, spacing: 3) {
                     Text(reciter?.displayName ?? favorite.displayName)
                         .font(.system(size: 13, weight: .semibold))
                     if let reciter {
-                        if let arabic = reciter.secondaryName {
-                            Text(arabic).arabic(13).foregroundStyle(Theme.labelSecondary)
-                                .padding(.bottom, 3)
-                        }
                         Text(catalog.editions(of: reciter).map(\.displayStyle).uniqued.joined(separator: " · "))
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.labelSecondary)
@@ -318,7 +324,7 @@ private struct FavoriteReciterTile: View {
             .accessibilityLabel("Remove \(reciter?.displayName ?? favorite.displayName) from Favorites")
         }
         .onHover { isHovered = $0 }
-        .accessibilityLabel(reciter.map { $0.spokenName } ?? String(localized: "\(favorite.displayName), unavailable"))
+        .accessibilityLabel(reciter?.displayName ?? String(localized: "\(favorite.displayName), unavailable"))
 
         .accessibilityHint("Show this reciter’s recordings")
     }

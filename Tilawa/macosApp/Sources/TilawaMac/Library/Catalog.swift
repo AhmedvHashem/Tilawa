@@ -221,14 +221,12 @@ extension RecitationEdition {
     }
 }
 
-// Quran content names in the interface language. An Arabic interface shows
-// the Arabic name alone; any other shows its own name with the Arabic after it.
+// Quran content names in the interface language. Reciter names show in the
+// interface language alone (the calligraphic artwork carries the Arabic);
+// surah names keep the Arabic beside them outside the Arabic interface.
 
 extension Reciter {
     var displayName: String { Interface.isArabic ? arabicName : name }
-    /// The Arabic name beside the name, or nil in the Arabic interface.
-    var secondaryName: String? { Interface.isArabic ? nil : arabicName }
-    var spokenName: String { secondaryName.map { "\(displayName), \($0)" } ?? displayName }
 }
 
 extension Chapter {

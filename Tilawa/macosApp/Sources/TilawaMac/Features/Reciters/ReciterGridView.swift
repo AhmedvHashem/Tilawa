@@ -185,11 +185,6 @@ private struct ReciterCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(reciter.displayName)
                         .font(.system(size: 13, weight: .semibold))
-                    if let arabic = reciter.secondaryName {
-                        Text(arabic)
-                            .arabic(14)
-                            .foregroundStyle(Theme.labelSecondary)
-                    }
                     HStack(spacing: 6) {
                         Text(styles)
                             .font(.system(size: 11))
@@ -223,7 +218,7 @@ private struct ReciterCard: View {
         .contextMenu {
             Button(isFavorite ? "Remove from Favorites" : "Add to Favorites") { userLibrary.toggleFavorite(reciter) }
         }
-        .accessibilityLabel(reciter.spokenName)
+        .accessibilityLabel(reciter.displayName)
         .accessibilityValue(hasSync ? String(localized: "\(styles), Verse Sync") : styles)
 
         .accessibilityHint("Show riwayat and recording styles")

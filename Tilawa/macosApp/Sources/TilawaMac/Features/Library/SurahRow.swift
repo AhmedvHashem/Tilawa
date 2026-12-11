@@ -2,24 +2,54 @@ import AVFoundation
 import Shared
 import SwiftUI
 
-/// One surah in a list card: edition, collection and Favorites lists share it.
-/// A click selects the row and a double-click plays it; the play button, ⋯
-/// and the context menu act on it directly.
-struct SurahRow<Detail: View, Actions: View>: View {
+/// Shared column widths for surah lists across the app.
+enum SurahColumns {
+    static let spacing: CGFloat = 10
+    static let dragHandle: CGFloat = 14
+    static let play: CGFloat = 26
+    static let riwayah: CGFloat = 72
+    static let recording: CGFloat = 92
+    static let ayat: CGFloat = 60
+    static let time: CGFloat = 50
+    static let added: CGFloat = 72
+}
+
+/// Shared surah row used across reciter surahs, Favorites, collections, History
+/// and the playback queue. A click selects the row and a double-click plays it;
+/// hovering reveals play/pause over the surah number, and the trailing control
+/// and context menu act on it directly.
+struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Actions: View>: View {
     let recording: SurahRecording
-    /// A user collection's grip, which says the rows can be dragged.
-    var showsDragHandle = false
-    /// Outside its own edition, the surah name links to that recording.
-    var linksToRecording = false
-    let chapter: Chapter
+    let chapter: Chapter?
     let isCurrent: Bool
     var isSelected = false
     var isAvailable = true
+    /// A reorderable list's grip, which says the rows can be dragged.
+    var showsDragHandle = false
+    /// Reserves the grip's width without drawing it, to align with reorderable rows below.
+    var reservesDragHandle = false
+    var showsFavorite = true
+    /// Outside its own edition, the surah name links to that recording.
+    var linksToRecording = false
+    var showsAyat = true
+    var showsTime = true
     /// The audio file the row's length is read from.
     var audio: URL? = nil
+    var titleWeight: Font.Weight = .medium
+    /// Caps the surah column, which then takes its room before the flexible
+    /// columns after it, so the surah name is the last to truncate.
+    var titleWidth: CGFloat? = nil
+    var spacing: CGFloat = SurahColumns.spacing
+    var horizontalPadding: CGFloat = 12
+    var height: CGFloat = 44
+    var cornerRadius: CGFloat = 0
+    var primaryActionLabel: LocalizedStringKey = "Play"
     let select: () -> Void
     let play: () -> Void
+    @ViewBuilder let subtitle: Subtitle
     @ViewBuilder let detail: Detail
+    @ViewBuilder let trailing: Trailing
+    @ViewBuilder let control: Control
     @ViewBuilder let actions: Actions
 
     @EnvironmentObject private var nowPlaying: NowPlaying
@@ -27,40 +57,72 @@ struct SurahRow<Detail: View, Actions: View>: View {
     @State private var isHovered = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            // Grip, favorite, play, then the surah.
-            if showsDragHandle { DragHandle() }
-            FavoriteButton(recording: recording, name: chapter.displayName)
-            RowPlayButton(player: nowPlaying.player, isCurrent: isCurrent, name: chapter.displayName) {
+        let title = chapter?.displayName ?? String(localized: "Surah \(recording.chapterId)")
+        HStack(spacing: spacing) {
+            // Grip, favorite, surah number / hover play-pause, then the columns.
+            if showsDragHandle {
+                DragHandle()
+            } else if reservesDragHandle {
+                Color.clear.frame(width: SurahColumns.dragHandle, height: 1)
+            }
+            if showsFavorite {
+                FavoriteButton(recording: recording, name: title)
+            }
+            RowPlayButton(player: nowPlaying.player, isCurrent: isCurrent, name: title, number: recording.chapterId) {
                 select()
                 isCurrent ? nowPlaying.togglePlay() : play()
             }
             .disabled(!isAvailable)
-            SurahTitle(title: chapter.displayName, arabic: chapter.secondaryName, recording: linksToRecording ? recording : nil)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(isCurrent ? accent : .primary)
-                .frame(width: 250, alignment: .leading)
-            detail.frame(maxWidth: .infinity, alignment: .leading)
-            if isCurrent { PlayingBars() }
-            SurahLength(url: audio).frame(width: 52, alignment: .trailing)
-
-            RowMenu(label: "More actions for \(chapter.displayName)") { actions }
+            titleColumn(title)
+            detail
+            if showsAyat, let chapter {
+                Text("\(chapter.versesCount) āyāt")
+                    .font(.system(size: 11.5).monospacedDigit())
+                    .foregroundStyle(Theme.labelSecondary)
+                    .lineLimit(1)
+                    .frame(width: SurahColumns.ayat, alignment: .trailing)
+            }
+            if showsTime {
+                SurahLength(url: audio)
+                    .frame(width: SurahColumns.time, alignment: .trailing)
+            }
+            trailing
+            control
         }
-        .padding(.horizontal, 12)
-        .frame(height: 44)
+        .padding(.horizontal, horizontalPadding)
+        .frame(height: height)
         .environment(\.isRowHovered, isHovered)
-        .background(rowBackground)
+        .background(rowBackground, in: RoundedRectangle(cornerRadius: cornerRadius))
         .opacity(isAvailable ? 1 : 0.5)
         .surahRowClicks(select: select, play: isAvailable ? play : nil)
         .onHover { isHovered = $0 }
         .contextMenu { actions }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(chapter.spokenName)
+        .accessibilityLabel(chapter?.spokenName ?? title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityAction(named: "Play") {
+        .accessibilityAction(named: primaryActionLabel) {
             guard isAvailable else { return }
             select()
             play()
+        }
+    }
+
+    @ViewBuilder
+    private func titleColumn(_ title: String) -> some View {
+        let heading = HStack(spacing: 8) {
+            SurahTitle(title: title, arabic: chapter?.secondaryName, recording: linksToRecording ? recording : nil)
+                .font(.system(size: 13, weight: titleWeight))
+                .foregroundStyle(isCurrent ? accent : .primary)
+            if isCurrent { PlayingBars() }
+        }
+        let content = VStack(alignment: .leading, spacing: 2) {
+            heading
+            subtitle
+        }
+        if let titleWidth {
+            content.frame(minWidth: 0, maxWidth: titleWidth, alignment: .leading).layoutPriority(1)
+        } else {
+            content.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -68,6 +130,77 @@ struct SurahRow<Detail: View, Actions: View>: View {
         if isSelected { return accent.opacity(0.2) }
         if isCurrent { return accent.opacity(0.10) }
         return isHovered ? Theme.segment : .clear
+    }
+}
+
+extension SurahRow where Subtitle == EmptyView, Control == RowMenu<Actions> {
+    init(
+        recording: SurahRecording,
+        showsDragHandle: Bool = false,
+        linksToRecording: Bool = false,
+        chapter: Chapter,
+        isCurrent: Bool,
+        isSelected: Bool = false,
+        isAvailable: Bool = true,
+        audio: URL? = nil,
+        titleWidth: CGFloat? = nil,
+        select: @escaping () -> Void,
+        play: @escaping () -> Void,
+        @ViewBuilder detail: () -> Detail,
+        @ViewBuilder trailing: () -> Trailing,
+        @ViewBuilder actions: () -> Actions
+    ) {
+        let menuActions = actions()
+        self.init(
+            recording: recording,
+            chapter: chapter,
+            isCurrent: isCurrent,
+            isSelected: isSelected,
+            isAvailable: isAvailable,
+            showsDragHandle: showsDragHandle,
+            linksToRecording: linksToRecording,
+            audio: audio,
+            titleWidth: titleWidth,
+            select: select,
+            play: play,
+            subtitle: { EmptyView() },
+            detail: detail,
+            trailing: trailing,
+            control: { RowMenu(label: "More actions for \(chapter.displayName)") { menuActions } },
+            actions: { menuActions }
+        )
+    }
+}
+
+extension SurahRow where Subtitle == EmptyView, Detail == EmptyView, Trailing == EmptyView, Control == RowMenu<Actions> {
+    init(
+        recording: SurahRecording,
+        showsDragHandle: Bool = false,
+        linksToRecording: Bool = false,
+        chapter: Chapter,
+        isCurrent: Bool,
+        isSelected: Bool = false,
+        isAvailable: Bool = true,
+        audio: URL? = nil,
+        select: @escaping () -> Void,
+        play: @escaping () -> Void,
+        @ViewBuilder actions: () -> Actions
+    ) {
+        self.init(
+            recording: recording,
+            showsDragHandle: showsDragHandle,
+            linksToRecording: linksToRecording,
+            chapter: chapter,
+            isCurrent: isCurrent,
+            isSelected: isSelected,
+            isAvailable: isAvailable,
+            audio: audio,
+            select: select,
+            play: play,
+            detail: { EmptyView() },
+            trailing: { EmptyView() },
+            actions: actions
+        )
     }
 }
 
@@ -173,14 +306,19 @@ actor SurahLengths {
     }
 }
 
-/// The play/pause button where a surah list used to show its number. Only the
-/// current row watches the player, whose position ticks five times a second.
+/// Shows the surah number at rest and reveals the play/pause control on row
+/// hover. Only the current row watches the player, whose position ticks five
+/// times a second.
 struct RowPlayButton: View {
     let player: PlaybackController
-    @Environment(\.tilawaAccent) private var accent
     let isCurrent: Bool
     let name: String
+    let number: Int32
     let action: () -> Void
+
+    @Environment(\.tilawaAccent) private var accent
+    @Environment(\.isRowHovered) private var isRowHovered
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         if isCurrent {
@@ -192,11 +330,20 @@ struct RowPlayButton: View {
 
     private func button(canPause: Bool) -> some View {
         Button(action: action) {
-            Image(systemName: canPause ? "pause.fill" : "play.fill")
-                .font(.system(size: 10))
-                .foregroundStyle(isCurrent ? accent : Theme.labelSecondary)
-                .frame(width: 26, height: 28)
-                .contentShape(Rectangle())
+            Group {
+                if isRowHovered && isEnabled {
+                    Image(systemName: canPause ? "pause.fill" : "play.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(isCurrent ? accent : .primary)
+                } else {
+                    Text(number.formatted())
+                        .font(.system(size: 11.5, weight: isCurrent ? .semibold : .regular).monospacedDigit())
+                        .foregroundStyle(isCurrent ? accent : Theme.labelSecondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(width: SurahColumns.play, height: 28)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(canPause ? "Pause" : "Play")
@@ -268,7 +415,8 @@ struct SurahTitle: View {
     }
 }
 
-/// A name with its Arabic name after it. The Arabic name trims first.
+/// A name with its Arabic name after it. The Arabic name shows whole or not
+/// at all, so a narrow column never leaves a stray letter of it.
 /// A link draws one underline under both: each font draws its own at a
 /// different depth (Amiri's sits lower), so the line is drawn here, 2pt under
 /// the English baseline, across the English and Arabic names alike.
@@ -279,6 +427,13 @@ struct NamePair: View {
     var underlined = false
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            names(arabic: arabic)
+            names(arabic: nil)
+        }
+    }
+
+    private func names(arabic: String?) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title).layoutPriority(1)
             if let arabic {
@@ -309,6 +464,25 @@ struct ReciterName: View {
                 NameLink(title: reciter.displayName) { router.open(.reciter(reciter)) }
             } else {
                 Text(recording.displayReciterName)
+            }
+        }
+        .lineLimit(1)
+    }
+}
+
+/// The recording's name, linked to its tab on the reciter's page.
+struct RecordingName: View {
+    let recording: SurahRecording
+
+    @EnvironmentObject private var catalog: Catalog
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
+        Group {
+            if let edition = catalog.edition(of: recording), let reciter = catalog.reciter(of: edition) {
+                NameLink(title: edition.recordingName) { router.openRecording(edition, of: reciter) }
+            } else {
+                Text(recording.displayStyle)
             }
         }
         .lineLimit(1)
@@ -629,22 +803,6 @@ extension View {
         overlay(alignment: .bottom) {
             if isShown { Theme.hairline.frame(height: 0.5) }
         }
-    }
-}
-
-/// The column titles above a list card.
-struct ColumnHeader<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        HStack(spacing: 12) { content }
-            .font(.system(size: 10.5, weight: .semibold))
-            .textCase(.uppercase)
-            .foregroundStyle(Theme.labelSecondary)
-            .padding(.horizontal, 12)
-            .frame(height: 32)
-            .overlay(alignment: .bottom) { Theme.hairline.frame(height: 0.5) }
-            .accessibilityHidden(true)
     }
 }
 

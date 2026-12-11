@@ -188,7 +188,7 @@ Content:
 - An "All reciters" section header with a shown-of-total count.
 - Filter chips: riwayah, recitation style and Verse Sync. A clear control resets them. The chips wrap onto a second row when the window is narrow.
 - The riwayah chips are the four riwayat the most reciters record, and the style chips the three most recorded styles, most first. A More menu after each group lists the rest by full name, and takes the name of the one chosen. The shared core picks them, so every platform offers the same choices (decided 2026-12-11).
-- One card or native list item per reciter: initial-letter avatar, English name, Arabic name, available styles and a Verse Sync badge when verified timing exists.
+- One card or native list item per reciter: calligraphic artwork, the reciter's name in the interface language, available styles and a Verse Sync badge when verified timing exists.
 - A heart that appears on a card's artwork on hover, and Add to Favorites in the card's context menu, keep the reciter in Favorites. The heart stays filled while the reciter is a favorite.
 - Every reciter, always. Featured reciters keep their editorial order at the top of the catalog but have no separate section here; that section is Home.
 - Loading, empty, no-results, network-error and retry states.
@@ -203,14 +203,14 @@ Purpose: start any surah of any of the reciter's recordings.
 
 Content:
 
-- Title bar with the reciter name and a surah search field. The search filters the open tab and accepts a surah number.
-- A cover with the reciter's Arabic name in gold calligraphy, then the English name, the Arabic name and a line with the country and the birth and death years.
+- Title bar with Back and a trailing surah search field (the cover carries the reciter's name). The search filters the open tab and accepts a surah number.
+- A cover with the reciter's Arabic name in gold calligraphy, then the reciter's name in the interface language and a line with the country and the birth and death years.
 - Play, which starts the open tab's recording at its first available surah and queues the rest, and Shuffle. A heart beside them keeps the reciter in Favorites, and removes them again.
-- One tab per riwayah, named by its narrator, with the reader beneath it and the recording count when there are multiple recordings: Ḥafṣ, ʿan ʿĀṣim · 2 recordings (decided 2026-12-10).
+- One tab per riwayah, named by its narrator with the reader beneath it: Ḥafṣ, ʿan ʿĀṣim. The tab shows nothing else (updated 2026-12-11).
 - Under the tabs, a chip for each of the open riwayah's recordings, by style. A riwayah with one recording shows no chips.
 - The tabs scroll with the page (decided 2026-12-11). Arrow keys move between them. When they don't fit they scroll sideways, and an edge fades where more tabs lie beyond it.
 - Under the chips, a line for the open recording with its name and available-surah count. It also shows a capability badge and a "Default" label on the default recording.
-- The open recording's surahs in muṣḥaf order, each with a play/pause control, the English and Arabic names, the ayah count and the length. A row is marked current only in the tab of the recording that plays it.
+- The open recording's surahs in muṣḥaf order, without a table header: each row shows the surah number (which becomes the play/pause control on hover), the English and Arabic surah names, and the ayah count beside the length at the trailing edge. A row is marked current only in the tab of the recording that plays it.
 - Loading, empty, unavailable and retry states.
 
 Order is Tilawa's, never the provider's. Ḥafṣ ʿan ʿĀṣim · Murattal is the first recording for every reciter and opens by default. A reciter without it opens on their most complete recording. The other riwayat follow in the classical order of the ten readers, and within a riwayah the recordings follow by style: Murattal, Mujawwad, Muʿallim.
@@ -248,7 +248,7 @@ Content:
 - A "Continue listening" card for the surah in the player, playing or paused; with nothing loaded, as after a relaunch, the newest unfinished session. It shows the surah, reciter, style, riwayah, the live ayah or time position and the remaining time, with Resume, or Pause while it plays. It has no progress bar.
 - The surah in the card is still being listened to, so the history list leaves it out until another surah replaces it.
 - A history list with a session count, grouped by day: today, yesterday, then earlier periods.
-- Each row shows a play/pause control, surah name, reciter, recording style, riwayah, a heard percentage and a timestamp.
+- Each row shows the surah number (which becomes the play/pause control on hover), surah name, reciter, recording style, riwayah, a heard percentage and a timestamp.
 - A per-row remove action.
 
 History is one flat list, newest first. It has no completion filters.
@@ -266,7 +266,10 @@ Content:
 - Items join a collection from any surah row's actions menu: Add to Favorites, or Add to Collection with a New Collection choice.
 - Actions: play all, shuffle, and, for a user collection, edit (rename or delete).
 - In Favorites, a Reciters section above the recitations lists favorite reciters, newest first. Each opens the reciter's page, and its heart removes the reciter.
-- A recitations list with a play/pause control and columns for surah, reciter, in Favorites the added date, and length. Favorites lists newest first. A user collection keeps its manual order and reorders by dragging or with Move Up and Move Down.
+- A recitations list, without a table header, whose rows show the surah number (which becomes the play/pause control on hover) and follow the canonical column order shared with the reciter surah list: Surah, Reciter, Riwayah, Recording, Āyāt, Time, and (in Favorites) Added last. When the list is narrow, the surah name keeps its room first and the reciter truncates; an Arabic name that cannot fit whole is left out.
+- Favorites and user collections keep a manual order and reorder by dragging or with Move Up and Move Down (Favorites added 2026-12-11). A new favorite lands at the top of Favorites, and a new item at the end of a user collection.
+
+Status (2026-12-11): macOS uses this column order, no header, the hover play/pause control and Favorites reordering. The reciter page, History and the queue share the same row. Windows and Linux still show the earlier column layout, a permanent row play button and a fixed newest-first Favorites. This is a tracked parity gap.
 
 ### General settings
 
@@ -281,11 +284,11 @@ Content:
 
 ## Languages
 
-Decided 2026-12-07.
+Decided 2026-12-07; updated 2026-12-11.
 
 - Version 1 ships English and Arabic. The interface follows the system language unless General settings chooses one.
 - Arabic is Arabic only. The Arabic interface shows Arabic names, labels and numbers, written in Arabic-Indic digits, and runs right to left.
-- Every other language is primary, with Arabic as quiet secondary text beside Quran content names: reciter, surah and style names, as the English interface does today.
+- Every other language is primary, with Arabic as quiet secondary text beside surah and style names, not reciter names (updated 2026-12-11). Reciter names appear in the interface language alone; reciter artwork tiles already carry the Arabic name in calligraphy.
 - Urdu and Persian, when added, show their own language only, with no Arabic secondary text.
 - Interface text, such as buttons, menus and messages, appears in the interface language only. It never carries an Arabic subtitle.
 - Tiles follow the interface language: a reciter's avatar shows the first letter of their name in that language, and a surah tile shows its number in that language's digits.
@@ -294,7 +297,7 @@ Decided 2026-12-07.
 - Playback controls and the timeline keep their left-to-right direction in Arabic: previous stays on the left, and elapsed time grows to the right. Everything else mirrors, including the volume control, back and disclosure chevrons and the sidebar.
 - History and collection items saved before Arabic existed show the catalog's current Arabic names, falling back to their English snapshot when the recording has left the catalog.
 
-Status (2026-12-07): English and Arabic run on macOS, Windows and Linux. Known gaps: Windows keeps its caption buttons on the right in Arabic, as the system draws them. Linux shows libadwaita's own text, such as menus in a text field, in the language the runtime has translations for, and its Flatpak cannot reopen itself, so it offers no Restart Now.
+Status (2026-12-11): English and Arabic run on macOS, Windows and Linux. Known gaps: Windows and Linux still show the reciter's Arabic name as secondary text in non-Arabic languages until ported from macOS. Windows keeps its caption buttons on the right in Arabic, as the system draws them. Linux shows libadwaita's own text, such as menus in a text field, in the language the runtime has translations for, and its Flatpak cannot reopen itself, so it offers no Restart Now.
 
 ## Visual identity
 
@@ -437,7 +440,7 @@ The macOS implementation is the living behavioral reference. This product docume
 
 ### Collections and favorites
 
-- Favorites is a pinned collection. It always exists. It cannot be renamed, reordered or deleted.
+- Favorites is a pinned collection. It always exists. It cannot be renamed, moved from the top of the collections or deleted. Its items keep a manual order, as a user collection's do.
 - Favorites also keeps reciters, by reciter id with a name snapshot, so a reciter that leaves the catalog stays listed by its saved name.
 - A user collection has a name, a manual order and its own items.
 - A collection item is a recording: edition plus surah. It is never a bare surah number.
@@ -479,7 +482,7 @@ This list is content configuration. It can be revised without changing the produ
 ### Discovery and selection
 
 - [ ] Load and display the reciter catalog.
-- [ ] Show one entry per reciter with English and Arabic names and an initial-letter avatar.
+- [ ] Show one entry per reciter with their name in the interface language and calligraphic artwork.
 - [ ] Order the curated featured collection first while retaining the full catalog.
 - [ ] Open a reciter page.
 - [ ] Show one tab per riwayah with its recordings in chips, Ḥafṣ ʿan ʿĀṣim · Murattal first and open.
@@ -765,7 +768,7 @@ Outcome: a user can reliably find and select a human reciter.
 Tasks:
 
 - [ ] Present featured reciters first without hiding the rest of the catalog.
-- [ ] Show English and Arabic names together with an initial-letter avatar.
+- [ ] Show the reciter's name in the interface language with calligraphic artwork.
 - [ ] Show a Verse Sync badge on a reciter with verified timing.
 - [ ] Show the shown-of-total count beside the section header.
 - [ ] Use a native grid where space supports it and a native list or adaptive grid where it does not.
@@ -779,7 +782,7 @@ Acceptance:
 
 - Selecting a reciter always opens that reciter's details.
 - A failed first request can be retried without relaunching.
-- English and Arabic names remain readable at supported text sizes.
+- Reciter names remain readable at supported text sizes.
 - Featured ordering is editorial data, not hard-coded UI duplication.
 - Sidebar counts match the real contents of each destination.
 
@@ -791,7 +794,7 @@ Outcome: a user understands and selects the precise recitation they will hear.
 
 Tasks:
 
-- [ ] Show the cover with the reciter's English and Arabic names, and the country and dates when curated.
+- [ ] Show the cover with the reciter's gold calligraphy and name in the interface language, and the country and dates when curated.
 - [ ] Show one tab per riwayah and a chip per recording, Ḥafṣ ʿan ʿĀṣim · Murattal first and open, then by riwayah and style.
 - [ ] Show available-surah count and one exclusive capability badge for the open recording.
 - [ ] State riwayah/text compatibility in plain language on the open recording's line.

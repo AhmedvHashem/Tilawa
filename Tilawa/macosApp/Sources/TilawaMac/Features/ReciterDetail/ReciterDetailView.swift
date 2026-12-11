@@ -42,7 +42,14 @@ struct ReciterDetailView: View {
         .navigationTitle(reciter.displayName)
         // The cover carries the name; the toolbar holds Back and the surah search.
         .hidingToolbarTitle()
-        .toolbar { ToolbarSearchItem(text: $query, prompt: "Find surah") }
+        .toolbar {
+            if #available(macOS 26, *) {
+                ToolbarSpacer(.flexible)
+            } else {
+                ToolbarItem { Spacer() }
+            }
+            ToolbarSearchItem(text: $query, prompt: "Find surah")
+        }
     }
 
     /// Opens a linked recording's tab and shows its surah there.
@@ -74,9 +81,6 @@ struct ReciterDetailView: View {
                 Text(reciter.displayName)
                     .font(.system(size: 30, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
-                if let arabic = reciter.secondaryName {
-                    Text(arabic).arabic(22).foregroundStyle(Theme.labelSecondary)
-                }
                 if let byline = ReciterProfile.byline(reciter) {
                     Text(byline)
                         .font(.system(size: 12))
@@ -131,6 +135,10 @@ struct ReciterDetailView: View {
             }
             .padding(.horizontal, 2)
             RecordingSurahList(queue: queue, shown: shown, query: query, selectedChapter: $selectedChapter)
+                // Rows carry `.id(surah)` for scrolling; without the recording's
+                // identity here, another tab's row for the same surah was
+                // reused, with its audio and play action.
+                .id(open.id)
         }
         .padding(.top, 16)
     }
@@ -297,8 +305,7 @@ struct RecordingTab: Identifiable {
         return groups.map { group in
             let riwayah = group[0].riwayah
             let reader = riwayah.displayName.dropFirst(riwayah.shortName.count).trimmingCharacters(in: .whitespaces)
-            let detail = group.count > 1 ? String(localized: "\(group.count) recordings") : ""
-            return RecordingTab(editions: group, title: riwayah.shortName, subtitle: join(reader, detail))
+            return RecordingTab(editions: group, title: riwayah.shortName, subtitle: reader)
         }
     }
 
@@ -310,10 +317,6 @@ struct RecordingTab: Identifiable {
             seen[name, default: 0] += 1
             return seen[name]! > 1 ? "\(name) \(seen[name]!.formatted())" : name
         }
-    }
-
-    private static func join(_ parts: String...) -> String {
-        parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
@@ -377,14 +380,6 @@ private struct RecordingSurahList: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ColumnHeader {
-                Color.clear.frame(width: 14, height: 1)
-                Color.clear.frame(width: 26, height: 1)
-                Text("Surah").frame(width: 250, alignment: .leading)
-                Text("Āyāt").frame(maxWidth: .infinity, alignment: .leading)
-                Text("Time").frame(width: 52, alignment: .trailing)
-                Color.clear.frame(width: 28, height: 1)
-            }
             if shown.isEmpty {
                 Text("No surah matches “\(query)”")
                     .font(.system(size: 12))
@@ -404,10 +399,6 @@ private struct RecordingSurahList: View {
                         select: { selectedChapter = item.chapter.id },
                         play: play
                     ) {
-                        Text("\(item.chapter.versesCount) āyāt")
-                            .font(.system(size: 11.5).monospacedDigit())
-                            .foregroundStyle(Theme.labelSecondary)
-                    } actions: {
                         RecordingActions(recording: item.recording, play: play)
                     }
                     .id(item.chapter.id)

@@ -147,7 +147,6 @@ struct RecentlyPlayedView: View {
                         HistoryRow(
                             session: session,
                             chapter: catalog.chapter(session.recording.chapterId),
-                            reciterName: catalog.reciterName(of: session.recording),
                             riwayah: catalog.riwayahShortName(of: session.recording),
                             isAvailable: catalog.item(for: session.recording) != nil,
                             isCurrent: nowPlaying.isCurrent(session.recording),
@@ -222,10 +221,11 @@ private struct ResumeButton: View {
     }
 }
 
+/// A history row: the shared surah row, with the byline under the name, then
+/// the riwayah, how much was heard and when.
 private struct HistoryRow: View {
     let session: ListeningSession
     let chapter: Chapter?
-    let reciterName: String
     let riwayah: String
     let isAvailable: Bool
     let isCurrent: Bool
@@ -234,49 +234,46 @@ private struct HistoryRow: View {
     let resume: () -> Void
     let remove: () -> Void
 
-    @EnvironmentObject private var nowPlaying: NowPlaying
-    @Environment(\.tilawaAccent) private var accent
-    @State private var isHovered = false
-
     var body: some View {
-        let title = chapter?.displayName ?? String(localized: "Surah \(session.recording.chapterId)")
-        HStack(spacing: 11) {
-            FavoriteButton(recording: session.recording, name: title)
-            RowPlayButton(player: nowPlaying.player, isCurrent: isCurrent, name: title) {
-                select()
-                isCurrent ? nowPlaying.togglePlay() : resume()
-            }
-            .disabled(!isAvailable)
-            HStack(spacing: 11) {
-                VStack(alignment: .leading, spacing: 2) {
-                    SurahTitle(title: title, arabic: chapter?.secondaryName, recording: session.recording)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(isCurrent ? accent : .primary)
-                    RecordingByline(recording: session.recording)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.labelSecondary)
-                }
-                .frame(width: 250, alignment: .leading)
-                Text(isAvailable ? riwayah : String(localized: "Unavailable"))
-                    .font(.system(size: 11))
+        SurahRow(
+            recording: session.recording,
+            chapter: chapter,
+            isCurrent: isCurrent,
+            isSelected: isSelected,
+            isAvailable: isAvailable,
+            linksToRecording: true,
+            showsAyat: false,
+            showsTime: false,
+            titleWidth: 250,
+            spacing: 11,
+            horizontalPadding: 10,
+            height: 46,
+            cornerRadius: 8,
+            primaryActionLabel: "Resume",
+            select: select,
+            play: resume
+        ) {
+            RecordingByline(recording: session.recording)
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.labelSecondary)
+        } detail: {
+            Text(isAvailable ? riwayah : String(localized: "Unavailable"))
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.labelSecondary)
+                .frame(width: 96, alignment: .leading)
+            HStack(spacing: 9) {
+                ProgressTrack(fraction: session.heardFraction)
+                Text("\(Int((session.heardFraction * 100).rounded()))% heard")
+                    .font(.system(size: 10).monospacedDigit())
                     .foregroundStyle(Theme.labelSecondary)
-                    .frame(width: 96, alignment: .leading)
-                HStack(spacing: 9) {
-                    ProgressTrack(fraction: session.heardFraction)
-                    Text("\(Int((session.heardFraction * 100).rounded()))% heard")
-                        .font(.system(size: 10).monospacedDigit())
-                        .foregroundStyle(Theme.labelSecondary)
-                        .frame(width: 62, alignment: .leading)
-                }
-                Text(timeLabel)
-                    .font(.system(size: 11).monospacedDigit())
-                    .foregroundStyle(Theme.labelSecondary)
-                    .frame(width: 76, alignment: .trailing)
+                    .frame(width: 62, alignment: .leading)
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("\(chapter?.displayName ?? String(localized: "Surah")), \(reciterName)")
-            .accessibilityValue("\(Int(session.heardFraction * 100)) percent heard, \(timeLabel)")
-
+        } trailing: {
+            Text(timeLabel)
+                .font(.system(size: 11).monospacedDigit())
+                .foregroundStyle(Theme.labelSecondary)
+                .frame(width: 76, alignment: .trailing)
+        } control: {
             Button(action: remove) {
                 Image(systemName: "xmark")
                     .font(.system(size: 10, weight: .semibold))
@@ -287,26 +284,12 @@ private struct HistoryRow: View {
             .buttonStyle(.plain)
             .help("Remove from history")
             .accessibilityLabel("Remove from history")
+        } actions: {
+            RecordingActions(recording: session.recording, play: isAvailable ? resume : nil)
+            Divider()
+            Button("Remove from History", action: remove)
         }
-        .padding(.horizontal, 10)
-        .frame(height: 46)
-        .background(
-            isSelected ? accent.opacity(0.2) : isHovered ? Theme.segment : .clear,
-            in: RoundedRectangle(cornerRadius: 8)
-        )
-        .surahRowClicks(select: select, play: isAvailable ? resume : nil)
-        .onHover { isHovered = $0 }
-        .contextMenu { actions }
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityAction(named: "Resume") { if isAvailable { resume() } }
-    }
-
-    @ViewBuilder
-    private var actions: some View {
-        RecordingActions(recording: session.recording, play: isAvailable ? resume : nil)
-        Divider()
-        Button("Remove from History", action: remove)
+        .accessibilityValue("\(Int(session.heardFraction * 100)) percent heard, \(timeLabel)")
     }
 
     /// Minutes for the last hour, the time today and yesterday, then the day.
