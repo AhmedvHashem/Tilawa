@@ -60,6 +60,9 @@ data class RecitationEdition(
     val provider: String = DEFAULT_PROVIDER,
     val revision: String = defaultRecordingRevision(provider, id, serverBaseUrl),
     val arabicStyle: String = style,
+    /** What sets this recording apart from another in the same style, such as `Tawassuṭ`; usually null. */
+    val variant: String? = null,
+    val arabicVariant: String? = variant,
 ) {
     /** Bitmask of available surahs 1..64 (bit `id - 1`) for compact FFI transfer. */
     val availableSurahsLow: Long

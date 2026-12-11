@@ -116,7 +116,7 @@ private struct TilawaCommands: Commands {
             }
             .disabled(nowPlaying.current == nil)
             Button("Go to Recording") {
-                if let item = nowPlaying.current { router.openRecording(item.edition, chapterId: item.chapter.id) }
+                if let item = nowPlaying.current { router.openRecording(item.edition, of: item.reciter, chapterId: item.chapter.id) }
             }
             .disabled(nowPlaying.current == nil)
         }
@@ -245,7 +245,6 @@ private struct RootView: View {
                         Group {
                             switch route {
                             case .reciter(let reciter): ReciterDetailView(reciter: reciter)
-                            case .edition(let edition): EditionView(edition: edition)
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)

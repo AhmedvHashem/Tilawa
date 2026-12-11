@@ -185,7 +185,7 @@ private struct SurahCalligraphyLink: View {
 
     var body: some View {
         Button {
-            router.openRecording(item.edition, chapterId: item.chapter.id)
+            router.openRecording(item.edition, of: item.reciter, chapterId: item.chapter.id)
         } label: {
             Group {
                 if let bounds = SurahCalligraphy.glyphPath(for: item.chapter.id)?.bounds {

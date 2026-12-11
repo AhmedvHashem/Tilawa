@@ -209,7 +209,7 @@ final class NowPlaying: ObservableObject {
                     chapterId: item.chapter.id,
                     title: item.chapter.displayName,
                     artist: item.reciter.displayName,
-                    album: "\(item.edition.riwayah.displayName) · \(item.edition.displayStyle)"
+                    album: "\(item.edition.riwayah.displayName) · \(item.edition.recordingName)"
                 ),
                 startAt: Double(positionMs) / 1000,
                 autoplay: autoplayOnLoad

@@ -1,6 +1,6 @@
 # Tilawa product definition and features
 
-Status: authoritative product source of truth. Updated 2026-12-07.
+Status: authoritative product source of truth. Updated 2026-12-11.
 
 This document defines what Tilawa is, how it behaves and how it should feel. Platform implementation is defined in [TECH.md](TECH.md).
 
@@ -22,7 +22,7 @@ Version 1 is not a general Islamic platform, social network, tafsir suite or acc
 
 ### Current focus
 
-- Build the six canonical library screens and the persistent player bar as one connected library, with General settings for appearance.
+- Build the five canonical library screens and the persistent player bar as one connected library, with General settings for appearance.
 - Prioritize audio playback and the functionality around it: fast startup, playback lifecycle, native system controls, queue and continuous surah navigation.
 - Keep the bundled Quran text for ayah counts and timing validation only; it is not displayed in version 1.
 - Defer the reader (which will support verse-level sync only in a later unnamed version), downloads, fixed-page Mushaf rendering, translations and tafsir. Discard word-level sync permanently.
@@ -63,6 +63,13 @@ Tilawa serves people who want to:
 - Keep secondary metadata quiet.
 - Avoid feeds, engagement counters, visual noise and unrelated recommendations.
 
+### Fewer clicks to listening
+
+Decided 2026-12-09.
+
+- Show content in place. Where a screen holds sibling lists, such as a reciter's recordings, tabs switch between them instead of a page for each.
+- Every surah of every recording is one click from the reciter's page.
+
 ### Private by default
 
 Decided 2026-12-05.
@@ -88,8 +95,7 @@ Persistent player bar  (present on every screen)
 Library
 ├── Home                         ← landing screen: featured reciters
 ├── Reciters                     ← the whole catalog, searchable and filterable
-│   └── Reciter detail           ← editions grouped by riwayah, then style
-│       └── Recording edition    ← every surah inside one edition
+│   └── Reciter                  ← a tab per riwayah, its recordings in chips, every surah listed
 ├── History
 └── Collections
     ├── Favorites                ← pinned, always present
@@ -100,18 +106,17 @@ The normal first-use flow is:
 
 1. Open Tilawa on Home and its featured reciters, or browse the whole catalog under Reciters.
 2. Choose a reciter.
-3. Review that reciter's editions, grouped by riwayah and then by style.
-4. Choose an edition and open its surah list.
-5. Start a surah. The player bar takes over and keeps playing everywhere.
-6. Move freely to History or a collection while audio continues.
+3. See the default recording's surahs, already listed, or switch to another riwayah's tab or recording.
+4. Start a surah. The player bar takes over and keeps playing everywhere.
+5. Move freely to History or a collection while audio continues.
 
 Back navigation follows the listening chain in reverse; Home and Reciters each keep their own chain. The sidebar reaches any library destination directly. Playback continues until the user stops it or the queue ends.
 
-Reciter names open the reciter page. Recording names open the edition, and surah links in the player bar, history and collections open the edition at the named surah. Track menus offer Go to Reciter and Go to Recording. Back returns to the source page.
+Reciter names open the reciter page. Recording names open it at that recording's tab, and surah links in the player bar, history and collections open that recording at the named surah. Track menus offer Go to Reciter and Go to Recording. Back returns to the source page.
 
 ## Canonical screens
 
-Version 1 has six library screens and one persistent component. Every library screen carries the sidebar and the player bar. macOS opens Settings in a separate window.
+Version 1 has five library screens and one persistent component. Every library screen carries the sidebar and the player bar. macOS opens Settings in a separate window.
 
 ### Persistent player bar
 
@@ -190,20 +195,33 @@ Content:
 
 Desktop may use a spacious multi-column grid. Phones may use an adaptive grid or list. Selection, hover, focus and keyboard behavior must feel native to each platform.
 
-### 3. Reciter detail
+### 3. Reciter
 
-Purpose: choose the exact recording edition.
+Decided 2026-12-09. One page replaces the separate Reciter detail and Recording edition screens.
+
+Purpose: start any surah of any of the reciter's recordings.
 
 Content:
 
-- Hero with initial-letter avatar, English name and Arabic name.
-- A summary line: edition count, riwayah count and where Verse Sync is verified.
-- One primary action: play the first available surah of the featured or most complete edition.
-- A heart beside it keeps the reciter in Favorites, and removes them again.
-- Editions grouped by riwayah first. Each riwayah header states its style count.
-- Style rows within each riwayah, such as Murattal, Mujawwad or Mu'allim.
-- Per style: available-surah count, a plain-language capability sentence and one capability badge.
-- A "Featured" label on the curated default when applicable.
+- Title bar with the reciter name and a surah search field. The search filters the open tab and accepts a surah number.
+- A cover with the reciter's Arabic name in gold calligraphy, then the English name, the Arabic name and a line with the country and the birth and death years.
+- Play, which starts the open tab's recording at its first available surah and queues the rest, and Shuffle. A heart beside them keeps the reciter in Favorites, and removes them again.
+- One tab per riwayah, named by its narrator, with the reader beneath it and the recording count when there are multiple recordings: Ḥafṣ, ʿan ʿĀṣim · 2 recordings (decided 2026-12-10).
+- Under the tabs, a chip for each of the open riwayah's recordings, by style. A riwayah with one recording shows no chips.
+- The tabs scroll with the page (decided 2026-12-11). Arrow keys move between them. When they don't fit they scroll sideways, and an edge fades where more tabs lie beyond it.
+- Under the chips, a line for the open recording with its name and available-surah count. It also shows a capability badge and a "Default" label on the default recording.
+- The open recording's surahs in muṣḥaf order, each with a play/pause control, the English and Arabic names, the ayah count and the length. A row is marked current only in the tab of the recording that plays it.
+- Loading, empty, unavailable and retry states.
+
+Order is Tilawa's, never the provider's. Ḥafṣ ʿan ʿĀṣim · Murattal is the first recording for every reciter and opens by default. A reciter without it opens on their most complete recording. The other riwayat follow in the classical order of the ten readers, and within a riwayah the recordings follow by style: Murattal, Mujawwad, Muʿallim.
+
+A reciter with one riwayah shows it as a heading in the tab row, followed by the recording chips when there are multiple recordings. With one recording, its summary and surahs follow the heading directly.
+
+A recording is named by its style. Where the provider sets two recordings of one style apart, its note follows in formal transliteration: `Mujawwad · Tawassuṭ`. Two that nothing sets apart are numbered: `Murattal`, `Murattal 2`.
+
+Country and dates come from curated profile metadata, not the catalog. The line is hidden for a reciter without them, and a missing profile never blocks listening.
+
+Status (2026-12-10): macOS builds this page. Its country and dates line shows placeholder data for Al-Husary and Al-Minshawi until curated profiles exist, and the edge fade needs macOS 15. Windows and Linux still show Reciter detail with a separate Recording edition page.
 
 The two capability badges are exclusive:
 
@@ -214,28 +232,13 @@ The two capability badges are exclusive:
 
 `Audio only` returns with the reader. Without a text viewer every recording is audio only, so the badge would say nothing.
 
-A reciter with one riwayah and one style still uses this screen. It must remain simple rather than inventing a different flow.
-
-### 4. Recording edition
-
-Purpose: browse and start any surah inside one chosen edition.
-
-Content:
-
-- Title bar with the reciter name, the style and riwayah, and a surah search field.
-- Hero with the style name in English and Arabic, and a metadata line: reciter, riwayah, surah count and ayah count.
-- Actions: play all and shuffle.
-- A timing badge when ayah timing is verified for the edition.
-- A surah list in muṣḥaf order with a play/pause control, the English and Arabic names, the ayah count and the length. Each row marks the current surah.
-- Loading, empty, unavailable and retry states.
-
 The provider publishes no durations, so each length is read from the surah's own audio file when its row appears, and stays blank until then or offline. Tilawa never estimates one. Bitrate is not shown.
 
 Phones use a native list instead of a table. The same columns become a row with secondary text.
 
 On macOS, single-click a surah row to select it, double-click to play it, or use its play/pause control directly. History and collection rows use the same interaction. Names that link to other pages remain independently clickable.
 
-### 5. History
+### 4. History
 
 Purpose: return to what the user was listening to.
 
@@ -250,7 +253,7 @@ Content:
 
 History is one flat list, newest first. It has no completion filters.
 
-### 6. Collections
+### 5. Collections
 
 Purpose: keep chosen recitations, and favorite reciters, together.
 
@@ -362,7 +365,7 @@ Open item: the redesign names Scheherazade New first, with Amiri Quran as the fa
 
 ### Reciter identity
 
-Reciters use an initial-letter avatar over the artwork accent: the first letter of the reciter's name in the interface language. Version 1 ships no reciter photographs and no provider imagery.
+Reciters use an initial-letter avatar over the artwork accent: the first letter of the reciter's name in the interface language. Version 1 ships no reciter photographs and no provider imagery. The reciter page's cover shows the Arabic name in gold calligraphy instead of the avatar (2026-12-09).
 
 ### Reading mode decision
 
@@ -380,6 +383,8 @@ The canonical macOS direction is the Claude Design project [Tilawa macOS design 
 | Recently played | Flat history with resume |
 | Downloads | Storage budget and transfers |
 | Collections | Favorites, one user collection |
+
+The Reciter screen (2026-12-09) supersedes the Reciter detail and Recording edition frames.
 
 The Reader, Reader focus mode, Downloads, Settings — Audio, Settings — Reading, the āyah-bookmark section of Favorites and every offline column are later-feature references. General settings uses the Appearance and Accent options from Tweaks.
 
@@ -443,7 +448,7 @@ The macOS implementation is the living behavioral reference. This product docume
 
 - Search is entity search over reciters, editions, surahs, history and collection items. It is not Quran text search.
 - Search matches English names, Arabic names and transliterations.
-- The edition's surah search also accepts a surah number.
+- The reciter page's surah search also accepts a surah number.
 - Matching uses normalized text. Display text stays verbatim.
 - Reciter filters are riwayah, recitation style and Verse Sync. Filters combine, and one action clears them.
 - A successful search with no match is a no-results state, not a failure.
@@ -476,16 +481,16 @@ This list is content configuration. It can be revised without changing the produ
 - [ ] Load and display the reciter catalog.
 - [ ] Show one entry per reciter with English and Arabic names and an initial-letter avatar.
 - [ ] Order the curated featured collection first while retaining the full catalog.
-- [ ] Open a reciter-detail screen.
-- [ ] Group recording editions by riwayah and then style.
-- [ ] Show edition availability, capability badge and featured status.
-- [ ] Open a recording-edition screen listing every surah in that edition.
-- [ ] Show per-surah ayah count in the edition list.
+- [ ] Open a reciter page.
+- [ ] Show one tab per riwayah with its recordings in chips, Ḥafṣ ʿan ʿĀṣim · Murattal first and open.
+- [ ] Show each recording's availability, capability badge and default status.
+- [ ] List every surah of the open recording on the reciter page.
+- [ ] Show per-surah ayah count in that list.
 
 ### Search and filtering
 
 - [ ] Search reciters, surahs, history and collection items by English name, Arabic name or transliteration.
-- [ ] Accept a surah number in the edition's surah search.
+- [ ] Accept a surah number in the reciter page's surah search.
 - [ ] Filter reciters by riwayah, recitation style and Verse Sync, and clear all filters in one action.
 - [ ] Sort an edition's surahs in mushaf order.
 - [ ] Show a no-results state that is distinct from a failure state.
@@ -607,8 +612,8 @@ On every supported platform, a user must be able to:
 
 1. Launch Tilawa and browse reciters.
 2. Search and filter the catalog, then clear the filters.
-3. Choose a reciter, riwayah and style.
-4. Open the edition and see every surah with its ayah count.
+3. Choose a reciter, then a riwayah tab and a recording.
+4. See every surah of that recording with its ayah count.
 5. Start Al-Fatihah and see the player bar take over.
 6. Pause, resume and seek from the player bar.
 7. Navigate to another library destination without stopping playback.
@@ -732,14 +737,16 @@ A successful empty list is an empty state, not a connection failure. A failed re
 
 The featured IDs below were checked against the [English catalog](https://www.mp3quran.net/api/v3/reciters?language=eng) and its Arabic counterpart on 2026-09-15. Keep the editorial names in the seed; live provider transliterations may differ.
 
-| Reciter | Reciter ID | Preferred edition |
+Each default edition is the reciter's Ḥafṣ ʿan ʿĀṣim · Murattal recording (2026-12-09).
+
+| Reciter | Reciter ID | Default edition |
 |---|---:|---:|
 | Mishary Rashid Alafasy | 123 | 123 |
 | Abdur-Rahman As-Sudais | 54 | 54 |
 | Saud Ash-Shuraym | 31 | 31 |
 | Mahmoud Khalil Al-Husary | 118 | 118 |
 | Mohamed Siddiq Al-Minshawi | 112 | 112 |
-| Abdul Basit Abdul Samad | 51 | 51 (Mujawwad; 53 is Murattal) |
+| Abdul Basit Abdul Samad | 51 | 53 (Murattal; 51 is his Mujawwad) |
 | Saad Al-Ghamdi | 30 | 30 |
 | Ali Al-Huthaify | 74 | 74 (Full Audio; upstream timing omits final ayah on 112/114 surahs) |
 | Maher Al Muaiqly | 102 | 102 (Full Audio; no Murattal timing map upstream) |
@@ -784,19 +791,19 @@ Outcome: a user understands and selects the precise recitation they will hear.
 
 Tasks:
 
-- [ ] Show the selected reciter's English and Arabic identity and the summary line.
-- [ ] Group editions by riwayah, then by style.
-- [ ] Show available-surah count and one exclusive capability badge per style.
-- [ ] State riwayah/text compatibility in plain language on each riwayah header.
-- [ ] Mark only a verified preferred edition as featured.
-- [ ] Offer the hero action: play the first available surah.
-- [ ] Keep a one-riwayah, one-style reciter simple and immediately understandable.
+- [ ] Show the cover with the reciter's English and Arabic names, and the country and dates when curated.
+- [ ] Show one tab per riwayah and a chip per recording, Ḥafṣ ʿan ʿĀṣim · Murattal first and open, then by riwayah and style.
+- [ ] Show available-surah count and one exclusive capability badge for the open recording.
+- [ ] State riwayah/text compatibility in plain language on the open recording's line.
+- [ ] Label the default recording "Default".
+- [ ] Offer Play: the open recording from its first available surah.
+- [ ] Show a one-recording reciter with a riwayah heading above the recording summary and surahs.
 - [ ] Explain unavailable or incompatible content without exposing provider implementation details.
 - [ ] Return naturally to the reciter library using the platform's navigation convention.
 
 Acceptance:
 
-- Selecting an edition opens its surah list.
+- Selecting a tab shows its surah list in place.
 - Verse Sync, Full Audio and Audio only editions are visually distinguishable, and never combined.
 - No selection can generate playback for a surah absent from that edition.
 
@@ -804,11 +811,11 @@ Technical dependency: T1, followed by the relevant platform phase.
 
 ### P3 — Edition surah browsing
 
-Outcome: a user can see and start any surah inside one chosen edition.
+Outcome: a user can see and start any surah of the open recording on the reciter page.
 
 Tasks:
 
-- [ ] Show the edition hero with style, reciter, riwayah, surah count and ayah count.
+- [ ] Show the tabs above the surah list, scrolling with the page, with arrow keys between tabs.
 - [ ] List every surah with index, number, English name, Arabic name and ayah count.
 
 - [ ] Load the remaining surahs of a long edition progressively without blocking the first screen.
@@ -982,8 +989,8 @@ Technical dependency: T8.
 |---|---|---|---|---|---|
 | Library navigation | Translucent sidebar with grouped destinations and counts | Adaptive navigation: bar on compact, rail or drawer when wide | `NavigationSplitView` sidebar, tab bar on compact iPhone | `NavigationView` pane with grouped menu items | Adwaita navigation split view |
 | Reciter browsing | Spacious native grid of translucent cards | Adaptive Material grid/list | SwiftUI adaptive grid/list | WinUI adaptive grid | GTK/libadwaita adaptive grid/list |
-| Recording hierarchy | Detail screen with riwayah sections | Native destination and sections | Native destination and sections | Native page and grouped items | Adwaita navigation page and groups |
-| Edition surah list | SwiftUI `Table` with sortable columns | `LazyColumn` rows with secondary text | `List` rows, `Table` on iPad | WinUI `ListView` or `DataGrid` | Adwaita list rows or a column view |
+| Recording tabs | Riwayah tabs above the surah list, the riwayah's recordings in chips | Scrollable Material 3 tab row | Segmented picker, or a scrolling tab row when it does not fit | WinUI `SelectorBar` | Adwaita inline view switcher |
+| Recording surah list | SwiftUI `Table` with sortable columns | `LazyColumn` rows with secondary text | `List` rows, `Table` on iPad | WinUI `ListView` or `DataGrid` | Adwaita list rows or a column view |
 | Persistent player | Bottom bar in the window, always visible | Compact bar above the navigation bar, expandable to a full sheet | Compact bar above the tab bar, expandable to a full sheet | Bottom bar in the window frame | Bottom bar in the Adwaita toolbar view |
 | History | Grouped list with a continue-listening card | Grouped `LazyColumn` with a hero card | Sectioned `List` with a hero card | Grouped `ListView` with a hero card | Adwaita preference-style groups |
 | Collections | Sidebar entries plus a collection screen | Sidebar/drawer entries plus a destination | Sidebar or tab entries plus a screen | Menu entries plus a page | Sidebar rows plus a page |

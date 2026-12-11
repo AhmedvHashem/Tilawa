@@ -22,6 +22,7 @@
       }
     },
     "%@ · %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -54,6 +55,7 @@
       }
     },
     "%@, %lld surahs, Full Audio" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -118,6 +120,7 @@
       }
     },
     "%@, %lld surahs, Verse Sync" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -345,6 +348,27 @@
         }
       }
     },
+    "%lld of 114 surahs" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld من ١١٤ سورة"
+          }
+        }
+      }
+    },
+    "%lld percent" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld بالمئة"
+          }
+        }
+      }
+    },
     "%lld percent heard, %@" : {
       "localizations" : {
         "ar" : {
@@ -490,6 +514,7 @@
       }
     },
     "%lld recording editions" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -553,7 +578,72 @@
         }
       }
     },
+    "%lld recordings" : {
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld تسجيلات"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld تسجيلًا"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تسجيل واحد"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld تسجيل"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تسجيلان"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld تسجيل"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recording"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld recordings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld riwayat" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -682,6 +772,7 @@
       }
     },
     "%lld styles" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -810,6 +901,7 @@
       }
     },
     "%lld surahs · Verse Sync verified for this recording" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -874,6 +966,7 @@
       }
     },
     "%lld surahs · continuous audio, no timing map" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -938,6 +1031,7 @@
       }
     },
     "%lld āyāt" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -1158,6 +1252,7 @@
       }
     },
     "Back to %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -1367,6 +1462,16 @@
         }
       }
     },
+    "Default" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الافتراضي"
+          }
+        }
+      }
+    },
     "Delete Collection" : {
       "localizations" : {
         "ar" : {
@@ -1417,6 +1522,26 @@
         }
       }
     },
+    "Egypt · 1917–1980" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مصر · ١٩١٧–١٩٨٠"
+          }
+        }
+      }
+    },
+    "Egypt · 1920–1969" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مصر · ١٩٢٠–١٩٦٩"
+          }
+        }
+      }
+    },
     "Every resume point on this Mac is removed." : {
       "localizations" : {
         "ar" : {
@@ -1428,6 +1553,7 @@
       }
     },
     "FEATURED" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -2037,12 +2163,34 @@
         }
       }
     },
+    "Recording" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التسجيل"
+          }
+        }
+      }
+    },
     "Recording edition" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "تسجيل"
+          }
+        }
+      }
+    },
+    "Recordings" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التسجيلات"
           }
         }
       }
@@ -2268,6 +2416,7 @@
       }
     },
     "Show the surahs in this edition" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -2568,6 +2717,7 @@
       }
     },
     "Verse Sync on %lld editions" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -2678,6 +2828,7 @@
       }
     },
     "Āyah timing verified" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
