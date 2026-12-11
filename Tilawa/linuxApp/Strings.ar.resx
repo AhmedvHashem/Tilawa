@@ -44,6 +44,7 @@
   <data name="Create" xml:space="preserve"><value>إنشاء</value></data>
   <data name="Cycle Focus Between Areas" xml:space="preserve"><value>التنقل بين أجزاء النافذة</value></data>
   <data name="Dark" xml:space="preserve"><value>داكن</value></data>
+  <data name="Default" xml:space="preserve"><value>الافتراضي</value></data>
   <data name="Delete" xml:space="preserve"><value>حذف</value></data>
   <data name="Delete “{0}”?" xml:space="preserve"><value>حذف «{0}»؟</value></data>
   <data name="Delete…" xml:space="preserve"><value>حذف…</value></data>
@@ -51,9 +52,9 @@
   <data name="Don’t Share" xml:space="preserve"><value>عدم المشاركة</value></data>
   <data name="Download" xml:space="preserve"><value>تنزيل</value></data>
   <data name="Drag to reorder" xml:space="preserve"><value>اسحب لإعادة الترتيب</value></data>
+  <data name="Egypt · {0}–{1}" xml:space="preserve"><value>مصر · {0}–{1}</value></data>
   <data name="Enter" xml:space="preserve"><value>Enter</value></data>
   <data name="Favorites" xml:space="preserve"><value>المفضلة</value></data>
-  <data name="Featured" xml:space="preserve"><value>مميز</value></data>
   <data name="Featured Reciters" xml:space="preserve"><value>قرّاء مميزون</value></data>
   <data name="Filter collection…" xml:space="preserve"><value>تصفية المجموعة…</value></data>
   <data name="Full Audio" xml:space="preserve"><value>تلاوة كاملة</value></data>
@@ -91,7 +92,7 @@
   <data name="No Matching Sessions" xml:space="preserve"><value>لا جلسات مطابقة</value></data>
   <data name="No Matching Surahs" xml:space="preserve"><value>لا سور مطابقة</value></data>
   <data name="No Reciters" xml:space="preserve"><value>لا قرّاء</value></data>
-  <data name="No Recording Editions" xml:space="preserve"><value>لا تسجيلات</value></data>
+  <data name="No recordings available" xml:space="preserve"><value>لا تسجيلات متاحة</value></data>
   <data name="No upcoming surahs." xml:space="preserve"><value>لا سور تالية.</value></data>
   <data name="Nothing playing" xml:space="preserve"><value>لا تشغيل</value></data>
   <data name="Now Playing" xml:space="preserve"><value>قيد التشغيل</value></data>
@@ -124,11 +125,10 @@
   <data name="Quit" xml:space="preserve"><value>إنهاء</value></data>
   <data name="Recently Played" xml:space="preserve"><value>شُغّلت مؤخرًا</value></data>
   <data name="Recitations" xml:space="preserve"><value>التلاوات</value></data>
-  <data name="Reciter" xml:space="preserve"><value>القارئ</value></data>
   <data name="Reciter catalog loaded." xml:space="preserve"><value>حُمّل فهرس القرّاء.</value></data>
   <data name="Reciters" xml:space="preserve"><value>القرّاء</value></data>
-  <data name="Recording Edition" xml:space="preserve"><value>تسجيل</value></data>
   <data name="Recording Unavailable" xml:space="preserve"><value>التسجيل غير متاح</value></data>
+  <data name="Recordings" xml:space="preserve"><value>التسجيلات</value></data>
   <data name="Remove from Collection" xml:space="preserve"><value>إزالة من المجموعة</value></data>
   <data name="Remove from Favorites" xml:space="preserve"><value>إزالة من المفضلة</value></data>
   <data name="Remove from Favorites · {0}" xml:space="preserve"><value>إزالة من المفضلة · {0}</value></data>
@@ -142,6 +142,7 @@
   <data name="Restart" xml:space="preserve"><value>إعادة التشغيل</value></data>
   <data name="Resume" xml:space="preserve"><value>متابعة</value></data>
   <data name="Retry" xml:space="preserve"><value>إعادة المحاولة</value></data>
+  <data name="Riwayah" xml:space="preserve"><value>الرواية</value></data>
   <data name="Search" xml:space="preserve"><value>بحث</value></data>
   <data name="Search history…" xml:space="preserve"><value>البحث في السجل…</value></data>
   <data name="Search reciters…" xml:space="preserve"><value>البحث عن قارئ…</value></data>
@@ -164,11 +165,9 @@
   <data name="There are no reciters in the catalog yet." xml:space="preserve"><value>لا قرّاء في الفهرس بعد.</value></data>
   <data name="This collection has been removed." xml:space="preserve"><value>حُذفت هذه المجموعة.</value></data>
   <data name="This Collection Is Empty" xml:space="preserve"><value>هذه المجموعة فارغة</value></data>
-  <data name="This edition has no available surahs." xml:space="preserve"><value>لا سور متاحة في هذا التسجيل.</value></data>
-  <data name="This reciter has no available recording editions." xml:space="preserve"><value>لا تسجيلات متاحة لهذا القارئ.</value></data>
   <data name="This reciter is no longer in the catalog." xml:space="preserve"><value>لم يعد هذا القارئ في الفهرس.</value></data>
+  <data name="This recording has no available surahs." xml:space="preserve"><value>لا توجد سور متاحة في هذا التسجيل.</value></data>
   <data name="This recording is no longer available." xml:space="preserve"><value>لم يعد هذا التسجيل متاحًا.</value></data>
-  <data name="This recording is no longer in the catalog." xml:space="preserve"><value>لم يعد هذا التسجيل في الفهرس.</value></data>
   <data name="This removes the collection from your library." xml:space="preserve"><value>يحذف هذا المجموعة من مكتبتك.</value></data>
   <data name="This surah could not be loaded." xml:space="preserve"><value>تعذّر تحميل هذه السورة.</value></data>
   <data name="This surah could not be opened." xml:space="preserve"><value>تعذّر فتح هذه السورة.</value></data>
@@ -189,23 +188,12 @@
   <data name="Update requires new permissions. Update Tilawa in your Software app." xml:space="preserve"><value>يتطلب التحديث أذونات جديدة. حدّث تلاوة من تطبيق البرمجيات.</value></data>
   <data name="Updated {0:d}" xml:space="preserve"><value>حُدّثت {0:d}</value></data>
   <data name="Verse Sync" xml:space="preserve"><value>مزامنة الآيات</value></data>
-  <data name="Verse Sync in {0} editions|few" xml:space="preserve"><value>مزامنة الآيات في {0} إصدارات</value></data>
-  <data name="Verse Sync in {0} editions|many" xml:space="preserve"><value>مزامنة الآيات في {0} إصدارًا</value></data>
-  <data name="Verse Sync in {0} editions|one" xml:space="preserve"><value>مزامنة الآيات في إصدار واحد</value></data>
-  <data name="Verse Sync in {0} editions|other" xml:space="preserve"><value>مزامنة الآيات في {0} إصدار</value></data>
-  <data name="Verse Sync in {0} editions|two" xml:space="preserve"><value>مزامنة الآيات في إصدارين</value></data>
-  <data name="Verse Sync in {0} editions|zero" xml:space="preserve"><value>مزامنة الآيات في {0} إصدار</value></data>
   <data name="Volume" xml:space="preserve"><value>مستوى الصوت</value></data>
   <data name="Waiting for catalog" xml:space="preserve"><value>بانتظار الفهرس</value></data>
   <data name="Yesterday" xml:space="preserve"><value>أمس</value></data>
   <data name="{0:N0} of {1:N0}" xml:space="preserve"><value>{0:N0} من {1:N0}</value></data>
   <data name="{0:P0} heard · {1:g}" xml:space="preserve"><value>تم سماع {0:P0} · {1:g}</value></data>
-  <data name="{0} editions|few" xml:space="preserve"><value>{0} إصدارات</value></data>
-  <data name="{0} editions|many" xml:space="preserve"><value>{0} إصدارًا</value></data>
-  <data name="{0} editions|one" xml:space="preserve"><value>إصدار واحد</value></data>
-  <data name="{0} editions|other" xml:space="preserve"><value>{0} إصدار</value></data>
-  <data name="{0} editions|two" xml:space="preserve"><value>إصداران</value></data>
-  <data name="{0} editions|zero" xml:space="preserve"><value>{0} إصدار</value></data>
+  <data name="{0} of 114 surahs" xml:space="preserve"><value>{0} من ١١٤ سورة</value></data>
   <data name="{0} of {1}" xml:space="preserve"><value>{0} من {1}</value></data>
   <data name="{0} recitations|few" xml:space="preserve"><value>{0} تلاوات</value></data>
   <data name="{0} recitations|many" xml:space="preserve"><value>{0} تلاوة</value></data>
@@ -220,36 +208,12 @@
   <data name="{0} reciters|two" xml:space="preserve"><value>قارئان</value></data>
   <data name="{0} reciters|zero" xml:space="preserve"><value>{0} قارئ</value></data>
   <data name="{0} remaining" xml:space="preserve"><value>يتبقى {0}</value></data>
-  <data name="{0} riwayat|few" xml:space="preserve"><value>{0} روايات</value></data>
-  <data name="{0} riwayat|many" xml:space="preserve"><value>{0} رواية</value></data>
-  <data name="{0} riwayat|one" xml:space="preserve"><value>رواية واحدة</value></data>
-  <data name="{0} riwayat|other" xml:space="preserve"><value>{0} رواية</value></data>
-  <data name="{0} riwayat|two" xml:space="preserve"><value>روايتان</value></data>
-  <data name="{0} riwayat|zero" xml:space="preserve"><value>{0} رواية</value></data>
   <data name="{0} sessions|few" xml:space="preserve"><value>{0} جلسات</value></data>
   <data name="{0} sessions|many" xml:space="preserve"><value>{0} جلسة</value></data>
   <data name="{0} sessions|one" xml:space="preserve"><value>جلسة واحدة</value></data>
   <data name="{0} sessions|other" xml:space="preserve"><value>{0} جلسة</value></data>
   <data name="{0} sessions|two" xml:space="preserve"><value>جلستان</value></data>
   <data name="{0} sessions|zero" xml:space="preserve"><value>{0} جلسة</value></data>
-  <data name="{0} styles|few" xml:space="preserve"><value>{0} أساليب</value></data>
-  <data name="{0} styles|many" xml:space="preserve"><value>{0} أسلوبًا</value></data>
-  <data name="{0} styles|one" xml:space="preserve"><value>أسلوب واحد</value></data>
-  <data name="{0} styles|other" xml:space="preserve"><value>{0} أسلوب</value></data>
-  <data name="{0} styles|two" xml:space="preserve"><value>أسلوبان</value></data>
-  <data name="{0} styles|zero" xml:space="preserve"><value>{0} أسلوب</value></data>
-  <data name="{0} surahs · Continuous audio, no timing map|few" xml:space="preserve"><value>{0} سور · صوت متصل بلا توقيت للآيات</value></data>
-  <data name="{0} surahs · Continuous audio, no timing map|many" xml:space="preserve"><value>{0} سورة · صوت متصل بلا توقيت للآيات</value></data>
-  <data name="{0} surahs · Continuous audio, no timing map|one" xml:space="preserve"><value>سورة واحدة · صوت متصل بلا توقيت للآيات</value></data>
-  <data name="{0} surahs · Continuous audio, no timing map|other" xml:space="preserve"><value>{0} سورة · صوت متصل بلا توقيت للآيات</value></data>
-  <data name="{0} surahs · Continuous audio, no timing map|two" xml:space="preserve"><value>سورتان · صوت متصل بلا توقيت للآيات</value></data>
-  <data name="{0} surahs · Continuous audio, no timing map|zero" xml:space="preserve"><value>{0} سورة · صوت متصل بلا توقيت للآيات</value></data>
-  <data name="{0} surahs · Follow the verified āyah timing|few" xml:space="preserve"><value>{0} سور · يتبع توقيت الآيات الموثّق</value></data>
-  <data name="{0} surahs · Follow the verified āyah timing|many" xml:space="preserve"><value>{0} سورة · يتبع توقيت الآيات الموثّق</value></data>
-  <data name="{0} surahs · Follow the verified āyah timing|one" xml:space="preserve"><value>سورة واحدة · يتبع توقيت الآيات الموثّق</value></data>
-  <data name="{0} surahs · Follow the verified āyah timing|other" xml:space="preserve"><value>{0} سورة · يتبع توقيت الآيات الموثّق</value></data>
-  <data name="{0} surahs · Follow the verified āyah timing|two" xml:space="preserve"><value>سورتان · يتبع توقيت الآيات الموثّق</value></data>
-  <data name="{0} surahs · Follow the verified āyah timing|zero" xml:space="preserve"><value>{0} سورة · يتبع توقيت الآيات الموثّق</value></data>
   <data name="{0} surahs|few" xml:space="preserve"><value>{0} سور</value></data>
   <data name="{0} surahs|many" xml:space="preserve"><value>{0} سورة</value></data>
   <data name="{0} surahs|one" xml:space="preserve"><value>سورة واحدة</value></data>

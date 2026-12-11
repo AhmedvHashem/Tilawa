@@ -4,7 +4,6 @@ namespace Tilawa.Linux;
 
 internal sealed partial class MainWindow
 {
-    private Gtk.ListBoxRow? chapterToReveal;
     private readonly List<(Gtk.ListBoxRow Row, Gtk.Button Play, Recording Recording)> rowPlayers = [];
     private string Query => Names.SearchKey(CurrentPage.Query.Trim());
 
@@ -529,119 +528,6 @@ internal sealed partial class MainWindow
             if (saved) favorite.AddCssClass("accent");
             else favorite.RemoveCssClass("accent");
         }
-    }
-
-    private Gtk.Button FavoriteButton(ReciterInfo reciter)
-    {
-        var saved = library.IsFavorite(reciter.Key);
-        var button = Icon(saved ? "tilawa-heart-filled-symbolic" : "tilawa-heart-symbolic",
-            saved ? L.F("Remove from Favorites · {0}", reciter.DisplayName) : L.F("Add to Favorites · {0}", reciter.DisplayName),
-            () => ChangeLibrary(() => library.ToggleFavorite(reciter)));
-        button.Valign = Gtk.Align.Center;
-        button.AddCssClass("circular");
-        if (saved) button.AddCssClass("accent");
-        return button;
-    }
-
-    private void RenderReciter(ReciterInfo? reciter)
-    {
-        if (reciter == null)
-        {
-            body.Append(library.Loaded ? Unavailable(L.T("This reciter is no longer in the catalog.")) : CatalogStatus());
-            return;
-        }
-        var editions = library.Editions(reciter.Key).ToArray();
-        var groups = editions.GroupBy(e => e.Riwayah).ToArray();
-        var timedCount = editions.Count(e => e.Timed);
-        var details = Vertical(6);
-        details.Append(Label(reciter.DisplayName, "title-1", wrap: true));
-        if (!string.IsNullOrEmpty(reciter.SecondaryName)) details.Append(ArabicLabel(reciter.SecondaryName, "title-3"));
-        details.Append(Label(L.N(editions.Length, "{0} edition", "{0} editions") + " · " + L.N(groups.Length, "{0} riwayah", "{0} riwayat")
-            + (timedCount > 0 ? " · " + L.N(timedCount, "Verse Sync in {0} edition", "Verse Sync in {0} editions") : ""), "dimmed", wrap: true));
-        var actions = Horizontal(6);
-        var preferred = library.PreferredEdition(reciter.Key);
-        var play = Button(L.T("Play"), () => { if (preferred != null) playback.PlayTracks(library.Queue(preferred)); }, suggested: true);
-        play.Sensitive = preferred != null;
-        actions.Append(play);
-        actions.Append(FavoriteButton(reciter));
-        details.Append(actions);
-        body.Append(Hero(Avatar(reciter, 102), details));
-
-        if (editions.Length == 0)
-            body.Append(Status("audio-x-generic-symbolic", L.T("No Recording Editions"), L.T("This reciter has no available recording editions.")));
-        foreach (var group in groups)
-        {
-            body.Append(Section(group.First().DisplayRiwayah, L.N(group.Count(), "{0} style", "{0} styles")));
-            var list = List(false);
-            foreach (var edition in group.OrderByDescending(e => e.Featured).ThenBy(e => e.Style, StringComparer.CurrentCulture))
-            {
-                var row = Row(edition.DisplayStyle, edition.Timed
-                    ? L.N(edition.Available.Count, "{0} surah · Follow the verified āyah timing", "{0} surahs · Follow the verified āyah timing")
-                    : L.N(edition.Available.Count, "{0} surah · Continuous audio, no timing map", "{0} surahs · Continuous audio, no timing map"));
-                if (edition.Featured) row.AddSuffix(Label(L.T("Featured"), "caption-heading"));
-                row.AddSuffix(Capability(edition.Timed));
-                row.AddSuffix(Gtk.Image.NewFromIconName("go-next-symbolic"));
-                row.Activatable = true;
-                row.OnActivated += (_, _) => OpenEdition(edition.Key);
-                list.Append(row);
-            }
-            list.ActivateOnSingleClick = true;
-            body.Append(list);
-        }
-    }
-
-    private void RenderEdition(EditionInfo? edition)
-    {
-        if (edition == null)
-        {
-            body.Append(library.Loaded ? Unavailable(L.T("This recording is no longer in the catalog.")) : CatalogStatus());
-            return;
-        }
-        var tracks = library.Queue(edition);
-        var details = Vertical(6);
-        details.Append(Label(L.T("Recording Edition"), "caption-heading"));
-        var headings = Horizontal(12);
-        headings.Append(Label(edition.DisplayStyle, "title-1", wrap: true));
-        // The style's Arabic name beside it; none in the Arabic interface.
-        if (!L.IsArabic) headings.Append(ArabicLabel(edition.ArabicStyle, "title-3"));
-        details.Append(headings);
-        details.Append(Label(string.Join(" · ", library.Reciter(edition.Reciter)?.DisplayName, edition.DisplayRiwayah,
-                L.N(tracks.Length, "{0} surah", "{0} surahs"), L.N(tracks.Sum(t => t.Chapter.Ayahs), "{0} āyah", "{0} āyāt")),
-            "dimmed", wrap: true));
-        var actions = PlayActions(tracks);
-        if (edition.Timed) actions.Append(Label(L.T("Verse Sync"), "tilawa-ayah-pill"));
-        details.Append(actions);
-        var reciter = library.Reciter(edition.Reciter);
-        Gtk.Widget heroTile = reciter != null
-            ? Avatar(reciter, 102)
-            : Tile(edition.ArabicStyle.Length > 0 ? edition.ArabicStyle[..1] : "م", 102, 102, "tilawa-avatar", "tilawa-ornament-tile");
-        body.Append(Hero(heroTile, details));
-
-        var query = Query;
-        var shown = new List<(Track Track, int Index)>(tracks.Length);
-        for (var i = 0; i < tracks.Length; i++)
-            if (MatchesChapter(tracks[i].Chapter, query)) shown.Add((tracks[i], i));
-        if (shown.Count == 0)
-        {
-            body.Append(tracks.Length == 0 ? Unavailable(L.T("This edition has no available surahs.")) : NoMatches(L.T("No Matching Surahs")));
-            return;
-        }
-        body.Append(Section(L.T("Surahs"), L.Number(shown.Count)));
-        var list = List();
-        foreach (var (track, index) in shown)
-        {
-            var recording = track.Recording;
-            var row = SurahRow(recording, track.Chapter,
-                L.N(track.Chapter.Ayahs, "{0} āyah", "{0} āyāt"),
-                () => PlayOrToggle(recording, () => playback.PlayTracks(tracks, index)), editionRow: true, resolvedTrack: track);
-            list.Append(row);
-            if (selectedChapter == track.Chapter.Id)
-            {
-                list.SelectRow(row);
-                chapterToReveal = row;
-            }
-        }
-        body.Append(list);
     }
 
     private Adw.WrapBox PlayActions(Track[] tracks)

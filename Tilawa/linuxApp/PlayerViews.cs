@@ -549,14 +549,26 @@ internal sealed partial class MainWindow
             line.Append(grip);
         }
         Gtk.Button? playButton = null;
+        var number = NumberTile(recording.ChapterId);
         if (!upcoming)
         {
             playButton = Icon("media-playback-start-symbolic", L.F("Play {0}", ChapterName(recording)), play ?? (() => { }));
             playButton.Sensitive = play != null;
             playButton.Valign = Gtk.Align.Center;
-            line.Append(playButton);
+            if (editionRow)
+            {
+                var transport = Gtk.Overlay.New();
+                transport.AddCssClass("tilawa-profile-transport");
+                transport.Valign = Gtk.Align.Center;
+                transport.Child = number;
+                playButton.Valign = Gtk.Align.Fill;
+                transport.AddOverlay(playButton);
+                row.AddCssClass("tilawa-profile-surah");
+                line.Append(transport);
+            }
+            else line.Append(playButton);
         }
-        line.Append(NumberTile(recording.ChapterId));
+        if (!editionRow) line.Append(number);
 
         var names = Vertical(1);
         names.Hexpand = true;

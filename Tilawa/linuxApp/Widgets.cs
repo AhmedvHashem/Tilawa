@@ -157,16 +157,16 @@ internal static class Widgets
         return avatarWrapAttrs;
     }
 
-    public static Gtk.Widget Avatar(ReciterInfo reciter, int size, bool wide = false) =>
-        Avatar(reciter.ArtworkName, size, wide);
+    public static Gtk.Widget Avatar(ReciterInfo reciter, int size, bool wide = false, bool cover = false) =>
+        Avatar(reciter.ArtworkName, size, wide, cover);
 
     /// <summary>
     /// The reciter's name in calligraphy, in the tile's gold ink. Drawn through Cairo rather than a label: GTK
     /// draws the colour font's glyphs untinted, which left the ink white where macOS and Windows show gold.
     /// </summary>
-    public static Gtk.Widget Avatar(string artworkName, int size, bool wide = false)
+    public static Gtk.Widget Avatar(string artworkName, int size, bool wide = false, bool cover = false)
     {
-        var tile = new AvatarTile(size, wide);
+        var tile = new AvatarTile(size, wide, cover);
         tile.Bind(artworkName);
         return tile.Widget;
     }
@@ -184,18 +184,19 @@ internal static class Widgets
 
         public Gtk.DrawingArea Widget { get; }
 
-        public AvatarTile(int size, bool wide = false)
+        public AvatarTile(int size, bool wide = false, bool cover = false)
         {
             compact = size < 60;
-            boxW = (wide ? 200 : size) - (compact ? 8 : 20);
+            var width = cover ? 260 : wide ? 200 : size;
+            boxW = width - (compact ? 8 : 20);
             boxH = size - (compact ? 6 : 16);
-            basePx = compact ? 18 : (wide ? 46 : 36);
+            basePx = compact ? 18 : cover ? 94 : wide ? 46 : 36;
             minPx = compact ? 9 : 14;
             fittedPx = basePx;
 
             Widget = Gtk.DrawingArea.New();
             // A card's tile is at least as wide as a macOS card, which also keeps the reciter's name under it readable.
-            Widget.SetSizeRequest(wide ? 200 : size, size);
+            Widget.SetSizeRequest(width, size);
             Widget.AddCssClass("tilawa-avatar");
             Widget.AddCssClass("tilawa-reciter-tile");
             if (compact) Widget.AddCssClass("compact");

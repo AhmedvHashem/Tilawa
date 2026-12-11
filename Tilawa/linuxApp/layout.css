@@ -70,6 +70,14 @@ listview.tilawa-queue-list > row:last-child {
   border: none;
   border-bottom: 1px solid alpha(var(--accent-bg-color), 0.22);
 }
+toggle-group.tilawa-riwayah-tabs > toggle:checked:focus-visible { outline-color: transparent; }
+.tilawa-profile-transport > button { opacity: 0; }
+.tilawa-profile-surah:hover .tilawa-profile-transport > button,
+.tilawa-profile-surah.tilawa-now-playing .tilawa-profile-transport > button,
+.tilawa-profile-transport > button:focus-visible { opacity: 1; }
+.tilawa-profile-surah:hover .tilawa-profile-transport > label,
+.tilawa-profile-surah.tilawa-now-playing .tilawa-profile-transport > label,
+.tilawa-profile-transport:focus-within > label { opacity: 0; }
 .tilawa-surah-tile {
   color: var(--accent-bg-color);
   border-radius: 10px;

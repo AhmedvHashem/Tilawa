@@ -74,10 +74,18 @@ internal sealed record ChapterInfo(int Id, string Name, string Translation, stri
 internal sealed record EditionInfo(
     CatalogKey Key, CatalogKey Reciter, string Riwayah, string Style, string Revision,
     IReadOnlySet<int> Available, bool Timed, bool Featured, RecitationEdition Core,
-    string ArabicRiwayah, string ArabicStyle)
+    int? RiwayahId, string ArabicRiwayah, string ArabicStyle, string? Variant, string? ArabicVariant)
 {
     public string DisplayRiwayah => L.IsArabic ? ArabicRiwayah : Riwayah;
     public string DisplayStyle => L.IsArabic ? ArabicStyle : Style;
+    public string RecordingName
+    {
+        get
+        {
+            var note = L.IsArabic ? ArabicVariant : Variant;
+            return L.Digits(string.IsNullOrWhiteSpace(note) ? DisplayStyle : $"{DisplayStyle} · {note}");
+        }
+    }
 }
 
 internal sealed record Recording(
@@ -122,6 +130,9 @@ internal sealed record Collection(string Id, string Name, long UpdatedAt, SavedT
 
 internal sealed class Library : IAsyncDisposable
 {
+    // Ḥafṣ first, followed by the classical order of the readers.
+    private static readonly int[] RiwayahOrder = [1, 5, 8, 2, 18, 10, 4, 6, 11, 13, 7, 19, 16, 15, 3, 12, 20, 9];
+    private static readonly string[] StyleOrder = ["Murattal", "Mujawwad", "Muʿallim"];
     private readonly QuranLibrary core = new();
     private readonly Lock storeLock = new();
     private readonly Lock saveQueueLock = new();
@@ -227,7 +238,7 @@ internal sealed class Library : IAsyncDisposable
                         var info = new EditionInfo(
                             key, new(e.Provider, e.ReciterId), riwayah.Name, e.Style, e.Revision,
                             new SurahBitSet((ulong)e.AvailableSurahsLow, (ulong)e.AvailableSurahsHigh),
-                            e.HasTiming, e.IsFeatured, e, riwayah.ArabicName, e.ArabicStyle);
+                            e.HasTiming, e.IsFeatured, e, riwayah.Id, riwayah.ArabicName, e.ArabicStyle, e.Variant, e.ArabicVariant);
                         entries[key] = info;
                     }
                 }
@@ -237,7 +248,8 @@ internal sealed class Library : IAsyncDisposable
                     throw;
                 }
 
-                var byReciter = entries.Values.ToLookup(e => e.Reciter);
+                var byReciter = entries.Values.GroupBy(e => e.Reciter)
+                    .SelectMany(OrderRecordings).ToLookup(e => e.Reciter);
                 var preferred = new Dictionary<CatalogKey, EditionInfo>(reciters.Length);
                 var styles = new Dictionary<CatalogKey, string>(reciters.Length);
                 var timed = new HashSet<CatalogKey>();
@@ -246,22 +258,17 @@ internal sealed class Library : IAsyncDisposable
 
                 foreach (var group in byReciter)
                 {
-                    EditionInfo? best = null;
-                    List<string>? uniqueStyles = null;
+                    var best = group.FirstOrDefault(ed => ed.Available.Count > 0);
+                    if (best != null) preferred[group.Key] = best;
+                    var uniqueStyles = new List<string>();
                     foreach (var ed in group)
                     {
                         riwayahLabels.TryAdd(ed.Riwayah, ed.DisplayRiwayah);
                         styleLabels.TryAdd(ed.Style, ed.DisplayStyle);
                         if (ed.Timed) timed.Add(group.Key);
-                        if (ed.Available.Count > 0 && (best == null
-                            || (ed.Featured && !best.Featured)
-                            || (ed.Featured == best.Featured && ed.Available.Count > best.Available.Count)))
-                            best = ed;
-                        uniqueStyles ??= [];
                         if (!uniqueStyles.Contains(ed.DisplayStyle)) uniqueStyles.Add(ed.DisplayStyle);
                     }
-                    if (best != null) preferred[group.Key] = best;
-                    styles[group.Key] = uniqueStyles == null ? "" : string.Join(" · ", uniqueStyles);
+                    styles[group.Key] = string.Join(" · ", uniqueStyles);
                 }
 
                 return (
@@ -307,6 +314,27 @@ internal sealed class Library : IAsyncDisposable
             Loading = false;
             if (!token.IsCancellationRequested) CatalogChanged?.Invoke();
         }
+    }
+
+    private static List<EditionInfo> OrderRecordings(IEnumerable<EditionInfo> editions)
+    {
+        var ordered = editions.OrderBy(RecordingOrder).ToList();
+        if (!IsHafsMurattal(ordered[0]) && ordered.MaxBy(edition => edition.Available.Count) is { } mostComplete)
+        {
+            ordered.Remove(mostComplete);
+            ordered.Insert(0, mostComplete);
+        }
+        return ordered;
+    }
+
+    private static bool IsHafsMurattal(EditionInfo edition) => edition.RiwayahId == 1 && edition.Style == "Murattal";
+
+    private static (int Default, int Riwayah, int Style, int Timing, int Coverage, int Id) RecordingOrder(EditionInfo edition)
+    {
+        var riwayah = Array.IndexOf(RiwayahOrder, edition.RiwayahId ?? -1);
+        var style = Array.IndexOf(StyleOrder, edition.Style);
+        return (IsHafsMurattal(edition) ? 0 : 1, riwayah < 0 ? RiwayahOrder.Length : riwayah,
+            style < 0 ? StyleOrder.Length : style, edition.Timed ? 0 : 1, -edition.Available.Count, edition.Key.Id);
     }
 
     public ReciterInfo? Reciter(CatalogKey key) => reciterById.GetValueOrDefault(key);

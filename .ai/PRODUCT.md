@@ -221,7 +221,7 @@ A recording is named by its style. Where the provider sets two recordings of one
 
 Country and dates come from curated profile metadata, not the catalog. The line is hidden for a reciter without them, and a missing profile never blocks listening.
 
-Status: macOS and Windows build this page. The country and dates line shows placeholder data for Al-Husary and Al-Minshawi until curated profiles exist. macOS fades overflowing tabs on macOS 15 and later. Windows uses WinUI's scrollable SelectorBar. Linux still shows a separate Recording edition page.
+Status: macOS, Windows and Linux build this page. The country and dates line shows placeholder data for Al-Husary and Al-Minshawi until curated profiles exist. macOS fades overflowing tabs on macOS 15 and later. Windows uses WinUI's scrollable SelectorBar. Linux uses a scrollable Adwaita toggle group.
 
 The two capability badges are exclusive:
 
@@ -992,7 +992,7 @@ Technical dependency: T8.
 |---|---|---|---|---|---|
 | Library navigation | Translucent sidebar with grouped destinations and counts | Adaptive navigation: bar on compact, rail or drawer when wide | `NavigationSplitView` sidebar, tab bar on compact iPhone | `NavigationView` pane with grouped menu items | Adwaita navigation split view |
 | Reciter browsing | Spacious native grid of translucent cards | Adaptive Material grid/list | SwiftUI adaptive grid/list | WinUI adaptive grid | GTK/libadwaita adaptive grid/list |
-| Recording tabs | Riwayah tabs above the surah list, the riwayah's recordings in chips | Scrollable Material 3 tab row | Segmented picker, or a scrolling tab row when it does not fit | WinUI `SelectorBar` | Adwaita inline view switcher |
+| Recording tabs | Riwayah tabs above the surah list, the riwayah's recordings in chips | Scrollable Material 3 tab row | Segmented picker, or a scrolling tab row when it does not fit | WinUI `SelectorBar` | Scrollable Adwaita `ToggleGroup` |
 | Recording surah list | SwiftUI `Table` with sortable columns | `LazyColumn` rows with secondary text | `List` rows, `Table` on iPad | WinUI `ListView` or `DataGrid` | Adwaita list rows or a column view |
 | Persistent player | Bottom bar in the window, always visible | Compact bar above the navigation bar, expandable to a full sheet | Compact bar above the tab bar, expandable to a full sheet | Bottom bar in the window frame | Bottom bar in the Adwaita toolbar view |
 | History | Grouped list with a continue-listening card | Grouped `LazyColumn` with a hero card | Sectioned `List` with a hero card | Grouped `ListView` with a hero card | Adwaita preference-style groups |

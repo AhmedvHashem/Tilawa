@@ -8,12 +8,13 @@ internal sealed partial class MainWindow
     private const string Reciters = "reciters";
     private const string History = "history";
 
-    private sealed record Route(bool IsEdition, CatalogKey Key);
+    private sealed record Route(CatalogKey Key);
     private sealed class Page
     {
         public string Query = "";
         public bool Search;
         public double Scroll;
+        public CatalogKey? Edition;
     }
 
     private readonly CancellationTokenSource lifetime = new();
@@ -59,7 +60,8 @@ internal sealed partial class MainWindow
     private bool timed;
     private bool restoringPage;
     private bool askedToShare;
-    private int? selectedChapter;
+    private int? pendingChapter;
+    private ReciterProfile? reciterProfile;
     private long renderVersion;
     private UpdateState announcedUpdate;
 
@@ -135,6 +137,7 @@ internal sealed partial class MainWindow
             {
                 CurrentPage.Query = query;
                 if (IsRecitersGridActive) SyncReciterModel();
+                else if (reciterProfile != null) reciterProfile.Filter();
                 else RenderBody(false);
             }
         };
@@ -244,6 +247,10 @@ internal sealed partial class MainWindow
                 {
                     RefreshRecitersFavorites();
                 }
+                else if (reciterProfile != null)
+                {
+                    reciterProfile.RefreshFavorite();
+                }
                 else
                 {
                     RenderPage();
@@ -281,7 +288,7 @@ internal sealed partial class MainWindow
     private Route? CurrentRoute => PathForDestination.LastOrDefault();
     private Page CurrentPage => pages.TryGetValue((destination, CurrentRoute), out var page)
         ? page : pages[(destination, CurrentRoute)] = new Page();
-    private bool Searchable => CurrentRoute is { IsEdition: true } || CurrentRoute == null && (destination is Reciters or History || IsCollection);
+    private bool Searchable => CurrentRoute != null || destination is Reciters or History || IsCollection;
     private string DestinationName => destination switch
     {
         Home => L.T("Home"),
@@ -302,27 +309,39 @@ internal sealed partial class MainWindow
         }
         RememberScroll();
         destination = target;
-        selectedChapter = null;
+        pendingChapter = null;
         navigation.ShowContent = true;
         SelectSidebarRow();
         RenderPage();
     }
 
-    private void Open(Route route, int? chapter = null)
+    private void OpenReciter(CatalogKey key, EditionInfo? edition = null, int? chapter = null)
     {
         RememberScroll();
+        var route = new Route(key);
         var path = PathForDestination;
         var existing = path.LastIndexOf(route);
         if (existing >= 0) path.RemoveRange(existing + 1, path.Count - existing - 1);
         else path.Add(route);
-        selectedChapter = chapter;
-        if (chapter != null) CurrentPage.Query = "";
+        pendingChapter = null;
+        if (edition != null)
+        {
+            if (CurrentPage.Edition != edition.Key) CurrentPage.Scroll = 0;
+            CurrentPage.Edition = edition.Key;
+            if (chapter is { } id && edition.Available.Contains(id) && library.Chapter(id) is { } target)
+            {
+                pendingChapter = id;
+                if (!MatchesChapter(target, Query)) CurrentPage.Query = "";
+            }
+        }
         navigation.ShowContent = true;
         RenderPage();
     }
 
-    private void OpenReciter(CatalogKey key) => Open(new(false, key));
-    private void OpenEdition(CatalogKey key, int? chapter = null) => Open(new(true, key), chapter);
+    private void OpenEdition(CatalogKey key, int? chapter = null)
+    {
+        if (library.Edition(key) is { } edition) OpenReciter(edition.Reciter, edition, chapter);
+    }
 
     private void Back()
     {
@@ -334,7 +353,7 @@ internal sealed partial class MainWindow
         }
         RememberScroll();
         path.RemoveAt(path.Count - 1);
-        selectedChapter = null;
+        pendingChapter = null;
         RenderPage();
     }
 
@@ -459,11 +478,7 @@ internal sealed partial class MainWindow
     private void RenderPage()
     {
         var route = CurrentRoute;
-        var edition = route is { IsEdition: true } ? library.Edition(route.Key) : null;
-        title.Title = edition == null
-            ? route is { IsEdition: false } ? library.Reciter(route.Key)?.DisplayName ?? L.T("Reciter") : DestinationName
-            : library.Reciter(edition.Reciter)?.DisplayName ?? L.T("Recording Edition");
-        title.Subtitle = edition == null ? "" : $"{edition.DisplayStyle} · {Names.ShortRiwayah(edition.DisplayRiwayah)}";
+        title.Title = route == null ? DestinationName : "";
         back.Visible = route != null;
         searchButton.Visible = Searchable;
         clearHistory.Visible = route == null && destination == History;
@@ -480,7 +495,7 @@ internal sealed partial class MainWindow
             collectionHeader.Visible = true;
         }
         restoringPage = true;
-        search.PlaceholderText = edition != null ? L.T("Search surahs…") : destination switch
+        search.PlaceholderText = route != null ? L.T("Search surahs…") : destination switch
         {
             Reciters => L.T("Search reciters…"),
             History => L.T("Search history…"),
@@ -494,6 +509,7 @@ internal sealed partial class MainWindow
             scroll.Visible = false;
             recitersHost.Visible = true;
             StopPageDurationProbes();
+            reciterProfile = null;
             pageDurationLabels.Clear();
             rowPlayers.Clear();
             for (var child = body.GetFirstChild(); child != null; child = body.GetFirstChild()) body.Remove(child);
@@ -517,18 +533,15 @@ internal sealed partial class MainWindow
         var version = ++renderVersion;
         var position = keepScroll ? scrollPosition.Value : initialScroll;
         StopPageDurationProbes();
+        reciterProfile = null;
         for (var child = body.GetFirstChild(); child != null; child = body.GetFirstChild()) body.Remove(child);
         rowPlayers.Clear();
         pageDurationLabels.Clear();
-        chapterToReveal = null;
         continueIdentity = null;
         continuePosition = null;
         var route = CurrentRoute;
-        if (route != null)
-        {
-            if (route.IsEdition) RenderEdition(library.Edition(route.Key));
-            else RenderReciter(library.Reciter(route.Key));
-        }
+        Gtk.ListBoxRow? chapterToReveal = null;
+        if (route != null) chapterToReveal = RenderReciter(library.Reciter(route.Key));
         else if (destination == Home) RenderCatalog(featured: true);
         else if (destination == History) RenderHistory();
         else RenderCollection(library.Collections.FirstOrDefault(c => c.Id == CollectionId));
@@ -536,14 +549,9 @@ internal sealed partial class MainWindow
         GLib.Functions.IdleAdd(200, () =>
         {
             if (version != renderVersion) return false;
-            scrollPosition.Value = position;
-            if (chapterToReveal is { } row && row.ComputeBounds(body, out var bounds))
-            {
-                using (bounds)
-                    scrollPosition.Value = Math.Clamp(bounds!.GetY(), 0, Math.Max(0, scrollPosition.Upper - scrollPosition.PageSize));
-                row.GrabFocus();
-                selectedChapter = null;
-            }
+            // The enclosing GTK viewport scrolls the focused row into view.
+            if (chapterToReveal is { } row) row.GrabFocus();
+            else scrollPosition.Value = position;
             ProbeVisibleDurations();
             return false;
         });
