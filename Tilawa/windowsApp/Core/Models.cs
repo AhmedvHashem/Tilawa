@@ -98,6 +98,8 @@ public sealed class EditionItem : IDisposable
         RiwayahShortName = Text.ShortRiwayah(RiwayahDisplayName);
         Style = native.Style;
         ArabicStyle = native.ArabicStyle;
+        var note = L.IsArabic ? native.ArabicVariant : native.Variant;
+        RecordingName = L.Digits(string.IsNullOrWhiteSpace(note) ? DisplayStyle : $"{DisplayStyle} · {note}");
         AvailableSurahs = new SurahBitSet((ulong)native.AvailableSurahsLow, (ulong)native.AvailableSurahsHigh);
         HasTiming = native.HasTiming;
         IsFeatured = native.IsFeatured;
@@ -115,6 +117,7 @@ public sealed class EditionItem : IDisposable
     public string Style { get; }
     public string ArabicStyle { get; }
     public string DisplayStyle => L.IsArabic ? ArabicStyle : Style;
+    public string RecordingName { get; }
     public IReadOnlySet<int> AvailableSurahs { get; }
     public bool HasTiming { get; }
     public bool IsFeatured { get; }

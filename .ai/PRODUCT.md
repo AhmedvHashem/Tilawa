@@ -221,7 +221,7 @@ A recording is named by its style. Where the provider sets two recordings of one
 
 Country and dates come from curated profile metadata, not the catalog. The line is hidden for a reciter without them, and a missing profile never blocks listening.
 
-Status (2026-12-10): macOS builds this page. Its country and dates line shows placeholder data for Al-Husary and Al-Minshawi until curated profiles exist, and the edge fade needs macOS 15. Windows and Linux still show Reciter detail with a separate Recording edition page.
+Status: macOS and Windows build this page. The country and dates line shows placeholder data for Al-Husary and Al-Minshawi until curated profiles exist. macOS fades overflowing tabs on macOS 15 and later. Windows uses WinUI's scrollable SelectorBar. Linux still shows a separate Recording edition page.
 
 The two capability badges are exclusive:
 

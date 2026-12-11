@@ -197,7 +197,7 @@ public sealed class NowPlaying : IDisposable
             }
             SetTiming(track.Timing);
             Player.Load(url,
-                new PlaybackMetadata(item.Chapter.Id, item.Chapter.DisplayName, item.Reciter.DisplayName, $"{item.Edition.RiwayahDisplayName} · {item.Edition.DisplayStyle}"),
+                new PlaybackMetadata(item.Chapter.Id, item.Chapter.DisplayName, item.Reciter.DisplayName, $"{item.Edition.RiwayahDisplayName} · {item.Edition.RecordingName}"),
                 positionMs / 1000.0, autoplay: true);
             Changed?.Invoke();
 

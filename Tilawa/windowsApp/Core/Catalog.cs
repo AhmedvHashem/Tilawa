@@ -14,6 +14,8 @@ namespace TilawaWindows.Core;
 /// </summary>
 public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibrary, DispatcherQueue dispatcher) : IDisposable
 {
+    private static readonly int[] RiwayahOrder = [1, 5, 8, 2, 18, 10, 4, 6, 11, 13, 7, 19, 16, 15, 3, 12, 20, 9];
+
     private Dictionary<(string, int), List<EditionItem>> _editionsByReciter = new();
     private Dictionary<(string, int), ReciterItem> _recitersById = new();
     private Dictionary<(string, int), EditionItem> _editionsById = new();
@@ -246,25 +248,26 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
 
         foreach (var (key, list) in editionsByReciter)
         {
-            EditionItem? preferred = null;
+            list.Sort((a, b) => RecordingSortKey(a).CompareTo(RecordingSortKey(b)));
+            var preferred = list[0];
+            if (!IsHafsMurattal(preferred) && list.MaxBy(e => e.AvailableSurahs.Count) is { } mostComplete)
+            {
+                list.Remove(mostComplete);
+                list.Insert(0, mostComplete);
+                preferred = mostComplete;
+            }
+            preferredByReciter[key] = preferred;
             var distinctStyles = new List<string>(list.Count);
             var seenStyles = new HashSet<string>(StringComparer.Ordinal);
             foreach (var e in list)
             {
                 if (e.HasTiming) hasSyncByReciter.Add(key);
-                if (preferred == null ||
-                    (e.IsFeatured && !preferred.IsFeatured) ||
-                    (e.IsFeatured == preferred.IsFeatured && e.AvailableSurahs.Count > preferred.AvailableSurahs.Count))
-                {
-                    preferred = e;
-                }
                 if (seenStyles.Add(e.Style))
                 {
                     distinctStyles.Add(e.Style);
                     styleLabels.TryAdd(e.Style, e.DisplayStyle);
                 }
             }
-            if (preferred != null) preferredByReciter[key] = preferred;
             distinctStyles.Sort((a, b) => StyleRank(a).CompareTo(StyleRank(b)));
             stylesByReciter[key] = string.Join(" · ", distinctStyles.Take(3).Select(style => styleLabels[style]));
         }
@@ -291,6 +294,15 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
 
     private static int StyleRank(string style) =>
         Array.IndexOf(Text.StyleOrder, style) is var i && i >= 0 ? i : int.MaxValue;
+
+    private static bool IsHafsMurattal(EditionItem edition) => edition.RiwayahId == 1 && edition.Style == "Murattal";
+
+    private static (int Default, int Riwayah, int Style, int Timing, int Coverage, int Id) RecordingSortKey(EditionItem edition)
+    {
+        var riwayah = Array.IndexOf(RiwayahOrder, edition.RiwayahId ?? -1);
+        return (IsHafsMurattal(edition) ? 0 : 1, riwayah < 0 ? RiwayahOrder.Length : riwayah,
+            StyleRank(edition.Style), edition.HasTiming ? 0 : 1, -edition.AvailableSurahs.Count, edition.Id);
+    }
 
     private static async Task DisposeEditionsTaskAsync(Task<EditionsResult> task)
     {
@@ -346,7 +358,7 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
 
     public ChapterItem? Chapter(int id) => id >= 1 && id <= Chapters.Count ? Chapters[id - 1] : null;
 
-    /// <summary>The edition a reciter's shortcuts play: the curated one, else the most complete.</summary>
+    /// <summary>The edition a reciter's shortcuts play: Ḥafṣ Murattal, else the most complete.</summary>
     public EditionItem? PreferredEdition(ReciterItem reciter) =>
         _preferredByReciter.GetValueOrDefault((reciter.Provider, reciter.Id));
 

@@ -15,13 +15,10 @@ public sealed record Destination(string Kind, string? CollectionId = null)
 }
 
 /// <summary>A page pushed onto a destination's stack.</summary>
-public sealed record Route(ReciterItem? Reciter = null, EditionItem? Edition = null);
+public sealed record Route(ReciterItem Reciter);
 
-/// <summary>A surah to select and reveal when an edition opens from a link.</summary>
-public sealed record EditionLink(Destination Destination, string Provider, int EditionId, int ChapterId)
-{
-    public Guid Id { get; } = Guid.NewGuid();
-}
+/// <summary>A recording to open in its reciter's page, optionally at a particular surah.</summary>
+public sealed record RecordingLink(Destination Destination, EditionItem Edition, int? ChapterId);
 
 /// <summary>
 /// Where the window is: the pane destination, one stack per destination, and the requests
@@ -55,7 +52,7 @@ public sealed class Router
         }
     }
 
-    public EditionLink? PendingEditionLink { get; private set; }
+    private RecordingLink? _recordingLink;
 
     /// <summary>The destination or its stack changed.</summary>
     public event Action? Changed;
@@ -68,8 +65,6 @@ public sealed class Router
     public IReadOnlyList<Route> Path => _paths.TryGetValue(Destination, out var path) ? path : [];
 
     public bool CanGoBack => Path.Count > 0;
-
-    public void Open(Route route) => Open(route, notifyIfTop: false);
 
     private void Open(Route route, bool notifyIfTop)
     {
@@ -94,22 +89,27 @@ public sealed class Router
         Changed?.Invoke();
     }
 
-    public void OpenReciter(ReciterItem reciter) => Open(new Route(Reciter: reciter));
+    public void OpenReciter(ReciterItem reciter)
+    {
+        _recordingLink = null;
+        Open(new Route(reciter), notifyIfTop: false);
+    }
 
     public void OpenRecording(EditionItem edition, int? chapterId = null)
     {
+        if (Services.Catalog.Reciter(edition) is not { } reciter) return;
         var target = _destination == Destination.Settings ? Destination.Home : _destination;
-        PendingEditionLink = chapterId is int id ? new EditionLink(target, edition.Provider, edition.Id, id) : null;
-        Open(new Route(Edition: edition), notifyIfTop: PendingEditionLink != null);
+        _recordingLink = new RecordingLink(target, edition, chapterId);
+        Open(new Route(reciter), notifyIfTop: true);
     }
 
     /// <summary>The link the edition page should reveal, taken once.</summary>
-    public EditionLink? TakeEditionLink(EditionItem edition)
+    public RecordingLink? TakeRecordingLink(ReciterItem reciter)
     {
-        var link = PendingEditionLink;
-        if (link == null || link.Destination != Destination || link.Provider != edition.Provider || link.EditionId != edition.Id)
+        var link = _recordingLink;
+        if (link == null || link.Destination != Destination || link.Edition.Provider != reciter.Provider || link.Edition.ReciterId != reciter.Id)
             return null;
-        PendingEditionLink = null;
+        _recordingLink = null;
         return link;
     }
 

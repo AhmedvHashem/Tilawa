@@ -49,6 +49,7 @@
   <data name="Crash reports and anonymous launch counts, with your Windows version. Never what you listen to or search for." xml:space="preserve"><value>Crash reports and anonymous launch counts, with your Windows version. Never what you listen to or search for.</value></data>
   <data name="Create" xml:space="preserve"><value>Create</value></data>
   <data name="Dark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Default" xml:space="preserve"><value>Default</value></data>
   <data name="Delete Collection" xml:space="preserve"><value>Delete Collection</value></data>
   <data name="Delete “{0}”?" xml:space="preserve"><value>Delete “{0}”?</value></data>
   <data name="Delete…" xml:space="preserve"><value>Delete…</value></data>
@@ -59,9 +60,9 @@
   <data name="Downloading…" xml:space="preserve"><value>Downloading…</value></data>
   <data name="Drag to reorder" xml:space="preserve"><value>Drag to reorder</value></data>
   <data name="Earlier this week" xml:space="preserve"><value>Earlier this week</value></data>
+  <data name="Egypt · {0}–{1}" xml:space="preserve"><value>Egypt · {0}–{1}</value></data>
   <data name="Every resume point on this PC is removed." xml:space="preserve"><value>Every resume point on this PC is removed.</value></data>
   <data name="Favorites" xml:space="preserve"><value>Favorites</value></data>
-  <data name="FEATURED" xml:space="preserve"><value>FEATURED</value></data>
   <data name="Featured reciters" xml:space="preserve"><value>Featured reciters</value></data>
   <data name="Filter in collection" xml:space="preserve"><value>Filter in collection</value></data>
   <data name="Find surah" xml:space="preserve"><value>Find surah</value></data>
@@ -132,7 +133,7 @@
   <data name="Recitations" xml:space="preserve"><value>Recitations</value></data>
   <data name="Reciter" xml:space="preserve"><value>Reciter</value></data>
   <data name="Reciters" xml:space="preserve"><value>Reciters</value></data>
-  <data name="RECORDING EDITION" xml:space="preserve"><value>RECORDING EDITION</value></data>
+  <data name="Recordings" xml:space="preserve"><value>Recordings</value></data>
   <data name="Remove from Collection" xml:space="preserve"><value>Remove from Collection</value></data>
   <data name="Remove from Favorites" xml:space="preserve"><value>Remove from Favorites</value></data>
   <data name="Remove from History" xml:space="preserve"><value>Remove from History</value></data>
@@ -154,7 +155,6 @@
   <data name="Share crash reports" xml:space="preserve"><value>Share crash reports</value></data>
   <data name="Share crash reports?" xml:space="preserve"><value>Share crash reports?</value></data>
   <data name="Show Queue" xml:space="preserve"><value>Show Queue</value></data>
-  <data name="Show the surahs in this edition" xml:space="preserve"><value>Show the surahs in this edition</value></data>
   <data name="Shuffle" xml:space="preserve"><value>Shuffle</value></data>
   <data name="Shuffle Surahs" xml:space="preserve"><value>Shuffle Surahs</value></data>
   <data name="Stopped at {0}" xml:space="preserve"><value>Stopped at {0}</value></data>
@@ -196,8 +196,6 @@
   <data name="Use the heart on any surah or reciter." xml:space="preserve"><value>Use the heart on any surah or reciter.</value></data>
   <data name="Use ⋯ on any surah and choose Add to Collection." xml:space="preserve"><value>Use ⋯ on any surah and choose Add to Collection.</value></data>
   <data name="Verse Sync" xml:space="preserve"><value>Verse Sync</value></data>
-  <data name="Verse Sync on {0} editions|one" xml:space="preserve"><value>Verse Sync on {0} edition</value></data>
-  <data name="Verse Sync on {0} editions|other" xml:space="preserve"><value>Verse Sync on {0} editions</value></data>
   <data name="Version {0}" xml:space="preserve"><value>Version {0}</value></data>
   <data name="Volume" xml:space="preserve"><value>Volume</value></data>
   <data name="Yesterday" xml:space="preserve"><value>Yesterday</value></data>
@@ -213,6 +211,7 @@
   <data name="{0} minutes ago|other" xml:space="preserve"><value>{0} minutes ago</value></data>
   <data name="{0} months ago|one" xml:space="preserve"><value>{0} month ago</value></data>
   <data name="{0} months ago|other" xml:space="preserve"><value>{0} months ago</value></data>
+  <data name="{0} of 114 surahs" xml:space="preserve"><value>{0} of 114 surahs</value></data>
   <data name="{0} of {1}" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="{0} recitations|one" xml:space="preserve"><value>{0} recitation</value></data>
   <data name="{0} recitations|other" xml:space="preserve"><value>{0} recitations</value></data>
@@ -220,18 +219,10 @@
   <data name="{0} reciters loaded.|other" xml:space="preserve"><value>{0} reciters loaded.</value></data>
   <data name="{0} reciters|one" xml:space="preserve"><value>{0} reciter</value></data>
   <data name="{0} reciters|other" xml:space="preserve"><value>{0} reciters</value></data>
-  <data name="{0} recording editions|one" xml:space="preserve"><value>{0} recording edition</value></data>
-  <data name="{0} recording editions|other" xml:space="preserve"><value>{0} recording editions</value></data>
-  <data name="{0} riwayat|one" xml:space="preserve"><value>{0} riwayah</value></data>
-  <data name="{0} riwayat|other" xml:space="preserve"><value>{0} riwayat</value></data>
+  <data name="{0} recordings|one" xml:space="preserve"><value>{0} recording</value></data>
+  <data name="{0} recordings|other" xml:space="preserve"><value>{0} recordings</value></data>
   <data name="{0} sessions|one" xml:space="preserve"><value>{0} session</value></data>
   <data name="{0} sessions|other" xml:space="preserve"><value>{0} sessions</value></data>
-  <data name="{0} styles|one" xml:space="preserve"><value>{0} style</value></data>
-  <data name="{0} styles|other" xml:space="preserve"><value>{0} styles</value></data>
-  <data name="{0} surahs · continuous audio, no timing map|one" xml:space="preserve"><value>{0} surah · continuous audio, no timing map</value></data>
-  <data name="{0} surahs · continuous audio, no timing map|other" xml:space="preserve"><value>{0} surahs · continuous audio, no timing map</value></data>
-  <data name="{0} surahs · Verse Sync verified for this recording|one" xml:space="preserve"><value>{0} surah · Verse Sync verified for this recording</value></data>
-  <data name="{0} surahs · Verse Sync verified for this recording|other" xml:space="preserve"><value>{0} surahs · Verse Sync verified for this recording</value></data>
   <data name="{0} surahs|one" xml:space="preserve"><value>{0} surah</value></data>
   <data name="{0} surahs|other" xml:space="preserve"><value>{0} surahs</value></data>
   <data name="{0} weeks ago|one" xml:space="preserve"><value>{0} week ago</value></data>
@@ -244,11 +235,6 @@
   <data name="{0}, unavailable" xml:space="preserve"><value>{0}, unavailable</value></data>
   <data name="{0}, Verse Sync. Shows riwayat and recording styles" xml:space="preserve"><value>{0}, Verse Sync. Shows riwayat and recording styles</value></data>
   <data name="{0}. Shows riwayat and recording styles" xml:space="preserve"><value>{0}. Shows riwayat and recording styles</value></data>
-  <data name="{1}, {0} surahs, Full Audio|one" xml:space="preserve"><value>{1}, {0} surah, Full Audio</value></data>
-  <data name="{1}, {0} surahs, Full Audio|other" xml:space="preserve"><value>{1}, {0} surahs, Full Audio</value></data>
-  <data name="{1}, {0} surahs, Verse Sync|one" xml:space="preserve"><value>{1}, {0} surah, Verse Sync</value></data>
-  <data name="{1}, {0} surahs, Verse Sync|other" xml:space="preserve"><value>{1}, {0} surahs, Verse Sync</value></data>
-  <data name="Āyah timing verified" xml:space="preserve"><value>Āyah timing verified</value></data>
   <data name="Āyah {0} of {1}" xml:space="preserve"><value>Āyah {0} of {1}</value></data>
   <data name="Āyāt" xml:space="preserve"><value>Āyāt</value></data>
 </root>

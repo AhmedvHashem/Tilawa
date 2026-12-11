@@ -451,8 +451,7 @@ public sealed partial class MainWindow : Window
         _ => null,
     };
 
-    private static PageView Page(Route route) =>
-        route.Edition is { } edition ? new EditionPage(edition) : new ReciterPage(route.Reciter!);
+    private static PageView Page(Route route) => new ReciterPage(route.Reciter);
 
     private void UpdateChrome()
     {

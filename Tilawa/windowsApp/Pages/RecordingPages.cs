@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using Microsoft.UI.Dispatching;
@@ -8,51 +7,241 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using TilawaWindows.Core;
 using TilawaWindows.Ui;
 
 namespace TilawaWindows.Pages;
 
-/// <summary>One reciter's recording editions, grouped by riwayah and then style.</summary>
+/// <summary>A reciter's riwayat, recordings, and virtualized surah list in a single scroll.</summary>
 public sealed partial class ReciterPage : PageView
 {
     private readonly ReciterItem _reciter;
+    private readonly EditionItem[][] _groups;
+    private readonly SelectorBar _riwayat = new();
+    private readonly StackPanel _chips = V.HStack(6);
+    private readonly ScrollViewer _chipScroll;
+    private readonly Grid _summary = V.Columns(8, "auto", "*", "auto");
     private readonly Button _heart = new() { Style = V.Style("HeartButton"), Width = 32, Height = 32 };
     private readonly FontIcon _heartIcon = V.Icon(Glyph.Heart, 13);
+    private readonly TextBlock _playTitle = new();
+    private readonly Button _play;
+    private readonly Button _shuffle;
+    private readonly VirtualListView _list;
+    private readonly TextBlock _noMatch = V.Secondary("");
+    private EditionItem? _edition;
+    private int _groupIndex = -1;
+    private List<QueueItem> _queue = [];
+    private List<SurahRowModel> _models = [];
+    private CancellationTokenSource _visibleCts = new();
+    private bool _refreshDirty;
 
     public ReciterPage(ReciterItem reciter)
     {
         _reciter = reciter;
-        var catalog = Services.Catalog;
-        var editions = catalog.Editions(reciter);
+        _groups = Services.Catalog.Editions(reciter).GroupBy(e => e.RiwayahName)
+            .Select(group => group.ToArray()).ToArray();
+
         _heart.Content = _heartIcon;
         _heart.Click += (_, _) => Services.UserLibrary.ToggleFavorite(reciter);
         WatchLibrary(RefreshHeart);
         RefreshHeart();
-        if (editions.Count == 0)
+
+        _play = V.Button(L.T("Play"), null, () => Services.NowPlaying.Play(_queue), accent: true);
+        _play.Content = V.HStack(8, V.Icon(Glyph.Play, 12), _playTitle);
+        _shuffle = V.Button(L.T("Shuffle"), Glyph.Shuffle, () => Services.NowPlaying.Shuffle(_queue));
+        _chipScroll = new ScrollViewer
+        {
+            Content = _chips,
+            HorizontalScrollMode = ScrollMode.Enabled,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollMode = ScrollMode.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            IsTabStop = false,
+        };
+        AutomationProperties.SetName(_chipScroll, L.T("Recordings"));
+
+        _noMatch.HorizontalAlignment = HorizontalAlignment.Center;
+        _noMatch.Margin = new Thickness(0, 34, 0, 34);
+        var headerCard = new Border
+        {
+            Style = V.Style("CardHeaderBorder"),
+            Child = V.VStack(0, SurahRow.Header(L.T("Āyāt")), _noMatch),
+        };
+        var header = new Border
+        {
+            Padding = new Thickness(32, 24, 32, 0),
+            Child = V.VStack(14, Hero(), RiwayahHeader(), _chipScroll, _summary, headerCard),
+        };
+
+        _list = new VirtualListView(
+            _reciter.DisplayName,
+            "VirtualSurahRowTemplate",
+            "CardRowItem",
+            (container, root, item, showsDivider) => ((VirtualSurahRow)root).Bind(container, (SurahRowModel)item, showsDivider, _visibleCts.Token),
+            root => ((VirtualSurahRow)root).Unbind())
+        {
+            Header = header,
+            Footer = new Border { Height = 32 },
+        };
+        ScrollViewer.SetHorizontalScrollMode(_list, ScrollMode.Disabled);
+        ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
+        OnDispose(() => { _visibleCts.Cancel(); _visibleCts.Dispose(); });
+
+        if (_groups.Length == 0)
         {
             Content = V.StateMessage(Glyph.Music, L.T("No recordings available"));
             return;
         }
 
-        var name = V.Text(reciter.DisplayName, 28, semibold: true);
-        AutomationProperties.SetHeadingLevel(name, AutomationHeadingLevel.Level1);
-        var actions = V.HStack(10);
-        if (catalog.PreferredEdition(reciter) is { } preferred && catalog.Queue(preferred) is { Count: > 0 } queue)
-            actions.Children.Add(V.Button(L.F("Play {0}", queue[0].Chapter.DisplayName), Glyph.Play, () => Services.NowPlaying.Play(queue), accent: true));
-        actions.Children.Add(_heart);
-
-        var details = V.VStack(14, V.VStack(5, name, reciter.SecondaryName == null ? null : V.Arabic(reciter.SecondaryName, 22)), V.Secondary(Summary(editions)), actions);
-        details.Margin = new Thickness(0, 6, 0, 0);
-        var hero = V.Columns(24, 168, "*");
-        hero.Add(V.ReciterTile(reciter.ArtworkName, 56, 168, 8).At(0), details.At(1));
-
-        var page = V.VStack(30, hero);
-        foreach (var group in Groups(editions)) page.Children.Add(Section(group));
-        Content = V.Scroller(page, new Thickness(40, 28, 40, 32));
+        SelectEdition(_groups[0][0], 0);
+        Content = _list;
+        WatchPlayback(OnStateChanged);
+        WatchLibrary(OnStateChanged);
     }
 
     public override string Title => _reciter.DisplayName;
+    public override string? SearchPrompt => _edition == null ? null : L.T("Find surah");
+
+    private UIElement Hero()
+    {
+        var cover = V.ReciterTile(_reciter.ArtworkName, 94, radius: 12);
+        cover.Height = 184;
+        cover.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var name = V.Text(_reciter.DisplayName, 30, semibold: true);
+        name.TextAlignment = TextAlignment.Center;
+        name.TextWrapping = TextWrapping.Wrap;
+        AutomationProperties.SetHeadingLevel(name, AutomationHeadingLevel.Level1);
+        var arabic = _reciter.SecondaryName is { } secondary ? V.Arabic(secondary, 22) : null;
+        if (arabic != null) arabic.TextAlignment = TextAlignment.Center;
+        var byline = _reciter.Id switch
+        {
+            118 => L.F("Egypt · {0}–{1}", 1917, 1980),
+            112 => L.F("Egypt · {0}–{1}", 1920, 1969),
+            _ => null,
+        };
+        var dates = byline == null ? null : V.Secondary(byline);
+        if (dates != null) dates.TextAlignment = TextAlignment.Center;
+        var profile = V.VStack(5, name, arabic, dates);
+        profile.HorizontalAlignment = HorizontalAlignment.Center;
+        var actions = V.HStack(8, _play, _shuffle, _heart);
+        actions.HorizontalAlignment = HorizontalAlignment.Center;
+        var hero = V.VStack(16, cover, profile, actions);
+        hero.Margin = new Thickness(0, 0, 0, 8);
+        return hero;
+    }
+
+    private UIElement? RiwayahHeader()
+    {
+        if (_groups.Length == 0) return null;
+        var divider = V.RowDivider();
+        if (_groups.Length == 1)
+        {
+            var heading = V.Text(_groups[0][0].RiwayahShortName, semibold: true);
+            AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+            return V.VStack(6, heading, V.Secondary(RiwayahSubtitle(_groups[0]), 11), divider);
+        }
+
+        AutomationProperties.SetName(_riwayat, L.T("Riwayah"));
+        foreach (var group in _groups)
+        {
+            var title = group[0].RiwayahShortName;
+            var subtitle = RiwayahSubtitle(group);
+            var item = new SelectorBarItem { Text = subtitle.Length == 0 ? title : $"{title}\n{subtitle}", FontSize = 12, MinHeight = 46 };
+            _riwayat.Items.Add(item);
+        }
+        _riwayat.SelectionChanged += (_, _) =>
+        {
+            if (_riwayat.SelectedItem is not { } selected) return;
+            var index = _riwayat.Items.IndexOf(selected);
+            if (index >= 0 && index != _groupIndex) SelectEdition(_groups[index][0], index);
+        };
+        return V.VStack(3, _riwayat, divider);
+    }
+
+    private static string RiwayahSubtitle(EditionItem[] group)
+    {
+        var first = group[0];
+        var reader = first.RiwayahDisplayName[first.RiwayahShortName.Length..].TrimStart();
+        if (group.Length == 1) return reader;
+        var count = L.N(group.Length, "{0} recording", "{0} recordings");
+        return reader.Length == 0 ? count : $"{reader} · {count}";
+    }
+
+    private void SelectEdition(EditionItem edition, int groupIndex)
+    {
+        if (edition == _edition) return;
+        var groupChanged = groupIndex != _groupIndex;
+        _edition = edition;
+        _groupIndex = groupIndex;
+        if (_groups.Length > 1) _riwayat.SelectedItem = _riwayat.Items[groupIndex];
+        RefreshChips(groupChanged);
+
+        _visibleCts.Cancel();
+        _visibleCts.Dispose();
+        _visibleCts = new CancellationTokenSource();
+        var queue = Services.Catalog.Queue(edition);
+        _queue = queue;
+        _models = queue.Select((item, index) =>
+        {
+            Action play = () => Services.NowPlaying.Play(queue, index);
+            return new SurahRowModel(item.Recording, item.Chapter.DisplayName, item.Chapter.SecondaryName,
+                item.AudioUrl, play,
+                detailText: L.N(item.Chapter.VersesCount, "{0} āyah", "{0} āyāt"),
+                createDetail: null, menu: items => Menus.Recording(items, item.Recording, play));
+        }).ToList();
+
+        _playTitle.Text = queue.Count > 0 ? L.F("Play {0}", queue[0].Chapter.DisplayName) : L.T("Play");
+        _play.Named(_playTitle.Text);
+        _play.IsEnabled = _shuffle.IsEnabled = queue.Count > 0;
+        var count = edition.AvailableSurahs.Count;
+        var surahs = count < 114 ? L.F("{0} of 114 surahs", count) : L.N(count, "{0} surah", "{0} surahs");
+        var label = V.Secondary($"{edition.RecordingName} · {surahs}");
+        label.TextWrapping = TextWrapping.Wrap;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        var capability = edition.HasTiming
+            ? V.Tag(L.T("Verse Sync"), icon: V.Waveform(10, "AccentPathIcon"))
+            : V.Tag(L.T("Full Audio"), accent: false);
+        _summary.Children.Clear();
+        if (edition == _groups[0][0]) _summary.Children.Add(V.Tag(L.T("Default")).At(0));
+        else Grid.SetColumnSpan(label, 2);
+        _summary.Add(label.At(edition == _groups[0][0] ? 1 : 0), capability.At(2));
+        AutomationProperties.SetName(_list, L.F("Surahs in {0}", edition.RecordingName));
+        _list.SelectedItem = null;
+        Filter();
+    }
+
+    private void RefreshChips(bool rebuild)
+    {
+        var group = _groups[_groupIndex];
+        _chipScroll.Visibility = group.Length > 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (rebuild)
+        {
+            _chips.Children.Clear();
+            if (group.Length <= 1) return;
+            _chipScroll.ChangeView(0, null, null, disableAnimation: true);
+            var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var edition in group)
+            {
+                var name = edition.RecordingName;
+                var number = seen.GetValueOrDefault(name) + 1;
+                seen[name] = number;
+                var chip = new ToggleButton
+                {
+                    Style = V.Style("FilterChip"),
+                    Content = number == 1 ? name : $"{name} {L.Number(number)}",
+                    Tag = edition,
+                };
+                chip.Checked += (_, _) =>
+                {
+                    if (edition != _edition) SelectEdition(edition, _groupIndex);
+                };
+                chip.Unchecked += (_, _) => { if (edition == _edition) chip.IsChecked = true; };
+                _chips.Children.Add(chip);
+            }
+        }
+        foreach (var chip in _chips.Children.OfType<ToggleButton>()) chip.IsChecked = chip.Tag == _edition;
+    }
 
     private void RefreshHeart()
     {
@@ -62,159 +251,17 @@ public sealed partial class ReciterPage : PageView
         _heart.Tip(isFavorite ? L.T("Remove from Favorites") : L.T("Add to Favorites"));
     }
 
-    private static string Summary(IReadOnlyList<EditionItem> editions)
-    {
-        var riwayat = editions.Select(e => e.RiwayahName).Distinct().Count();
-        var timed = editions.Count(e => e.HasTiming);
-        var parts = new List<string>
-        {
-            L.N(editions.Count, "{0} recording edition", "{0} recording editions"),
-            L.N(riwayat, "{0} riwayah", "{0} riwayat"),
-        };
-        if (timed > 0) parts.Add(L.N(timed, "Verse Sync on {0} edition", "Verse Sync on {0} editions"));
-        return string.Join(" · ", parts);
-    }
-
-    /// <summary>Ḥafṣ first, then the riwayat with the most styles; featured editions lead each group.</summary>
-    private static IEnumerable<List<EditionItem>> Groups(IReadOnlyList<EditionItem> editions) =>
-        editions.GroupBy(e => e.RiwayahName)
-            .Select(g => g.OrderByDescending(e => e.IsFeatured).ThenByDescending(e => e.AvailableSurahs.Count).ToList())
-            .OrderByDescending(g => g[0].RiwayahId == 1)
-            .ThenByDescending(g => g.Count)
-            .ThenBy(g => g[0].RiwayahName, StringComparer.Ordinal);
-
-    private static UIElement Section(List<EditionItem> editions)
-    {
-        var header = V.HStack(8, V.Text(editions[0].RiwayahDisplayName, 13, semibold: true), V.Secondary(L.N(editions.Count, "{0} style", "{0} styles")));
-        AutomationProperties.SetHeadingLevel((UIElement)header.Children[0], AutomationHeadingLevel.Level2);
-        var rows = new ObservableCollection<RowItem>(editions.Select(e => new EditionRow(e)));
-        var list = RowItem.List(editions[0].RiwayahDisplayName, rows);
-        list.SelectionMode = ListViewSelectionMode.None;
-        list.IsItemClickEnabled = true;
-        // A click reports the row's content, not the row.
-        list.ItemClick += (_, e) => rows.FirstOrDefault(r => ReferenceEquals(r, e.ClickedItem) || ReferenceEquals(r.Content, e.ClickedItem))?.Activate();
-        return V.VStack(10, header, V.Card(list));
-    }
-
-    private sealed partial class EditionRow : RowItem
-    {
-        private readonly EditionItem _edition;
-
-        public EditionRow(EditionItem edition)
-        {
-            _edition = edition;
-            Frame.MinHeight = 58;
-            var count = edition.AvailableSurahs.Count;
-            var title = V.HStack(7, V.Text(edition.DisplayStyle, 14, semibold: true), edition.IsFeatured ? V.Tag(L.T("FEATURED")) : null);
-            var line = V.Secondary(edition.HasTiming
-                ? L.N(count, "{0} surah · Verse Sync verified for this recording", "{0} surahs · Verse Sync verified for this recording")
-                : L.N(count, "{0} surah · continuous audio, no timing map", "{0} surahs · continuous audio, no timing map"), 11);
-            var grid = V.Columns(12, "*", "auto", "auto");
-            grid.Padding = new Thickness(16, 8, 16, 8);
-            var text = V.VStack(2, title, line);
-            text.VerticalAlignment = VerticalAlignment.Center;
-            var tag = edition.HasTiming ? V.Tag(L.T("Verse Sync"), icon: V.Waveform(10, "AccentPathIcon")) : V.Tag(L.T("Full Audio"), accent: false);
-            var chevron = V.Icon(Glyph.Chevron, 11, "TertiaryIcon");
-            chevron.MirroredWhenRightToLeft = true;
-            grid.Add(text.At(0), tag.At(1), chevron.At(2));
-            SetBody(grid);
-            AutomationProperties.SetName(this, edition.HasTiming
-                ? L.N(count, "{1}, {0} surah, Verse Sync", "{1}, {0} surahs, Verse Sync", edition.DisplayStyle)
-                : L.N(count, "{1}, {0} surah, Full Audio", "{1}, {0} surahs, Full Audio", edition.DisplayStyle));
-            AutomationProperties.SetHelpText(this, L.T("Show the surahs in this edition"));
-        }
-
-        public override void Activate() => Services.Router.OpenRecording(_edition);
-    }
-}
-
-/// <summary>Every surah inside one recording edition, natively virtualized in muṣḥaf order.</summary>
-public sealed partial class EditionPage : PageView
-{
-    private readonly EditionItem _edition;
-    private readonly List<QueueItem> _queue;
-    private readonly List<SurahRowModel> _models;
-    private readonly VirtualListView _list;
-    private readonly TextBlock _noMatch = V.Secondary("");
-    private CancellationTokenSource _visibleCts = new();
-    private bool _refreshDirty;
-
-    public EditionPage(EditionItem edition)
-    {
-        _edition = edition;
-        var catalog = Services.Catalog;
-        _queue = catalog.Queue(edition);
-        _models = new List<SurahRowModel>(_queue.Count);
-        for (var i = 0; i < _queue.Count; i++)
-        {
-            var index = i;
-            var item = _queue[i];
-            Action play = () => Services.NowPlaying.Play(_queue, index);
-            _models.Add(new SurahRowModel(
-                item.Recording,
-                item.Chapter.DisplayName,
-                item.Chapter.SecondaryName,
-                item.AudioUrl,
-                play,
-                detailText: L.N(item.Chapter.VersesCount, "{0} āyah", "{0} āyāt"),
-
-                createDetail: null,
-                menu: items => Menus.Recording(items, item.Recording, play)));
-        }
-
-        _noMatch.HorizontalAlignment = HorizontalAlignment.Center;
-        _noMatch.Margin = new Thickness(0, 34, 0, 34);
-
-        var headerCard = new Border
-        {
-            Style = V.Style("CardHeaderBorder"),
-            Child = V.VStack(0, SurahRow.Header(L.T("Āyāt")), _noMatch),
-        };
-        var header = new Border
-        {
-            Padding = new Thickness(32, 26, 32, 0),
-            Child = V.VStack(24, Hero(), headerCard),
-        };
-        var footer = new Border
-        {
-            // Space under the card only: the last row draws the card's bottom edge (VirtualListView.CloseCard).
-            Height = 32,
-        };
-
-        _list = new VirtualListView(
-            L.F("Surahs in {0}", edition.DisplayStyle),
-            "VirtualSurahRowTemplate",
-            "CardRowItem",
-            (container, root, item, showsDivider) => ((VirtualSurahRow)root).Bind(container, (SurahRowModel)item, showsDivider, _visibleCts.Token),
-            root => ((VirtualSurahRow)root).Unbind())
-        {
-            Header = header,
-            Footer = footer,
-        };
-        ScrollViewer.SetHorizontalScrollMode(_list, ScrollMode.Disabled);
-        ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
-
-        Filter();
-        Content = _list;
-        WatchPlayback(OnStateChanged);
-        WatchLibrary(OnStateChanged);
-        OnDispose(CancelVisibleProbes);
-    }
-
-    public override string Title => $"{_edition.DisplayStyle} · {_edition.RiwayahShortName}";
-
-    public override string? SearchPrompt => L.T("Find surah");
-
     protected override void OnQueryChanged() => Filter();
 
     public override void OnHidden()
     {
-        CancelVisibleProbes();
+        // The navigation stack can dispose a popped page before marking it hidden.
+        if (!_visibleCts.IsCancellationRequested) _visibleCts.Cancel();
     }
 
-    /// <summary>Refreshes realized rows if needed and reveals any linked surah.</summary>
     public override void OnShown()
     {
+        if (_edition == null) return;
         if (_visibleCts.IsCancellationRequested)
         {
             _visibleCts.Dispose();
@@ -225,58 +272,21 @@ public sealed partial class EditionPage : PageView
             _refreshDirty = false;
             RefreshRealized();
         }
-        if (Services.Router.TakeEditionLink(_edition) is not { } link) return;
-        var model = _models.FirstOrDefault(m => m.Recording.ChapterId == link.ChapterId);
+
+        if (Services.Router.TakeRecordingLink(_reciter) is not { } link) return;
+        var groupIndex = Array.FindIndex(_groups, group => group.Contains(link.Edition));
+        if (groupIndex < 0) return;
+        SelectEdition(link.Edition, groupIndex);
+        if (link.ChapterId is not { } chapterId) return;
+        var model = _models.FirstOrDefault(m => m.Recording.ChapterId == chapterId);
         if (model == null) return;
         if (_list.ItemsSource is IList<SurahRowModel> current && !current.Contains(model)) ResetQuery();
         _list.SelectedItem = model;
         DispatcherQueue.Enqueue(DispatcherQueuePriority.Low, () =>
-            _list.ScrollIntoView(model, ScrollIntoViewAlignment.Default));
-    }
-
-    private void CancelVisibleProbes()
-    {
-        try { _visibleCts.Cancel(); } catch (ObjectDisposedException) { }
-    }
-
-    private UIElement Hero()
-    {
-        var catalog = Services.Catalog;
-        var reciter = catalog.Reciter(_edition);
-        // The style's Arabic name beside it; none in the Arabic interface.
-        var arabicStyle = L.IsArabic ? null : _edition.ArabicStyle;
-        FrameworkElement tile = reciter != null
-            ? V.ReciterTile(reciter.ArtworkName, 52, size: 148, radius: 14)
-            : V.OrnamentTile(new TextBlock
-            {
-                Text = _edition.ArabicStyle.Length > 0 ? _edition.ArabicStyle[..1] : "م",
-                FontSize = 56,
-                Style = V.Style("OrnamentInk"),
-            });
-
-        var title = V.HStack(12, V.Text(_edition.DisplayStyle, 28, semibold: true), arabicStyle == null ? null : V.Arabic(arabicStyle, 24));
-        AutomationProperties.SetHeadingLevel((UIElement)title.Children[0], AutomationHeadingLevel.Level1);
-        var ayat = _queue.Sum(i => i.Chapter.VersesCount);
-        var metadata = V.HStack(0);
-        if (reciter != null) metadata.Children.Add(V.Link(reciter.DisplayName, () => Services.Router.OpenReciter(reciter), 12.5));
-        // The separator leads the text: a TextBlock drops trailing spaces.
-        metadata.Children.Add(V.Secondary(
-            (reciter != null ? " · " : "") + string.Join(" · ", _edition.RiwayahDisplayName,
-                L.N(_queue.Count, "{0} surah", "{0} surahs"), L.N(ayat, "{0} āyah", "{0} āyāt")), 12.5));
-
-
-        var playAll = V.Button(L.T("Play All"), Glyph.Play, () => Services.NowPlaying.Play(_queue), accent: true);
-        var shuffle = V.Button(L.T("Shuffle"), Glyph.Shuffle, () => Services.NowPlaying.Shuffle(_queue));
-        playAll.IsEnabled = shuffle.IsEnabled = _queue.Count > 0;
-        var actions = V.HStack(8, playAll, shuffle, _edition.HasTiming ? V.Pill(L.T("Āyah timing verified")) : null);
-        actions.Margin = new Thickness(0, 5, 0, 0);
-
-        var text = V.VStack(9, V.Text(L.T("RECORDING EDITION"), 11, "KickerText"), title, metadata, actions);
-        text.VerticalAlignment = VerticalAlignment.Bottom;
-        text.Margin = new Thickness(0, 0, 0, 4);
-        var hero = V.Columns(20, "auto", "*");
-        hero.Add(tile.At(0), text.At(1));
-        return hero;
+        {
+            if (IsPageVisible && _list.SelectedItem == model)
+                _list.ScrollIntoView(model, ScrollIntoViewAlignment.Default);
+        });
     }
 
     private void Filter()
