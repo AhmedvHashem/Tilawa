@@ -12,7 +12,8 @@ internal sealed class Playback : IDisposable
 {
     private readonly Library library;
     private readonly List<QueueEntry> queue = [];
-    private readonly uint timer;
+    private uint timer;
+    private bool inClockTick;
     private CancellationTokenSource? request;
     private int index = -1;
     private long resumeAt;
@@ -30,11 +31,12 @@ internal sealed class Playback : IDisposable
     private bool interrupted;
     private long activityAt;
     private FirstAudio? firstAudio;
+    private readonly record struct TimingSegment(int Verse, long StartMs, long EndMs);
+    private TimingSegment[] timingSegments = [];
 
     public Playback(Library library)
     {
         this.library = library;
-        timer = GLib.Functions.TimeoutAdd(0, 200, UpdateClock);
     }
 
     public event Action? Changed;
@@ -268,6 +270,7 @@ internal sealed class Playback : IDisposable
                 return;
             }
 
+            GStreamerRuntime.EnsureInitialized();
             pipeline = Gst.ElementFactory.Make("playbin", null);
             if (pipeline == null)
             {
@@ -385,20 +388,43 @@ internal sealed class Playback : IDisposable
 
     private bool UpdateClock()
     {
-        if (pipeline != null && State is PlaybackState.Preparing or PlaybackState.Buffering
-            && Stopwatch.GetElapsedTime(activityAt) > TimeSpan.FromSeconds(35))
+        var currentId = timer;
+        inClockTick = true;
+        try
         {
-            Fail(L.T("Playback timed out. Check your connection and try again."), true);
+            if (pipeline != null && State is PlaybackState.Preparing or PlaybackState.Buffering
+                && Stopwatch.GetElapsedTime(activityAt) > TimeSpan.FromSeconds(35))
+            {
+                Fail(L.T("Playback timed out. Check your connection and try again."), true);
+            }
+            if (prepared && State == PlaybackState.Playing)
+            {
+                ReadClock();
+                ReadAyah();
+                if (Stopwatch.GetElapsedTime(lastSaved) > TimeSpan.FromSeconds(10))
+                    Save();
+                ClockChanged?.Invoke();
+            }
+            return timer == currentId && timer != 0;
         }
-        if (prepared && State == PlaybackState.Playing)
+        finally
         {
-            ReadClock();
-            ReadAyah();
-            if (Stopwatch.GetElapsedTime(lastSaved) > TimeSpan.FromSeconds(10))
-                Save();
-            ClockChanged?.Invoke();
+            inClockTick = false;
         }
-        return true;
+    }
+
+    private void StartClockTimer()
+    {
+        if (!disposed && timer == 0)
+            timer = GLib.Functions.TimeoutAdd(0, 200, UpdateClock);
+    }
+
+    private void StopClockTimer()
+    {
+        if (timer == 0) return;
+        var id = timer;
+        timer = 0;
+        if (!inClockTick) GLib.Source.Remove(id);
     }
 
     private void ReadClock()
@@ -423,16 +449,24 @@ internal sealed class Playback : IDisposable
         {
             var marks = await library.Timing(track, token);
             long[] starts;
+            TimingSegment[] segments;
             try
             {
                 if (token.IsCancellationRequested) return;
                 starts = new long[marks.Count];
-                for (var i = 0; i < marks.Count; i++) starts[i] = marks[i].StartMs;
+                segments = new TimingSegment[marks.Count];
+                for (var i = 0; i < marks.Count; i++)
+                {
+                    var mark = marks[i];
+                    starts[i] = mark.StartMs;
+                    segments[i] = new TimingSegment(mark.VerseNumber, mark.StartMs, mark.EndMs);
+                }
             }
             finally
             {
                 foreach (var mark in marks) mark.Dispose();
             }
+            timingSegments = segments;
             TimingStarts = starts;
             ReadAyah();
             Changed?.Invoke();
@@ -449,10 +483,38 @@ internal sealed class Playback : IDisposable
         Seeked?.Invoke(target);
     }
 
-    private void ReadAyah() =>
-        Ayah = TimingStarts.Length > 0 && Current is { } entry
-            ? library.AyahAt(entry.Track.Edition.Key.Id, entry.Track.Chapter.Id, Position)
-            : null;
+    private void ReadAyah()
+    {
+        if (timingSegments.Length == 0)
+        {
+            Ayah = null;
+            return;
+        }
+        var position = Position;
+        var low = 0;
+        var high = timingSegments.Length - 1;
+        var candidate = -1;
+        while (low <= high)
+        {
+            var mid = low + ((high - low) >> 1);
+            if (timingSegments[mid].StartMs <= position)
+            {
+                candidate = mid;
+                low = mid + 1;
+            }
+            else high = mid - 1;
+        }
+        if (candidate >= 0)
+        {
+            var segment = timingSegments[candidate];
+            if (position >= segment.StartMs && position < segment.EndMs && segment.Verse > 0)
+            {
+                Ayah = segment.Verse;
+                return;
+            }
+        }
+        Ayah = null;
+    }
 
     private void Save()
     {
@@ -465,6 +527,10 @@ internal sealed class Playback : IDisposable
     private void SetState(PlaybackState state)
     {
         State = state;
+        if (state is PlaybackState.Preparing or PlaybackState.Buffering or PlaybackState.Playing)
+            StartClockTimer();
+        else
+            StopClockTimer();
         if (state == PlaybackState.Playing)
         {
             firstAudio?.End();
@@ -504,6 +570,7 @@ internal sealed class Playback : IDisposable
         LastBufferPercent = -1;
         prepared = false;
         TimingStarts = [];
+        timingSegments = [];
         Ayah = null;
     }
 
@@ -512,7 +579,7 @@ internal sealed class Playback : IDisposable
         if (disposed) return;
         disposed = true;
         Save();
-        GLib.Source.Remove(timer);
+        StopClockTimer();
         CancelLoad();
         ResetPipeline();
     }

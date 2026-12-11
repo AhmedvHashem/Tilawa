@@ -1,4 +1,3 @@
-using System.Text.Json;
 using static Tilawa.Linux.Widgets;
 
 namespace Tilawa.Linux;
@@ -16,8 +15,6 @@ internal sealed partial class MainWindow
         public bool Search;
         public double Scroll;
     }
-    private sealed record Preferences(uint Appearance = 0, uint Accent = 0, bool? ShareDiagnostics = null, string? Language = null);
-    private static readonly string?[] Languages = [null, "en", "ar"];
 
     private readonly CancellationTokenSource lifetime = new();
     private readonly Adw.Application application;
@@ -32,6 +29,7 @@ internal sealed partial class MainWindow
     private readonly Gtk.Box sidebar = Vertical(3);
     private readonly Gtk.Box main = Vertical();
     private readonly Gtk.Box body = Vertical(18);
+    private readonly Gtk.Box recitersHost = Vertical();
     private readonly Gtk.Box queueBody = Vertical();
     private readonly Gtk.Box collectionHeader = Horizontal();
     private readonly Gtk.Box continueSlot = Vertical();
@@ -47,6 +45,12 @@ internal sealed partial class MainWindow
     private readonly Gtk.Button clearHistory;
     private readonly Dictionary<string, List<Route>> paths = [];
     private readonly Dictionary<(string, Route?), Page> pages = [];
+    private readonly Dictionary<string, Gtk.ListBoxRow> sidebarRows = [];
+    private readonly List<Gtk.ListBox> sidebarLists = [];
+    private Gtk.ListBox? navSidebarList;
+    private Gtk.ListBox? favoritesSidebarList;
+    private Gtk.Label? favoritesCountLabel;
+    private Gtk.Box? userCollectionsSidebarSlot;
     private Preferences preferences;
     private readonly string? launchedLanguage;
     private string destination = Home;
@@ -75,7 +79,7 @@ internal sealed partial class MainWindow
         var css = Gtk.CssProvider.New();
         css.LoadFromResource("/com/hashem/Tilawa/layout.css");
         Gtk.StyleContext.AddProviderForDisplay(window.GetDisplay(), css, 600);
-        preferences = ReadPreferences();
+        preferences = PreferencesStore.Read();
         launchedLanguage = preferences.Language;
         ApplyPreferences();
         Diagnostics.Apply(preferences.ShareDiagnostics == true);
@@ -130,7 +134,8 @@ internal sealed partial class MainWindow
             if (!restoringPage && Searchable && CurrentPage.Query != query)
             {
                 CurrentPage.Query = query;
-                RenderBody(false);
+                if (IsRecitersGridActive) SyncReciterModel();
+                else RenderBody(false);
             }
         };
         search.OnStopSearch += (_, _) => searchBar.SearchModeEnabled = false;
@@ -140,13 +145,16 @@ internal sealed partial class MainWindow
         clamp.Child = Pad(body, 24, 28);
         scroll = Scroll(clamp);
         scrollPosition = scroll.Vadjustment ?? throw new InvalidOperationException("The library scroll view has no vertical adjustment.");
-        scrollPosition.OnValueChanged += (_, _) => ProbeVisibleDurations();
+        scrollPosition.OnValueChanged += (_, _) => ScheduleDurationProbe();
+        recitersHost.Vexpand = true;
+        recitersHost.Visible = false;
         updateBanner.Revealed = false;
         updateBanner.ButtonStyle = Adw.BannerButtonStyle.Suggested;
         updateBanner.OnButtonClicked += (_, _) => HandleUpdateAction();
         main.Append(updateBanner);
         main.Append(searchBar);
         main.Append(scroll);
+        main.Append(recitersHost);
 
         var contentView = Adw.ToolbarView.New();
         contentView.AddTopBar(header);
@@ -219,7 +227,9 @@ internal sealed partial class MainWindow
 
         library.CatalogChanged += () =>
         {
-            RenderBody(true);
+            ResetRecitersCatalogState();
+            if (IsRecitersGridActive) ShowRecitersPage(ActiveScrollAdjustment.Value);
+            else RenderBody(true);
             if (library.Loaded) window.Announce(L.T("Reciter catalog loaded."), Gtk.AccessibleAnnouncementPriority.Medium);
             else if (library.Failure is { } failure) window.Announce(L.F("Catalog unavailable. {0}", failure), Gtk.AccessibleAnnouncementPriority.Medium);
         };
@@ -229,8 +239,15 @@ internal sealed partial class MainWindow
             else
             {
                 RememberScroll();
-                RenderSidebar();
-                RenderPage();
+                RefreshSidebarCollections();
+                if (IsRecitersGridActive)
+                {
+                    RefreshRecitersFavorites();
+                }
+                else
+                {
+                    RenderPage();
+                }
                 queueIdentity = null;
                 if (queuePane.ShowSidebar) RenderQueue();
             }
@@ -248,14 +265,17 @@ internal sealed partial class MainWindow
         mpris = Mpris.Connect(playback, Present, application.Quit);
         updates = Updates.Connect(lifetime.Token);
         if (updates != null) updates.Changed += SyncUpdateBanner;
-        RenderSidebar();
-        RenderPage();
         _ = library.Load(lifetime.Token);
+        InitSidebar();
+        RenderPage();
     }
 
     public void Present() => window.Present();
 
     private bool IsCollection => destination.StartsWith("collection:", StringComparison.Ordinal);
+    private bool IsRecitersGridActive => destination == Reciters && CurrentRoute == null;
+    private Gtk.Adjustment ActiveScrollAdjustment =>
+        IsRecitersGridActive && recitersScroll?.Vadjustment is { } recitersAdj ? recitersAdj : scrollPosition;
     private string CollectionId => destination["collection:".Length..];
     private List<Route> PathForDestination => paths.TryGetValue(destination, out var path) ? path : paths[destination] = [];
     private Route? CurrentRoute => PathForDestination.LastOrDefault();
@@ -271,15 +291,20 @@ internal sealed partial class MainWindow
 
     };
 
-    private void RememberScroll() => CurrentPage.Scroll = scrollPosition.Value;
+    private void RememberScroll() => CurrentPage.Scroll = ActiveScrollAdjustment.Value;
 
     private void Switch(string target)
     {
+        if (destination == target && CurrentRoute == null)
+        {
+            navigation.ShowContent = true;
+            return;
+        }
         RememberScroll();
         destination = target;
         selectedChapter = null;
         navigation.ShowContent = true;
-        RenderSidebar();
+        SelectSidebarRow();
         RenderPage();
     }
 
@@ -326,46 +351,17 @@ internal sealed partial class MainWindow
         if (queuePane.ShowSidebar) RenderQueue();
     }
 
-    private void RenderSidebar()
+    private void InitSidebar()
     {
-        for (var child = sidebar.GetFirstChild(); child != null; child = sidebar.GetFirstChild()) sidebar.Remove(child);
-        var list = Gtk.ListBox.New();
-        list.AddCssClass("navigation-sidebar");
-        list.SelectionMode = Gtk.SelectionMode.Single;
-        list.ActivateOnSingleClick = true;
-        var selected = new List<Gtk.ListBoxRow>();
-        void Add(Gtk.ListBox container, string id, string name, string icon, int? count = null, int? userIndex = null)
-        {
-            var row = Gtk.ListBoxRow.New();
-            AccessibleName(row, name);
-            var line = Pad(Horizontal(8), 6, 6);
-            line.Append(Gtk.Image.NewFromIconName(icon));
-            var title = Label(name);
-            title.Hexpand = true;
-            line.Append(title);
-            if (count != null) line.Append(Label(L.Number(count.Value), "dimmed"));
-            if (userIndex is { } index)
-            {
-                var menu = MenuButton(row, "view-more-symbolic", L.F("Actions for {0}", name), (m, add) =>
-                {
-                    add(m, L.T("Rename…"), () => NameCollection(library.Collections.First(c => "collection:" + c.Id == id)));
-                    add(m, L.T("Delete…"), () => ConfirmDeleteCollection(library.Collections.First(c => "collection:" + c.Id == id)));
-                    if (index > 0) add(m, L.T("Move Up"), () => ChangeLibrary(() => library.MoveCollection(id["collection:".Length..], index - 1)));
-                    if (index < library.Collections.Length - 2) add(m, L.T("Move Down"), () => ChangeLibrary(() => library.MoveCollection(id["collection:".Length..], index + 1)));
-                });
-                line.Append(menu);
-                Context(row, menu);
-                DragRow(container, row, "collections", id, from => ChangeLibrary(() => library.MoveCollection(from["collection:".Length..], index)));
-            }
-            row.Child = line;
-            SetRowAction(row, () => Switch(id));
-            container.Append(row);
-            if (destination == id) selected.Add(row);
-        }
-        Add(list, Home, L.T("Home"), "go-home-symbolic");
-        Add(list, Reciters, L.T("Reciters"), "system-users-symbolic");
-        Add(list, History, L.T("History"), "document-open-recent-symbolic");
-        sidebar.Append(list);
+        navSidebarList = Gtk.ListBox.New();
+        navSidebarList.AddCssClass("navigation-sidebar");
+        navSidebarList.SelectionMode = Gtk.SelectionMode.Single;
+        navSidebarList.ActivateOnSingleClick = true;
+        AddSidebarRow(navSidebarList, Home, L.T("Home"), "go-home-symbolic");
+        AddSidebarRow(navSidebarList, Reciters, L.T("Reciters"), "system-users-symbolic");
+        AddSidebarRow(navSidebarList, History, L.T("History"), "document-open-recent-symbolic");
+        sidebar.Append(navSidebarList);
+        sidebarLists.Add(navSidebarList);
 
         var label = Label(L.T("Library"), "caption-heading");
         label.Hexpand = true;
@@ -373,23 +369,91 @@ internal sealed partial class MainWindow
         heading.Append(label);
         heading.Append(Icon("list-add-symbolic", L.T("New Collection"), () => NameCollection()));
         sidebar.Append(Pad(heading, 4, 10));
-        var collections = Gtk.ListBox.New();
-        collections.AddCssClass("navigation-sidebar");
-        Add(collections, "collection:" + library.Favorites.Id, L.T("Favorites"), "starred-symbolic",
+
+        favoritesSidebarList = Gtk.ListBox.New();
+        favoritesSidebarList.AddCssClass("navigation-sidebar");
+        favoritesSidebarList.SelectionMode = Gtk.SelectionMode.Single;
+        favoritesSidebarList.ActivateOnSingleClick = true;
+        favoritesCountLabel = AddSidebarRow(favoritesSidebarList, "collection:" + library.Favorites.Id, L.T("Favorites"), "starred-symbolic",
             library.Favorites.Items.Length + library.Favorites.Reciters.Length);
-        sidebar.Append(collections);
+        sidebar.Append(favoritesSidebarList);
+        sidebarLists.Add(favoritesSidebarList);
+
+        userCollectionsSidebarSlot = Vertical();
+        sidebar.Append(userCollectionsSidebarSlot);
+        RefreshSidebarCollections();
+    }
+
+    private Gtk.Label? AddSidebarRow(Gtk.ListBox container, string id, string name, string icon, int? count = null, int? userIndex = null)
+    {
+        var row = Gtk.ListBoxRow.New();
+        AccessibleName(row, name);
+        var line = Pad(Horizontal(8), 6, 6);
+        line.Append(Gtk.Image.NewFromIconName(icon));
+        var title = Label(name);
+        title.Hexpand = true;
+        line.Append(title);
+        Gtk.Label? countLabel = null;
+        if (count != null)
+        {
+            countLabel = Label(L.Number(count.Value), "dimmed");
+            line.Append(countLabel);
+        }
+        if (userIndex is { } index)
+        {
+            var menu = MenuButton(row, "view-more-symbolic", L.F("Actions for {0}", name), (m, add) =>
+            {
+                add(m, L.T("Rename…"), () => NameCollection(library.Collections.First(c => "collection:" + c.Id == id)));
+                add(m, L.T("Delete…"), () => ConfirmDeleteCollection(library.Collections.First(c => "collection:" + c.Id == id)));
+                if (index > 0) add(m, L.T("Move Up"), () => ChangeLibrary(() => library.MoveCollection(id["collection:".Length..], index - 1)));
+                if (index < library.Collections.Length - 2) add(m, L.T("Move Down"), () => ChangeLibrary(() => library.MoveCollection(id["collection:".Length..], index + 1)));
+            });
+            line.Append(menu);
+            Context(row, menu);
+            DragRow(container, row, "collections", id, from => ChangeLibrary(() => library.MoveCollection(from["collection:".Length..], index)));
+        }
+        row.Child = line;
+        SetRowAction(row, () => Switch(id));
+        container.Append(row);
+        sidebarRows[id] = row;
+        return countLabel;
+    }
+
+    private void RefreshSidebarCollections()
+    {
+        if (favoritesCountLabel != null)
+            UpdateLabel(favoritesCountLabel, L.Number(library.Favorites.Items.Length + library.Favorites.Reciters.Length));
+        if (userCollectionsSidebarSlot == null) return;
+
+        foreach (var key in sidebarRows.Keys.Where(k => k.StartsWith("collection:", StringComparison.Ordinal) && k != "collection:" + library.Favorites.Id).ToArray())
+            sidebarRows.Remove(key);
+        if (sidebarLists.Count > 2) sidebarLists.RemoveRange(2, sidebarLists.Count - 2);
+        for (var child = userCollectionsSidebarSlot.GetFirstChild(); child != null; child = userCollectionsSidebarSlot.GetFirstChild())
+            userCollectionsSidebarSlot.Remove(child);
 
         if (library.Collections.Length > 1)
         {
-            sidebar.Append(Pad(Gtk.Separator.New(Gtk.Orientation.Horizontal), 4, 8));
+            userCollectionsSidebarSlot.Append(Pad(Gtk.Separator.New(Gtk.Orientation.Horizontal), 4, 8));
             var users = Gtk.ListBox.New();
             users.AddCssClass("navigation-sidebar");
+            users.SelectionMode = Gtk.SelectionMode.Single;
+            users.ActivateOnSingleClick = true;
             foreach (var (collection, index) in library.Collections.Skip(1).Select((c, i) => (c, i)))
-                Add(users, "collection:" + collection.Id, collection.Name, "view-list-symbolic", collection.Items.Length, index);
-            sidebar.Append(users);
+                AddSidebarRow(users, "collection:" + collection.Id, collection.Name, "view-list-symbolic", collection.Items.Length, index);
+            userCollectionsSidebarSlot.Append(users);
+            sidebarLists.Add(users);
         }
-        foreach (var row in selected)
-            if (row.Parent is Gtk.ListBox parent) parent.SelectRow(row);
+        SelectSidebarRow();
+    }
+
+    private void SelectSidebarRow()
+    {
+        sidebarRows.TryGetValue(destination, out var activeRow);
+        foreach (var list in sidebarLists)
+        {
+            if (activeRow != null && ReferenceEquals(activeRow.Parent, list)) list.SelectRow(activeRow);
+            else list.UnselectAll();
+        }
     }
 
     private void RenderPage()
@@ -425,16 +489,37 @@ internal sealed partial class MainWindow
         search.Text_ = CurrentPage.Query;
         searchBar.SearchModeEnabled = Searchable && CurrentPage.Search;
         restoringPage = false;
-        RenderBody(false, CurrentPage.Scroll);
+        if (IsRecitersGridActive)
+        {
+            scroll.Visible = false;
+            recitersHost.Visible = true;
+            StopPageDurationProbes();
+            pageDurationLabels.Clear();
+            rowPlayers.Clear();
+            for (var child = body.GetFirstChild(); child != null; child = body.GetFirstChild()) body.Remove(child);
+            ShowRecitersPage(CurrentPage.Scroll);
+        }
+        else
+        {
+            recitersHost.Visible = false;
+            scroll.Visible = true;
+            RenderBody(false, CurrentPage.Scroll);
+        }
     }
 
-    private void RenderBody(bool keepScroll, double initialScroll = 0, string? focusFilter = null)
+    private void RenderBody(bool keepScroll, double initialScroll = 0)
     {
+        if (IsRecitersGridActive)
+        {
+            ShowRecitersPage(keepScroll ? ActiveScrollAdjustment.Value : initialScroll);
+            return;
+        }
         var version = ++renderVersion;
         var position = keepScroll ? scrollPosition.Value : initialScroll;
+        StopPageDurationProbes();
         for (var child = body.GetFirstChild(); child != null; child = body.GetFirstChild()) body.Remove(child);
         rowPlayers.Clear();
-        durationLabels.RemoveAll(item => !item.Queue);
+        pageDurationLabels.Clear();
         chapterToReveal = null;
         continueIdentity = null;
         continuePosition = null;
@@ -444,10 +529,10 @@ internal sealed partial class MainWindow
             if (route.IsEdition) RenderEdition(library.Edition(route.Key));
             else RenderReciter(library.Reciter(route.Key));
         }
-        else if (destination == Home || destination == Reciters) RenderCatalog(destination == Home, focusFilter);
+        else if (destination == Home) RenderCatalog(featured: true);
         else if (destination == History) RenderHistory();
         else RenderCollection(library.Collections.FirstOrDefault(c => c.Id == CollectionId));
-        clearHistory.Sensitive = library.Sessions.Length > 0;
+        clearHistory.Sensitive = library.HasSessions;
         GLib.Functions.IdleAdd(200, () =>
         {
             if (version != renderVersion) return false;
@@ -581,11 +666,11 @@ internal sealed partial class MainWindow
         row.Title = L.T("Language");
         // Each language is named in itself.
         row.Model = Gtk.StringList.New([L.T("System"), "English", "العربية"]);
-        row.Selected = (uint)Array.IndexOf(Languages, preferences.Language);
+        row.Selected = (uint)Array.IndexOf(PreferencesStore.Languages, preferences.Language);
         row.OnNotify += (_, args) =>
         {
             if (args.Pspec.GetName() != "selected") return;
-            preferences = preferences with { Language = Languages[row.Selected] };
+            preferences = preferences with { Language = PreferencesStore.Languages[row.Selected] };
             row.Subtitle = preferences.Language == launchedLanguage ? "" : L.T("Tilawa changes language when it opens again.");
             SavePreferences();
         };
@@ -614,38 +699,7 @@ internal sealed partial class MainWindow
         SavePreferences();
     }
 
-    private void SavePreferences() => ChangeLibrary(() =>
-    {
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PreferencesPath)!);
-        File.WriteAllText(PreferencesPath + ".tmp", JsonSerializer.Serialize(preferences));
-        File.Move(PreferencesPath + ".tmp", PreferencesPath, overwrite: true);
-    });
-
-    private static string PreferencesPath
-    {
-        get
-        {
-            var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
-            if (string.IsNullOrWhiteSpace(config) || !Path.IsPathFullyQualified(config))
-                config = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
-            return Path.Combine(config, "tilawa", "preferences.json");
-        }
-    }
-
-    /// <summary>The saved interface language, read before any text loads: "en", "ar", or null for the system's.</summary>
-    public static string? SavedLanguage => ReadPreferences().Language;
-
-    private static Preferences ReadPreferences()
-    {
-        try
-        {
-            if (File.Exists(PreferencesPath) && JsonSerializer.Deserialize<Preferences>(File.ReadAllText(PreferencesPath)) is { } saved)
-                return new(Math.Min(saved.Appearance, 2), Math.Min(saved.Accent, 2), saved.ShareDiagnostics,
-                    Array.IndexOf(Languages, saved.Language) > 0 ? saved.Language : null);
-        }
-        catch (Exception error) { Console.Error.WriteLine(error.Message); }
-        return new();
-    }
+    private void SavePreferences() => ChangeLibrary(() => PreferencesStore.Write(preferences));
 
     private void ApplyPreferences()
     {
@@ -802,6 +856,8 @@ internal sealed partial class MainWindow
         }
         mpris?.Dispose();
         StopDurationProbes();
+        reciterCardPool.Clear();
+        queueRowPool.Clear();
         playback.Dispose();
         lifetime.Dispose();
     }

@@ -136,6 +136,26 @@ internal static class Widgets
     }
 
     private const int PangoScale = 1024;
+    private static readonly Dictionary<(string Text, int BoxW, int BoxH, int BasePx, bool Wraps), int> FittedPxCache = [];
+    private static readonly Dictionary<int, Pango.FontDescription> AvatarFontCache = [];
+    private static Pango.AttrList? avatarWrapAttrs;
+
+    private static Pango.FontDescription GetAvatarFont(int px)
+    {
+        if (!AvatarFontCache.TryGetValue(px, out var desc))
+            AvatarFontCache[px] = desc = Pango.FontDescription.FromString($"Tilawa Ruqaa Ink {px}px");
+        return desc;
+    }
+
+    private static Pango.AttrList GetAvatarWrapAttrs()
+    {
+        if (avatarWrapAttrs == null)
+        {
+            avatarWrapAttrs = Pango.AttrList.New();
+            avatarWrapAttrs.Insert(Pango.Functions.AttrLineHeightNew(0.76));
+        }
+        return avatarWrapAttrs;
+    }
 
     public static Gtk.Widget Avatar(ReciterInfo reciter, int size, bool wide = false) =>
         Avatar(reciter.ArtworkName, size, wide);
@@ -146,63 +166,92 @@ internal static class Widgets
     /// </summary>
     public static Gtk.Widget Avatar(string artworkName, int size, bool wide = false)
     {
-        var compact = size < 60;
-        var wraps = !compact && artworkName.Length > 12 && artworkName.Contains(' ');
-        var tile = Gtk.DrawingArea.New();
-        // A card's tile is at least as wide as a macOS card, which also keeps the reciter's name under it readable.
-        tile.SetSizeRequest(wide ? 200 : size, size);
-        tile.AddCssClass("tilawa-avatar");
-        tile.AddCssClass("tilawa-reciter-tile");
-        if (compact) tile.AddCssClass("compact");
-        tile.Valign = Gtk.Align.Center;
-        AccessibleName(tile, artworkName);
+        var tile = new AvatarTile(size, wide);
+        tile.Bind(artworkName);
+        return tile.Widget;
+    }
 
-        // Fit the calligraphic lettering to the tile's inner bounds so cards never stretch or clip.
-        var boxW = (wide ? 200 : size) - (compact ? 8 : 20);
-        var boxH = size - (compact ? 6 : 16);
-        var basePx = compact ? 18 : (wide ? 46 : 36);
-        var minPx = compact ? 9 : 14;
-        var fittedPx = FitReciterArtworkPx(tile, artworkName, basePx, minPx, boxW, boxH, wraps);
-        tile.SetDrawFunc((widget, cr, width, height) =>
+    internal sealed class AvatarTile
+    {
+        private readonly bool compact;
+        private readonly int boxW;
+        private readonly int boxH;
+        private readonly int basePx;
+        private readonly int minPx;
+        private string artworkName = "";
+        private bool wraps;
+        private int fittedPx;
+
+        public Gtk.DrawingArea Widget { get; }
+
+        public AvatarTile(int size, bool wide = false)
         {
-            using var layout = widget.CreatePangoLayout(artworkName);
-            using var desc = Pango.FontDescription.FromString($"Tilawa Ruqaa Ink {fittedPx}px");
-            layout.SetFontDescription(desc);
-            layout.SetAlignment(Pango.Alignment.Center);
-            if (wraps)
+            compact = size < 60;
+            boxW = (wide ? 200 : size) - (compact ? 8 : 20);
+            boxH = size - (compact ? 6 : 16);
+            basePx = compact ? 18 : (wide ? 46 : 36);
+            minPx = compact ? 9 : 14;
+            fittedPx = basePx;
+
+            Widget = Gtk.DrawingArea.New();
+            // A card's tile is at least as wide as a macOS card, which also keeps the reciter's name under it readable.
+            Widget.SetSizeRequest(wide ? 200 : size, size);
+            Widget.AddCssClass("tilawa-avatar");
+            Widget.AddCssClass("tilawa-reciter-tile");
+            if (compact) Widget.AddCssClass("compact");
+            Widget.Valign = Gtk.Align.Center;
+            Widget.SetDrawFunc((widget, cr, width, height) =>
             {
-                layout.SetWidth(width * PangoScale);
-                layout.SetWrap(Pango.WrapMode.Word);
-                using var attrs = Pango.AttrList.New();
-                attrs.Insert(Pango.Functions.AttrLineHeightNew(0.76));
-                layout.SetAttributes(attrs);
-            }
-            layout.GetPixelExtents(out _, out var logical);
-            SurahArtwork.GetWidgetColor(widget.Handle.DangerousGetHandle(), out var ink);
-            SurahArtwork.ShowLayout(cr.Handle.DangerousGetHandle(), layout.Handle.DangerousGetHandle(),
-                (width - logical.Width) / 2.0 - logical.X, (height - logical.Height) / 2.0 - logical.Y, in ink);
-        });
-        return tile;
+                if (artworkName.Length == 0) return;
+                using var layout = widget.CreatePangoLayout(artworkName);
+                layout.SetFontDescription(GetAvatarFont(fittedPx));
+                layout.SetAlignment(Pango.Alignment.Center);
+                if (wraps)
+                {
+                    layout.SetWidth(width * PangoScale);
+                    layout.SetWrap(Pango.WrapMode.Word);
+                    layout.SetAttributes(GetAvatarWrapAttrs());
+                }
+                layout.GetPixelExtents(out _, out var logical);
+                SurahArtwork.GetWidgetColor(widget.Handle.DangerousGetHandle(), out var ink);
+                SurahArtwork.ShowLayout(cr.Handle.DangerousGetHandle(), layout.Handle.DangerousGetHandle(),
+                    (width - logical.Width) / 2.0 - logical.X, (height - logical.Height) / 2.0 - logical.Y, in ink);
+            });
+        }
+
+        public void Bind(string name)
+        {
+            var nextWraps = !compact && name.Length > 12 && name.Contains(' ');
+            var nextPx = FitReciterArtworkPx(Widget, name, basePx, minPx, boxW, boxH, nextWraps);
+            if (artworkName == name && wraps == nextWraps && fittedPx == nextPx) return;
+            artworkName = name;
+            wraps = nextWraps;
+            fittedPx = nextPx;
+            AccessibleName(Widget, name);
+            Widget.QueueDraw();
+        }
     }
 
     private static int FitReciterArtworkPx(Gtk.Widget widget, string text, int basePx, int minPx, int boxW, int boxH, bool wraps)
     {
+        var key = (text, boxW, boxH, basePx, wraps);
+        if (FittedPxCache.TryGetValue(key, out var cached)) return cached;
+
         using var layout = widget.CreatePangoLayout(text);
-        using var desc = Pango.FontDescription.FromString($"Tilawa Ruqaa Ink {basePx}px");
-        layout.SetFontDescription(desc);
+        layout.SetFontDescription(GetAvatarFont(basePx));
         if (wraps)
         {
             layout.SetWidth(boxW * PangoScale);
-            using var wrapAttrs = Pango.AttrList.New();
-            wrapAttrs.Insert(Pango.Functions.AttrLineHeightNew(0.76));
-            layout.SetAttributes(wrapAttrs);
+            layout.SetAttributes(GetAvatarWrapAttrs());
         }
         layout.GetPixelExtents(out var ink, out var logical);
         var measuredW = Math.Max(ink.Width, logical.Width);
         var measuredH = Math.Max(ink.Height, logical.Height);
-        if (measuredW <= 0 || measuredH <= 0) return basePx;
-        var scale = Math.Min(1.0, Math.Min((double)boxW / measuredW, (double)boxH / measuredH));
-        return Math.Clamp((int)Math.Floor(basePx * scale), minPx, basePx);
+        var fitted = measuredW <= 0 || measuredH <= 0
+            ? basePx
+            : Math.Clamp((int)Math.Floor(basePx * Math.Min(1.0, Math.Min((double)boxW / measuredW, (double)boxH / measuredH))), minPx, basePx);
+        FittedPxCache[key] = fitted;
+        return fitted;
     }
 
     public static Gtk.Label Tile(string text, int width, int height, params string[] classes)
@@ -248,7 +297,7 @@ internal static class Widgets
     }
 
 
-    public static Gtk.MenuButton MenuButton(Gtk.Widget owner, string icon, string label, Action<Gio.Menu, Action<Gio.Menu, string, Action>> populate)
+    public static Gtk.MenuButton MenuButton(Gtk.Widget owner, string? icon, string label, Action<Gio.Menu, Action<Gio.Menu, string, Action>> populate)
     {
         var button = Gtk.MenuButton.New();
         if (icon != null) button.IconName = icon;
@@ -311,16 +360,22 @@ internal static class Widgets
         owner.AddController(keys);
     }
 
-    public static void DragRow(Gtk.ListBox list, Gtk.ListBoxRow row, string scope, string id, Action<string> drop)
+    public static void DragRow(Gtk.ListBox list, Gtk.ListBoxRow row, string scope, string id, Action<string> drop) =>
+        DragItem(row, scope, () => id, (from, _) => drop(from), () => list.SelectRow(row));
+
+    public static void DragItem(Gtk.Widget row, string scope, Func<string> getId, Action<string, string> drop, Action? onDragBegin = null)
     {
         var drag = Gtk.DragSource.New();
         drag.Actions = Gdk.DragAction.Move;
         drag.PropagationPhase = Gtk.PropagationPhase.Capture;
-        using var contents = new GObject.Value(scope + ":" + id);
-        drag.Content = Gdk.ContentProvider.NewForValue(contents);
+        drag.OnPrepare += (_, _) =>
+        {
+            using var contents = new GObject.Value(scope + ":" + getId());
+            return Gdk.ContentProvider.NewForValue(contents);
+        };
         drag.OnDragBegin += (_, _) =>
         {
-            list.SelectRow(row);
+            onDragBegin?.Invoke();
             row.AddCssClass("tilawa-dragging");
             drag.SetIcon(Gtk.WidgetPaintable.New(row), 20, row.GetHeight() / 2);
         };
@@ -329,11 +384,12 @@ internal static class Widgets
 
         var target = Gtk.DropTarget.New(GObject.Type.String, Gdk.DragAction.Move);
         target.Preload = true;
-        bool Accept(string? value) => value?.StartsWith(scope + ":", StringComparison.Ordinal) == true && value != scope + ":" + id;
+        static bool Accept(string? value, string scope, string id) =>
+            value?.StartsWith(scope + ":", StringComparison.Ordinal) == true && value != scope + ":" + id;
         target.OnMotion += (_, _) =>
         {
             var value = target.Value?.GetString();
-            var valid = value == null || Accept(value);
+            var valid = value == null || Accept(value, scope, getId());
             if (valid) row.AddCssClass("tilawa-drop");
             return valid ? Gdk.DragAction.Move : 0;
         };
@@ -341,10 +397,12 @@ internal static class Widgets
         target.OnDrop += (_, args) =>
         {
             row.RemoveCssClass("tilawa-drop");
+            var targetId = getId();
             var value = args.Value.GetString();
-            if (value == null || !Accept(value)) return false;
-            // Rebuilding a list during the drop callback can dispose its controller.
-            GLib.Functions.IdleAdd(200, () => { drop(value[(scope.Length + 1)..]); return false; });
+            if (value == null || !Accept(value, scope, targetId)) return false;
+            var sourceId = value[(scope.Length + 1)..];
+            // Rebuilding or mutating a list during the drop callback can dispose its controller.
+            GLib.Functions.IdleAdd(200, () => { drop(sourceId, targetId); return false; });
             return true;
         };
         row.AddController(target);

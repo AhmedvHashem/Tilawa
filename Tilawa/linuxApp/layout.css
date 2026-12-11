@@ -1,5 +1,22 @@
-.tilawa-reciter-grid > flowboxchild {
+.tilawa-reciter-grid > flowboxchild,
+gridview.tilawa-reciter-grid,
+gridview.tilawa-reciter-grid > child {
   background: none;
+}
+gridview.tilawa-reciter-grid > child {
+  padding: 8px;
+}
+listview.tilawa-queue-list {
+  background-color: var(--card-bg-color);
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+}
+listview.tilawa-queue-list > row {
+  padding: 0;
+  border-bottom: 1px solid var(--border-color);
+}
+listview.tilawa-queue-list > row:last-child {
+  border-bottom: none;
 }
 .tilawa-card {
   padding: 0;

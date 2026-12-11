@@ -16,6 +16,7 @@ internal static class SurahArtwork
 
     private static readonly object RenderGate = new();
     private static readonly Dictionary<(int ChapterId, uint AccentRgb), string> UriCache = [];
+    private static readonly HashSet<(int ChapterId, uint AccentRgb)> PendingRenders = [];
 
     /// <summary>Active 24-bit sRGB accent used to tint MPRIS artwork thumbnails.</summary>
     public static uint ActiveAccentRgb { get; set; } = 0x3584E4u;
@@ -155,25 +156,85 @@ internal static class SurahArtwork
         lock (RenderGate)
         {
             var key = (chapterId, accentRgb);
-            if (UriCache.TryGetValue(key, out var cached) && File.Exists(new Uri(cached).LocalPath))
-                return cached;
+            if (UriCache.TryGetValue(key, out var cached)) return cached;
+
+            var target = CacheFilePath(chapterId, accentRgb);
+            if (File.Exists(target) && new FileInfo(target).Length > 0)
+            {
+                var uri = new Uri(target).AbsoluteUri;
+                UriCache[key] = uri;
+                return uri;
+            }
 
             var path = EnsureCachedFileLocked(chapterId, accentRgb);
             if (path == null) return null;
-            var uri = new Uri(path).AbsoluteUri;
-            UriCache[key] = uri;
-            return uri;
+            var generatedUri = new Uri(path).AbsoluteUri;
+            UriCache[key] = generatedUri;
+            return generatedUri;
         }
     }
 
-    private static string? EnsureCachedFileLocked(int chapterId, uint accentRgb)
+    /// <summary>
+    /// Returns a cached artwork URI immediately if already rendered, otherwise schedules off-thread
+    /// PNG generation and invokes <paramref name="onReady"/> on the GLib main loop once available.
+    /// </summary>
+    public static string? TryArtworkUri(int chapterId, Action onReady)
+    {
+        if (chapterId is < 1 or > 114) return null;
+        var accentRgb = ActiveAccentRgb;
+        var key = (chapterId, accentRgb);
+        lock (RenderGate)
+        {
+            if (UriCache.TryGetValue(key, out var cached)) return cached;
+
+            var target = CacheFilePath(chapterId, accentRgb);
+            if (File.Exists(target) && new FileInfo(target).Length > 0)
+            {
+                var uri = new Uri(target).AbsoluteUri;
+                UriCache[key] = uri;
+                return uri;
+            }
+
+            if (!PendingRenders.Add(key)) return null;
+        }
+
+        _ = Task.Run(() =>
+        {
+            string? path = null;
+            try
+            {
+                lock (RenderGate)
+                {
+                    if (!UriCache.ContainsKey(key))
+                    {
+                        path = EnsureCachedFileLocked(chapterId, accentRgb);
+                        if (path != null) UriCache[key] = new Uri(path).AbsoluteUri;
+                    }
+                    else path = "cached";
+                }
+            }
+            finally
+            {
+                lock (RenderGate) PendingRenders.Remove(key);
+            }
+            if (path != null) GLib.Functions.IdleAdd(200, () => { onReady(); return false; });
+        });
+        return null;
+    }
+
+    private static string CacheFilePath(int chapterId, uint accentRgb)
     {
         var cacheBase = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
         if (string.IsNullOrWhiteSpace(cacheBase))
             cacheBase = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache");
 
-        var dir = Path.Combine(cacheBase, "tilawa", "artwork", CacheVersion);
-        var target = Path.Combine(dir, $"surah-{chapterId:D3}-{accentRgb:X6}.png");
+        return Path.Combine(cacheBase, "tilawa", "artwork", CacheVersion, $"surah-{chapterId:D3}-{accentRgb:X6}.png");
+    }
+
+    private static string? EnsureCachedFileLocked(int chapterId, uint accentRgb)
+    {
+        var target = CacheFilePath(chapterId, accentRgb);
+        var dir = Path.GetDirectoryName(target)!;
         if (File.Exists(target) && new FileInfo(target).Length > 0) return target;
 
         try

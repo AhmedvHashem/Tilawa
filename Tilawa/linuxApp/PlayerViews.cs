@@ -22,12 +22,32 @@ internal sealed partial class MainWindow
     private long[]? markedTiming;
     private long markedDuration;
     private bool updatingSeek;
+    private int? displayedAyah;
+    private int displayedAyahTotal;
+    private double displayedSeek = -1;
+
+    // Persistent virtualized Queue widgets.
+    private bool queueViewBuilt;
+    private Gtk.Box? queueCurrentSlot;
+    private Gtk.Box? queueUpcomingHeader;
+    private Gtk.Button? queueClearButton;
+    private Gtk.Label? queueEmptyLabel;
     private Gtk.ScrolledWindow? queueScroll;
+    private Gtk.ListView? queueListView;
+    private Gtk.StringList? queueModel;
     private (Guid? Current, Guid[] Upcoming)? queueIdentity;
+    private QueueEntry[] upcomingEntries = [];
+    private readonly Dictionary<Guid, int> queueUpcomingIndex = [];
+    private readonly Dictionary<Guid, QueueEntry> queueUpcomingById = [];
+    private readonly Dictionary<nint, QueueRowHolder> realizedQueueRows = [];
+    private readonly Stack<QueueRowHolder> queueRowPool = [];
     private readonly List<(Gtk.ListBoxRow Row, Gtk.Button Play, Recording Recording)> queuePlayers = [];
-    private readonly List<(Gtk.Widget Row, Gtk.Label Label, Track Track, bool Queue)> durationLabels = [];
+
+    private readonly List<(Gtk.Widget Row, Gtk.Label Label, Track Track)> pageDurationLabels = [];
+    private (Gtk.Widget Row, Gtk.Label Label, Track Track)? queueCurrentDuration;
     private readonly Dictionary<(CatalogKey, int, string), long> durations = [];
-    private readonly Dictionary<(CatalogKey, int, string), GstPbutils.Discoverer> probes = [];
+    private readonly Dictionary<(CatalogKey, int, string), (GstPbutils.Discoverer Discoverer, bool Queue)> probes = [];
+    private uint durationProbeTimer;
 
     private Gtk.Widget BuildPlayer()
     {
@@ -112,6 +132,8 @@ internal sealed partial class MainWindow
         if (playerIdentity != entry?.Id)
         {
             playerIdentity = entry?.Id;
+            displayedAyah = null;
+            displayedAyahTotal = 0;
             for (var child = playerNames.GetFirstChild(); child != null; child = playerNames.GetFirstChild()) playerNames.Remove(child);
             var recording = entry?.Track.Recording;
             playerTile.QueueDraw();
@@ -127,7 +149,6 @@ internal sealed partial class MainWindow
                 var reciter = ReciterLink(recording, withArabic: true);
                 reciter.Halign = Gtk.Align.Start;
                 playerNames.Append(reciter);
-
             }
         }
 
@@ -186,9 +207,14 @@ internal sealed partial class MainWindow
         seek.Sensitive = playback.CanSeek;
         playerPrevious.Sensitive = playback.CanPrevious;
         playerNext.Sensitive = playback.CanNext;
-        updatingSeek = true;
-        seek.SetValue(playback.Duration == 0 ? 0 : Math.Clamp((double)playback.Position / playback.Duration, 0, 1));
-        updatingSeek = false;
+        var nextSeek = playback.Duration == 0 ? 0 : Math.Clamp((double)playback.Position / playback.Duration, 0, 1);
+        if (Math.Abs(nextSeek - displayedSeek) > 0.0005 || (nextSeek == 0 && displayedSeek != 0))
+        {
+            displayedSeek = nextSeek;
+            updatingSeek = true;
+            seek.SetValue(nextSeek);
+            updatingSeek = false;
+        }
         if (markedDuration != playback.Duration || !ReferenceEquals(markedTiming, playback.TimingStarts))
         {
             seek.ClearMarks();
@@ -213,7 +239,20 @@ internal sealed partial class MainWindow
         var verse = playback.Ayah;
         ayah.Visible = verse.HasValue;
         if (verse.HasValue && playback.Current is { } entry)
-            ayah.Label_ = L.F("Āyah {0} of {1}", verse, entry.Track.Chapter.Ayahs);
+        {
+            var ayahs = entry.Track.Chapter.Ayahs;
+            if (displayedAyah != verse || displayedAyahTotal != ayahs)
+            {
+                displayedAyah = verse;
+                displayedAyahTotal = ayahs;
+                ayah.Label_ = L.F("Āyah {0} of {1}", verse, ayahs);
+            }
+        }
+        else if (displayedAyah != null)
+        {
+            displayedAyah = null;
+        }
+
         UpdateContinueClock();
         if (playback.Current is { } current && playback.Duration > 0)
         {
@@ -221,80 +260,281 @@ internal sealed partial class MainWindow
             if (!durations.TryGetValue(key, out var cached) || cached != playback.Duration)
             {
                 durations[key] = playback.Duration;
-                foreach (var bound in durationLabels.Where(item => DurationKey(item.Track) == key))
-                    bound.Label.Label_ = Names.Time(playback.Duration);
+                ApplyKnownDuration(key, playback.Duration);
             }
         }
     }
 
-    private void RenderQueue()
+    private void ApplyKnownDuration((CatalogKey, int, string) key, long durationMs)
     {
-        var upcoming = playback.Upcoming.ToArray();
-        var current = playback.Current;
-        if (queueIdentity is { } old && old.Current == current?.Id && old.Upcoming.SequenceEqual(upcoming.Select(item => item.Id)))
-            return;
-        queueIdentity = (current?.Id, upcoming.Select(item => item.Id).ToArray());
-        var queuePosition = queueScroll?.Vadjustment?.Value ?? 0;
-        queuePlayers.Clear();
-        durationLabels.RemoveAll(item => item.Queue);
-        for (var child = queueBody.GetFirstChild(); child != null; child = queueBody.GetFirstChild()) queueBody.Remove(child);
-        var content = Pad(Vertical(12), 8, 10);
-        if (current != null)
-        {
-            var playingList = List(false);
-            playingList.Append(SurahRow(current.Track.Recording, current.Track.Chapter, current.Track.Reciter.DisplayName,
-                playback.Toggle, queueRow: true, styleMenu: false));
-            content.Append(playingList);
-        }
-        else content.Append(Label(L.T("Nothing playing"), "dimmed"));
-        var upcomingHeader = Horizontal(9);
+        var formatted = durationMs > 0 ? Names.Time(durationMs) : "";
+        foreach (var item in pageDurationLabels)
+            if (DurationKey(item.Track) == key) UpdateLabel(item.Label, formatted);
+        if (queueCurrentDuration is { } qCur && DurationKey(qCur.Track) == key)
+            UpdateLabel(qCur.Label, formatted);
+        foreach (var row in realizedQueueRows.Values)
+            if (row.Entry is { } entry && DurationKey(entry.Track) == key)
+                UpdateLabel(row.DurationLabel, formatted);
+    }
+
+    private void EnsureQueueView()
+    {
+        if (queueViewBuilt) return;
+        queueViewBuilt = true;
+
+        var top = Pad(Vertical(12), 8, 10);
+        top.MarginBottom = 0;
+        queueCurrentSlot = Vertical();
+        top.Append(queueCurrentSlot);
+
+        queueUpcomingHeader = Horizontal(9);
         var heading = Label(L.T("Up Next"), "title-3");
         heading.Hexpand = true;
-        upcomingHeader.Append(heading);
-        if (upcoming.Length > 0) upcomingHeader.Append(Button(L.T("Clear"), playback.ClearUpcoming));
-        content.Append(upcomingHeader);
-        if (upcoming.Length == 0)
-            content.Append(Label(current == null ? L.T("Play a surah or add one from its menu.") : L.T("No upcoming surahs."), "dimmed", wrap: true));
-        else
+        queueUpcomingHeader.Append(heading);
+        queueClearButton = Button(L.T("Clear"), playback.ClearUpcoming);
+        queueUpcomingHeader.Append(queueClearButton);
+        top.Append(queueUpcomingHeader);
+
+        queueEmptyLabel = Label("", "dimmed", wrap: true);
+        top.Append(queueEmptyLabel);
+        queueBody.Append(top);
+
+        queueModel = Gtk.StringList.New([]);
+        var selection = Gtk.NoSelection.New(queueModel);
+        var factory = Gtk.SignalListItemFactory.New();
+        factory.OnSetup += (_, args) =>
         {
-            var list = List();
-            for (var index = 0; index < upcoming.Length; index++)
+            if (args.Object is not Gtk.ListItem item) return;
+            item.Activatable = true;
+            item.Selectable = false;
+            item.Focusable = true;
+            var holder = queueRowPool.Count > 0 ? queueRowPool.Pop() : new QueueRowHolder(this);
+            realizedQueueRows[item.Handle.DangerousGetHandle()] = holder;
+            item.Child = holder.Root;
+        };
+        factory.OnBind += (_, args) =>
+        {
+            if (args.Object is not Gtk.ListItem item) return;
+            if (!realizedQueueRows.TryGetValue(item.Handle.DangerousGetHandle(), out var holder)) return;
+            if (item.GetItem() is Gtk.StringObject idObj && Guid.TryParseExact(idObj.GetString(), "N", out var id)
+                && queueUpcomingById.TryGetValue(id, out var entry))
             {
-                var i = index;
-                var entry = upcoming[i];
-                var row = SurahRow(entry.Track.Recording, entry.Track.Chapter, entry.Track.Reciter.DisplayName,
-                    () => playback.PlayQueued(entry.Id), queueRow: true,
-                    menuItems: (menu, add) =>
-                    {
-                        if (i > 0) add(menu, L.T("Move Up"), () => playback.MoveQueued(entry.Id, upcoming[i - 1].Id));
-                        if (i < upcoming.Length - 1) add(menu, L.T("Move Down"), () => playback.MoveQueued(entry.Id, upcoming[i + 1].Id));
-                        add(menu, L.T("Remove from Queue"), () => playback.RemoveQueued(entry.Id));
-                    });
-                list.Append(row);
-                DragRow(list, row, "queue", entry.Id.ToString("N"), source =>
-                {
-                    if (Guid.TryParseExact(source, "N", out var id)) playback.MoveQueued(id, entry.Id);
-                });
+                holder.Bind(entry);
             }
-            content.Append(list);
-        }
-        queueScroll = Scroll(content);
-        var adjustment = queueScroll.Vadjustment ?? throw new InvalidOperationException("The queue has no vertical adjustment.");
-        adjustment.OnValueChanged += (_, _) => ProbeVisibleDurations();
+        };
+        factory.OnUnbind += (_, args) =>
+        {
+            if (args.Object is not Gtk.ListItem item) return;
+            if (realizedQueueRows.TryGetValue(item.Handle.DangerousGetHandle(), out var holder))
+                holder.Unbind();
+        };
+        factory.OnTeardown += (_, args) =>
+        {
+            if (args.Object is not Gtk.ListItem item) return;
+            if (realizedQueueRows.Remove(item.Handle.DangerousGetHandle(), out var holder))
+            {
+                item.Child = null;
+                queueRowPool.Push(holder);
+            }
+        };
+
+        queueListView = Gtk.ListView.New(selection, factory);
+        queueListView.AddCssClass("tilawa-queue-list");
+        queueListView.SingleClickActivate = false;
+        queueListView.MarginStart = 10;
+        queueListView.MarginEnd = 10;
+        queueListView.MarginTop = 8;
+        queueListView.MarginBottom = 10;
+        queueListView.OnActivate += (_, args) =>
+        {
+            if (args.Position < (uint)upcomingEntries.Length)
+                playback.PlayQueued(upcomingEntries[args.Position].Id);
+        };
+
+        queueScroll = Scroll(queueListView);
+        queueScroll.Vadjustment!.OnValueChanged += (_, _) => ScheduleDurationProbe();
         queueBody.Append(queueScroll);
+    }
+
+    private void RenderQueue()
+    {
+        EnsureQueueView();
+        var upcoming = playback.Upcoming.ToArray();
+        var current = playback.Current;
+        var upcomingIds = new Guid[upcoming.Length];
+        for (var i = 0; i < upcoming.Length; i++) upcomingIds[i] = upcoming[i].Id;
+
+        if (queueIdentity is { } old && old.Current == current?.Id && old.Upcoming.SequenceEqual(upcomingIds))
+            return;
+
+        var prevUpcoming = queueIdentity?.Upcoming;
+        var currentChanged = !queueIdentity.HasValue || queueIdentity.Value.Current != current?.Id;
+        queueIdentity = (current?.Id, upcomingIds);
+        upcomingEntries = upcoming;
+        queueUpcomingById.Clear();
+        queueUpcomingIndex.Clear();
+        for (var i = 0; i < upcoming.Length; i++)
+        {
+            queueUpcomingById[upcoming[i].Id] = upcoming[i];
+            queueUpcomingIndex[upcoming[i].Id] = i;
+        }
+
+        if (currentChanged && queueCurrentSlot != null)
+        {
+            queuePlayers.Clear();
+            queueCurrentDuration = null;
+            for (var child = queueCurrentSlot.GetFirstChild(); child != null; child = queueCurrentSlot.GetFirstChild())
+                queueCurrentSlot.Remove(child);
+            if (current != null)
+            {
+                var playingList = List(false);
+                playingList.Append(SurahRow(current.Track.Recording, current.Track.Chapter, current.Track.Reciter.DisplayName,
+                    playback.Toggle, queueRow: true, styleMenu: false, resolvedTrack: current.Track));
+                queueCurrentSlot.Append(playingList);
+            }
+            else queueCurrentSlot.Append(Label(L.T("Nothing playing"), "dimmed"));
+        }
+
+        if (queueClearButton != null) queueClearButton.Visible = upcoming.Length > 0;
+        if (queueEmptyLabel != null)
+        {
+            queueEmptyLabel.Visible = upcoming.Length == 0;
+            if (upcoming.Length == 0)
+                queueEmptyLabel.Label_ = current == null ? L.T("Play a surah or add one from its menu.") : L.T("No upcoming surahs.");
+        }
+
+        if (queueScroll != null) queueScroll.Visible = upcoming.Length > 0;
+
+        if (queueModel != null)
+        {
+            if (prevUpcoming != null && prevUpcoming.Length == upcomingIds.Length + 1
+                && prevUpcoming.AsSpan(1).SequenceEqual(upcomingIds))
+            {
+                queueModel.Remove(0);
+            }
+            else
+            {
+                var idStrings = new string[upcomingIds.Length];
+                for (var i = 0; i < upcomingIds.Length; i++) idStrings[i] = upcomingIds[i].ToString("N");
+                queueModel.Splice(0, queueModel.GetNItems(), idStrings);
+            }
+        }
+
+        UpdateRowPlayback(queuePlayers);
         GLib.Functions.IdleAdd(200, () =>
         {
-            adjustment.Value = queuePosition;
             ProbeVisibleDurations();
             return false;
         });
-        UpdateRowPlayback(queuePlayers);
+    }
+
+    private sealed class QueueRowHolder
+    {
+        private readonly MainWindow owner;
+        private readonly Gtk.Label numberTile;
+        private readonly Gtk.Label titleLabel;
+        private readonly Gtk.Label subtitleLabel;
+        private readonly Gtk.MenuButton menu;
+
+        public Gtk.Box Root { get; }
+        public Gtk.Label DurationLabel { get; }
+        public QueueEntry? Entry { get; private set; }
+
+        public QueueRowHolder(MainWindow owner)
+        {
+            this.owner = owner;
+            Root = Pad(Horizontal(3), 4, 7);
+
+            var grip = Gtk.Image.NewFromIconName("list-drag-handle-symbolic");
+            grip.TooltipText = L.T("Drag to reorder");
+            grip.AddCssClass("dimmed");
+            Root.Append(grip);
+
+            numberTile = NumberTile(1);
+            Root.Append(numberTile);
+
+            var names = Vertical(1);
+            names.Hexpand = true;
+            names.Valign = Gtk.Align.Center;
+            titleLabel = Label("", "heading");
+            subtitleLabel = Label("", "dimmed");
+            names.Append(titleLabel);
+            names.Append(subtitleLabel);
+            Root.Append(names);
+
+            DurationLabel = Label("", "tilawa-duration");
+            DurationLabel.Xalign = 1;
+            Root.Append(DurationLabel);
+
+            menu = MenuButton(Root, "view-more-symbolic", "", (model, item) =>
+            {
+                if (Entry is not { } entry) return;
+                var recording = entry.Track.Recording;
+                var transport = Gio.Menu.New();
+                item(transport, L.T("Play"), () => owner.playback.PlayQueued(entry.Id));
+                model.AppendSection(null, transport);
+
+                var links = Gio.Menu.New();
+                if (owner.library.Reciter(recording.Reciter) != null)
+                    item(links, L.T("Go to Reciter"), () => owner.OpenReciter(recording.Reciter));
+                if (owner.library.Edition(recording.Edition) != null)
+                    item(links, L.T("Go to Recording"), () => owner.OpenEdition(recording.Edition, recording.ChapterId));
+                model.AppendSection(null, links);
+
+                var libraryMenu = Gio.Menu.New();
+                item(libraryMenu, owner.library.IsFavorite(recording) ? L.T("Remove from Favorites") : L.T("Add to Favorites"),
+                    () => owner.ChangeLibrary(() => owner.library.ToggleFavorite(recording)));
+                var addMenu = Gio.Menu.New();
+                foreach (var collection in owner.library.Collections.Where(c => !c.IsFavorites))
+                    item(addMenu, collection.Name, () => owner.ChangeLibrary(() => owner.library.AddToCollection(collection.Id, recording)));
+                item(addMenu, L.T("New Collection…"), () => owner.NameCollection(adding: recording));
+                libraryMenu.AppendSubmenu(L.T("Add to Collection"), addMenu);
+                model.AppendSection(null, libraryMenu);
+
+                var context = Gio.Menu.New();
+                if (owner.queueUpcomingIndex.TryGetValue(entry.Id, out var i))
+                {
+                    if (i > 0) item(context, L.T("Move Up"), () => owner.playback.MoveQueued(entry.Id, owner.upcomingEntries[i - 1].Id));
+                    if (i < owner.upcomingEntries.Length - 1) item(context, L.T("Move Down"), () => owner.playback.MoveQueued(entry.Id, owner.upcomingEntries[i + 1].Id));
+                }
+                item(context, L.T("Remove from Queue"), () => owner.playback.RemoveQueued(entry.Id));
+                model.AppendSection(null, context);
+            });
+            Root.Append(menu);
+            Context(Root, menu);
+            DragItem(Root, "queue", () => Entry?.Id.ToString("N") ?? "", (source, _) =>
+            {
+                if (Entry is { } target && Guid.TryParseExact(source, "N", out var id))
+                    owner.playback.MoveQueued(id, target.Id);
+            });
+        }
+
+        public void Bind(QueueEntry entry)
+        {
+            Entry = entry;
+            var name = entry.Track.Chapter.DisplayName;
+            var reciter = entry.Track.Reciter.DisplayName;
+            AccessibleName(Root, $"{name}, {reciter}");
+            SetTileText(numberTile, L.Number(entry.Track.Chapter.Id));
+            UpdateLabel(titleLabel, name);
+            UpdateLabel(subtitleLabel, reciter);
+            menu.TooltipText = L.F("Actions for {0}", name);
+            var durationText = owner.durations.TryGetValue(DurationKey(entry.Track), out var known) && known > 0
+                ? Names.Time(known) : "";
+            UpdateLabel(DurationLabel, durationText);
+        }
+
+        public void Unbind()
+        {
+            Entry = null;
+        }
     }
 
     private Gtk.ListBoxRow SurahRow(Recording recording, ChapterInfo? chapter, string metadata, Action? play,
         bool editionRow = false, bool queueRow = false, bool styleMenu = true, bool reorderable = false,
         Gtk.Widget? leadingAction = null, Gtk.Widget? trailingAction = null,
-        Action<Gio.Menu, Action<Gio.Menu, string, Action>>? menuItems = null)
+        Action<Gio.Menu, Action<Gio.Menu, string, Action>>? menuItems = null,
+        Track? resolvedTrack = null)
     {
         var row = Gtk.ListBoxRow.New();
         SetRowAction(row, play);
@@ -360,13 +600,19 @@ internal sealed partial class MainWindow
             line.Append(data);
         }
 
-        if (play != null && (editionRow || queueRow || destination != History) && library.Resolve(recording) is { } track)
+        Track? track = null;
+        if (play != null && (editionRow || queueRow || destination != History))
         {
-            var length = Label("", "tilawa-duration");
-            length.Xalign = 1;
-            if (durations.TryGetValue(DurationKey(track), out var known) && known > 0) length.Label_ = Names.Time(known);
-            line.Append(length);
-            durationLabels.Add((row, length, track, queueRow));
+            track = resolvedTrack ?? library.Resolve(recording);
+            if (track != null)
+            {
+                var length = Label("", "tilawa-duration");
+                length.Xalign = 1;
+                if (durations.TryGetValue(DurationKey(track), out var known) && known > 0) length.Label_ = Names.Time(known);
+                line.Append(length);
+                if (queueRow) queueCurrentDuration = (row, length, track);
+                else pageDurationLabels.Add((row, length, track));
+            }
         }
 
         if (trailingAction != null) line.Append(trailingAction);
@@ -380,7 +626,7 @@ internal sealed partial class MainWindow
                     if (!queueRow && playback.IsCurrent(recording)) playback.Play();
                     else play();
                 });
-                if (!queueRow && library.Resolve(recording) is { } playable)
+                if (!queueRow && (track ?? library.Resolve(recording)) is { } playable)
                 {
                     item(transport, L.T("Play Next"), () => playback.Enqueue(playable, next: true));
                     item(transport, L.T("Add to Queue"), () => playback.Enqueue(playable, next: false));
@@ -438,7 +684,6 @@ internal sealed partial class MainWindow
         button.Child?.SetDirection(Gtk.TextDirection.Ltr);
         button.TooltipText = surah == null ? pause ? L.T("Pause") : L.T("Play")
             : pause ? L.F("Pause {0}", surah) : L.F("Play {0}", surah);
-
     }
 
     private void UpdateRowPlayback(IEnumerable<(Gtk.ListBoxRow Row, Gtk.Button Play, Recording Recording)> players)
@@ -455,36 +700,79 @@ internal sealed partial class MainWindow
 
     private static (CatalogKey, int, string) DurationKey(Track track) => (track.Edition.Key, track.Chapter.Id, track.Edition.Revision);
 
+    private void ScheduleDurationProbe()
+    {
+        if (lifetime.IsCancellationRequested) return;
+        if (durationProbeTimer != 0)
+        {
+            GLib.Source.Remove(durationProbeTimer);
+            durationProbeTimer = 0;
+        }
+        durationProbeTimer = GLib.Functions.TimeoutAdd(0, 120, () =>
+        {
+            durationProbeTimer = 0;
+            ProbeVisibleDurations();
+            return false;
+        });
+    }
+
     private void ProbeVisibleDurations()
     {
         if (lifetime.IsCancellationRequested || probes.Count >= 2) return;
-        foreach (var (row, label, track, inQueue) in durationLabels)
+
+        foreach (var (row, label, track) in pageDurationLabels)
         {
-            var viewport = inQueue ? queueScroll : scroll;
-            if (viewport == null || inQueue && !queuePane.ShowSidebar || !row.GetMapped()
-                || !row.ComputeBounds(viewport, out var bounds)) continue;
-            using (bounds)
-            {
-                if (bounds!.GetY() + bounds.GetHeight() < 0 || bounds!.GetY() > viewport.GetHeight()) continue;
-            }
-            var key = DurationKey(track);
-            if (durations.TryGetValue(key, out var known))
-            {
-                label.Label_ = known > 0 ? Names.Time(known) : "";
-                continue;
-            }
-            if (probes.ContainsKey(key)) continue;
-            ProbeDuration(track.Edition.Core.AudioUrl(track.Chapter.Id), key);
+            if (!TryProbeRow(row, label, track, scroll, inQueue: false)) continue;
             if (probes.Count == 2) return;
+        }
+
+        if (queuePane.ShowSidebar && queueScroll != null)
+        {
+            if (queueCurrentDuration is { } cur)
+            {
+                var key = DurationKey(cur.Track);
+                if (durations.TryGetValue(key, out var known))
+                    UpdateLabel(cur.Label, known > 0 ? Names.Time(known) : "");
+                else if (!probes.ContainsKey(key))
+                {
+                    ProbeDuration(cur.Track.Edition.Core.AudioUrl(cur.Track.Chapter.Id), key, inQueue: true);
+                    if (probes.Count == 2) return;
+                }
+            }
+            foreach (var holder in realizedQueueRows.Values)
+            {
+                if (holder.Entry is not { } entry) continue;
+                if (!TryProbeRow(holder.Root, holder.DurationLabel, entry.Track, queueScroll, inQueue: true)) continue;
+                if (probes.Count == 2) return;
+            }
         }
     }
 
-    private void ProbeDuration(string uri, (CatalogKey, int, string) key)
+    private bool TryProbeRow(Gtk.Widget row, Gtk.Label label, Track track, Gtk.ScrolledWindow viewport, bool inQueue)
+    {
+        if (!row.GetMapped() || !row.ComputeBounds(viewport, out var bounds)) return false;
+        using (bounds)
+        {
+            if (bounds!.GetY() + bounds.GetHeight() < 0 || bounds!.GetY() > viewport.GetHeight()) return false;
+        }
+        var key = DurationKey(track);
+        if (durations.TryGetValue(key, out var known))
+        {
+            UpdateLabel(label, known > 0 ? Names.Time(known) : "");
+            return false;
+        }
+        if (probes.ContainsKey(key)) return false;
+        ProbeDuration(track.Edition.Core.AudioUrl(track.Chapter.Id), key, inQueue);
+        return true;
+    }
+
+    private void ProbeDuration(string uri, (CatalogKey, int, string) key, bool inQueue)
     {
         try
         {
+            GStreamerRuntime.EnsureInitialized();
             var discoverer = GstPbutils.Discoverer.New(8_000_000_000UL);
-            probes.Add(key, discoverer);
+            probes.Add(key, (discoverer, inQueue));
             long length = 0;
             discoverer.OnDiscovered += (_, args) =>
             {
@@ -497,6 +785,7 @@ internal sealed partial class MainWindow
                 if (!probes.Remove(key)) return;
                 discoverer.Stop();
                 durations.TryAdd(key, length);
+                ApplyKnownDuration(key, length);
                 ProbeVisibleDurations();
             };
             discoverer.Start();
@@ -511,11 +800,25 @@ internal sealed partial class MainWindow
         durations.TryAdd(key, 0);
     }
 
+    private void StopPageDurationProbes()
+    {
+        var keys = probes.Where(p => !p.Value.Queue).Select(p => p.Key).ToArray();
+        foreach (var key in keys)
+        {
+            if (probes.Remove(key, out var entry)) entry.Discoverer.Stop();
+        }
+    }
+
     private void StopDurationProbes()
     {
+        if (durationProbeTimer != 0)
+        {
+            GLib.Source.Remove(durationProbeTimer);
+            durationProbeTimer = 0;
+        }
         var active = probes.Values.ToArray();
         probes.Clear();
-        foreach (var probe in active) probe.Stop();
+        foreach (var entry in active) entry.Discoverer.Stop();
     }
 
     private static void UpdateLabel(Gtk.Label label, string value)

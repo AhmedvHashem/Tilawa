@@ -49,10 +49,19 @@ internal sealed class Mpris : IDisposable
     private uint rootId;
     private uint playerId;
     private uint ownerId;
-    private PlayerProperties? last;
-
-    private sealed record PlayerProperties(string Status, Guid? Id, long Duration, uint AccentRgb, double Volume,
-        bool CanNext, bool CanPrevious, bool CanPlay, bool CanPause, bool CanSeek);
+    private bool disposed;
+    private bool hasPublished;
+    private string lastStatus = "";
+    private Guid? lastId;
+    private long lastDuration;
+    private uint lastAccentRgb;
+    private string? lastArtUri;
+    private double lastVolume;
+    private bool lastCanNext;
+    private bool lastCanPrevious;
+    private bool lastCanPlay;
+    private bool lastCanPause;
+    private bool lastCanSeek;
 
     private Mpris(Playback playback, Action raise, Action quit)
     {
@@ -249,12 +258,15 @@ internal sealed class Mpris : IDisposable
             Add(builder, "xesam:artist", Variant.NewStrv([track.Reciter.DisplayName]));
             Add(builder, "xesam:album", Variant.NewString($"{track.Edition.DisplayRiwayah} · {track.Edition.DisplayStyle}"));
             Add(builder, "xesam:trackNumber", Variant.NewInt32(track.Chapter.Id));
-            if (SurahArtwork.ArtworkUri(track.Chapter.Id) is { } artUrl)
+            if (CurrentArtUri(track.Chapter.Id) is { } artUrl)
                 Add(builder, "mpris:artUrl", Variant.NewString(artUrl));
             if (playback.Duration > 0) Add(builder, "mpris:length", Variant.NewInt64(playback.Duration * 1000));
         }
         return builder.End();
     }
+
+    private string? CurrentArtUri(int chapterId) =>
+        SurahArtwork.TryArtworkUri(chapterId, () => { if (!disposed) RefreshArtwork(); });
 
     private static void Add(VariantBuilder builder, string property, Variant value)
     {
@@ -269,22 +281,57 @@ internal sealed class Mpris : IDisposable
 
     private void Publish()
     {
-        var current = new PlayerProperties(PlayStatus, playback.Current?.Id, playback.Duration, SurahArtwork.ActiveAccentRgb, playback.Volume,
-            playback.CanNext, playback.CanPrevious, playback.CanPlay && (playback.State != PlaybackState.Failed || playback.Retryable),
-            playback.Current != null, playback.CanSeek);
-        var previous = last;
-        if (current == previous) return;
-        last = current;
+        if (disposed) return;
+        var status = PlayStatus;
+        var id = playback.Current?.Id;
+        var duration = playback.Duration;
+        var accentRgb = SurahArtwork.ActiveAccentRgb;
+        var artUri = playback.Current is { Track: var track } ? CurrentArtUri(track.Chapter.Id) : null;
+        var volume = playback.Volume;
+        var canNext = playback.CanNext;
+        var canPrevious = playback.CanPrevious;
+        var canPlay = playback.CanPlay && (playback.State != PlaybackState.Failed || playback.Retryable);
+        var canPause = playback.Current != null;
+        var canSeek = playback.CanSeek;
+
+        var statusChanged = !hasPublished || status != lastStatus;
+        var idChanged = id != lastId;
+        var durationChanged = duration != lastDuration && (lastDuration <= 0 || duration <= 0 || Math.Abs(duration - lastDuration) >= 1000);
+        var metadataChanged = !hasPublished || idChanged || durationChanged || accentRgb != lastAccentRgb || artUri != lastArtUri;
+        var volumeChanged = !hasPublished || volume != lastVolume;
+        var canNextChanged = !hasPublished || canNext != lastCanNext;
+        var canPreviousChanged = !hasPublished || canPrevious != lastCanPrevious;
+        var canPlayChanged = !hasPublished || canPlay != lastCanPlay;
+        var canPauseChanged = !hasPublished || canPause != lastCanPause;
+        var canSeekChanged = !hasPublished || canSeek != lastCanSeek;
+
+        if (!statusChanged && !metadataChanged && !volumeChanged && !canNextChanged && !canPreviousChanged
+            && !canPlayChanged && !canPauseChanged && !canSeekChanged)
+            return;
+
+        hasPublished = true;
+        lastStatus = status;
+        lastId = id;
+        if (idChanged || durationChanged) lastDuration = duration;
+        lastAccentRgb = accentRgb;
+        lastArtUri = artUri;
+        lastVolume = volume;
+        lastCanNext = canNext;
+        lastCanPrevious = canPrevious;
+        lastCanPlay = canPlay;
+        lastCanPause = canPause;
+        lastCanSeek = canSeek;
+
         using var type = VariantType.New("a{sv}");
         using var builder = VariantBuilder.New(type);
-        Changed("PlaybackStatus", current.Status != previous?.Status);
-        Changed("Metadata", current.Id != previous?.Id || current.Duration != previous?.Duration || current.AccentRgb != previous?.AccentRgb);
-        Changed("Volume", current.Volume != previous?.Volume);
-        Changed("CanGoNext", current.CanNext != previous?.CanNext);
-        Changed("CanGoPrevious", current.CanPrevious != previous?.CanPrevious);
-        Changed("CanPlay", current.CanPlay != previous?.CanPlay);
-        Changed("CanPause", current.CanPause != previous?.CanPause);
-        Changed("CanSeek", current.CanSeek != previous?.CanSeek);
+        Changed("PlaybackStatus", statusChanged);
+        Changed("Metadata", metadataChanged);
+        Changed("Volume", volumeChanged);
+        Changed("CanGoNext", canNextChanged);
+        Changed("CanGoPrevious", canPreviousChanged);
+        Changed("CanPlay", canPlayChanged);
+        Changed("CanPause", canPauseChanged);
+        Changed("CanSeek", canSeekChanged);
 
         using var values = builder.End();
         using var @interface = Variant.NewString(Player);
@@ -313,6 +360,7 @@ internal sealed class Mpris : IDisposable
 
     public void Dispose()
     {
+        disposed = true;
         playback.Changed -= Publish;
         playback.ClockChanged -= Publish;
         playback.Seeked -= Seeked;

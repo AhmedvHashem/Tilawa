@@ -54,7 +54,8 @@ internal sealed partial class MainWindow
                     L.F("{0:P0} heard · {1:g}", session.Heard, Names.LocalDate(session.PlayedAt)),
                     track == null ? null : () => PlayOrToggle(recording, () => Resume(track, session)),
                     trailingAction: Icon("window-close-symbolic", L.F("Remove {0} from History", ChapterName(recording)), Remove),
-                    menuItems: (menu, add) => add(menu, L.T("Remove from History"), Remove));
+                    menuItems: (menu, add) => add(menu, L.T("Remove from History"), Remove),
+                    resolvedTrack: track);
                 list.Append(row);
             }
             body.Append(list);
@@ -214,15 +215,16 @@ internal sealed partial class MainWindow
             return;
         }
 
-        var playableIndices = new Dictionary<(CatalogKey Edition, int Chapter), int>(tracks.Length);
-        for (var i = 0; i < tracks.Length; i++) playableIndices.TryAdd(tracks[i].Recording.Key, i);
+        var playableByKey = new Dictionary<(CatalogKey Edition, int Chapter), (Track Track, int Index)>(tracks.Length);
+        for (var i = 0; i < tracks.Length; i++) playableByKey.TryAdd(tracks[i].Recording.Key, (tracks[i], i));
 
         var list = List();
         Gtk.ListBoxRow? rowToFocus = null;
         foreach (var (item, originalIndex) in shown)
         {
             var index = originalIndex;
-            var playableIndex = playableIndices.GetValueOrDefault(item.Recording.Key, -1);
+            var hasPlayable = playableByKey.TryGetValue(item.Recording.Key, out var playable);
+            var playableIndex = hasPlayable ? playable.Index : -1;
             var favorite = collection.IsFavorites ? Icon("tilawa-heart-filled-symbolic", L.F("Remove {0} from Favorites", ChapterName(item.Recording)),
                 () => ChangeLibrary(() => library.RemoveFromCollection(collection.Id, item.Recording))) : null;
             favorite?.AddCssClass("accent");
@@ -239,7 +241,8 @@ internal sealed partial class MainWindow
                         if (index < collection.Items.Length - 1) add(menu, L.T("Move Down"), () => Move(index, index + 1));
                     }
                     add(menu, L.T("Remove from Collection"), () => ChangeLibrary(() => library.RemoveFromCollection(collection.Id, item.Recording)));
-                });
+                },
+                resolvedTrack: hasPlayable ? playable.Track : null);
             list.Append(row);
             if (!collection.IsFavorites)
                 DragRow(list, row, "items-" + collection.Id, index.ToString(), source => { if (int.TryParse(source, out var from)) Move(from, index); });
