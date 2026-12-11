@@ -1,6 +1,6 @@
 # Tilawa application stack
 
-Status: authoritative target architecture. Updated 2026-12-07.
+Status: authoritative target architecture. Updated 2026-12-10.
 
 This document is the only technical architecture source of truth for Tilawa. Product behavior and features are defined in [PRODUCT.md](PRODUCT.md).
 
@@ -634,7 +634,7 @@ Tasks:
 - [x] Continue only through surahs available in the selected edition.
 - [x] Use the shared timing resolver and leave intro/gap regions without an ayah position.
 - [x] Add Now Playing metadata, remote commands and media-key behavior; macOS has no `AVAudioSession`, so observed `AVPlayer` pause/wait/failure state is its native interruption path.
-- [x] Rebuild the information architecture as the redesign defines it: sidebar, Home (featured reciters), Reciters (the whole catalog), Reciter detail, Recording edition, History and Collections. Each sidebar destination keeps its own navigation stack.
+- [x] Rebuild the information architecture as the redesign defines it: sidebar, Home (featured reciters), Reciters (the whole catalog), the Reciter page with its riwayah tabs and recording chips, History and Collections. Each sidebar destination keeps its own navigation stack.
 - [x] Move the player into a persistent 88pt bottom bar present on every screen, including the no-recording state.
 - [x] Add search and the reciter filter chips (riwayah, style, Verse Sync, clear).
 - [x] Build the library destinations on the T2 store: history and resume, Favorites and user collections.
@@ -656,7 +656,7 @@ Status: active. The redesign landed on 2026-11-23.
 - Rendering stays local to what changed. `PlaybackClock` holds the 5 Hz position and the current ayah, and only the seek row and ayah tag observe it. The App and `RootView` own the models without observing them, and the menu commands observe their own. Before this, every position tick rebuilt the whole window (2026-11-24: 60–100% CPU while playing, now ~7%, most of it audio decoding). Environment values must be stable: a `Color` built per render never equals the last one and re-renders every view that reads it.
 - General settings persists appearance and accent in macOS preferences. The chosen accent updates app controls and the floating player bar in place. macOS paints sidebar selection only in the system accent, so the sidebar switches that drawing off per row (`RowHighlightOff`) and draws its own accent fill, gray in an inactive window. A row's selection `.tag` must be its last modifier; a badge or menu after it breaks selection.
 - Reciter and recording links and single-click selection with double-click playback are implemented on macOS. Other platform shells will adopt the corresponding navigation, playback controls and settings in T4–T7.
-- The edition screen replaces the system back chevron with the design's labelled capsule ("‹ Al-Husary", ⌘[), using `Reciter.shortName`. Arabic letters and numbers in tiles are centred on their drawn shape (`ArabicGlyph`), since Amiri Quran's tall ascent sits a plainly centred glyph low.
+- The Reciter page orders recordings with `RecordingOrder`, and `Catalog` keeps each reciter's recordings in that order, so shortcuts play the recording the page opens on. A recording link (`AppRouter.openRecording`) opens the reciter's page at that recording and surah. The shared core splits a variant note from the style (`RecitationEdition.variant`, `arabicVariant`). Arabic letters and numbers in tiles are centred on their drawn shape (`ArabicGlyph`), since Amiri Quran's tall ascent sits a plainly centred glyph low.
 - The shared core shows formal riwayah transliterations by MP3Quran riwayah id and the editorial English names of the featured seed. Saved history and collection items show the catalog's current reciter name, falling back to their snapshot.
 - Rendered design references: the canvas boards render offline by inlining their theme variables and running headless Chrome; compared screen by screen on 2026-11-23.
 - Checked by hand in the built app on 2026-11-23: browse, filters and no results, edition play, history resume at the stored position after relaunch, row removal, collection creation, the unavailable-item state and the collection filter. Not yet exercised in the app: the row ⋯ and context menus, drag reordering and Space during typing.

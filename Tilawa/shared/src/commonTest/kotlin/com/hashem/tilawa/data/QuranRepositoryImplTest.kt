@@ -267,6 +267,21 @@ class QuranRepositoryImplTest {
     }
 
     @Test
+    fun `a muṣḥaf name with a variant note splits into style and note`() {
+        val repo = createRepository(emptyList())
+        val hafs = com.hashem.tilawa.domain.model.Riwayah(1, "Ḥafṣ ʿan ʿĀṣim", "حفص عن عاصم")
+        val duri = com.hashem.tilawa.domain.model.Riwayah(13, "Al-Dūrī ʿan Abī ʿAmr", "الدوري عن أبي عمرو")
+
+        assertEquals("Mujawwad" to listOf("بالتوسط"), repo.splitVariant("حفص عن عاصم - بالتوسط - Almusshaf Al Mojawwad", hafs))
+        assertEquals("Murattal" to null, repo.splitVariant("حفص عن عاصم - Murattal", hafs))
+        assertEquals("Mujawwad" to listOf("بالجمع"), repo.splitVariant("برواية الدوري عن أبي عمرو - بالجمع- - Almusshaf Al Mojawwad", duri))
+        assertEquals("Murattal" to listOf("التوسط"), repo.splitVariant("الدوري عن أبي عمرو -التوسط- - Murattal", duri))
+        // Names without a canonical style stay whole, hyphens included.
+        assertEquals("Recorded in 1387 AH (1967 CE)" to null, repo.splitVariant("Recorded in 1387 AH (1967 CE)", hafs))
+        assertEquals("Al-Musshaf Al-Moa'lim" to null, repo.splitVariant("Al-Musshaf Al-Moa'lim", hafs))
+    }
+
+    @Test
     fun `playbackTrack returns track with timing when available`() = runTest {
         val repo = createRepository(
             listOf(

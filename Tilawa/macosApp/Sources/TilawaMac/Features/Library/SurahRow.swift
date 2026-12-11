@@ -254,8 +254,8 @@ struct SurahTitle: View {
 
     var body: some View {
         Group {
-            if let recording, let edition = catalog.edition(of: recording) {
-                NameLink(action: { router.openRecording(edition, chapterId: recording.chapterId) }) {
+            if let recording, let edition = catalog.edition(of: recording), let reciter = catalog.reciter(of: edition) {
+                NameLink(action: { router.openRecording(edition, of: reciter, chapterId: recording.chapterId) }) {
                     NamePair(title: title, arabic: arabic, arabicSize: arabicSize, underlined: $0)
                 }
                 .accessibilityLabel(title)
@@ -337,8 +337,8 @@ struct RecordingByline: View {
                 Text(recording.displayReciterName)
             }
             Text(verbatim: "·")
-            if let edition = catalog.edition(of: recording) {
-                NameLink(title: edition.displayStyle) { router.openRecording(edition) }
+            if let edition = catalog.edition(of: recording), let reciter = catalog.reciter(of: edition) {
+                NameLink(title: edition.recordingName) { router.openRecording(edition, of: reciter) }
                     .layoutPriority(1)
             } else {
                 Text(recording.displayStyle)
@@ -686,9 +686,9 @@ struct RecordingActions: View {
         }
         .disabled(reciter == nil)
         Button("Go to Recording") {
-            if let edition { router.openRecording(edition, chapterId: recording.chapterId) }
+            if let edition, let reciter { router.openRecording(edition, of: reciter, chapterId: recording.chapterId) }
         }
-        .disabled(edition == nil)
+        .disabled(edition == nil || reciter == nil)
         Divider()
         Button(userLibrary.isFavorite(recording) ? "Remove from Favorites" : "Add to Favorites") {
             userLibrary.toggleFavorite(recording)
