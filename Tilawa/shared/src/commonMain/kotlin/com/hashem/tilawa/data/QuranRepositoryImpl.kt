@@ -59,7 +59,7 @@ internal class QuranRepositoryImpl(
         private const val PROVIDER = DEFAULT_PROVIDER
         private val FEATURED_RECITER_ORDER = listOf(123, 54, 31, 118, 112, 51, 30, 74, 102, 92)
         private val FEATURED_RANK = FEATURED_RECITER_ORDER.withIndex().associate { (index, id) -> id to index }
-        private val FEATURED_EDITION_IDS = setOf(123, 54, 31, 118, 112, 51, 30, 74, 102, 92)
+        private val FEATURED_EDITION_IDS = setOf(123, 54, 31, 118, 112, 53, 30, 74, 102, 92)
         private val REWAYAT_PREFIX_REGEX = Regex("^Rewayat\\s+", RegexOption.IGNORE_CASE)
 
         /**
@@ -110,6 +110,20 @@ internal class QuranRepositoryImpl(
             "Almusshaf Al Mo'lim" to "Muʿallim",
             "المصحف المجود" to "مجود",
             "المصحف المعلم" to "معلم",
+        )
+
+        /**
+         * Formal transliterations of the variant notes MP3Quran puts in a muṣḥaf
+         * name, such as `حفص عن عاصم - بالتوسط - Almusshaf Al Mojawwad`; an
+         * unknown note keeps its Arabic.
+         */
+        private val VARIANTS = mapOf(
+            "القصر" to "Qaṣr",
+            "بالتوسط" to "Tawassuṭ",
+            "التوسط" to "Tawassuṭ",
+            "بالجمع" to "Jamʿ",
+            "بالقصر مع السكون" to "Qaṣr, sukūn mīm al-jamʿ",
+            "بقصر المنفصل مع صلة ميم الجمع" to "Qaṣr al-munfaṣil, ṣilat mīm al-jamʿ",
         )
 
         /** Arabic for the canonical styles, whatever the Arabic catalog spells. */
@@ -387,7 +401,8 @@ internal class QuranRepositoryImpl(
         timedReads: Map<Int, Set<String>>,
         snapshot: CatalogSnapshot,
     ): RecitationEdition {
-        val (riwayah, style) = deriveRiwayahAndStyle(this, riwayat)
+        val (riwayah, providerStyle) = deriveRiwayahAndStyle(this, riwayat)
+        val (style, variant) = splitVariant(providerStyle, riwayah)
         val baseUrl = server.withTrailingSlash()
         return RecitationEdition(
             id = id,
@@ -402,7 +417,20 @@ internal class QuranRepositoryImpl(
             provider = PROVIDER,
             revision = defaultRecordingRevision(PROVIDER, id, baseUrl),
             arabicStyle = arabicStyle(style, snapshot.arabicMoshafNames[id], riwayah),
+            variant = variant?.joinToString(" · ") { VARIANTS[it] ?: it },
+            arabicVariant = variant?.joinToString(" · "),
         )
+    }
+
+    /**
+     * A canonical style and the notes beside it, from a muṣḥaf name that holds
+     * both, with any Arabic riwayah name dropped; other names stay whole.
+     */
+    internal fun splitVariant(style: String, riwayah: Riwayah): Pair<String, List<String>?> {
+        val parts = style.split('-', '–').map { it.replace(WHITESPACE, " ").trim() }.filter { it.isNotEmpty() }
+        val canonical = parts.map { PROVIDER_STYLES[it] ?: it }.firstOrNull { it in ARABIC_STYLES } ?: return style to null
+        val notes = parts.filter { (PROVIDER_STYLES[it] ?: it) != canonical && !it.contains(riwayah.arabicName) }
+        return canonical to notes.ifEmpty { null }
     }
 
     private fun Mp3QuranMoshafDto.availableSurahs(): Set<Int> {

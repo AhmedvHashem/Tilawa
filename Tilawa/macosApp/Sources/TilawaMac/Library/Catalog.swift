@@ -64,7 +64,7 @@ final class Catalog: ObservableObject {
             if let failure = editions.failure { return fail(failure) }
 
             let grouped = Dictionary(grouping: editions.editions) { CatalogKey(provider: $0.provider, id: $0.reciterId) }
-            editionsByReciter = grouped
+            editionsByReciter = grouped.mapValues(RecordingOrder.sorted)
             editionsById = Dictionary(
                 editions.editions.map { (CatalogKey(provider: $0.provider, id: $0.id), $0) },
                 uniquingKeysWith: { first, _ in first }
@@ -98,11 +98,7 @@ final class Catalog: ObservableObject {
                 .prefix(3)
                 .joined(separator: " · ")
             syncFlags[key] = list.contains(where: \.hasTiming)
-            if let best = list.max(by: { lhs, rhs in
-                (lhs.isFeatured ? 1 : 0, lhs.availableSurahCount) < (rhs.isFeatured ? 1 : 0, rhs.availableSurahCount)
-            }) {
-                preferred[key] = best
-            }
+            preferred[key] = RecordingOrder.sorted(list).first
 
             var seenRiwayat = Set<Int32>()
             for edition in list {
@@ -137,6 +133,7 @@ final class Catalog: ObservableObject {
         self.failure = failure.message
     }
 
+    /// A reciter's recordings in Tilawa's order (`RecordingOrder`).
     func editions(of reciter: Reciter) -> [RecitationEdition] {
         editionsByReciter[CatalogKey(provider: reciter.provider, id: reciter.id)] ?? []
     }
@@ -179,7 +176,7 @@ final class Catalog: ObservableObject {
         chapters.indices.contains(Int(id) - 1) ? chapters[Int(id) - 1] : nil
     }
 
-    /// The edition a reciter's shortcuts play: the curated one, else the most complete.
+    /// The edition a reciter's shortcuts play: the one their page opens on.
     func preferredEdition(of reciter: Reciter) -> RecitationEdition? {
         preferredEditionByReciter[CatalogKey(provider: reciter.provider, id: reciter.id)]
     }
@@ -247,6 +244,12 @@ extension Chapter {
 
 extension RecitationEdition {
     var displayStyle: String { Interface.isArabic ? arabicStyle : style }
+    /// The style and what sets this recording apart, as `Mujawwad · Tawassuṭ`.
+    var recordingName: String {
+        let detail = Interface.isArabic ? arabicVariant : variant
+        let name = detail.map { "\(displayStyle) · \($0)" } ?? displayStyle
+        return Interface.isArabic ? name.arabicIndicDigits : name
+    }
 }
 
 extension Riwayah {

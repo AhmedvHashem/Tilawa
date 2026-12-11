@@ -261,6 +261,14 @@ extension String {
         }))
     }
 
+    /// Localizes ASCII digits embedded in provider labels, without adding separators.
+    var arabicIndicDigits: String {
+        String(String.UnicodeScalarView(unicodeScalars.map { scalar in
+            guard (0x30...0x39).contains(scalar.value) else { return scalar }
+            return Unicode.Scalar(scalar.value - 0x30 + 0x0660)!
+        }))
+    }
+
     /// Case- and mark-insensitive form for matching, never for display: folds
 
     /// Latin diacritics and Arabic harakat and hamza seats alike.

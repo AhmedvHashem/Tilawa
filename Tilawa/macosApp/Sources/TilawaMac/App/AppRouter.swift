@@ -14,14 +14,14 @@ final class AppRouter: ObservableObject {
 
     enum Route: Hashable {
         case reciter(Reciter)
-        case edition(RecitationEdition)
     }
 
-    struct EditionLink: Equatable {
+    /// A recording to open on its reciter's page, and the surah to show there.
+    struct RecordingLink: Equatable {
         let destination: Destination
         let provider: String
         let editionId: Int32
-        let chapterId: Int32
+        let chapterId: Int32?
         private let id = UUID()
     }
 
@@ -35,7 +35,7 @@ final class AppRouter: ObservableObject {
     @Published var destination: Destination? = .home
     @Published var showsQueue = false
     @Published private var paths: [Destination: [Route]] = [:]
-    @Published private(set) var editionLink: EditionLink?
+    @Published var recordingLink: RecordingLink?
     @Published var naming: Naming?
 
     var current: Destination { destination ?? .home }
@@ -55,6 +55,7 @@ final class AppRouter: ObservableObject {
     }
 
     func open(_ route: Route) {
+        recordingLink = nil
         let stack = path.wrappedValue
         if let index = stack.lastIndex(of: route) {
             if index < stack.count - 1 { path.wrappedValue = Array(stack.prefix(through: index)) }
@@ -63,11 +64,10 @@ final class AppRouter: ObservableObject {
         }
     }
 
-    func openRecording(_ edition: RecitationEdition, chapterId: Int32? = nil) {
-        editionLink = chapterId.map {
-            EditionLink(destination: current, provider: edition.provider, editionId: edition.id, chapterId: $0)
-        }
-        open(.edition(edition))
+    /// The reciter's page at the recording's tab, at the surah when one is given.
+    func openRecording(_ edition: RecitationEdition, of reciter: Reciter, chapterId: Int32? = nil) {
+        open(.reciter(reciter))
+        recordingLink = RecordingLink(destination: current, provider: edition.provider, editionId: edition.id, chapterId: chapterId)
     }
 
     /// Where Back leads, named like the design's "‹ Al-Husary": the previous
@@ -75,7 +75,6 @@ final class AppRouter: ObservableObject {
     func backTitle(collectionName: (String) -> String?) -> String {
         switch path.wrappedValue.dropLast().last {
         case .reciter(let reciter): return reciter.shortName
-        case .edition(let edition): return edition.displayStyle
         case nil:
             switch current {
             case .home: return String(localized: "Home")
