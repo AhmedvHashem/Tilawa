@@ -25,7 +25,7 @@
   <data name="Catalog Unavailable" xml:space="preserve"><value>Catalog Unavailable</value></data>
   <data name="Catalog unavailable. {0}" xml:space="preserve"><value>Catalog unavailable. {0}</value></data>
   <data name="Check available disk space and try again." xml:space="preserve"><value>Check available disk space and try again.</value></data>
-  <data name="Choose a surah to start listening" xml:space="preserve"><value>Choose a surah to start listening</value></data>
+  <data name="Choose a reciter to start listening" xml:space="preserve"><value>Choose a reciter to start listening</value></data>
   <data name="Choose Add to Collection from a surah’s actions menu." xml:space="preserve"><value>Choose Add to Collection from a surah’s actions menu.</value></data>
   <data name="Clear" xml:space="preserve"><value>Clear</value></data>
   <data name="Clear Filters" xml:space="preserve"><value>Clear Filters</value></data>
@@ -95,6 +95,7 @@
   <data name="No Reciters" xml:space="preserve"><value>No Reciters</value></data>
   <data name="No recordings available" xml:space="preserve"><value>No recordings available</value></data>
   <data name="No upcoming surahs." xml:space="preserve"><value>No upcoming surahs.</value></data>
+  <data name="Not Playing" xml:space="preserve"><value>Not Playing</value></data>
   <data name="Nothing playing" xml:space="preserve"><value>Nothing playing</value></data>
   <data name="Now Playing" xml:space="preserve"><value>Now Playing</value></data>
   <data name="Offline" xml:space="preserve"><value>Offline</value></data>
