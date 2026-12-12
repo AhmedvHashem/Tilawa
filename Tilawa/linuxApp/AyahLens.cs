@@ -72,6 +72,8 @@ internal sealed class AyahLens
         var drag = Gtk.GestureDrag.New();
         drag.OnDragBegin += (_, args) =>
         {
+            // Keep the bottom toolbar from turning a lens drag into a window move.
+            drag.SetState(Gtk.EventSequenceState.Claimed);
             dragging = true;
             origin = playback.Position;
             pointerX = args.StartX;

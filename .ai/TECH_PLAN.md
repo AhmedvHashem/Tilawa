@@ -357,6 +357,8 @@ Tasks:
 - [x] Implement every required state from `PRODUCT.md` with keyboard and Orca support.
 - [x] Produce and clean-install an x64 Flatpak.
 
+On Ubuntu x64 under Xvfb (2026-12-13), dragging the āyah lens 150 px left moved the window before the fix. After the lens claimed the gesture, MPRIS reported a 50 s advance for the same drag and a 30 s rewind for a 90 px drag right. The window stayed in place and click-to-seek still worked.
+
 Closing the window while audio plays hides it (`close-request`), and GApplication's single instance and MPRIS Raise present it again (2026-12-09).
 
 The installed x64 Flatpak passed the v1 journey in emulated GNOME Wayland and X11 sessions. Verification covered catalog search and combined filters, edition selection, timed and untimed playback, navigation during playback, queue and library actions, native GNOME media controls, and resume at the saved position after restart. Single-click selection and double-click or Enter playback worked. Empty and unavailable library states were exercised with saved-data fixtures. A successful empty catalog was verified with a catalog fixture.
