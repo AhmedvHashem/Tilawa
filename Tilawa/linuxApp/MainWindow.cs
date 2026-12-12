@@ -49,6 +49,7 @@ internal sealed partial class MainWindow
     private readonly Dictionary<string, Gtk.ListBoxRow> sidebarRows = [];
     private readonly List<Gtk.ListBox> sidebarLists = [];
     private Gtk.ListBox? navSidebarList;
+    private Gio.SimpleAction? previousSurahAction, nextSurahAction, previousAyahAction, nextAyahAction;
     private Gtk.ListBox? favoritesSidebarList;
     private Gtk.Label? favoritesCountLabel;
     private Gtk.Box? userCollectionsSidebarSlot;
@@ -176,8 +177,8 @@ internal sealed partial class MainWindow
         queuePane.Sidebar = queueView;
         queuePane.SidebarPosition = Gtk.PackType.End;
         queuePane.MinSidebarWidth = 270;
-        queuePane.MaxSidebarWidth = 324;
-        queuePane.SidebarWidthFraction = 0.30;
+        queuePane.MaxSidebarWidth = 376;
+        queuePane.SidebarWidthFraction = 0.31;
         queuePane.ShowSidebar = false;
         queuePane.OnNotify += (_, props) =>
         {
@@ -217,16 +218,40 @@ internal sealed partial class MainWindow
         RegisterCommand(application, "next-area", "F6", () => FocusArea(areas, 1));
         RegisterCommand(application, "previous-area", "<Shift>F6", () => FocusArea(areas, -1));
         RegisterCommand(application, "quit", "<Primary>q", application.Quit);
+        previousSurahAction = RegisterCommand(application, "previous-surah", null, playback.PreviousSurah);
+        nextSurahAction = RegisterCommand(application, "next-surah", null, playback.NextSurah);
+        previousAyahAction = RegisterCommand(application, "previous-ayah", null, playback.PreviousAyah);
+        nextAyahAction = RegisterCommand(application, "next-ayah", null, playback.NextAyah);
+        SyncTransportActions();
         var keys = Gtk.EventControllerKey.New();
         keys.OnKeyPressed += (_, args) =>
         {
             if (args.Keyval != 0x20 || (args.State & (Gdk.ModifierType.ControlMask | Gdk.ModifierType.AltMask)) != 0
-                || window.FocusWidget is Gtk.Editable or Gtk.TextView or Gtk.Button or Gtk.Range or Gtk.ListBoxRow
-                || window.FocusWidget?.GetAncestor(Gtk.Entry.GetGType()) != null) return false;
+                || Typing || window.FocusWidget is Gtk.Button or Gtk.Range or Gtk.ListBoxRow) return false;
             playback.Toggle();
             return true;
         };
         window.AddController(keys);
+        // Ctrl+←/→ move by surah and Ctrl+Shift+←/→ by āyah, as ⌘←/→ and ⌥⌘←/→ do on macOS; GNOME keeps
+        // Ctrl+Alt+←/→ for workspaces. They are not accelerators, which would take word movement from text
+        // fields. The window takes them before its lists and scrolled windows do.
+        var transportKeys = Gtk.EventControllerKey.New();
+        transportKeys.PropagationPhase = Gtk.PropagationPhase.Capture;
+        transportKeys.OnKeyPressed += (_, args) =>
+        {
+            var modifiers = args.State & (Gdk.ModifierType.ControlMask | Gdk.ModifierType.ShiftMask
+                | Gdk.ModifierType.AltMask | Gdk.ModifierType.SuperMask);
+            if (args.Keyval is not (0xff51 or 0xff53) || (modifiers & ~Gdk.ModifierType.ShiftMask) != Gdk.ModifierType.ControlMask
+                || Typing) return false;
+            var forward = args.Keyval == 0xff53;
+            var command = modifiers.HasFlag(Gdk.ModifierType.ShiftMask)
+                ? forward ? "next-ayah" : "previous-ayah"
+                : forward ? "next-surah" : "previous-surah";
+            if (!application.GetActionEnabled(command)) return false;
+            application.ActivateAction(command, null);
+            return true;
+        };
+        window.AddController(transportKeys);
 
         library.CatalogChanged += () =>
         {
@@ -322,7 +347,16 @@ internal sealed partial class MainWindow
         var path = PathForDestination;
         var existing = path.LastIndexOf(route);
         if (existing >= 0) path.RemoveRange(existing + 1, path.Count - existing - 1);
-        else path.Add(route);
+        else
+        {
+            path.Add(route);
+            if (edition == null)
+            {
+                CurrentPage.Edition = null;
+                CurrentPage.Query = "";
+                CurrentPage.Scroll = 0;
+            }
+        }
         pendingChapter = null;
         if (edition != null)
         {
@@ -512,6 +546,8 @@ internal sealed partial class MainWindow
             reciterProfile = null;
             pageDurationLabels.Clear();
             rowPlayers.Clear();
+            rowPlayingIndicators.Clear();
+            rowHearts.Clear();
             for (var child = body.GetFirstChild(); child != null; child = body.GetFirstChild()) body.Remove(child);
             ShowRecitersPage(CurrentPage.Scroll);
         }
@@ -536,6 +572,8 @@ internal sealed partial class MainWindow
         reciterProfile = null;
         for (var child = body.GetFirstChild(); child != null; child = body.GetFirstChild()) body.Remove(child);
         rowPlayers.Clear();
+        rowPlayingIndicators.Clear();
+        rowHearts.Clear();
         pageDurationLabels.Clear();
         continueIdentity = null;
         continuePosition = null;
@@ -726,13 +764,13 @@ internal sealed partial class MainWindow
             2 => 0xD8B463u,
             _ => ResolveSystemAccentRgb(),
         };
-        playerTile?.QueueDraw();
+        lens?.Refresh();
         mpris?.RefreshArtwork();
     }
 
     private uint ResolveSystemAccentRgb()
     {
-        if (playerTile is { } tile && tile.GetMapped())
+        if (currentCalligraphy is { } tile && tile.GetMapped())
         {
             SurahArtwork.GetWidgetColor(tile.Handle.DangerousGetHandle(), out var c);
             var r = (uint)Math.Clamp((int)MathF.Round(c.Red * 255f), 0, 255);
@@ -741,6 +779,17 @@ internal sealed partial class MainWindow
             if (r != 0 || g != 0 || b != 0) return (r << 16) | (g << 8) | b;
         }
         return 0x3584E4u;
+    }
+
+    private bool Typing => window.FocusWidget is Gtk.Editable or Gtk.TextView
+        || window.FocusWidget?.GetAncestor(Gtk.Entry.GetGType()) != null;
+
+    private void SyncTransportActions()
+    {
+        previousSurahAction?.SetEnabled(playback.CanPreviousSurah);
+        nextSurahAction?.SetEnabled(playback.CanNextSurah);
+        previousAyahAction?.SetEnabled(playback.HasTiming);
+        nextAyahAction?.SetEnabled(playback.HasTiming);
     }
 
     private void FocusArea(Gtk.Widget[] areas, int direction)
@@ -761,18 +810,20 @@ internal sealed partial class MainWindow
         [
             ("F6 / Shift+F6", L.T("Cycle Focus Between Areas")), ("F10", L.T("Main Menu")), ("Ctrl+,", L.T("Preferences")),
             ("Ctrl+F", L.T("Search")), ("Ctrl+J", L.T("Queue")), ("Ctrl+N", L.T("New Collection")), ("Alt+←", L.T("Back")),
-            (L.T("Space"), L.T("Play or Pause")), (L.T("Enter"), L.T("Activate Row")),
+            (L.T("Space"), L.T("Play or Pause")), ("Ctrl+←", L.T("Previous Surah")), ("Ctrl+→", L.T("Next Surah")),
+            ("Ctrl+Shift+←", L.T("Previous Āyah")), ("Ctrl+Shift+→", L.T("Next Āyah")), (L.T("Enter"), L.T("Activate Row")),
         ];
         Adw.AlertDialog.New(L.T("Keyboard Shortcuts"), string.Join("\n", shortcuts.Select(s => $"{s.Keys}   {s.Action}")))
             .WithClose().Present(window);
     }
 
-    private static void RegisterCommand(Adw.Application application, string name, string accelerator, Action invoke)
+    private static Gio.SimpleAction RegisterCommand(Adw.Application application, string name, string? accelerator, Action invoke)
     {
         var action = Gio.SimpleAction.New(name, null);
         action.OnActivate += (_, _) => invoke();
         application.AddAction(action);
-        application.SetAccelsForAction("app." + name, [accelerator]);
+        if (accelerator != null) application.SetAccelsForAction("app." + name, [accelerator]);
+        return action;
     }
 
     private void SyncUpdateBanner()

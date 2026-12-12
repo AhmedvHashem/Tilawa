@@ -140,13 +140,60 @@ public static class ThemeService
         _ => Settings.GetColorValue(UIColorType.Accent),
     };
 
-    private static Color[] SystemRamp() =>
-    [
-        Settings.GetColorValue(UIColorType.AccentDark3), Settings.GetColorValue(UIColorType.AccentDark2),
-        Settings.GetColorValue(UIColorType.AccentDark1), Settings.GetColorValue(UIColorType.Accent),
-        Settings.GetColorValue(UIColorType.AccentLight1), Settings.GetColorValue(UIColorType.AccentLight2),
-        Settings.GetColorValue(UIColorType.AccentLight3),
-    ];
+    private static Color[] SystemRamp()
+    {
+        var dark1 = EnsureContrast(Settings.GetColorValue(UIColorType.AccentDark1), Hex(0xF9F9F9), lighten: false);
+        var light2 = EnsureContrast(Settings.GetColorValue(UIColorType.AccentLight2), Hex(0x2C2C2C), lighten: true);
+        var light3 = EnsureContrast(Settings.GetColorValue(UIColorType.AccentLight3), Hex(0x2C2C2C), lighten: true);
+        return
+        [
+            Settings.GetColorValue(UIColorType.AccentDark3), Settings.GetColorValue(UIColorType.AccentDark2),
+            dark1, Settings.GetColorValue(UIColorType.Accent),
+            Settings.GetColorValue(UIColorType.AccentLight1), light2, light3,
+        ];
+    }
 
-    private static Color Hex(uint rgb) => ColorHelper.FromArgb(0xFF, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+    /// <summary>
+    /// Ensures system accent text colours meet WCAG AA (4.5:1) even when Windows chooses a dark
+    /// system accent (such as dark red) whose light ramp sits near 2.2:1 against dark surfaces.
+    /// </summary>
+    internal static Color EnsureContrast(Color color, Color surface, bool lighten, double minimumRatio = 4.5)
+    {
+        if (ContrastRatio(color, surface) >= minimumRatio) return color;
+        var target = lighten ? Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xFF, 0, 0, 0);
+        double low = 0, high = 1;
+        for (var i = 0; i < 16; i++)
+        {
+            var mid = (low + high) / 2;
+            var candidate = Blend(color, target, mid);
+            if (ContrastRatio(candidate, surface) >= minimumRatio) high = mid;
+            else low = mid;
+        }
+        return Blend(color, target, high);
+    }
+
+    internal static double ContrastRatio(Color a, Color b)
+    {
+        var l1 = RelativeLuminance(a);
+        var l2 = RelativeLuminance(b);
+        return (Math.Max(l1, l2) + 0.05) / (Math.Min(l1, l2) + 0.05);
+    }
+
+    private static double RelativeLuminance(Color c)
+    {
+        static double Linear(byte v)
+        {
+            var s = v / 255.0;
+            return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
+    }
+
+    private static Color Blend(Color a, Color b, double t) => Color.FromArgb(
+        0xFF,
+        (byte)Math.Round(a.R + (b.R - a.R) * t),
+        (byte)Math.Round(a.G + (b.G - a.G) * t),
+        (byte)Math.Round(a.B + (b.B - a.B) * t));
+
+    private static Color Hex(uint rgb) => Color.FromArgb(0xFF, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
 }

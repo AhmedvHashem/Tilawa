@@ -11,6 +11,8 @@ finish-args:
   - --socket=pulseaudio
   - --device=dri
   - --own-name=org.mpris.MediaPlayer2.com.hashem.Tilawa
+  # logind's PrepareForSleep, to pause before the system sleeps.
+  - --system-talk-name=org.freedesktop.login1
 modules:
   - name: tilawa
     only-arches:

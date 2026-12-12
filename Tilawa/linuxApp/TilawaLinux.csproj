@@ -36,6 +36,12 @@
     <AssemblyMetadata Include="UpdateFeedUrl" Value="$(UpdateFeedUrl)" />
   </ItemGroup>
 
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>TilawaLinuxTests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
   <Target Name="CompileGResource" BeforeTargets="PrepareForBuild"
           Inputs="tilawa.gresource.xml;layout.css;@(ThemeSource)"
           Outputs="$(IntermediateOutputPath)tilawa.gresource">

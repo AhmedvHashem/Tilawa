@@ -47,10 +47,17 @@ internal sealed partial class MainWindow
             this.reciter = reciter;
             groups = owner.library.Editions(reciter.Key).GroupBy(edition => edition.Riwayah).Select(RecordingChoices).ToArray();
 
-            play = Button(L.T("Play"), () => owner.playback.PlayTracks(tracks), suggested: true);
+            play = Gtk.Button.New();
+            play.AddCssClass("pill");
+            play.AddCssClass("suggested-action");
+            play.OnClicked += (_, _) => owner.playback.PlayTracks(tracks);
             SetButtonContent(play, "media-playback-start-symbolic", playTitle);
-            shuffle = Button(L.T("Shuffle"), () => owner.playback.Shuffle(tracks));
+
+            shuffle = Gtk.Button.New();
+            shuffle.AddCssClass("pill");
+            shuffle.OnClicked += (_, _) => owner.playback.Shuffle(tracks);
             SetButtonContent(shuffle, "media-playlist-shuffle-symbolic", Label(L.T("Shuffle")));
+            AccessibleName(shuffle, L.T("Shuffle"));
             favorite = Icon("tilawa-heart-symbolic", "", () => owner.ChangeLibrary(() => owner.library.ToggleFavorite(reciter)));
             favorite.RemoveCssClass("flat");
             favorite.AddCssClass("circular");
@@ -61,6 +68,7 @@ internal sealed partial class MainWindow
             {
                 play.Sensitive = shuffle.Sensitive = false;
                 playTitle.Label_ = L.T("Play");
+                AccessibleName(play, L.T("Play"));
                 Root.Append(Status("audio-x-generic-symbolic", L.T("No recordings available"), ""));
                 return;
             }
@@ -136,6 +144,7 @@ internal sealed partial class MainWindow
             AccessibleName(favorite, favorite.TooltipText);
             if (saved) favorite.AddCssClass("accent");
             else favorite.RemoveCssClass("accent");
+            owner.UpdateRowHearts();
         }
 
         private Gtk.Widget Riwayat(int selected)
@@ -276,6 +285,8 @@ internal sealed partial class MainWindow
             owner.StopPageDurationProbes();
             owner.pageDurationLabels.Clear();
             owner.rowPlayers.Clear();
+            owner.rowPlayingIndicators.Clear();
+            owner.rowHearts.Clear();
             if (surahs.GetFirstChild() is { } previous) surahs.Remove(previous);
 
             var list = List();

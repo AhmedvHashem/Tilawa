@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -44,7 +45,8 @@ public sealed partial class QueuePane : UserControl, IDisposable
     private QueueItem? _shownCurrent;
     private bool _built;
     private bool _dirty = true;
-    private Button? _currentPlay;
+    private NumberPlayButton? _currentPlay;
+    private FontIcon? _currentPlayIcon;
 
     public QueuePane()
     {
@@ -191,19 +193,24 @@ public sealed partial class QueuePane : UserControl, IDisposable
             _currentPlay = null;
             if (current == null)
             {
+                _currentPlayIcon = null;
                 _now.Content = V.Text(L.T("Not Playing"), 13, "SecondaryText");
                 ((FrameworkElement)_now.Content).Margin = new Thickness(4, 0, 0, 8);
             }
             else
             {
-                _currentPlay = new Button { Style = V.Style("SubtleButton"), Width = 26, Height = 28, Content = V.Icon(Glyph.Play, 10, "AccentIcon") };
+                _currentPlayIcon = V.Icon(Glyph.Play, 11, "AccentIcon");
+                _currentPlay = new NumberPlayButton(_currentPlayIcon);
+                _currentPlay.SetNumber(current.Chapter.Id);
+                _currentPlay.SetCurrent(true);
                 _currentPlay.Click += (_, _) => Services.NowPlaying.TogglePlay();
-                var track = BuildCurrentTrack(current, _currentPlay, _openCts.Token);
+                var track = BuildCurrentTrack(current, _currentPlay, _openCts.Token, out var menu);
                 _now.Content = new Border
                 {
                     Style = V.Style("CurrentRowBorder"),
                     CornerRadius = new CornerRadius(4),
                     Margin = new Thickness(0, 0, 0, 8),
+                    ContextFlyout = menu,
                     Child = track,
                 };
             }
@@ -233,33 +240,34 @@ public sealed partial class QueuePane : UserControl, IDisposable
 
     private void RefreshCurrent()
     {
-        if (_currentPlay?.Content is not FontIcon icon) return;
+        if (_currentPlay == null || _currentPlayIcon == null) return;
         var canPause = Services.Player.IsActive;
-        icon.Glyph = canPause ? Glyph.Pause : Glyph.Play;
+        _currentPlayIcon.Glyph = canPause ? Glyph.Pause : Glyph.Play;
         _currentPlay.Tip(canPause ? L.T("Pause") : L.T("Play"));
     }
 
-    private static Grid BuildCurrentTrack(QueueItem item, FrameworkElement leading, CancellationToken token)
+    private static Grid BuildCurrentTrack(QueueItem item, NumberPlayButton playButton, CancellationToken token, out MenuFlyout menu)
     {
-        var title = V.Text(item.Chapter.DisplayName, 13, semibold: true);
-        var names = V.HStack(8, title, item.Chapter.SecondaryName == null ? null : V.Arabic(item.Chapter.SecondaryName, 13));
-        var byline = V.Secondary($"{Services.Catalog.ReciterName(item.Recording)} · {item.Recording.DisplayStyle}", 11);
-        byline.TextTrimming = TextTrimming.CharacterEllipsis;
+        var names = V.SurahTitle(item.Chapter.DisplayName, item.Chapter.SecondaryName, out var english, 13, 13);
+        english.FontWeight = FontWeights.SemiBold;
+        english.Style = V.Style("AccentText");
         var text = V.VStack(2,
             V.Link(names, () => Services.Router.OpenRecording(item.Edition, item.Chapter.Id), item.Chapter.DisplayName),
-            byline);
+            V.Byline(item.Recording, size: 11));
         text.VerticalAlignment = VerticalAlignment.Center;
         var length = V.Secondary("", 11.5);
         length.VerticalAlignment = VerticalAlignment.Center;
         LoadStaticLength(length, item.AudioUrl, token);
 
+        menu = V.Menu(items => Menus.Recording(items, item.Recording, Services.Player.Play, queueInsertion: false));
+        var more = V.MoreButton(menu, L.F("More actions for {0}", item.Chapter.DisplayName));
+        more.VerticalAlignment = VerticalAlignment.Center;
+
         var grid = V.Columns(8, 26, 28, "*", "auto", 28);
         grid.MinHeight = 52;
         grid.Padding = new Thickness(4, 0, 4, 0);
-        leading.VerticalAlignment = VerticalAlignment.Center;
-        var tile = V.NumberTile(item.Chapter.Id, 28, 13, 6);
-        tile.VerticalAlignment = VerticalAlignment.Center;
-        grid.Add(leading.At(0), tile.At(1), text.At(2), length.At(3));
+        playButton.VerticalAlignment = VerticalAlignment.Center;
+        grid.Add(playButton.At(1), text.At(2), length.At(3), more.At(4));
         return grid;
     }
 
@@ -284,11 +292,13 @@ public sealed partial class QueuePane : UserControl, IDisposable
 public sealed partial class QueueRow : Grid, IVirtualRow
 {
     private readonly Rectangle _divider = V.RowDivider();
-    private readonly TextBlock _numberText = new() { FontSize = 13, Style = V.Style("OrnamentInk") };
-    private readonly TextBlock _title = V.Text("", 13, semibold: true);
+    private readonly FontIcon _playIcon = V.Icon(Glyph.Play, 11, "SecondaryIcon");
+    private readonly NumberPlayButton _playButton;
+    private readonly TextBlock _title;
     private readonly TextBlock _arabic = V.Arabic("", 13);
+    private readonly WholePairPanel _names;
     private readonly LinkButton _link;
-    private readonly TextBlock _byline = V.Secondary("", 11);
+    private readonly ContentControl _bylineHost = new() { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _length = V.Secondary("", 11.5);
     private readonly Button _more;
     private QueueEntry? _entry;
@@ -303,24 +313,18 @@ public sealed partial class QueueRow : Grid, IVirtualRow
         grip.Width = 26;
         grip.VerticalAlignment = VerticalAlignment.Center;
 
-        var tile = new Border
-        {
-            Style = V.Style("NumberTileBorder"),
-            Width = 28,
-            Height = 28,
-            CornerRadius = new CornerRadius(6),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = _numberText,
-        };
-        AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
+        _playButton = new NumberPlayButton(_playIcon) { VerticalAlignment = VerticalAlignment.Center };
+        _playButton.Click += (_, _) => { if (_entry is { } e) Services.NowPlaying.PlayQueued(e.Id); };
 
-        var names = V.HStack(8, _title, _arabic);
-        _link = V.Link(names, () =>
+        _names = V.SurahTitle("", null, out _title, 13, 13);
+        _title.FontWeight = FontWeights.SemiBold;
+        _arabic.TextTrimming = TextTrimming.None;
+        _names.Children.Add(_arabic);
+        _link = V.Link(_names, () =>
         {
             if (_entry is { } e) Services.Router.OpenRecording(e.Item.Edition, e.Item.Chapter.Id);
         }, "");
-        _byline.TextTrimming = TextTrimming.CharacterEllipsis;
-        var text = V.VStack(2, _link, _byline);
+        var text = V.VStack(2, _link, _bylineHost);
         text.VerticalAlignment = VerticalAlignment.Center;
         _length.VerticalAlignment = VerticalAlignment.Center;
 
@@ -342,7 +346,7 @@ public sealed partial class QueueRow : Grid, IVirtualRow
         var grid = V.Columns(8, 26, 28, "*", "auto", 28);
         grid.MinHeight = 52;
         grid.Padding = new Thickness(4, 0, 4, 0);
-        grid.Add(grip.At(0), tile.At(1), text.At(2), _length.At(3), _more.At(4));
+        grid.Add(grip.At(0), _playButton.At(1), text.At(2), _length.At(3), _more.At(4));
         Children.Add(grid);
         Children.Add(_divider);
     }
@@ -366,13 +370,15 @@ public sealed partial class QueueRow : Grid, IVirtualRow
         ShowsDivider = showsDivider;
 
         var item = entry.Item;
-        V.TileText(_numberText, L.Number(item.Chapter.Id), 13);
+        _playButton.SetNumber(item.Chapter.Id);
+        _playButton.Tip(L.F("Play {0}", item.Chapter.DisplayName));
 
         _title.Text = item.Chapter.DisplayName;
         _arabic.Text = item.Chapter.SecondaryName ?? "";
         _arabic.Visibility = item.Chapter.SecondaryName == null ? Visibility.Collapsed : Visibility.Visible;
+        _names.InvalidateMeasure();
         AutomationProperties.SetName(_link, item.Chapter.DisplayName);
-        _byline.Text = $"{Services.Catalog.ReciterName(item.Recording)} · {item.Recording.DisplayStyle}";
+        _bylineHost.Content = V.Byline(item.Recording, size: 11);
         AutomationProperties.SetName(_more, L.F("Queue actions for {0}", item.Chapter.DisplayName));
         AutomationProperties.SetName(container, item.Chapter.SecondaryName == null ? item.Chapter.DisplayName : $"{item.Chapter.DisplayName}, {item.Chapter.SecondaryName}");
 

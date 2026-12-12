@@ -52,7 +52,7 @@ internal sealed record ReciterInfo(CatalogKey Key, string Name, string Arabic, s
     public string DisplayName => L.IsArabic ? Arabic : Name;
 
     /// <summary>The Arabic name beside the display name; none in the Arabic interface.</summary>
-    public string? SecondaryName => L.IsArabic ? null : Arabic;
+    public string? SecondaryName => null;
 
     public string NameKey { get; } = Names.SearchKey(Name);
     public string ArabicKey { get; } = Names.SearchKey(Arabic);
@@ -268,7 +268,7 @@ internal sealed class Library : IAsyncDisposable
                         if (ed.Timed) timed.Add(group.Key);
                         if (!uniqueStyles.Contains(ed.DisplayStyle)) uniqueStyles.Add(ed.DisplayStyle);
                     }
-                    styles[group.Key] = string.Join(" · ", uniqueStyles);
+                    styles[group.Key] = string.Join(" · ", uniqueStyles.OrderBy(s => Array.IndexOf(StyleOrder, group.First(e => e.DisplayStyle == s).Style) is var rank && rank >= 0 ? rank : int.MaxValue).ThenBy(s => s).Take(3));
                 }
 
                 return (
@@ -350,7 +350,7 @@ internal sealed class Library : IAsyncDisposable
     /// <summary>The catalog's current riwayah and style for a saved recording, else the saved snapshots.</summary>
     public string RiwayahShortName(Recording recording) =>
         Names.ShortRiwayah(Edition(recording.Edition)?.DisplayRiwayah ?? recording.DisplayRiwayah);
-    public string StyleName(Recording recording) => Edition(recording.Edition)?.DisplayStyle ?? recording.DisplayStyle;
+    public string StyleName(Recording recording) => Edition(recording.Edition)?.RecordingName ?? recording.DisplayStyle;
     public bool ReciterHasTiming(CatalogKey reciter) => timedReciters.Contains(reciter);
 
     public EditionInfo? PreferredEdition(CatalogKey reciter) => preferredByReciter.GetValueOrDefault(reciter);
@@ -483,6 +483,16 @@ internal sealed class Library : IAsyncDisposable
     public void DeleteCollection(string id) => ChangeCollection(() => core.DeleteCollection(id));
     public void MoveCollection(string id, int index) => ChangeCollection(() => core.MoveCollection(id, index));
     public void MoveItem(string id, int from, int to) => ChangeCollection(() => core.MoveCollectionItem(id, from, to, Now));
+    public void MoveRecordingItem(string id, Recording source, Recording target)
+    {
+        // Resolve against the latest store snapshot; Favorites' displayed order is reversed.
+        var collection = Collections.FirstOrDefault(c => c.Id == id);
+        if (collection == null) return;
+        var from = Array.FindIndex(collection.Items, i => i.Recording.Key == source.Key);
+        var to = Array.FindIndex(collection.Items, i => i.Recording.Key == target.Key);
+        if (from >= 0 && to >= 0 && from != to) MoveItem(id, from, to);
+    }
+
     public void ToggleFavorite(Recording recording)
     {
         if (IsFavorite(recording)) RemoveFromCollection(Favorites.Id, recording);
@@ -626,5 +636,21 @@ internal static class Names
         var time = TimeSpan.FromMilliseconds(Math.Max(0, milliseconds));
         return L.Digits(time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : time.ToString(@"m\:ss"));
     }
+    public static string RelativeDate(long milliseconds)
+    {
+        var date = LocalDate(milliseconds);
+        var days = (DateTime.Today - date.Date).Days;
+        if (days == 0) return L.T("Today");
+        if (days == 1) return L.T("Yesterday");
+        return L.Digits(date.ToString(date.Year == DateTime.Now.Year ? "MMM d" : "MMM d, yyyy", System.Globalization.CultureInfo.CurrentCulture));
+    }
+
+    public static string ContextualTime(long milliseconds)
+    {
+        var date = LocalDate(milliseconds);
+        return date.Date == DateTime.Today ? L.Digits(date.ToString("t", System.Globalization.CultureInfo.CurrentCulture))
+            : RelativeDate(milliseconds) + " · " + L.Digits(date.ToString("t", System.Globalization.CultureInfo.CurrentCulture));
+    }
+
     public static DateTime LocalDate(long milliseconds) => DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).LocalDateTime;
 }

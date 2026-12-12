@@ -67,7 +67,7 @@ public sealed class ReciterItem
     public string DisplayName => L.IsArabic ? ArabicName : Name;
 
     /// <summary>The Arabic name beside the display name; none in the Arabic interface.</summary>
-    public string? SecondaryName => L.IsArabic ? null : ArabicName;
+    public string? SecondaryName => null;
 
     internal static ReciterItem From(Reciter reciter) => new()
     {

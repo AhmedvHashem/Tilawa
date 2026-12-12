@@ -429,11 +429,24 @@ public static class V
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
     };
 
-    /// <summary>A surah's names, English then Arabic on one line.</summary>
-    public static StackPanel SurahTitle(string title, string? arabic, out TextBlock english, double size = 13, double arabicSize = 14)
+    /// <summary>A surah's names, English then Arabic on one line; the Arabic name shows whole or not at all.</summary>
+    public static WholePairPanel SurahTitle(string title, string? arabic, out TextBlock english, double size = 13, double arabicSize = 14)
     {
         english = Text(title, size);
-        return HStack(8, english, arabic == null ? null : Arabic(arabic, arabicSize));
+        return WholePair(english, arabic == null ? null : Arabic(arabic, arabicSize), 8);
+    }
+
+    /// <summary>Places <paramref name="secondary"/> beside <paramref name="primary"/> only when both fit whole.</summary>
+    public static WholePairPanel WholePair(FrameworkElement primary, TextBlock? secondary, double spacing = 8)
+    {
+        var panel = new WholePairPanel(spacing);
+        panel.Children.Add(primary);
+        if (secondary != null)
+        {
+            secondary.TextTrimming = TextTrimming.None;
+            panel.Children.Add(secondary);
+        }
+        return panel;
     }
 
     /// <summary>A name that opens its page, underlined under the pointer.</summary>
@@ -442,22 +455,9 @@ public static class V
     public static LinkButton Link(string text, Action open, double size = 12, string style = "SecondaryText") =>
         new(Text(text, size, style), open, text);
 
-    /// <summary>A name with its Arabic name after it, if any. In a narrow cell the Arabic trims first.</summary>
-    public static Grid WithArabic(FrameworkElement name, string? arabic, double size)
-    {
-        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Left, ColumnSpacing = 6 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        if (arabic == null)
-        {
-            grid.Add(name.At(0));
-            return grid;
-        }
-        var text = Arabic(arabic, size);
-        text.TextTrimming = TextTrimming.CharacterEllipsis;
-        grid.Add(name.At(0), text.At(1));
-        return grid;
-    }
+    /// <summary>A name with its Arabic name after it, if any. The Arabic name shows whole or not at all.</summary>
+    public static WholePairPanel WithArabic(FrameworkElement name, string? arabic, double size) =>
+        WholePair(name, arabic == null ? null : Arabic(arabic, size), 6);
 
     /// <summary>The reciter's name, linking to their page, with the Arabic name after it.</summary>
     public static FrameworkElement ReciterName(Recording recording, double size = 11.5) =>
@@ -495,7 +495,7 @@ public static class V
             ? Link(reciter.DisplayName, () => Services.Router.OpenReciter(reciter), size)
             : Secondary(recording.DisplayReciterName, size), trims: true);
         Add(catalog.Edition(recording) is { } edition
-            ? Link(edition.DisplayStyle, () => Services.Router.OpenRecording(edition), size)
+            ? Link(edition.RecordingName, () => Services.Router.OpenRecording(edition, recording.ChapterId), size)
             : Secondary(recording.DisplayStyle, size));
         if (showsRiwayah) Add(Secondary(catalog.RiwayahShortName(recording), size));
         return grid;
@@ -540,6 +540,56 @@ public static class V
         for (var element = source as DependencyObject; element != null && element != stop; element = VisualTreeHelper.GetParent(element))
             if (element is ButtonBase) return true;
         return false;
+    }
+}
+
+/// <summary>Shows a primary label and an optional Arabic companion only when the companion fits completely.</summary>
+public sealed partial class WholePairPanel(double spacing = 8) : Panel
+{
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        if (Children.Count == 0) return new Windows.Foundation.Size(0, 0);
+        var primary = Children[0];
+        var secondary = Children.Count > 1 ? Children[1] : null;
+        var hasSecondary = secondary is { Visibility: Visibility.Visible } && (secondary is not TextBlock tb || tb.Text.Length > 0);
+        var maxWidth = double.IsInfinity(availableSize.Width) ? double.MaxValue : availableSize.Width;
+
+        primary.Measure(new Windows.Foundation.Size(maxWidth, availableSize.Height));
+        if (!hasSecondary || secondary == null)
+            return new Windows.Foundation.Size(Math.Min(primary.DesiredSize.Width, maxWidth), primary.DesiredSize.Height);
+
+        secondary.Measure(new Windows.Foundation.Size(double.PositiveInfinity, availableSize.Height));
+        var combined = primary.DesiredSize.Width + spacing + secondary.DesiredSize.Width;
+        if (combined <= maxWidth + 0.5)
+            return new Windows.Foundation.Size(combined, Math.Max(primary.DesiredSize.Height, secondary.DesiredSize.Height));
+
+        return new Windows.Foundation.Size(Math.Min(primary.DesiredSize.Width, maxWidth), primary.DesiredSize.Height);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        if (Children.Count == 0) return finalSize;
+        var primary = Children[0];
+        var secondary = Children.Count > 1 ? Children[1] : null;
+        var hasSecondary = secondary is { Visibility: Visibility.Visible } && (secondary is not TextBlock tb || tb.Text.Length > 0);
+        var fitsSecondary = hasSecondary && secondary != null && primary.DesiredSize.Width + spacing + secondary.DesiredSize.Width <= finalSize.Width + 0.5;
+        var primaryWidth = fitsSecondary ? primary.DesiredSize.Width : Math.Min(primary.DesiredSize.Width, finalSize.Width);
+        primary.Arrange(new Windows.Foundation.Rect(0, Math.Max(0, (finalSize.Height - primary.DesiredSize.Height) / 2), primaryWidth, primary.DesiredSize.Height));
+
+        if (secondary != null)
+        {
+            if (fitsSecondary)
+            {
+                secondary.Opacity = 1;
+                secondary.Arrange(new Windows.Foundation.Rect(primaryWidth + spacing, Math.Max(0, (finalSize.Height - secondary.DesiredSize.Height) / 2), secondary.DesiredSize.Width, secondary.DesiredSize.Height));
+            }
+            else
+            {
+                secondary.Opacity = 0;
+                secondary.Arrange(new Windows.Foundation.Rect(0, 0, 0, 0));
+            }
+        }
+        return finalSize;
     }
 }
 

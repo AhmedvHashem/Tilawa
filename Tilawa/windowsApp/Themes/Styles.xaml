@@ -91,6 +91,9 @@
     <Style x:Key="AccentPathIcon" TargetType="PathIcon">
         <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
     </Style>
+    <Style x:Key="CalligraphyPath" TargetType="Path">
+        <Setter Property="Fill" Value="{ThemeResource TilawaOrnamentTitleBrush}" />
+    </Style>
 
     <!-- Surfaces -->
     <Style x:Key="CardBorder" TargetType="Border">
@@ -124,6 +127,22 @@
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />
     </Style>
+    <Style x:Key="PagerCapsuleBorder" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="24" />
+        <Setter Property="Height" Value="48" />
+        <Setter Property="Padding" Value="4,0,4,0" />
+    </Style>
+    <Style x:Key="LensBandBorder" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{ThemeResource TilawaOrnamentBorderBrush}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+    <Style x:Key="LensMushafBackdrop" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TilawaMushafSurfaceBrush}" />
+        <Setter Property="Opacity" Value="0.62" />
+    </Style>
     <!-- The surah in the player: an accent wash and a leading accent bar. -->
     <Style x:Key="CurrentRowBorder" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource TilawaAccentWashBrush}" />
@@ -137,6 +156,11 @@
         <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
 
+    <Style x:Key="LensMedallion" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
     <Style x:Key="AyahTick" TargetType="Rectangle">
         <Setter Property="Fill" Value="{ThemeResource TextFillColorTertiaryBrush}" />
         <Setter Property="Width" Value="1.5" />
@@ -410,10 +434,10 @@
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1,0,1,0" />
     </Style>
-    <Style x:Key="QueueItem" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Style x:Key="QueueItem" TargetType="ListViewItem" BasedOn="{StaticResource RowItem}">
         <Setter Property="Padding" Value="4,0" />
         <Setter Property="MinHeight" Value="52" />
+        <Setter Property="CornerRadius" Value="8" />
     </Style>
     <!-- Bounds realized virtualized containers to ~1 extra viewport instead of the default 4.0 pages. -->
     <ItemsPanelTemplate x:Key="CompactVirtualStackPanel">

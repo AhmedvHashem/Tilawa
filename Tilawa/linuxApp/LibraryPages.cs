@@ -312,7 +312,7 @@ internal sealed partial class MainWindow
         };
         others.Append(verseSyncChip);
         clearFilterChip = Gtk.Button.NewWithLabel(L.T("Clear"));
-        clearFilterChip.OnClicked += (_, _) => ClearFilters(clearSearch: false);
+        clearFilterChip.OnClicked += (_, _) => ClearFilters(clearSearch: true);
         clearFilterChip.AddCssClass("flat");
         clearFilterChip.AddCssClass("tilawa-chip");
         others.Append(clearFilterChip);

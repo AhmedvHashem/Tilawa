@@ -13,6 +13,7 @@ using TilawaWindows.Core;
 using TilawaWindows.Pages;
 using TilawaWindows.Shell;
 using TilawaWindows.Ui;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 using Windows.System;
 
@@ -34,6 +35,7 @@ public sealed partial class MainWindow : Window
     private TextBox? _searchTextBox;
     private string? _pendingQuery;
     private string? _debouncedText;
+    private string? _draggedCollectionId;
     private bool _syncingNav;
     private bool _closing;
     private bool _closedCleanly;
@@ -329,21 +331,45 @@ public sealed partial class MainWindow : Window
         for (var index = 0; index < collections.Count; index++)
         {
             var collection = collections[index];
+            var collectionId = collection.Id;
             var position = index;
             var item = new NavigationViewItem
             {
                 Icon = new FontIcon { Glyph = Glyph.List },
-                Tag = Destination.Collection(collection.Id),
+                Tag = Destination.Collection(collectionId),
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                CanDrag = true,
+                AllowDrop = true,
             };
             SetLabel(item, collection.Name, collection.Items.Count);
+            item.DragStarting += (_, args) =>
+            {
+                _draggedCollectionId = collectionId;
+                args.Data.RequestedOperation = DataPackageOperation.Move;
+                args.Data.SetText(collectionId);
+            };
+            item.DragOver += (_, args) =>
+            {
+                if (_draggedCollectionId is { } sourceId && sourceId != collectionId)
+                    args.AcceptedOperation = DataPackageOperation.Move;
+            };
+            item.Drop += (_, args) =>
+            {
+                if (_draggedCollectionId is { } sourceId && sourceId != collectionId)
+                {
+                    _draggedCollectionId = null;
+                    args.AcceptedOperation = DataPackageOperation.Move;
+                    DispatcherQueue.Enqueue(() => library.Move(sourceId, position));
+                }
+            };
+            item.DropCompleted += (_, _) => _draggedCollectionId = null;
             item.ContextFlyout = V.Menu(items =>
             {
                 items.Add(V.Item(L.T("Rename…"), () => Services.Router.Rename(collection)));
                 items.Add(V.Item(L.T("Delete…"), () => Services.Router.Delete(collection)));
                 items.Add(new MenuFlyoutSeparator());
-                items.Add(V.Item(L.T("Move Up"), () => library.Move(collection.Id, position - 1), position > 0));
-                items.Add(V.Item(L.T("Move Down"), () => library.Move(collection.Id, position + 1), position < collections.Count - 1));
+                items.Add(V.Item(L.T("Move Up"), () => library.Move(collectionId, position - 1), position > 0));
+                items.Add(V.Item(L.T("Move Down"), () => library.Move(collectionId, position + 1), position < collections.Count - 1));
             });
             _collectionItems.Add(item);
         }
@@ -456,7 +482,7 @@ public sealed partial class MainWindow : Window
     private void UpdateChrome()
     {
         if (_top == null) return;
-        AppTitleBar.Subtitle = _top.Title;
+        AppTitleBar.Subtitle = _top is ReciterPage ? "" : _top.Title;
         AppTitleBar.IsBackButtonEnabled = Services.Router.CanGoBack;
         var prompt = _top.SearchPrompt ?? L.T("Search reciters");
         SearchBox.PlaceholderText = L.F("{0} (Ctrl+F)", prompt);
@@ -597,8 +623,11 @@ public sealed partial class MainWindow : Window
         Root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         Shortcut(VirtualKey.F, VirtualKeyModifiers.Control, () => SearchBox.Focus(FocusState.Keyboard), inText: true);
         Shortcut(VirtualKey.N, VirtualKeyModifiers.Control, () => Services.Router.NewCollection(), inText: true);
-        Shortcut(VirtualKey.Left, VirtualKeyModifiers.Control, Services.NowPlaying.Previous);
-        Shortcut(VirtualKey.Right, VirtualKeyModifiers.Control, Services.NowPlaying.Next);
+        Shortcut(VirtualKey.Left, VirtualKeyModifiers.Control, Services.NowPlaying.PreviousSurah);
+        Shortcut(VirtualKey.Right, VirtualKeyModifiers.Control, Services.NowPlaying.NextSurah);
+        // macOS adds Option for āyāt; Ctrl+Alt is AltGr on many Windows layouts, so Shift stands in.
+        Shortcut(VirtualKey.Left, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, Services.NowPlaying.PreviousAyah);
+        Shortcut(VirtualKey.Right, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, Services.NowPlaying.NextAyah);
         Shortcut(VirtualKey.Left, VirtualKeyModifiers.Menu, Services.Router.GoBack, inText: true);
         Shortcut((VirtualKey)188, VirtualKeyModifiers.Control, () => Services.Router.Destination = Destination.Settings, inText: true);
     }

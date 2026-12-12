@@ -328,7 +328,8 @@ public sealed class SurahRowModel(
     bool linksToRecording = false,
     string? trailingText = null,
     bool showsGrip = false,
-    double trailingWidth = 90)
+    double trailingWidth = 90,
+    bool collectionColumns = false)
 {
     public Recording Recording { get; } = recording;
     public string Key { get; } = SurahRow.RowKey(recording);
@@ -343,6 +344,7 @@ public sealed class SurahRowModel(
     public string? TrailingText { get; } = trailingText;
     public bool ShowsGrip { get; } = showsGrip;
     public double TrailingWidth { get; } = trailingWidth;
+    public bool CollectionColumns { get; } = collectionColumns;
 }
 
 /// <summary>
@@ -356,17 +358,21 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
     private readonly Rectangle _divider = V.RowDivider();
     private readonly Grid _cells;
     private readonly FontIcon _grip = V.Icon(Glyph.Grip, 12, "TertiaryIcon");
-    private readonly Button _playButton;
+    private readonly NumberPlayButton _playButton;
     private readonly FontIcon _playIcon = V.Icon(Glyph.Play, 10);
     private readonly Button _heart;
     private readonly FontIcon _heartIcon = V.Icon(Glyph.Heart, 12);
     private readonly TextBlock _title = V.Text("", 13);
     private readonly TextBlock _arabic = V.Arabic("", 14);
     private readonly LinkButton _titleLink;
-    private readonly StackPanel _titleStack;
+    private readonly WholePairPanel _titleStack;
     private readonly ContentControl _titleHost = new() { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Left };
     private readonly TextBlock _detailText = V.Secondary("", 11.5);
     private readonly ContentControl _detailHost = new() { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Left };
+    private readonly Grid _collectionMeta;
+    private readonly TextBlock _riwayah = V.Secondary("", 11.5);
+    private readonly ContentControl _recordingHost = new() { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Left };
+    private readonly TextBlock _verses = V.Secondary("", 11.5);
     private readonly TextBlock _trailingText = V.Secondary("", 11.5);
     private readonly FontIcon _bars = V.Icon(Glyph.Playing, 12, "AccentIcon");
     private readonly TextBlock _length = V.Secondary("");
@@ -396,7 +402,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         _heart.Click += (_, _) => { if (_model != null) Services.UserLibrary.ToggleFavorite(_model.Recording); };
         var leading = V.HStack(12, _grip, _heart);
 
-        _playButton = new Button { Style = V.Style("SubtleButton"), Width = 26, Height = 28, Content = _playIcon };
+        _playButton = new NumberPlayButton(_playIcon);
         _playButton.Click += (_, _) =>
         {
             if (_model == null) return;
@@ -405,14 +411,21 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
             else _model.Play?.Invoke();
         };
 
-        _titleStack = V.HStack(8, _title, _arabic);
-        _titleLink = V.Link(V.HStack(8, V.Text("", 13), V.Arabic("", 14)), () =>
+        _titleStack = V.WholePair(_title, _arabic, 8);
+        _titleLink = V.Link(V.WholePair(V.Text("", 13), V.Arabic("", 14), 8), () =>
         {
             if (_model != null && Services.Catalog.Edition(_model.Recording) is { } edition)
                 Services.Router.OpenRecording(edition, _model.Recording.ChapterId);
         }, "");
 
+        _verses.HorizontalAlignment = HorizontalAlignment.Right;
+        _collectionMeta = V.Columns(10, 72, 110, 60);
+        _collectionMeta.Add(_riwayah.At(0), _recordingHost.At(1), _verses.At(2));
+        foreach (var child in _collectionMeta.Children.OfType<FrameworkElement>()) child.VerticalAlignment = VerticalAlignment.Center;
+        _collectionMeta.Visibility = Visibility.Collapsed;
+
         _trailingText.HorizontalAlignment = HorizontalAlignment.Right;
+        _trailingText.TextAlignment = TextAlignment.Right;
         _trailingText.Visibility = Visibility.Collapsed;
         _length.HorizontalAlignment = HorizontalAlignment.Right;
 
@@ -420,10 +433,9 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         ContextFlyout = flyout;
         _more = V.MoreButton(flyout, L.T("More actions"));
 
-        _cells = V.Columns(12, "auto", 26, 250, "*", "auto", 14, 52, 28);
+        _cells = V.Columns(10, "auto", 26, "*", "*", "auto", 14, 52, "auto", 28);
         _cells.Padding = new Thickness(14, 6, 14, 6);
-        _cells.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
-        _cells.ColumnDefinitions[2].MaxWidth = 250;
+        _cells.ColumnDefinitions[2].Width = new GridLength(2, GridUnitType.Star);
 
         FrameworkElement[] cells =
         [
@@ -431,10 +443,11 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
             _playButton.At(1),
             _titleHost.At(2),
             _detailHost.At(3),
-            _trailingText.At(4),
+            _collectionMeta.At(4),
             _bars.At(5),
             _length.At(6),
-            _more.At(7),
+            _trailingText.At(7),
+            _more.At(8),
         ];
         foreach (var cell in cells)
         {
@@ -474,13 +487,14 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         ShowsDivider = showsDivider;
 
         _grip.Visibility = model.ShowsGrip ? Visibility.Visible : Visibility.Collapsed;
+        _playButton.SetNumber(model.Recording.ChapterId);
         _playButton.IsEnabled = model.Play != null;
         _cells.Opacity = model.Play == null ? 0.5 : 1.0;
 
         var useLink = model.LinksToRecording && Services.Catalog.Edition(model.Recording) != null;
         if (useLink)
         {
-            var stack = (StackPanel)_titleLink.Content;
+            var stack = (Panel)_titleLink.Content;
             ((TextBlock)stack.Children[0]).Text = model.Title;
             var ar = (TextBlock)stack.Children[1];
             ar.Text = model.Arabic ?? "";
@@ -496,6 +510,25 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
             _titleHost.Content = _titleStack;
         }
 
+        var chapter = Services.Catalog.Chapter(model.Recording.ChapterId);
+        _cells.ColumnDefinitions[4].Width = model.CollectionColumns ? GridLength.Auto : new GridLength(0);
+        _collectionMeta.Visibility = model.CollectionColumns ? Visibility.Visible : Visibility.Collapsed;
+        if (model.CollectionColumns)
+        {
+            _riwayah.Text = Services.Catalog.RiwayahShortName(model.Recording);
+            _verses.Text = chapter != null ? L.N(chapter.VersesCount, "{0} āyah", "{0} āyāt") : "";
+            _recordingHost.Content = model.Play == null
+                ? V.Secondary(L.T("Unavailable"), 11.5)
+                : Services.Catalog.Edition(model.Recording) is { } edition
+                    ? V.Link(edition.RecordingName, () => Services.Router.OpenRecording(edition), 11.5)
+                    : V.Secondary(model.Recording.DisplayStyle, 11.5);
+        }
+        else
+        {
+            _riwayah.Text = "";
+            _verses.Text = "";
+            _recordingHost.Content = null;
+        }
         if (model.CreateDetail != null)
         {
             _detailHost.Content = model.CreateDetail();
@@ -508,12 +541,14 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
 
         if (model.TrailingText != null)
         {
+            _cells.ColumnDefinitions[7].Width = new GridLength(model.TrailingWidth);
             _trailingText.Width = model.TrailingWidth;
             _trailingText.Text = model.TrailingText;
             _trailingText.Visibility = Visibility.Visible;
         }
         else
         {
+            _cells.ColumnDefinitions[7].Width = new GridLength(0);
             _trailingText.Text = "";
             _trailingText.Visibility = Visibility.Collapsed;
         }
@@ -582,12 +617,13 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         _wasFavorite = isFavorite;
         _wasSelected = selected;
 
+        _playButton.SetCurrent(isCurrent);
         _playIcon.Glyph = canPause ? Glyph.Pause : Glyph.Play;
         _playIcon.Style = V.Style(isCurrent ? "AccentIcon" : "SecondaryIcon");
         _playButton.Tip(canPause ? L.F("Pause {0}", model.Title) : L.F("Play {0}", model.Title));
 
         var activeTitle = ReferenceEquals(_titleHost.Content, _titleLink)
-            ? (TextBlock)((StackPanel)_titleLink.Content).Children[0]
+            ? (TextBlock)((Panel)_titleLink.Content).Children[0]
             : _title;
         activeTitle.Style = V.Style(isCurrent ? "AccentText" : "PrimaryText");
         activeTitle.FontWeight = isCurrent ? FontWeights.SemiBold : FontWeights.Normal;
@@ -636,7 +672,7 @@ public sealed partial class SurahRow : RowItem
     private readonly Border _wash = new() { Style = V.Style("CurrentRowBorder"), Visibility = Visibility.Collapsed };
     private readonly Rectangle _bar = new() { Style = V.Style("AccentBar"), Visibility = Visibility.Collapsed };
     private readonly Grid _cells;
-    private readonly Button _playButton;
+    private readonly NumberPlayButton _playButton;
     private readonly FontIcon _playIcon;
     private readonly Button _heart;
     private readonly FontIcon _heartIcon;
@@ -670,7 +706,8 @@ public sealed partial class SurahRow : RowItem
         _heart.Click += (_, _) => Services.UserLibrary.ToggleFavorite(Recording);
 
         _playIcon = V.Icon(Glyph.Play, 10);
-        _playButton = new Button { Style = V.Style("SubtleButton"), Width = 26, Height = 28, Content = _playIcon, IsEnabled = play != null };
+        _playButton = new NumberPlayButton(_playIcon) { IsEnabled = play != null };
+        _playButton.SetNumber(recording.ChapterId);
         _playButton.Click += (_, _) =>
         {
             Select();
@@ -733,8 +770,7 @@ public sealed partial class SurahRow : RowItem
 
     private static void ShareTitle(Grid grid, int column)
     {
-        grid.ColumnDefinitions[column].Width = new GridLength(1, GridUnitType.Star);
-        grid.ColumnDefinitions[column].MaxWidth = 250;
+        grid.ColumnDefinitions[column].Width = new GridLength(2, GridUnitType.Star);
     }
 
     public static Border Header(string detail, bool grip = false, string? trailing = null, double trailingWidth = 0)
@@ -792,6 +828,7 @@ public sealed partial class SurahRow : RowItem
         _wasFavorite = isFavorite;
         _wasSelected = selected;
 
+        _playButton.SetCurrent(isCurrent);
         _playIcon.Glyph = canPause ? Glyph.Pause : Glyph.Play;
         _playIcon.Style = V.Style(isCurrent ? "AccentIcon" : "SecondaryIcon");
         _playButton.Tip(canPause ? L.F("Pause {0}", _name) : L.F("Play {0}", _name));
@@ -818,5 +855,40 @@ public sealed partial class SurahRow : RowItem
         {
             _lengthRequested = false;
         }
+    }
+}
+
+/// <summary>The shared number slot becomes a direct transport button on hover or keyboard focus.</summary>
+public sealed partial class NumberPlayButton : Button
+{
+    private readonly FontIcon _icon;
+    private readonly TextBlock _number = V.Secondary("", 11.5);
+    private bool _hovered;
+    private bool _current;
+    public NumberPlayButton(FontIcon icon)
+    {
+        _icon = icon;
+        Style = V.Style("SubtleButton");
+        Width = 28;
+        Height = 28;
+        Padding = new Thickness(0);
+        _number.HorizontalAlignment = HorizontalAlignment.Center;
+        _number.VerticalAlignment = VerticalAlignment.Center;
+        var grid = new Grid();
+        grid.Add(_number, icon);
+        Content = grid;
+        PointerEntered += (_, _) => { _hovered = true; Refresh(); };
+        PointerExited += (_, _) => { _hovered = false; Refresh(); };
+        GotFocus += (_, _) => Refresh();
+        LostFocus += (_, _) => Refresh();
+        Refresh();
+    }
+    public void SetNumber(int number) { _number.Text = L.Number(number); Refresh(); }
+    public void SetCurrent(bool current) { _current = current; Refresh(); }
+    private void Refresh()
+    {
+        var show = _hovered || _current || FocusState != FocusState.Unfocused;
+        _icon.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        _number.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
     }
 }

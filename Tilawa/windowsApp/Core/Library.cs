@@ -251,6 +251,14 @@ public sealed class UserLibrary(DispatcherQueue dispatcher)
         Refresh(library);
     }
 
+    public void MoveDisplayedItem(string id, Recording source, Recording target)
+    {
+        if (Collection(id) is not { } collection) return;
+        var order = collection.Items.Select(i => i.Recording).ToArray();
+        if (CollectionOrder.Move(order, source, target, (a, b) => a.SameTrack(b)) is { } move)
+            MoveItem(id, move.From, move.To);
+    }
+
     public void MoveItem(string id, int from, int to)
     {
         if (EnsureLibrary() is not { } library) return;

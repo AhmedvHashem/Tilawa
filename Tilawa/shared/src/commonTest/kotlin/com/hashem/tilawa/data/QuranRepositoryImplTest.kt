@@ -276,6 +276,8 @@ class QuranRepositoryImplTest {
         val e4 = editions[3]
         assertEquals("Mujawwad", e4.style)
         assertEquals("مجود", e4.arabicStyle)
+        assertEquals("Tawassuṭ", e4.variant)
+        assertEquals("بالتوسط", e4.arabicVariant)
     }
 
     @Test
@@ -291,6 +293,7 @@ class QuranRepositoryImplTest {
         // Names without a canonical style stay whole, hyphens included.
         assertEquals("Recorded in 1387 AH (1967 CE)" to null, repo.splitVariant("Recorded in 1387 AH (1967 CE)", hafs))
         assertEquals("Al-Musshaf Al-Moa'lim" to null, repo.splitVariant("Al-Musshaf Al-Moa'lim", hafs))
+        assertEquals("Unknown" to null, repo.splitVariant("حفص عن عاصم - Unknown", hafs))
     }
 
     @Test

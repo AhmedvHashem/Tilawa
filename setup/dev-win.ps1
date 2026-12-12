@@ -56,6 +56,11 @@ try {
         dotnet build windowsApp\TilawaWindows.csproj
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+        if (-not $NoTest) {
+            dotnet run --project windowsTests\TilawaWindowsTests.csproj
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
+
         if (-not $BuildOnly) {
             if ($Attach) {
                 dotnet run --no-build --project windowsApp\TilawaWindows.csproj

@@ -103,3 +103,48 @@ button.tilawa-chip:checked:hover,
 menubutton.tilawa-chip.tilawa-chosen > button:hover {
   background-color: color-mix(in srgb, var(--accent-bg-color) 88%, var(--accent-fg-color));
 }
+
+/* Active playing row wash & leading accent bar */
+.tilawa-now-playing {
+  background-color: alpha(var(--accent-bg-color), 0.08);
+  border-radius: 8px;
+}
+.tilawa-now-playing .tilawa-row-title {
+  color: var(--accent-color);
+  font-weight: 600;
+}
+.tilawa-playing-bar {
+  background-color: var(--accent-color);
+  border-radius: 1px;
+  min-width: 2px;
+}
+
+.tilawa-player-calligraphy { color: var(--tilawa-ornament-title); }
+.tilawa-surah-pager {
+  min-height: 48px;
+  border-radius: 24px;
+  padding: 0 4px;
+  background-color: var(--card-bg-color);
+  border: 1px solid var(--border-color);
+}
+.tilawa-surah-pager > button {
+  min-height: 38px;
+  border-radius: 19px;
+  padding: 0 10px;
+}
+.tilawa-surah-pager > button .tilawa-player-calligraphy {
+  color: var(--window-fg-color);
+  opacity: 0.6;
+}
+.tilawa-surah-pager > button:hover .tilawa-player-calligraphy,
+.tilawa-surah-pager > button:active .tilawa-player-calligraphy { opacity: 1; }
+
+.tilawa-lens-band {
+  min-height: 36px;
+  background-color: alpha(var(--tilawa-mushaf-bg), 0.62);
+  border-top: 1px solid alpha(var(--tilawa-ornament-border), 0.45);
+}
+.tilawa-lens-accent { color: var(--accent-color); }
+.tilawa-lens-surface { color: var(--tilawa-mushaf-bg); }
+.tilawa-lens-accessible { opacity: 0; }
+.tilawa-ayah-lens:focus-within { outline: 1px solid var(--accent-color); outline-offset: -1px; border-radius: 6px; }

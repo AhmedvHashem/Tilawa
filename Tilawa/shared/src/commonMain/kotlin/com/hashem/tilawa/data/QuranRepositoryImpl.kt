@@ -270,7 +270,8 @@ internal class QuranRepositoryImpl(
             )
         }
 
-        val (riwayah, style) = deriveRiwayahAndStyle(moshaf, loadRiwayat())
+        val (riwayah, providerStyle) = deriveRiwayahAndStyle(moshaf, loadRiwayat())
+        val style = splitVariant(providerStyle, riwayah).first
         val baseUrl = moshaf.server.withTrailingSlash()
         val identity = RecordingIdentity(
             provider = PROVIDER,
@@ -425,11 +426,15 @@ internal class QuranRepositoryImpl(
 
     /**
      * A canonical style and the notes beside it, from a muṣḥaf name that holds
-     * both, with any Arabic riwayah name dropped; other names stay whole.
+     * both, with any Arabic riwayah name dropped. Other names stay whole, except
+     * one the English catalog writes in Arabic up to its style
+     * ("حفص عن عاصم - بالتوسط - Almusshaf Al Mojawwad"), which keeps the part after the last dash.
      */
     internal fun splitVariant(style: String, riwayah: Riwayah): Pair<String, List<String>?> {
         val parts = style.split('-', '–').map { it.replace(WHITESPACE, " ").trim() }.filter { it.isNotEmpty() }
-        val canonical = parts.map { PROVIDER_STYLES[it] ?: it }.firstOrNull { it in ARABIC_STYLES } ?: return style to null
+        val canonical = parts.map { PROVIDER_STYLES[it] ?: it }.firstOrNull { it in ARABIC_STYLES }
+            ?: return (if (ARABIC_LETTER.containsMatchIn(style)) style.substringAfterLast(" - ").trim() else style)
+                .let { PROVIDER_STYLES[it] ?: it } to null
         val notes = parts.filter { (PROVIDER_STYLES[it] ?: it) != canonical && !it.contains(riwayah.arabicName) }
         return canonical to notes.ifEmpty { null }
     }
@@ -473,8 +478,6 @@ internal class QuranRepositoryImpl(
             .replace(cleanedName, "", ignoreCase = true)
             .replace(REWAYAT_PREFIX_REGEX, "")
             .trim().trim('-', '/', '–').trim()
-            // A few English names are Arabic up to the style ("حفص عن عاصم - بالتوسط - Almusshaf Al Mojawwad").
-            .let { if (ARABIC_LETTER.containsMatchIn(it)) it.substringAfterLast(" - ").trim() else it }
             .ifBlank { "Murattal" }
             .let { PROVIDER_STYLES[it] ?: it }
 }

@@ -181,7 +181,7 @@ public sealed partial class HistoryPage : PageView
         _position = V.Text("", 12, "AccentText", semibold: true);
         var text = V.VStack(4,
             V.Text(L.T("CONTINUE LISTENING"), 11, "KickerText"),
-            V.HStack(10, titleCell, item?.Edition.HasTiming == true ? V.Tag(L.T("Sync")) : null),
+            V.HStack(10, titleCell, item?.Edition.HasTiming == true ? V.Tag(L.T("Sync"), icon: V.Waveform(10, "AccentPathIcon")) : null),
             V.Byline(recording, showsRiwayah: true, size: 12.5),
             _position);
         text.VerticalAlignment = VerticalAlignment.Center;
@@ -316,6 +316,7 @@ public sealed partial class HistoryPage : PageView
     {
         private readonly TextBlock _heard = V.Secondary("", 11.5);
         private readonly TextBlock _when = V.Secondary("", 11.5);
+        private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 100, Width = 64, Height = 3, IsTabStop = false };
         private Session _session;
 
         public HistoryRow(Session session, Action<Session> resume)
@@ -334,7 +335,7 @@ public sealed partial class HistoryPage : PageView
             _when.TextAlignment = TextAlignment.Right;
             _when.VerticalAlignment = VerticalAlignment.Center;
             var remove = V.IconButton(Glyph.Close, L.T("Remove from History"), () => Services.History.Remove(_session), 28, 10);
-            var detail = V.HStack(12, isAvailable ? V.Tag(catalog.RiwayahShortName(recording), accent: false) : V.Secondary(L.T("Unavailable"), 11.5), _heard);
+            var detail = V.HStack(12, isAvailable ? V.Tag(catalog.RiwayahShortName(recording), accent: false) : V.Secondary(L.T("Unavailable"), 11.5), V.VStack(3, _heard, _progress));
             detail.HorizontalAlignment = HorizontalAlignment.Right;
             Row = new SurahRow(recording, title, chapter?.SecondaryName, null, play, detail,
                 items =>
@@ -354,6 +355,7 @@ public sealed partial class HistoryPage : PageView
         public void Update(Session session)
         {
             _session = session;
+            _progress.Value = Math.Clamp(session.HeardFraction * 100, 0, 100);
             var heard = L.F("{0}% heard", Math.Round(session.HeardFraction * 100));
             var when = Text.HistoryTime(session.LastPlayedAtMs);
             if (_heard.Text != heard) _heard.Text = heard;
@@ -418,7 +420,7 @@ public sealed partial class CollectionPage : PageView
             "CardRowItem",
             (container, root, item, showsDivider) => ((VirtualSurahRow)root).Bind(container, (SurahRowModel)item, showsDivider, _visibleCts.Token),
             root => ((VirtualSurahRow)root).Unbind(),
-            reorderable: !_isFavorites)
+            reorderable: true)
         {
             Header = header,
             Footer = _footer,
@@ -488,15 +490,16 @@ public sealed partial class CollectionPage : PageView
 
     private void OnDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs e)
     {
-        if (e.DropResult != DataPackageOperation.Move || _isFavorites) return;
-        var order = Collection?.Items.Select(i => SurahRow.RowKey(i.Recording)).ToList() ?? [];
+        if (e.DropResult != DataPackageOperation.Move || Query.Trim().Length > 0 || Collection is not { } collection) return;
+        var entries = CollectionOrder.Display(collection.Items, collection.IsFavorites);
+        var order = entries.Select(i => SurahRow.RowKey(i.Recording)).ToList();
         var now = _shown.Select(m => m.Key).ToList();
         var first = Enumerable.Range(0, now.Count).FirstOrDefault(k => k >= order.Count || order[k] != now[k], -1);
         if (first < 0 || first + 1 >= order.Count || now.Count != order.Count) return;
         var movedDown = now[first] == order[first + 1];
         var from = movedDown ? first : order.IndexOf(now[first]);
         var to = movedDown ? now.IndexOf(order[first]) : first;
-        Services.UserLibrary.MoveItem(_id, from, to);
+        Services.UserLibrary.MoveDisplayedItem(_id, entries[from].Recording, entries[to].Recording);
         _list.RefreshDividers();
     }
 
@@ -516,7 +519,7 @@ public sealed partial class CollectionPage : PageView
         }
 
         AutomationProperties.SetName(_list, collection.Title);
-        var items = collection.IsFavorites ? collection.Items.Reverse().ToList() : collection.Items.ToList();
+        var items = CollectionOrder.Display(collection.Items, collection.IsFavorites).ToList();
         var playable = items.Select(i => Services.Catalog.Item(i.Recording)).OfType<QueueItem>().ToList();
         _heroHost.Content = Hero(collection, playable);
 
@@ -550,20 +553,20 @@ public sealed partial class CollectionPage : PageView
                 item?.AudioUrl,
                 play,
                 detailText: null,
-                createDetail: () => V.Byline(recording, size: 12, unavailable: unavailable),
+                createDetail: () => V.ReciterName(recording, 12),
                 menu: menuItems =>
                 {
                     Menus.Recording(menuItems, recording, play, _id);
-                    if (collection.IsFavorites) return;
-                    var order = Collection?.Items.Select(i => SurahRow.RowKey(i.Recording)).ToList() ?? [];
-                    var index = order.IndexOf(SurahRow.RowKey(recording));
+                    var current = Collection;
+                    var order = current == null ? [] : CollectionOrder.Display(current.Items, current.IsFavorites).Select(i => i.Recording).ToList();
+                    var index = order.FindIndex(r => r.SameTrack(recording));
                     menuItems.Add(new MenuFlyoutSeparator());
-                    menuItems.Add(V.Item(L.T("Move Up"), () => Services.UserLibrary.MoveItem(_id, index, index - 1), index > 0));
-                    menuItems.Add(V.Item(L.T("Move Down"), () => Services.UserLibrary.MoveItem(_id, index, index + 1), index >= 0 && index < order.Count - 1));
+                    menuItems.Add(V.Item(L.T("Move Up"), () => Services.UserLibrary.MoveDisplayedItem(_id, recording, order[index - 1]), index > 0));
+                    menuItems.Add(V.Item(L.T("Move Down"), () => Services.UserLibrary.MoveDisplayedItem(_id, recording, order[index + 1]), index >= 0 && index < order.Count - 1));
                 },
                 linksToRecording: true,
                 trailingText: addedText,
-                showsGrip: !collection.IsFavorites));
+                showsGrip: true, collectionColumns: true));
         }
 
         _recitationsSectionHost.Content = collection.IsFavorites && items.Count > 0
@@ -616,12 +619,12 @@ public sealed partial class CollectionPage : PageView
         }
 
         _emptyHost.Content = null;
-        var canReorder = !collection.IsFavorites && trimmed.Length == 0;
+        var canReorder = trimmed.Length == 0;
         _list.CanDragItems = _list.CanReorderItems = _list.AllowDrop = canReorder;
         if (_columnHeaderHost.Content == null || _lastCanReorder != canReorder)
         {
             _lastCanReorder = canReorder;
-            _columnHeaderHost.Content = SurahRow.Header(L.T("Reciter"), !collection.IsFavorites, collection.IsFavorites ? L.T("Added") : null, 90);
+            _columnHeaderHost.Content = null;
         }
 
         var filtered = trimmed.Length == 0
@@ -686,7 +689,7 @@ public sealed partial class CollectionPage : PageView
     private void PlayFrom(Recording recording)
     {
         if (Collection is not { } collection) return;
-        var items = collection.IsFavorites ? collection.Items.Reverse() : collection.Items;
+        var items = CollectionOrder.Display(collection.Items, collection.IsFavorites);
         var playable = items.Select(i => Services.Catalog.Item(i.Recording)).OfType<QueueItem>().ToList();
         var start = playable.FindIndex(i => i.Recording.SameTrack(recording));
         if (start >= 0) Services.NowPlaying.Play(playable, start);

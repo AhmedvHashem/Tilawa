@@ -66,7 +66,7 @@ public sealed partial class ReciterPage : PageView
         var headerCard = new Border
         {
             Style = V.Style("CardHeaderBorder"),
-            Child = V.VStack(0, SurahRow.Header(L.T("Āyāt")), _noMatch),
+            Child = V.VStack(0, _noMatch),
         };
         var header = new Border
         {
@@ -163,9 +163,7 @@ public sealed partial class ReciterPage : PageView
     {
         var first = group[0];
         var reader = first.RiwayahDisplayName[first.RiwayahShortName.Length..].TrimStart();
-        if (group.Length == 1) return reader;
-        var count = L.N(group.Length, "{0} recording", "{0} recordings");
-        return reader.Length == 0 ? count : $"{reader} · {count}";
+        return reader;
     }
 
     private void SelectEdition(EditionItem edition, int groupIndex)

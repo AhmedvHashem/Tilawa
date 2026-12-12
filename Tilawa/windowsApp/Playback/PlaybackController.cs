@@ -1,5 +1,7 @@
 using System;
+using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
+using Microsoft.Windows.System.Power;
 using TilawaWindows.Core;
 using TilawaWindows.Ui;
 using Windows.Media;
@@ -48,6 +50,8 @@ public sealed class PlaybackController : IDisposable
     private MediaPlaybackItem? _item;
     private PlaybackMetadata? _metadata;
     private double _pendingStart;
+    private double? _pendingSeek;
+    private DateTime _seekRequestedAt;
     private bool _pendingAutoplay;
     private FirstAudio? _firstAudio;
     private double _volume = 1;
@@ -93,13 +97,14 @@ public sealed class PlaybackController : IDisposable
         _player.PlaybackSession.PlaybackStateChanged += (_, _) => _dispatcher.Enqueue(RefreshState);
         _player.PlaybackSession.NaturalDurationChanged += (_, _) => _dispatcher.Enqueue(RefreshDuration);
 
-        // Next and previous move through ayat and the queue, which the player doesn't know.
+        // Next and previous move through the queue, which the player doesn't know.
         var commands = _player.CommandManager;
-        commands.NextBehavior.EnablingRule = MediaCommandEnablingRule.Always;
+        commands.NextBehavior.EnablingRule = MediaCommandEnablingRule.Never;
         commands.PreviousBehavior.EnablingRule = MediaCommandEnablingRule.Always;
         commands.NextReceived += (_, args) => { args.Handled = true; _dispatcher.Enqueue(() => { if (!_disposed) NextRequested?.Invoke(); }); };
         commands.PreviousReceived += (_, args) => { args.Handled = true; _dispatcher.Enqueue(() => { if (!_disposed) PreviousRequested?.Invoke(); }); };
         ThemeService.AccentChanged += RefreshArtwork;
+        PowerManager.SystemSuspendStatusChanged += OnSuspendStatusChanged;
     }
 
     public PlaybackClock Clock { get; } = new();
@@ -107,6 +112,7 @@ public sealed class PlaybackController : IDisposable
     public string? FailureMessage { get; private set; }
     public double Duration { get; private set; }
     public double Elapsed => Clock.Elapsed;
+    public double ObservedElapsed { get; private set; }
     public bool IsPlaying => State == PlaybackState.Playing;
     public bool IsActive => State is PlaybackState.Playing or PlaybackState.Buffering;
 
@@ -126,6 +132,16 @@ public sealed class PlaybackController : IDisposable
     public event Action? NextRequested;
     public event Action? PreviousRequested;
 
+    /// <summary>The system is about to sleep and playback has paused.</summary>
+    public event Action? Sleeping;
+
+    /// <summary>Whether the system controls offer Next: only while the queue has a next surah.</summary>
+    public void SetCanGoNext(bool canGoNext)
+    {
+        if (_disposed) return;
+        _player.CommandManager.NextBehavior.EnablingRule = canGoNext ? MediaCommandEnablingRule.Always : MediaCommandEnablingRule.Never;
+    }
+
     /// <summary>Loads an item; <paramref name="startAt"/> is applied once the item has opened.</summary>
     public void Load(Uri? url, PlaybackMetadata? metadata = null, double startAt = 0, bool autoplay = false)
     {
@@ -133,6 +149,8 @@ public sealed class PlaybackController : IDisposable
         _pendingStart = Math.Max(startAt, 0);
         _pendingAutoplay = autoplay && _pendingStart > 0;
         Clock.Elapsed = 0;
+        ObservedElapsed = 0;
+        _pendingSeek = null;
         Duration = 0;
         FailureMessage = null;
         _firstAudio = null;
@@ -175,6 +193,7 @@ public sealed class PlaybackController : IDisposable
             return;
         }
         if (State == PlaybackState.Ended) Seek(0);
+        if (_pendingSeek != null) _seekRequestedAt = DateTime.UtcNow;
         _player.Play();
     }
 
@@ -200,6 +219,8 @@ public sealed class PlaybackController : IDisposable
             _pendingStart = target;
             return;
         }
+        _pendingSeek = target;
+        _seekRequestedAt = DateTime.UtcNow;
         _player.PlaybackSession.Position = TimeSpan.FromSeconds(target);
         if (State == PlaybackState.Ended) SetState(PlaybackState.Paused);
         Clock.Elapsed = target;
@@ -215,6 +236,8 @@ public sealed class PlaybackController : IDisposable
         _pendingStart = 0;
         _pendingAutoplay = false;
         Clock.Elapsed = 0;
+        ObservedElapsed = 0;
+        _pendingSeek = null;
         Duration = 0;
         FailureMessage = null;
         _firstAudio = null;
@@ -240,6 +263,28 @@ public sealed class PlaybackController : IDisposable
         item.ApplyDisplayProperties(properties);
     }
 
+    private void OnSuspendStatusChanged(object? sender, object args)
+    {
+        if (PowerManager.SystemSuspendStatus == SystemSuspendStatus.Entering) PauseForSleep();
+    }
+
+    /// <summary>Pauses before the system sleeps, so waking leaves playback paused.</summary>
+    private void PauseForSleep()
+    {
+        if (_disposed) return;
+        void PauseOnUi()
+        {
+            if (_disposed) return;
+            Pause();
+            Sleeping?.Invoke();
+        }
+        if (_dispatcher.HasThreadAccess) { PauseOnUi(); return; }
+        // The system sleeps once this handler returns, so wait briefly for the pause to land.
+        var paused = new TaskCompletionSource();
+        if (_dispatcher.Enqueue(() => { try { PauseOnUi(); } finally { paused.TrySetResult(); } }))
+            paused.Task.Wait(1000);
+    }
+
     private void RefreshArtwork()
     {
         if (_disposed || _item == null || _metadata == null) return;
@@ -261,7 +306,9 @@ public sealed class PlaybackController : IDisposable
     {
         if (_disposed || _item == null || State is not (PlaybackState.Playing or PlaybackState.Buffering)) return;
         var seconds = _player.PlaybackSession.Position.TotalSeconds;
-        Clock.Elapsed = double.IsFinite(seconds) ? Math.Max(seconds, 0) : 0;
+        ObservedElapsed = double.IsFinite(seconds) ? Math.Max(seconds, 0) : 0;
+        if (_pendingSeek is double target && (Math.Abs(ObservedElapsed - target) < 0.8 || DateTime.UtcNow - _seekRequestedAt > TimeSpan.FromSeconds(3))) _pendingSeek = null;
+        Clock.Elapsed = _pendingSeek ?? ObservedElapsed;
         RefreshDuration();
         Clock.RaiseTick();
     }
@@ -327,6 +374,7 @@ public sealed class PlaybackController : IDisposable
         if (_disposed) return;
         _disposed = true;
         ThemeService.AccentChanged -= RefreshArtwork;
+        PowerManager.SystemSuspendStatusChanged -= OnSuspendStatusChanged;
         _timer.Stop();
         var source = _source;
         _source = null;

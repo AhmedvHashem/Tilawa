@@ -27,6 +27,7 @@ internal static class SurahArtwork
     private static readonly Guid PngEncoderClsid = new("557CF406-1A04-11D3-9A73-0000F81EF32E");
     private static readonly object RenderGate = new();
     private static readonly ConcurrentDictionary<(int ChapterId, uint AccentRgb), byte[]> MemoryCache = new();
+    private static readonly ConcurrentDictionary<int, GlyphOutline?> Outlines = new();
     private static IntPtr _gdiplusToken;
     private static IntPtr _fontCollection;
     private static IntPtr _fontFamily;
@@ -80,6 +81,56 @@ internal static class SurahArtwork
                 try { if (File.Exists(temp)) File.Delete(temp); } catch { }
                 return null;
             }
+        }
+    }
+
+    /// <summary>
+    /// The outline of a surah's name in the artwork's calligraphy, as GDI+ path points and point types,
+    /// with its bounds. The player bar draws it as a XAML path; null when the font is missing.
+    /// </summary>
+    internal sealed record GlyphOutline(Windows.Foundation.Point[] Points, byte[] Types, double Width, double Height);
+
+    internal static GlyphOutline? Outline(int chapterId)
+    {
+        if (chapterId is < 1 or > 114) return null;
+        if (Outlines.TryGetValue(chapterId, out var cached)) return cached;
+        lock (RenderGate)
+        {
+            if (Outlines.TryGetValue(chapterId, out cached)) return cached;
+            GlyphOutline? outline = null;
+            IntPtr path = IntPtr.Zero;
+            IntPtr format = IntPtr.Zero;
+            try
+            {
+                if (EnsureGdiPlusAndFont() && GdipCreatePath(FillModeWinding, out path) == 0)
+                {
+                    GdipStringFormatGetGenericTypographic(out format);
+                    var ch = ((char)(0xE000 + chapterId)).ToString();
+                    var layoutRect = new RectF(0, 0, 0, 0);
+                    if (GdipAddPathString(path, ch, ch.Length, _fontFamily, 0, 100f, in layoutRect, format) == 0 &&
+                        GdipGetPathWorldBounds(path, out var bounds, IntPtr.Zero, IntPtr.Zero) == 0 &&
+                        bounds.Width > 0 && bounds.Height > 0 &&
+                        GdipGetPointCount(path, out var count) == 0 && count > 0)
+                    {
+                        var points = new PointF[count];
+                        var types = new byte[count];
+                        if (GdipGetPathPoints(path, points, count) == 0 && GdipGetPathTypes(path, types, count) == 0)
+                            outline = new GlyphOutline(
+                                Array.ConvertAll(points, p => new Windows.Foundation.Point(p.X, p.Y)), types, bounds.Width, bounds.Height);
+                    }
+                }
+            }
+            catch (Exception error)
+            {
+                Diagnostics.Log($"Surah calligraphy failed for chapter {chapterId}: {error.GetType().Name}");
+            }
+            finally
+            {
+                if (format != IntPtr.Zero) GdipDeleteStringFormat(format);
+                if (path != IntPtr.Zero) GdipDeletePath(path);
+            }
+            Outlines[chapterId] = outline;
+            return outline;
         }
     }
 
@@ -335,6 +386,15 @@ internal static class SurahArtwork
 
     [DllImport("gdiplus.dll")]
     private static extern int GdipGetPathWorldBounds(IntPtr path, out RectF bounds, IntPtr matrix, IntPtr pen);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipGetPointCount(IntPtr path, out int count);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipGetPathPoints(IntPtr path, [Out] PointF[] points, int count);
+
+    [DllImport("gdiplus.dll")]
+    private static extern int GdipGetPathTypes(IntPtr path, [Out] byte[] types, int count);
 
     [DllImport("gdiplus.dll")]
     private static extern int GdipCreateMatrix2(float m11, float m12, float m21, float m22, float dx, float dy, out IntPtr matrix);

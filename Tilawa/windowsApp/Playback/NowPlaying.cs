@@ -8,6 +8,9 @@ using TilawaWindows.Core;
 
 namespace TilawaWindows.Playback;
 
+/// <summary>One timing segment of the recording, in seconds. Āyah 0 is an unlabeled region, such as the opening before āyah 1.</summary>
+public readonly record struct AyahSpan(int Ayah, double Start, double End);
+
 /// <summary>
 /// The queue the player works through and the surah it holds. Lives for the whole app
 /// session, so playback survives every navigation.
@@ -22,6 +25,7 @@ public sealed class NowPlaying : IDisposable
     private CancellationTokenSource? _loadCts;
     private int _loadGeneration;
     private DateTime _lastSaved = DateTime.MinValue;
+    private bool _autoplayOnLoad = true;
     private bool _disposed;
 
     public NowPlaying(Func<CancellationToken, Task<QuranLibrary>> getLibrary, PlaybackController player, ListeningHistory history)
@@ -34,9 +38,17 @@ public sealed class NowPlaying : IDisposable
         // A pause and the end of a surah are natural resume points.
         player.Changed += OnPlayerChanged;
         player.Finished += OnPlayerFinished;
-        player.NextRequested += Next;
-        player.PreviousRequested += Previous;
+        // System controls mirror the bar's previous and next, which move by surah.
+        player.NextRequested += NextSurah;
+        player.PreviousRequested += PreviousSurah;
+        player.Sleeping += OnSleeping;
+        Changed += OnChanged;
     }
+
+    private void OnChanged() => Player.SetCanGoNext(NextItem != null);
+
+    /// <summary>A load still in progress doesn't start playback once the system has slept.</summary>
+    private void OnSleeping() => _autoplayOnLoad = false;
 
     private void OnPlayerChanged()
     {
@@ -47,9 +59,10 @@ public sealed class NowPlaying : IDisposable
 
     public PlaybackController Player { get; }
 
-    /// <summary>The ayah start times of the current surah; empty when untimed.</summary>
-    public long[] TimingStarts { get; private set; } = [];
+    /// <summary>The current surah's timing; empty when untimed.</summary>
+    public IReadOnlyList<AyahSpan> Spans { get; private set; } = [];
     public bool IsLoading { get; private set; }
+    public bool IsTimingLoading { get; private set; }
     public string? ErrorMessage { get; private set; }
 
     /// <summary>The queue, current surah, timing, loading or error changed.</summary>
@@ -61,12 +74,16 @@ public sealed class NowPlaying : IDisposable
 
     private int UpcomingStart => (_index ?? -1) + 1;
 
+    /// <summary>The queued surahs either side of the current one, which the bar names.</summary>
+    public QueueItem? PreviousItem => _index is int i && i > 0 ? _queue[i - 1].Item : null;
+    public QueueItem? NextItem => UpcomingStart < _queue.Count ? _queue[UpcomingStart].Item : null;
+
     public bool CanPlay => _queue.Count > 0;
 
     /// <summary>The ayah at the media position; only a timed recording has one.</summary>
     public int? Ayah => Player.Clock.Ayah;
 
-    public bool HasTiming => TimingStarts.Length > 0;
+    public bool HasTiming => Spans.Count > 0;
 
     public double Progress => Player.Duration > 0 ? Math.Clamp(Player.Elapsed / Player.Duration, 0, 1) : 0;
 
@@ -150,6 +167,7 @@ public sealed class NowPlaying : IDisposable
         CancelPendingLoad();
         var generation = ++_loadGeneration;
         var cts = _loadCts = new CancellationTokenSource();
+        _autoplayOnLoad = true;
         Player.Clear(notify: false);
         if (items != null)
         {
@@ -157,10 +175,11 @@ public sealed class NowPlaying : IDisposable
             _queue.AddRange(items);
         }
         _index = newIndex;
-        TimingStarts = [];
+        Spans = [];
         Player.Clock.Ayah = null;
         ErrorMessage = null;
         IsLoading = true;
+        IsTimingLoading = Current?.Edition.HasTiming == true;
         Changed?.Invoke();
 
         _ = LoadAsync(_queue[newIndex].Item, generation, positionMs, cts.Token);
@@ -190,6 +209,7 @@ public sealed class NowPlaying : IDisposable
             if (track == null || !Uri.TryCreate(track.TrackUrl, UriKind.Absolute, out var url))
             {
                 Diagnostics.Log($"Surah unavailable: {failure?.Code.ToString() ?? "no track"}");
+                IsTimingLoading = false;
                 ErrorMessage = failure != null ? Text.Failure(failure.Code) : L.T("This surah can't be played right now.");
 
                 Changed?.Invoke();
@@ -198,7 +218,8 @@ public sealed class NowPlaying : IDisposable
             SetTiming(track.Timing);
             Player.Load(url,
                 new PlaybackMetadata(item.Chapter.Id, item.Chapter.DisplayName, item.Reciter.DisplayName, $"{item.Edition.RiwayahDisplayName} · {item.Edition.RecordingName}"),
-                positionMs / 1000.0, autoplay: true);
+                positionMs / 1000.0, autoplay: _autoplayOnLoad);
+            IsTimingLoading = !HasTiming && item.Edition.HasTiming;
             Changed?.Invoke();
 
             if (!HasTiming && item.Edition.HasTiming)
@@ -206,7 +227,12 @@ public sealed class NowPlaying : IDisposable
                 // Timing comes after the audio has started, so it never delays playback.
                 IReadOnlyList<VerseTiming> fetched;
                 try { fetched = await library.SurahTimingAsync(item.Chapter.Id, item.Edition.Id, cancellation); }
-                catch (Exception) { return; } // Untimed playback is the fallback.
+                catch (Exception)
+                {
+                    if (!_disposed && generation == _loadGeneration) { IsTimingLoading = false; Changed?.Invoke(); }
+                    return;
+                } // Untimed playback is the fallback.
+                if (!_disposed && generation == _loadGeneration) { IsTimingLoading = false; Changed?.Invoke(); }
                 if (_disposed || generation != _loadGeneration || cancellation.IsCancellationRequested || fetched.Count == 0)
                 {
                     foreach (var timing in fetched) timing.Dispose();
@@ -225,29 +251,41 @@ public sealed class NowPlaying : IDisposable
             if (_disposed || generation != _loadGeneration) return;
             Diagnostics.Log($"Surah failed to load: {error.GetType().Name}");
             IsLoading = false;
+            IsTimingLoading = false;
             ErrorMessage = L.T("Couldn't load this surah. Try again.");
             Changed?.Invoke();
         }
     }
 
+    /// <summary>Copies the timing into immutable spans, then disposes the native handles at once.</summary>
     private void SetTiming(IReadOnlyList<VerseTiming>? timing)
     {
-        if (timing is not { Count: > 0 })
-        {
-            TimingStarts = [];
-            return;
-        }
-        var starts = new long[timing.Count];
+        var spans = new AyahSpan[timing?.Count ?? 0];
         try
         {
-            for (var i = 0; i < timing.Count; i++) starts[i] = timing[i].StartMs;
+            for (var i = 0; i < spans.Length; i++)
+            {
+                var segment = timing![i];
+                spans[i] = new AyahSpan(segment.VerseNumber, segment.StartMs / 1000.0, segment.EndMs / 1000.0);
+            }
         }
         finally
         {
-            // Shared core holds the validated timing in its lock-free cache; dispose FFI handles at once.
-            foreach (var handle in timing) handle.Dispose();
+            if (timing != null) foreach (var handle in timing) handle.Dispose();
         }
-        TimingStarts = starts;
+        Spans = spans.Where(s => double.IsFinite(s.Start) && double.IsFinite(s.End) && s.Start >= 0 && s.End > s.Start).OrderBy(s => s.Start).ToArray();
+    }
+
+    /// <summary>The last span to have started by <paramref name="time"/>. The 50 ms margin keeps a seek to a span's start inside that span.</summary>
+    private static int? SpanIndex(IReadOnlyList<AyahSpan> spans, double time)
+    {
+        int low = 0, high = spans.Count;
+        while (low < high)
+        {
+            var mid = low + (high - low) / 2;
+            if (spans[mid].Start <= time + 0.05) low = mid + 1; else high = mid;
+        }
+        return low > 0 ? low - 1 : null;
     }
 
     /// <summary>Continues to the next queued surah, or stops at the end of the queue.</summary>
@@ -265,43 +303,28 @@ public sealed class NowPlaying : IDisposable
         else Player.Toggle();
     }
 
-    /// <summary>The next ayah in a timed surah, otherwise the next surah.</summary>
-    public void Next()
+    /// <summary>The next surah in the queue; nothing at the end of the queue.</summary>
+    public void NextSurah() => Advance();
+
+    /// <summary>The start of this surah, or the previous surah within its first three seconds.</summary>
+    public void PreviousSurah()
     {
-        var targetMs = (long)(Player.Elapsed * 1000) + 51;
-        var starts = TimingStarts;
-        var idx = Array.BinarySearch(starts, targetMs);
-        if (idx < 0) idx = ~idx;
-        if (idx < starts.Length) Player.Seek(starts[idx] / 1000.0);
-        else Advance();
+        if (Player.Elapsed <= 3 && _index is int index && index > 0) Open(index - 1);
+        else Player.Restart();
     }
 
-    /// <summary>The start of this ayah, the previous ayah, or the previous surah.</summary>
-    public void Previous()
+    /// <summary>The start of the next āyah; nothing after the last, so it stays in this surah.</summary>
+    public void NextAyah()
     {
-        var elapsedMs = (long)(Player.Elapsed * 1000);
-        var starts = TimingStarts;
-        var idx = Array.BinarySearch(starts, elapsedMs);
-        var currentIndex = idx >= 0 ? idx : (~idx) - 1;
-        if (currentIndex >= 0)
-        {
-            if (elapsedMs - starts[currentIndex] > 2000)
-            {
-                Player.Seek(starts[currentIndex] / 1000.0);
-                return;
-            }
-            if (currentIndex > 0)
-            {
-                Player.Seek(starts[currentIndex - 1] / 1000.0);
-                return;
-            }
-        }
-        else if (Player.Elapsed > 2)
-        {
-            Player.Restart();
-            return;
-        }
-        if (_index is int index && index > 0) Open(index - 1);
+        var next = SpanIndex(Spans, Player.Elapsed) is int i ? i + 1 : 0;
+        if (next < Spans.Count) Player.Seek(Spans[next].Start);
+    }
+
+    /// <summary>The start of the previous āyah, or the start of the surah from the first.</summary>
+    public void PreviousAyah()
+    {
+        if (!HasTiming) return;
+        if (SpanIndex(Spans, Player.Elapsed) is int i && i > 0) Player.Seek(Spans[i - 1].Start);
         else Player.Restart();
     }
 
@@ -341,8 +364,10 @@ public sealed class NowPlaying : IDisposable
         Player.Clock.Tick -= ElapsedChanged;
         Player.Changed -= OnPlayerChanged;
         Player.Finished -= OnPlayerFinished;
-        Player.NextRequested -= Next;
-        Player.PreviousRequested -= Previous;
-        TimingStarts = [];
+        Player.NextRequested -= NextSurah;
+        Player.PreviousRequested -= PreviousSurah;
+        Player.Sleeping -= OnSleeping;
+        Changed -= OnChanged;
+        Spans = [];
     }
 }

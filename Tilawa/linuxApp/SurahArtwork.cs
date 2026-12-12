@@ -36,6 +36,50 @@ internal static class SurahArtwork
             DrawFallbackNumber(cairoContext, width, height, id);
     }
 
+    /// <summary>Draws a single calligraphic surah name scaled inside <paramref name="width"/>×<paramref name="height"/>.</summary>
+    public static void DrawCalligraphyGlyph(IntPtr cr, int width, int height, int chapterId, in GdkRgba color, int align = 0)
+    {
+        if (width <= 0 || height <= 0 || chapterId < 1 || chapterId > 114) return;
+        var layout = PangoCairoCreateLayout(cr);
+        var desc = PangoFontDescriptionFromString("surah-name-v4 100px");
+        try
+        {
+            var glyph = char.ConvertFromUtf32(0xE000 + chapterId);
+            PangoLayoutSetFontDescription(layout, desc);
+            PangoLayoutSetText(layout, glyph, -1);
+
+            CairoSave(cr);
+            CairoNewPath(cr);
+            PangoCairoLayoutPath(cr, layout);
+            CairoPathExtents(cr, out var x1, out var y1, out var x2, out var y2);
+            CairoNewPath(cr);
+            CairoRestore(cr);
+
+            var bw = x2 - x1;
+            var bh = y2 - y1;
+            if (bw <= 0 || bh <= 0) return;
+
+            var scale = Math.Min((double)width / bw, (double)height / bh);
+            var scaledWidth = bw * scale;
+            var cx = align < 0 ? scaledWidth / 2.0 : align > 0 ? width - scaledWidth / 2.0 : width / 2.0;
+            CairoSave(cr);
+            CairoSetFillRule(cr, CairoFillRuleWinding);
+            CairoTranslate(cr, cx, height / 2.0);
+            CairoScale(cr, scale, scale);
+            CairoTranslate(cr, -(x1 + bw / 2.0), -(y1 + bh / 2.0));
+            CairoNewPath(cr);
+            PangoCairoLayoutPath(cr, layout);
+            CairoSetSourceRgba(cr, color.Red, color.Green, color.Blue, color.Alpha);
+            CairoFill(cr);
+            CairoRestore(cr);
+        }
+        finally
+        {
+            PangoFontDescriptionFree(desc);
+            GObjectUnref(layout);
+        }
+    }
+
     /// <summary>Shared Option 3 radial obsidian + accent glow + gold-leaf surah calligraphy renderer.</summary>
     private static bool DrawArtwork(IntPtr cr, double width, double height, int chapterId, double ar, double ag, double ab)
     {

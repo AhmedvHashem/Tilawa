@@ -504,7 +504,7 @@ This list is content configuration. It can be revised without changing the produ
 - [ ] Stream one continuous file per surah.
 - [ ] Show a persistent player bar on every screen, with the current surah and reciter.
 - [ ] Provide play/pause, previous, next, seek, elapsed time, duration and volume.
-- [ ] Show timing-aware seek markers for timed recordings and a plain scrubber otherwise.
+- [ ] Show a plain whole-surah scrubber for every recording, with a separate interactive āyah lens when valid timing is available.
 - [ ] Keep playback alive while navigating anywhere in the application.
 - [ ] Play all and shuffle an edition or a collection.
 - [ ] Continue through available surahs without selecting unavailable recordings.
@@ -514,8 +514,8 @@ This list is content configuration. It can be revised without changing the produ
 
 ### Existing audio timing
 
-- Preserve timing-aware seeking and the ayah position, which the āyah lens shows on macOS (2026-12-09).
-- Continue using a plain scrubber when timing is unavailable or invalid.
+- Preserve timing-aware seeking and the ayah position in the separate āyah lens (2026-12-09).
+- Keep the whole-surah scrubber plain for every recording. Hide the lens when timing is unavailable or invalid.
 - Defer timing and text-synchronization changes until the recording-revision binding is proved.
 
 ### Recently played and resume
@@ -844,7 +844,7 @@ Tasks:
 - [ ] Show the current surah, reciter and observed playback state in the bar.
 - [ ] Load one continuous file for the selected surah.
 - [ ] Implement play/pause, previous, next, seek, elapsed time, duration and volume.
-- [ ] Show timing-aware seek markers for timed recordings, and a plain scrubber otherwise.
+- [ ] Show a plain whole-surah scrubber for every recording, and a separate interactive āyah lens when valid timing is available.
 - [ ] Show the ayah position for a timed recording, and none for an untimed one.
 - [ ] Keep playback running while navigating anywhere in the application.
 - [ ] Implement play all and shuffle for an edition and a collection.

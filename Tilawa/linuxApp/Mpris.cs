@@ -132,14 +132,15 @@ internal sealed class Mpris : IDisposable
                 case "Pause": playback.Pause(); break;
                 case "PlayPause": playback.Toggle(); break;
                 case "Stop": playback.Stop(); break;
-                case "Next": playback.Next(); break;
-                case "Previous": playback.Previous(); break;
+                // Next and Previous move by surah, as the bar's buttons do.
+                case "Next": playback.NextSurah(); break;
+                case "Previous": playback.PreviousSurah(); break;
                 case "Seek":
                     if (!playback.CanSeek) break;
                     using (var offset = parameters.GetChildValue(0))
                     {
                         var seek = playback.Position + offset.GetInt64() / 1000;
-                        if (seek > playback.Duration) playback.Advance();
+                        if (seek > playback.Duration) playback.NextSurah();
                         else playback.Seek(seek);
                     }
                     break;
@@ -238,8 +239,8 @@ internal sealed class Mpris : IDisposable
         "Metadata" => Metadata(),
         "Volume" => Variant.NewDouble(playback.Volume),
         "Position" => Variant.NewInt64(playback.Position * 1000),
-        "CanGoNext" => Variant.NewBoolean(playback.CanNext),
-        "CanGoPrevious" => Variant.NewBoolean(playback.CanPrevious),
+        "CanGoNext" => Variant.NewBoolean(playback.CanNextSurah),
+        "CanGoPrevious" => Variant.NewBoolean(playback.CanPreviousSurah),
         "CanPlay" => Variant.NewBoolean(playback.CanPlay && (playback.State != PlaybackState.Failed || playback.Retryable)),
         "CanPause" => Variant.NewBoolean(playback.Current != null),
         "CanSeek" => Variant.NewBoolean(playback.CanSeek),
@@ -256,7 +257,7 @@ internal sealed class Mpris : IDisposable
         {
             Add(builder, "xesam:title", Variant.NewString(track.Chapter.DisplayName));
             Add(builder, "xesam:artist", Variant.NewStrv([track.Reciter.DisplayName]));
-            Add(builder, "xesam:album", Variant.NewString($"{track.Edition.DisplayRiwayah} · {track.Edition.DisplayStyle}"));
+            Add(builder, "xesam:album", Variant.NewString($"{track.Edition.DisplayRiwayah} · {track.Edition.RecordingName}"));
             Add(builder, "xesam:trackNumber", Variant.NewInt32(track.Chapter.Id));
             if (CurrentArtUri(track.Chapter.Id) is { } artUrl)
                 Add(builder, "mpris:artUrl", Variant.NewString(artUrl));
@@ -288,8 +289,8 @@ internal sealed class Mpris : IDisposable
         var accentRgb = SurahArtwork.ActiveAccentRgb;
         var artUri = playback.Current is { Track: var track } ? CurrentArtUri(track.Chapter.Id) : null;
         var volume = playback.Volume;
-        var canNext = playback.CanNext;
-        var canPrevious = playback.CanPrevious;
+        var canNext = playback.CanNextSurah;
+        var canPrevious = playback.CanPreviousSurah;
         var canPlay = playback.CanPlay && (playback.State != PlaybackState.Failed || playback.Retryable);
         var canPause = playback.Current != null;
         var canSeek = playback.CanSeek;

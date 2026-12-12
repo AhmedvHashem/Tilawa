@@ -97,6 +97,9 @@ elif [[ "$smoke" == true ]]; then
     dotnet run --project interopSmoke/InteropSmoke.csproj -r linux-x64
 else
     dotnet build linuxApp/TilawaLinux.csproj
+    if [[ "$run_tests" == true ]]; then
+        dotnet run --project linuxTests/TilawaLinuxTests.csproj
+    fi
     if [[ "$build_only" == false ]]; then
         if [[ "$attach" == true ]]; then
             dotnet run --no-build --project linuxApp/TilawaLinux.csproj

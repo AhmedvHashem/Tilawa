@@ -31,12 +31,15 @@ internal sealed class Playback : IDisposable
     private bool interrupted;
     private long activityAt;
     private FirstAudio? firstAudio;
-    private readonly record struct TimingSegment(int Verse, long StartMs, long EndMs);
+    internal readonly record struct TimingSegment(int Verse, long StartMs, long EndMs);
     private TimingSegment[] timingSegments = [];
+    private Gio.DBusProxy? login;
 
     public Playback(Library library)
     {
         this.library = library;
+        // The system bus is not needed to start, so it waits for the first idle moment.
+        GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_LOW, () => { WatchSleep(); return false; });
     }
 
     public event Action? Changed;
@@ -53,9 +56,17 @@ internal sealed class Playback : IDisposable
     public IEnumerable<QueueEntry> Upcoming => queue.Skip(index + 1);
     public bool CanPlay => Current != null || queue.Count > 0;
     public bool CanSeek => prepared && Duration > 0 && State != PlaybackState.Failed;
-    public bool CanNext => (TimingStarts.Length > 0 && TimingStarts[^1] > Position + 50) || index + 1 < queue.Count;
-    public bool CanPrevious => CanSeek || index > 0;
+    /// <summary>The queued surahs either side of the current one, which the bar can name.</summary>
+    public QueueEntry? PreviousEntry => index > 0 ? queue[index - 1] : null;
+    public QueueEntry? NextEntry => index + 1 < queue.Count ? queue[index + 1] : null;
+    public bool CanPreviousSurah => Current != null;
+    public bool CanNextSurah => NextEntry != null;
+    public bool HasTiming => timingSegments.Length > 0;
+    public IReadOnlyList<TimingSegment> Timing => timingSegments;
+    private long? pendingSeek;
+    private long pendingSeekAt;
     public bool WantsPlayback => playRequested;
+    public bool TimingLoading { get; private set; }
     public double Volume
     {
         get => volume;
@@ -153,6 +164,8 @@ internal sealed class Playback : IDisposable
     public void Pause()
     {
         playRequested = false;
+        // A load paused before its first audio, as before sleep, is not a time to first audio.
+        firstAudio = null;
         ApplyPlaybackRequest();
         Save();
         Changed?.Invoke();
@@ -170,53 +183,69 @@ internal sealed class Playback : IDisposable
         SetState(PlaybackState.Idle);
     }
 
-    public void Next()
+    /// <summary>The next surah in the queue; nothing at the end of the queue.</summary>
+    public void NextSurah()
     {
-        if (CanSeek && TimingStarts.Length > 0)
-        {
-            var target = Position + 50;
-            var low = 0;
-            var high = TimingStarts.Length;
-            while (low < high)
-            {
-                var mid = low + ((high - low) >> 1);
-                if (TimingStarts[mid] <= target) low = mid + 1;
-                else high = mid;
-            }
-            if (low < TimingStarts.Length)
-            {
-                Seek(TimingStarts[low]);
-                return;
-            }
-        }
-        Advance();
+        if (CanNextSurah) Open(index + 1);
     }
 
-    public void Advance()
+    /// <summary>The start of this surah, or the previous surah within its first three seconds.</summary>
+    public void PreviousSurah()
     {
-        if (index + 1 < queue.Count) Open(index + 1);
-    }
-
-    public void Previous()
-    {
-        if (CanSeek && Position > 2_000 && TimingStarts.Length > 0)
-        {
-            var low = 0;
-            var high = TimingStarts.Length;
-            while (low < high)
-            {
-                var mid = low + ((high - low) >> 1);
-                if (TimingStarts[mid] <= Position) low = mid + 1;
-                else high = mid;
-            }
-            if (low > 0)
-            {
-                Seek(TimingStarts[low - 1]);
-                return;
-            }
-        }
-        if (index > 0) Open(index - 1);
+        if (Position <= 3_000 && index > 0) Open(index - 1);
         else Seek(0);
+    }
+
+    /// <summary>The start of the next āyah. The last stays in this surah.</summary>
+    public void NextAyah()
+    {
+        if (!HasTiming) return;
+        var next = SegmentAt(timingSegments, Position) + 1;
+        if (next < timingSegments.Length) Seek(timingSegments[next].StartMs);
+    }
+
+    /// <summary>The start of the previous āyah, or the start of the surah from the first.</summary>
+    public void PreviousAyah()
+    {
+        if (!HasTiming) return;
+        var current = SegmentAt(timingSegments, Position);
+        Seek(current > 0 ? timingSegments[current - 1].StartMs : 0);
+    }
+
+    /// <summary>The last segment to have started by <paramref name="position"/>, or -1. The 50 ms margin keeps a seek to a segment's start inside it.</summary>
+    internal static int SegmentAt(TimingSegment[] segments, long position)
+    {
+        var low = 0;
+        var high = segments.Length;
+        while (low < high)
+        {
+            var mid = low + ((high - low) >> 1);
+            if (segments[mid].StartMs <= position + 50) low = mid + 1;
+            else high = mid;
+        }
+        return low - 1;
+    }
+
+    private void WatchSleep()
+    {
+        if (disposed) return;
+        try
+        {
+            login = Gio.DBusProxy.NewForBusSync(Gio.BusType.System,
+                Gio.DBusProxyFlags.DoNotLoadProperties | Gio.DBusProxyFlags.DoNotAutoStart, null,
+                "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", null);
+            login.OnGSignal += OnLoginSignal;
+        }
+        catch (Exception error) { Diagnostics.Log($"Sleep notifications are unavailable: {error.Message}"); }
+    }
+
+    // ponytail: no logind delay inhibitor, so a very fast suspend can beat the pause and it lands on wake; take a delay lock if audio is heard on waking.
+    private void OnLoginSignal(Gio.DBusProxy _, Gio.DBusProxy.GSignalSignalArgs args)
+    {
+        if (args.SignalName != "PrepareForSleep" || args.Parameters == null) return;
+        using var starting = args.Parameters.GetChildValue(0);
+        // Pausing before sleep also keeps a surah still loading from starting. Waking leaves it paused.
+        if (starting.GetBoolean() && playRequested) Pause();
     }
 
     public void Seek(long position)
@@ -239,6 +268,7 @@ internal sealed class Playback : IDisposable
         Retryable = true;
         firstAudio = new FirstAudio();
         SetState(PlaybackState.Preparing);
+        TimingLoading = queue[index].Track.Edition.Timed;
         request = new CancellationTokenSource();
         _ = Load(queue[index].Track, request.Token);
     }
@@ -254,7 +284,11 @@ internal sealed class Playback : IDisposable
     {
         var target = Math.Clamp(position, 0, Duration > 0 ? Duration : long.MaxValue / NanosecondsPerMillisecond);
         if (pipeline?.SeekSimple(Gst.Format.Time, Gst.SeekFlags.Flush | Gst.SeekFlags.Accurate, target * NanosecondsPerMillisecond) == true)
+            {
+            pendingSeek = target;
+            pendingSeekAt = Stopwatch.GetTimestamp();
             UpdateSeekPosition(target);
+        }
     }
 
     private async Task Load(Track track, CancellationToken token)
@@ -430,7 +464,15 @@ internal sealed class Playback : IDisposable
     private void ReadClock()
     {
         if (pipeline?.QueryPosition(Gst.Format.Time, out var position) == true && position >= 0)
-            Position = position / NanosecondsPerMillisecond;
+            {
+            var observed = position / NanosecondsPerMillisecond;
+            if (pendingSeek is not { } target || Math.Abs(observed - target) < 1_000
+                || Stopwatch.GetElapsedTime(pendingSeekAt) > TimeSpan.FromSeconds(8))
+            {
+                pendingSeek = null;
+                Position = observed;
+            }
+        }
         if (pipeline?.QueryDuration(Gst.Format.Time, out var duration) == true && duration > 0)
             Duration = duration / NanosecondsPerMillisecond;
     }
@@ -466,13 +508,14 @@ internal sealed class Playback : IDisposable
             {
                 foreach (var mark in marks) mark.Dispose();
             }
-            timingSegments = segments;
-            TimingStarts = starts;
+            timingSegments = segments.Where(s => s.StartMs >= 0 && s.EndMs > s.StartMs).OrderBy(s => s.StartMs).ToArray();
+            TimingStarts = timingSegments.Select(s => s.StartMs).ToArray();
             ReadAyah();
             Changed?.Invoke();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) { Console.Error.WriteLine(error); }
+        finally { if (!token.IsCancellationRequested) { TimingLoading = false; Changed?.Invoke(); } }
     }
 
     private void UpdateSeekPosition(long target)
@@ -518,7 +561,8 @@ internal sealed class Playback : IDisposable
 
     private void Save()
     {
-        if (Current is not { } entry || Duration <= 0 || Position <= 0) return;
+        // A second or less is not a session.
+        if (Current is not { } entry || Duration <= 0 || Position <= 1_000) return;
         lastSaved = Stopwatch.GetTimestamp();
         try { library.SaveSession(entry.Track.Recording, Position, Duration, Ayah); }
         catch (Exception error) { Console.Error.WriteLine(error); }
@@ -560,6 +604,8 @@ internal sealed class Playback : IDisposable
 
     private void ResetPipeline()
     {
+        pendingSeek = null;
+        TimingLoading = false;
         if (busWatch != 0) GLib.Source.Remove(busWatch);
         busWatch = 0;
         pipeline?.SetState(Gst.State.Null);
@@ -578,6 +624,12 @@ internal sealed class Playback : IDisposable
     {
         if (disposed) return;
         disposed = true;
+        if (login != null)
+        {
+            login.OnGSignal -= OnLoginSignal;
+            login.Dispose();
+            login = null;
+        }
         Save();
         StopClockTimer();
         CancelLoad();
