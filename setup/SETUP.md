@@ -1,6 +1,6 @@
 # Multi-Platform Dev Setup (`macOS` + `Windows` + `Ubuntu`)
 
-Tilawa uses **macOS (Apple Silicon)** as the sole primary development machine and Git source of truth. **Windows (`x64`)** and **Ubuntu (`x64`, 26.04+)** are target machines for building, testing, and reviewing their native ports.
+The setup connects an Apple Silicon Mac to Windows x64 and Ubuntu x64 (26.04+) build hosts.
 
 ## Scripts in this directory
 
@@ -67,28 +67,34 @@ mutagen project start
 - Edits, renames, and deletions on macOS mirror immediately to Windows and Ubuntu with zero merge conflicts.
 - Only build inputs sync. Docs, design boards, Apple and Android sources, `.git` and `local.properties` stay on macOS. Windows gets no `linuxApp`, and Ubuntu gets no `windowsApp`.
 - Build directories (`build/`, `bin/`, `obj/`, `.gradle/`, `.kotlin/`) are excluded, so each OS keeps its own native build outputs. A path added to the ignores later is left on the remote, so delete it there by hand.
-- **Do not edit source files directly on Windows or Ubuntu while Mutagen is running** — macOS is the source of truth and will overwrite remote edits.
+- One-way sync can overwrite remote edits.
 
 ---
 
 ## 2. Daily iteration workflow
 
-### UI-only edit (skips Gradle, rebuilds in seconds)
-- **macOS:** `./setup/dev-mac.sh`
-- **Windows (in RDP terminal):** `.\setup\dev-win.ps1`
-- **Ubuntu (in RDP terminal):** `./setup/dev-linux.sh`
+Run each command from the repository root on the indicated host. For an interactive launch, omit the build-only flag and run the script in a desktop session.
+
+| Host | Build without launching | InteropSmoke | Rebuild shared core |
+|---|---|---|---|
+| macOS | `./setup/dev-mac.sh --build-only` | `./setup/dev-mac.sh --smoke` | `--core` |
+| Windows x64 | `.\setup\dev-win.ps1 -BuildOnly` | `.\setup\dev-win.ps1 -Smoke` | `-Core` |
+| Ubuntu x64 26.04+ | `./setup/dev-linux.sh --build-only` | `./setup/dev-linux.sh --smoke` | `--core` |
 
 ### Shared KMP core edit (`Tilawa/shared`)
-- **macOS:** `./setup/dev-mac.sh --core` *(add `--no-test` to skip unit tests during rapid edits)*
-- **Windows:** `.\setup\dev-win.ps1 -Core` *(add `-NoTest` to skip `mingwX64Test`)*
-- **Ubuntu:** `./setup/dev-linux.sh --core` *(add `--no-test` to skip `linuxX64Test`)*
+
+Append the core flag to the build or smoke command to rebuild the native bridge and run the host’s Kotlin tests. For rapid iteration, `--no-test` or `-NoTest` skips tests. The Windows and Linux runners also refresh the [NuGet cache](#3-platform-notes--gotchas).
+
+On Ubuntu, run `./setup/dev-linux.sh --flatpak-smoke` for the headless Flatpak and MPRIS check.
 
 ### Design token edit (`design/tokens.json`)
-Regenerate platform token outputs on macOS (never hand-edit `TilawaTokens.xaml` or `design/linux/style*.css`):
+Regenerate the platform outputs on macOS.
+
 ```bash
 python3 Tilawa/scripts/generate_tokens.py
 ```
-Or pass `--tokens` to `./setup/dev-mac.sh --tokens`. Mutagen mirrors the generated XAML and CSS automatically.
+
+To regenerate and build together, run `./setup/dev-mac.sh --tokens`. Mutagen mirrors the generated XAML and CSS automatically.
 
 ### Trigger remote builds & smoke checks from macOS over SSH
 ```bash
@@ -135,7 +141,7 @@ Requirements:
 
 ## 3. Platform notes & gotchas
 
-- **Stale `Tilawa.Core` NuGet cache:** `Tilawa.Core` stays pinned at `0.2.0` during development (`Tilawa/shared/build/nuget`). `dev-win.ps1 -Core` and `dev-linux.sh --core` automatically delete the cached `tilawa.core` directory from the global NuGet cache (`~/.nuget/packages/tilawa.core` or `%USERPROFILE%\.nuget\packages\tilawa.core`) after `:shared:packNuget`. If you run `gradlew :shared:packNuget` manually, clear that folder before running `dotnet`.
+- **Stale `Tilawa.Core` NuGet cache:** `Tilawa.Core` stays pinned at `0.2.0` during development (`Tilawa/shared/build/nuget`). `dev-win.ps1 -Core` and `dev-linux.sh --core` automatically delete the cached `tilawa.core` directory from the global NuGet cache (`~/.nuget/packages/tilawa.core` or `%USERPROFILE%\.nuget\packages\tilawa.core`) after `:shared:packNuget`. After each manual `:shared:packNuget`, clear that package folder before running `dotnet`. If `NUGET_PACKAGES` is set, use its `tilawa.core` subdirectory.
 - **Ubuntu 26.04 native vs. Flatpak:** Ubuntu 26.04 ships GTK 4.20+ and libadwaita 1.8+, so `dev-linux.sh` runs directly via `dotnet run` for instant UI iteration. Use `--flatpak` or `--flatpak-smoke` before PRs/releases to match CI and the GNOME 49 Flatpak runtime.
 - **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `./setup/screenshots.sh windows` opens the build on the signed-in desktop from macOS without an RDP terminal.
 - **Mutagen needs `cmd.exe` as the Windows SSH shell:** Mutagen 0.18 cannot install its agent when Windows OpenSSH's default shell is PowerShell. In an elevated PowerShell, run `Set-ItemProperty HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\Windows\System32\cmd.exe`. The `ssh … "powershell -File …"` commands above work under either shell.

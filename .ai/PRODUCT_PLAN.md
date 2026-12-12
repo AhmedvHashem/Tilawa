@@ -1,0 +1,293 @@
+# Version 1 product implementation plan
+
+Use the [product specification](PRODUCT.md) for current scope and the [technical plan](TECH_PLAN.md) for T0–T8 dependencies. See the [platform baseline](README.md#platform-status) before starting work. P5 and P9 retain their IDs for historical references.
+
+## Delivery policy
+
+- Complete and approve each behavior on macOS first.
+- Treat macOS as the reference for feature meaning, content and states.
+- Translate that behavior to native platform patterns rather than copying macOS layout.
+- Ship no visible control without working behavior.
+- Keep later features out of v1 implementation and design work.
+- Prefer one complete reciter-to-playback journey over partial catalog-wide coverage.
+- Build the listening chain before the library destinations that decorate it.
+- Do not start fixed-page Mushaf or translation work during v1; word-level timing is permanently out of scope.
+
+## Product increment map
+
+```text
+P0 Lock v1 content and interaction contract
+└── P1 Reciter discovery
+    └── P2 Recording selection
+        └── P3 Edition surah browsing
+            └── P4 Continuous playback and the persistent player bar
+                ├── P6 Library search and filtering
+                ├── P7 Recently played and resume
+                └── P8 Collections and favorites
+                    └── P10 Accessibility and failure recovery
+                        └── P11 Five-platform release parity
+```
+
+P5 (reader) and P9 (downloads) are deferred to Later features since 2026-11-23; their numbers are kept so references stay stable. P6 to P8 depend on the durable library store proved in T2.
+
+## P0 — Lock the v1 product contract
+
+The redesign reopened P0 on 2026-09-22. Reader, download and bookmark decisions here are historical and remain deferred. The interaction contract covers the library screens, persistent player bar and General settings.
+
+Outcome: implementation teams share one product contract.
+
+Tasks:
+
+- [x] Record the bundled Quran text edition, historical source attribution, revision, checksum and display name; retain the owner-confirmed free license for use as-is (2026-09-21).
+- [x] Define the initial rule: bundled text is Hafs only (`rewaya_id = 1`); unknown and other provider riwayat stay audio-only.
+- [x] Verify the featured-reciter names and preferred editions against live provider data without guessing IDs (2026-09-15; see confirmed content inputs).
+- [x] Define canonical English and Arabic terminology in the product specification.
+- [x] Define the v1 labels and offline states.
+- [x] Confirm that untimed audio remains fully playable with no highlighted ayah.
+- [x] Confirm that incompatible text editions are clearly audio-only.
+- [x] Confirm reflowing Unicode text as the only v1 Quran renderer.
+- [x] Select a Quran font under the SIL Open Font License 1.1. Amiri Quran was selected here. The redesign names Scheherazade New first, so the open item below decides the primary face.
+- [x] Define compact, expanded and desktop arrangements in the canonical screens and platform expression checklist.
+- [x] Adopt the redesign as the canonical macOS direction and record it under Design source (2026-09-22).
+- [x] Define the three exclusive capability badges: Verse Sync, Full Audio and Audio only.
+- [ ] Confirm the primary Quran font: Scheherazade New, which the redesign names first, or Amiri Quran, which P0 selected. Both are SIL OFL 1.1.
+- [ ] Define history retention: a session cap, an age cap or neither.
+- [ ] Define what the heard percentage counts, and when a session is complete.
+- [ ] Define the shuffle rule for an edition and for a collection.
+- [ ] Confirm the Arabic terms added to the terminology table.
+
+Acceptance:
+
+- The content manifest inputs are known.
+- Every v1 control maps to a real v1 behavior.
+- Each screen has approved content, loading, empty, offline, unavailable and error states.
+- No later feature is needed to complete the primary journey.
+
+See the [terminology and state contract](PRODUCT.md#terminology-and-state-contract) and [confirmed content inputs](PRODUCT.md#confirmed-content-inputs).
+
+Technical dependency: T0 and the content portion of T1.
+
+## P1 — Reciter discovery
+
+Outcome: a user can reliably find and select a human reciter.
+
+Tasks:
+
+- [ ] Present featured reciters first without hiding the rest of the catalog.
+- [ ] Show the reciter's name in the interface language with calligraphic artwork.
+- [ ] Show a Verse Sync badge on a reciter with verified timing.
+- [ ] Show the shown-of-total count beside the section header.
+- [ ] Use a native grid where space supports it and a native list or adaptive grid where it does not.
+- [ ] Build the sidebar with its destinations, its Library group of Favorites and collections, and live counts.
+- [ ] Give each interactive item clear hover, focus, pressed and selected behavior appropriate to the platform.
+- [ ] Provide initial loading, successful content, empty catalog, offline failure and retry states.
+- [ ] Preserve the latest selection when a stale request completes.
+- [ ] Make the complete list reachable by keyboard, touch, pointer and screen reader.
+
+Acceptance:
+
+- Selecting a reciter always opens that reciter's details.
+- A failed first request can be retried without relaunching.
+- Reciter names remain readable at supported text sizes.
+- Featured ordering is editorial data, not hard-coded UI duplication.
+- Sidebar counts match the real contents of each destination.
+
+Technical dependency: T1, followed by the relevant platform phase.
+
+## P2 — Recording selection
+
+Outcome: a user understands and selects the precise recitation they will hear.
+
+Tasks:
+
+- [ ] Show the cover with the reciter's gold calligraphy and name in the interface language, and the country and dates when curated.
+- [ ] Show one tab per riwayah and a chip per recording, Ḥafṣ ʿan ʿĀṣim · Murattal first and open, then by riwayah and style.
+- [ ] Show available-surah count and one exclusive capability badge for the open recording.
+- [ ] State riwayah/text compatibility in plain language on the open recording's line.
+- [ ] Label the default recording "Default".
+- [ ] Offer Play: the open recording from its first available surah.
+- [ ] Show a one-recording reciter with a riwayah heading above the recording summary and surahs.
+- [ ] Explain unavailable or incompatible content without exposing provider implementation details.
+- [ ] Return naturally to the reciter library using the platform's navigation convention.
+
+Acceptance:
+
+- Selecting a tab shows its surah list in place.
+- Verse Sync, Full Audio and Audio only editions are visually distinguishable, and never combined.
+- No selection can generate playback for a surah absent from that edition.
+
+Technical dependency: T1, followed by the relevant platform phase.
+
+## P3 — Edition surah browsing
+
+Outcome: a user can see and start any surah of the open recording on the reciter page.
+
+Tasks:
+
+- [ ] Show the tabs above the surah list, scrolling with the page, with arrow keys between tabs.
+- [ ] List every surah with index, number, English name, Arabic name and ayah count.
+
+- [ ] Load the remaining surahs of a long edition progressively without blocking the first screen.
+- [ ] Provide play all and shuffle.
+- [ ] Show the verified-timing badge only when timing is verified for that edition.
+- [ ] Provide mushaf-order sorting and surah search inside the edition.
+- [ ] Provide loading, empty, unavailable and retry states.
+
+Acceptance:
+
+- Every listed surah either starts playback or explains why it cannot.
+- Phones show the same information as a native list without a horizontal table.
+
+Technical dependency: T1 and T3, then T4 to T7.
+
+## P4 — Continuous playback and the persistent player bar
+
+Outcome: continuous listening works as one stable, native activity that survives all navigation.
+
+Tasks:
+
+- [ ] Make the player bar present on every screen.
+- [ ] Show the current surah, reciter and observed playback state in the bar.
+- [ ] Load one continuous file for the selected surah.
+- [ ] Implement play/pause, previous, next, seek, elapsed time, duration and volume.
+- [ ] Show a plain whole-surah scrubber for every recording, and a separate interactive āyah lens when valid timing is available.
+- [ ] Show the ayah position for a timed recording, and none for an untimed one.
+- [ ] Keep playback running while navigating anywhere in the application.
+- [ ] Implement play all and shuffle for an edition and a collection.
+- [ ] Show preparing, buffering, playing, paused, interrupted, ended and failed states from the actual player.
+- [ ] Continue to the next available surah after completion.
+- [ ] Expose now-playing information and transport controls through the native operating-system surface.
+
+Acceptance:
+
+- Playback does not create gaps between ayat by switching files.
+- Changing screens never destroys playback.
+- The interface never says "playing" merely because the play button was pressed.
+- Previous and next never select an unavailable surah.
+
+Technical dependency: T1 and T3, then T4 to T7.
+
+## P5 — Read-along reader
+
+Status: deferred to Later features on 2026-11-23. Version 1 shows no Quran text.
+
+## P6 — Library search and filtering
+
+Outcome: a user finds any entity in the library by name.
+
+Tasks:
+
+- [ ] Search reciters, edition surahs, history and collection items.
+- [ ] Match English names, Arabic names and transliterations using normalized text.
+- [ ] Keep display text verbatim and never normalize what is shown.
+- [ ] Filter reciters by riwayah, recitation style and Verse Sync, with combining filters.
+- [ ] Clear all filters in one action.
+- [ ] Show a no-results state that is visually distinct from a failure state.
+- [ ] Keep search responsive while a catalog request is still running.
+
+Acceptance:
+
+- An Arabic query and an English query find the same reciter.
+- No result is a no-results state, never an error or an empty screen.
+- Clearing the filters restores the full catalog without a new request failure.
+
+Technical dependency: T1 and T2, then the relevant platform phase.
+
+## P7 — Recently played and resume
+
+Outcome: a user returns to what they were listening to.
+
+Tasks:
+
+- [ ] Record a session per recording edition and surah.
+- [ ] Store media position, derived ayah, heard fraction and last-played time.
+- [ ] Update an existing session on replay instead of adding a duplicate.
+- [ ] Show the continue-listening card with the stopped position, remaining time and a resume action.
+- [ ] Group history by day, newest first, with a session count.
+- [ ] Remove one session, and clear the whole history.
+- [ ] Survive application restart.
+
+Acceptance:
+
+- Resume restores the same recording and seeks to the stored position.
+- Stopping mid-surah, quitting and relaunching still offers the correct resume point.
+- Clearing history removes every durable record, not only the visible list.
+
+Technical dependency: T2, then the relevant platform phase.
+
+## P8 — Collections and favorites
+
+Outcome: a user keeps chosen recitations together.
+
+Tasks:
+
+- [ ] Provide a pinned Favorites collection that cannot be renamed, reordered or deleted.
+- [ ] Keep reciters in Favorites, by id with a name snapshot, from the reciter page or a reciter card.
+- [ ] Create, rename, reorder, edit and delete user collections.
+- [ ] Add and remove recordings, and keep a user collection's manual order.
+- [ ] Store a collection item as edition plus surah, never as a bare surah number.
+- [ ] Show per-collection item and reciter counts.
+- [ ] Keep an item visible and clearly unavailable when its recording leaves the catalog.
+- [ ] Survive application restart.
+
+Acceptance:
+
+- Playing a collection plays its items in its manual order.
+- A collection and its order survive restart.
+
+Technical dependency: T2, then the relevant platform phase.
+
+## P9 — Offline downloads and storage
+
+Status: deferred to Later features on 2026-11-23. Version 1 streams every surah.
+
+## P10 — Accessibility and failure recovery
+
+Outcome: the whole product remains understandable and operable beyond the happy path.
+
+Tasks:
+
+- [ ] Provide accessible names, roles, state and value for every interactive control, including the player bar's seek control.
+- [ ] Preserve logical focus order in RTL and LTR interface contexts.
+- [ ] Support native text scaling without clipping player metadata, table columns or controls.
+- [ ] Support keyboard operation on desktop and external-keyboard operation where expected on mobile.
+- [ ] Announce loading completion and playback failure.
+- [ ] Verify text contrast over every translucent material in both the light appearance and the platform's increased-contrast setting.
+- [ ] Make retry available for recoverable catalog, edition, timing and playback failures.
+- [ ] Preserve cancellation so navigating away does not produce a delayed error or stale screen.
+- [ ] Use respectful, plain-language error copy without exposing URLs, exception names or provider internals.
+
+Acceptance:
+
+- Every acceptance-journey step completes with the platform screen reader.
+- The desktop journey completes without a pointer.
+- Large text does not hide the selected reciter, edition or primary playback control.
+- Reduced-transparency and increased-contrast settings keep every label readable.
+- A recoverable failure never requires an application restart.
+
+Technical dependency: included in T3 to T8, not deferred to a post-v1 cleanup phase.
+
+## P11 — Five-platform release parity
+
+Outcome: users receive the same Tilawa v1 product through five native experiences.
+
+Tasks:
+
+- [ ] Record the macOS reference journey and state screenshots after the in-scope P1–P10 increments pass.
+- [ ] Verify equivalent Android behavior on compact and expanded widths.
+- [ ] Verify equivalent iOS behavior on iPhone and iPad layouts.
+- [ ] Verify equivalent Windows behavior from the installed x64 package.
+- [x] Verify equivalent Linux behavior from the installed x64 Flatpak.
+- [ ] Compare labels, catalog ordering, content identity, selected edition, capability badges and error meanings across platforms.
+- [ ] Verify that history and collections survive restart on every platform.
+- [ ] Verify each platform uses native navigation and controls rather than macOS-shaped replacements.
+- [ ] Close every v1 parity gap or remove the unsupported feature from all v1 applications.
+
+Acceptance:
+
+- Every step in the version 1 acceptance journey passes on all five platforms.
+- All version 1 feature-list checkboxes are supported by evidence.
+- Quran text and content validation and licenses are complete.
+- No later-feature control is visible.
+
+Technical dependency: T8.
