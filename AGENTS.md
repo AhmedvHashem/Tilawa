@@ -5,6 +5,7 @@
 
 See [setup/SETUP.md](setup/SETUP.md) for machine bootstrap and sync details.
 
+- **Tilawa installations:** Agents may install or reinstall Tilawa and modify, replace, uninstall, or delete older installed versions without asking again when needed for development or testing. This applies to local and remote development machines, test devices, emulators, and simulators. Preserve user data unless separately authorized to clear it.
 - **Single source of truth (macOS):** macOS (Apple Silicon) is the primary development machine and owns Git. Source files sync one-way (`one-way-replica` via Mutagen, configured in gitignored `mutagen.yml`) to Windows (`x64`) and Ubuntu (`x64`, 26.04+). Do not make lasting source edits on Windows or Ubuntu while one-way sync is active.
 - **Use the `setup/` runners for local and remote verification:**
   - macOS: `./setup/dev-mac.sh` (`--core`, `--no-test`, `--tokens`, `--smoke`, `--build-only`)
