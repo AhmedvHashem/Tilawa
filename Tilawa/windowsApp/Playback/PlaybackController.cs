@@ -22,7 +22,35 @@ public sealed class PlaybackClock
 {
     private int? _ayah;
 
-    public double Elapsed { get; internal set; }
+    // The scrubber, lens and transport commands share one optimistic position.
+    // A second seek replaces it immediately, even while the media timer is paused.
+    private DateTime? _seekRequestedAt;
+    public double Elapsed { get; private set; }
+
+    internal void Reset(double position = 0)
+    {
+        _seekRequestedAt = null;
+        Elapsed = position;
+    }
+
+    internal void Seek(double target)
+    {
+        Elapsed = target;
+        _seekRequestedAt = DateTime.UtcNow;
+        RaiseTick();
+    }
+
+    internal void Resume()
+    {
+        if (_seekRequestedAt != null) _seekRequestedAt = DateTime.UtcNow;
+    }
+
+    internal void Observe(double seconds)
+    {
+        if (_seekRequestedAt is DateTime requested && Math.Abs(seconds - Elapsed) >= 0.8 &&
+            DateTime.UtcNow - requested <= TimeSpan.FromSeconds(3)) return;
+        Reset(seconds);
+    }
 
     /// <summary>The ayah at the position; only a timed recording has one.</summary>
     public int? Ayah
@@ -50,8 +78,6 @@ public sealed class PlaybackController : IDisposable
     private MediaPlaybackItem? _item;
     private PlaybackMetadata? _metadata;
     private double _pendingStart;
-    private double? _pendingSeek;
-    private DateTime _seekRequestedAt;
     private bool _pendingAutoplay;
     private FirstAudio? _firstAudio;
     private double _volume = 1;
@@ -71,9 +97,9 @@ public sealed class PlaybackController : IDisposable
             if (_pendingStart > 0)
             {
                 _player.PlaybackSession.Position = TimeSpan.FromSeconds(_pendingStart);
-                Clock.Elapsed = _pendingStart;
+                var start = _pendingStart;
                 _pendingStart = 0;
-                Clock.RaiseTick();
+                Clock.Seek(start);
             }
             RefreshDuration();
             if (autoplay) _player.Play();
@@ -81,7 +107,7 @@ public sealed class PlaybackController : IDisposable
         });
         _player.MediaEnded += (sender, _) => OnUi(sender, () =>
         {
-            Clock.Elapsed = Duration;
+            Clock.Reset(Duration);
             Clock.RaiseTick();
             SetState(PlaybackState.Ended);
             Finished?.Invoke();
@@ -112,7 +138,6 @@ public sealed class PlaybackController : IDisposable
     public string? FailureMessage { get; private set; }
     public double Duration { get; private set; }
     public double Elapsed => Clock.Elapsed;
-    public double ObservedElapsed { get; private set; }
     public bool IsPlaying => State == PlaybackState.Playing;
     public bool IsActive => State is PlaybackState.Playing or PlaybackState.Buffering;
 
@@ -148,9 +173,7 @@ public sealed class PlaybackController : IDisposable
         if (_disposed) return;
         _pendingStart = Math.Max(startAt, 0);
         _pendingAutoplay = autoplay && _pendingStart > 0;
-        Clock.Elapsed = 0;
-        ObservedElapsed = 0;
-        _pendingSeek = null;
+        Clock.Reset();
         Duration = 0;
         FailureMessage = null;
         _firstAudio = null;
@@ -193,7 +216,7 @@ public sealed class PlaybackController : IDisposable
             return;
         }
         if (State == PlaybackState.Ended) Seek(0);
-        if (_pendingSeek != null) _seekRequestedAt = DateTime.UtcNow;
+        Clock.Resume();
         _player.Play();
     }
 
@@ -217,14 +240,12 @@ public sealed class PlaybackController : IDisposable
         if (_pendingStart > 0 && State == PlaybackState.Preparing)
         {
             _pendingStart = target;
+            Clock.Seek(target);
             return;
         }
-        _pendingSeek = target;
-        _seekRequestedAt = DateTime.UtcNow;
         _player.PlaybackSession.Position = TimeSpan.FromSeconds(target);
         if (State == PlaybackState.Ended) SetState(PlaybackState.Paused);
-        Clock.Elapsed = target;
-        Clock.RaiseTick();
+        Clock.Seek(target);
     }
 
     public void Restart() => Seek(0);
@@ -235,9 +256,7 @@ public sealed class PlaybackController : IDisposable
         if (_disposed) return;
         _pendingStart = 0;
         _pendingAutoplay = false;
-        Clock.Elapsed = 0;
-        ObservedElapsed = 0;
-        _pendingSeek = null;
+        Clock.Reset();
         Duration = 0;
         FailureMessage = null;
         _firstAudio = null;
@@ -306,9 +325,7 @@ public sealed class PlaybackController : IDisposable
     {
         if (_disposed || _item == null || State is not (PlaybackState.Playing or PlaybackState.Buffering)) return;
         var seconds = _player.PlaybackSession.Position.TotalSeconds;
-        ObservedElapsed = double.IsFinite(seconds) ? Math.Max(seconds, 0) : 0;
-        if (_pendingSeek is double target && (Math.Abs(ObservedElapsed - target) < 0.8 || DateTime.UtcNow - _seekRequestedAt > TimeSpan.FromSeconds(3))) _pendingSeek = null;
-        Clock.Elapsed = _pendingSeek ?? ObservedElapsed;
+        Clock.Observe(double.IsFinite(seconds) ? Math.Max(seconds, 0) : 0);
         RefreshDuration();
         Clock.RaiseTick();
     }

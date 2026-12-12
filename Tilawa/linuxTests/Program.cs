@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Tilawa.Core.Api;
 using Tilawa.Linux;
@@ -17,13 +18,30 @@ public static class Program
         passed++;
     }
 
-    public static async Task<int> Main()
+    private static void UseStore(string tempDir)
     {
-        var tempDir = Path.Combine(Path.GetTempPath(), $"tilawa-linux-tests-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(tempDir);
         SetEnv("XDG_STATE_HOME", tempDir, 1);
         SetEnv("XDG_DATA_HOME", tempDir, 1);
         SetEnv("XDG_CACHE_HOME", tempDir, 1);
+    }
+
+    public static async Task<int> Main(string[] args)
+    {
+        if (args is ["--reopen", var directory])
+        {
+            UseStore(directory);
+            GLib.Module.Initialize();
+            L.Start("en");
+            await using var library = new Library();
+            Assert(DisplayedFavorites(library).SequenceEqual([1, 3, 2]), "Manual order survives a process restart");
+            library.ToggleFavorite(Favorite(4));
+            Assert(DisplayedFavorites(library).SequenceEqual([4, 1, 3, 2]), "New favorite precedes manual order");
+            return 0;
+        }
+
+        var tempDir = Path.Combine(Path.GetTempPath(), $"tilawa-linux-tests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        UseStore(tempDir);
 
         try
         {
@@ -32,6 +50,15 @@ public static class Program
             TestTimingAndAyahLookup();
             TestNamesAndLocalization();
             await TestLibraryCollectionsAndPlaybackGuards();
+
+            // Reopen through a fresh native runtime after disposing the original store.
+            var start = new ProcessStartInfo("dotnet") { UseShellExecute = false };
+            start.ArgumentList.Add(typeof(Program).Assembly.Location);
+            start.ArgumentList.Add("--reopen");
+            start.ArgumentList.Add(tempDir);
+            using var child = Process.Start(start) ?? throw new InvalidOperationException("Cannot reopen test store");
+            child.WaitForExit();
+            Assert(child.ExitCode == 0, "Favorites restart and subsequent insertion");
 
             Console.WriteLine($"TilawaLinuxTests passed ({passed} assertions).");
             return 0;
@@ -74,6 +101,12 @@ public static class Program
         L.Start("en");
     }
 
+    private static Recording Favorite(int chapter) =>
+        new(new("mp3quran", 1), chapter, new("mp3quran", 1), "Reciter A", "Murattal", "Hafs", "r1");
+
+    private static IEnumerable<int> DisplayedFavorites(Library library) =>
+        library.Favorites.Items.Reverse().Select(item => item.Recording.ChapterId);
+
     private static async Task TestLibraryCollectionsAndPlaybackGuards()
     {
         await using var library = new Library();
@@ -85,8 +118,9 @@ public static class Program
         playback.NextAyah();
         Assert(playback.Position == 0, "Untimed ayah commands leave position untouched");
 
-        var recA = new Recording(new("mp3quran", 1), 1, new("mp3quran", 1), "Reciter A", "Murattal", "Hafs", "r1");
-        var recB = new Recording(new("mp3quran", 2), 2, new("mp3quran", 1), "Reciter A", "Murattal", "Hafs", "r1");
+        var recA = Favorite(1);
+        var recB = Favorite(2);
+        var recC = Favorite(3);
 
         var colId = library.CreateCollection("Parity Test", recA);
         Assert(!string.IsNullOrWhiteSpace(colId), "CreateCollection succeeds");
@@ -98,13 +132,10 @@ public static class Program
 
         library.ToggleFavorite(recA);
         library.ToggleFavorite(recB);
-        var displayedFav = library.Favorites.Items.Reverse().ToArray();
-        Assert(displayedFav.Length == 2 && displayedFav[0].Recording.ChapterId == 2, "Favorites displays newest first");
-
-        library.MoveRecordingItem(library.Favorites.Id, displayedFav[0].Recording, displayedFav[1].Recording);
-        var afterMove = library.Favorites.Items.Reverse().ToArray();
-        Assert(afterMove[0].Recording.ChapterId == 1 && afterMove[1].Recording.ChapterId == 2,
-            "MoveRecordingItem reorders Favorites using displayed reversed order");
+        library.ToggleFavorite(recC);
+        Assert(DisplayedFavorites(library).SequenceEqual([3, 2, 1]), "Favorites displays newest first");
+        library.MoveRecordingItem(library.Favorites.Id, recA, recC);
+        Assert(DisplayedFavorites(library).SequenceEqual([1, 3, 2]), "Move uses displayed order");
 
         library.DeleteCollection(colId!);
         Assert(library.Collections.All(c => c.Id != colId), "DeleteCollection removes collection");

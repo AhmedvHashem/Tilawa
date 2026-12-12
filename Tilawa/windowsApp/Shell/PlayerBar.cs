@@ -34,8 +34,6 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private QueueItem? _shownItem;
     private FrameworkElement? _byline;
     private string? _announcedError;
-    private double? _seekTarget;
-    private DateTime _seekStarted;
     private bool _scrubbing;
     private bool _updating;
 
@@ -57,7 +55,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         _seek.ValueChanged += (_, e) =>
         {
             if (_updating) return;
-            if (!_scrubbing) SeekHeld(e.NewValue);
+            if (!_scrubbing) Seek(e.NewValue);
             UpdateTimeText(e.NewValue);
         };
         _elapsed.Width = _duration.Width = 44;
@@ -144,15 +142,11 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     {
         if (!_scrubbing) return;
         _scrubbing = false;
-        SeekHeld(_seek.Value);
+        Seek(_seek.Value);
     }
 
-    private void SeekHeld(double target)
-    {
-        _seekTarget = Math.Clamp(target, 0, Services.Player.Duration * 0.999);
-        _seekStarted = DateTime.UtcNow;
-        Services.Player.Seek(_seekTarget.Value);
-    }
+    private static void Seek(double target) =>
+        Services.Player.Seek(Math.Clamp(target, 0, Services.Player.Duration * 0.999));
 
     private void Update()
     {
@@ -163,7 +157,6 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         {
             _shownItem = item;
             _scrubbing = false;
-            _seekTarget = null;
             if (_error.Parent is Panel previousPanel) previousPanel.Children.Remove(_error);
             if (item == null)
             {
@@ -262,8 +255,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private void UpdateClock()
     {
         if (_scrubbing) return;
-        if (_seekTarget is double target && (Math.Abs(Services.Player.ObservedElapsed - target) < 0.8 || DateTime.UtcNow - _seekStarted > TimeSpan.FromSeconds(3))) _seekTarget = null;
-        var time = _seekTarget ?? Services.Player.Elapsed;
+        var time = Services.Player.Elapsed;
         _updating = true;
         _seek.Value = Services.NowPlaying.Current == null ? 0 : Math.Min(time, _seek.Maximum);
         _updating = false;

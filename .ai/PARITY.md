@@ -1,8 +1,8 @@
 # Desktop parity — macOS to Windows and Linux
 
-Audited on 2026-12-12 at `3acb752`. This is a source and Git history review. No apps were run and no screenshots were compared during the audit. The tables describe that commit. Recheck the assigned gaps against the current checkout before implementing them.
+The original source audit used `3acb752`. The tables now include the desktop implementation in `3586e6d` and the follow-up fixes reviewed on 2026-12-12. The G section tracks outstanding verification.
 
-macOS is the behavioral baseline. Match its capabilities, content hierarchy and states using native WinUI 3 and GTK 4/libadwaita controls. The largest gaps are playback navigation, the player bar, surah rows and Favorites ordering.
+macOS is the behavioral baseline. Match its capabilities, content hierarchy and states using native WinUI 3 and GTK 4/libadwaita controls.
 
 ## Handoff for implementation models
 
@@ -14,13 +14,19 @@ Start with [the implementation plan](#implementation-plan). Phases 1 and 4 can b
 
 ## Implementation evidence — 2026-12-12
 
-The tables below reflect the parity implementation status on top of `3acb752` (snapshotted at `refs/checkpoints/parity-final` without modifying `HEAD` or touching `Tilawa/macosApp/`).
+The initial port in `3586e6d` included the shared `splitVariant` correction and the native desktop changes. The follow-up changes below leave macOS and the shared core unchanged.
 
-- Phase 1 is complete on Windows and Linux (`windows-phase1.md`, `linux-phase1.md`). Real hardware suspend/wake (`G8`) remains unverified; Linux does not hold a logind `delay` inhibitor.
-- The shared repository (`QuranRepositoryImpl.kt`) preserves full muṣḥaf names until `splitVariant`, restoring recording variants across all three ports.
-- Phases 2–6 and `G7` native regression tests (`TilawaWindowsTests`: 30 assertions; `TilawaLinuxTests`: 19 assertions) are complete and documented in [Windows Phases 2–7](../build/parity/windows-phases2-7.md) and [Linux Phases 2–7](../build/parity/linux-phases2-7.md).
-- Final post-edit checks passed: `sync_strings.py --check`, `check_content.py` (114 chapters, 6,236 verses), `dev-mac.sh --smoke`, `:shared:macosArm64Test` (55/55) and `:shared:linuxX64Test` (55/55), Windows `dev-win.ps1 -BuildOnly` + `-Smoke` + Session 1 UIA sweep (`unnamed=0` across 7 views), Linux `dev-linux.sh --build-only` + `--smoke` + `--flatpak-smoke`, live AT-SPI sweep (`unnamed=0` across 6 views), and GNOME Wayland PNG inspection (`linux-p2-*.png`).
-- Still open: live Narrator/Orca spoken walkthroughs (`G2`, `G4`), real network disconnect/recovery (`G3`), physical hardware sleep/wake (`G8`), interactive drag UI stress/narrow-window pass (`G5`), and on-monitor visual inspection of the final Windows UI/Dark+red accent (`G1`, `G6`) because remote `hashem-windows` DWM capture returned black swapchain frames even on `refs/checkpoints/parity-1` (while `RenderTargetBitmap` captured non-empty `2216x1388` XAML output).
+| Scope | Follow-up result | Evidence |
+|---|---|---|
+| Linux A17, B10, D4, E3 | Explicit Play starts or continues playback. Direct controls still toggle. Profile and collection activation uses that source’s queue. | In an isolated GTK session, invoked Play through AT-SPI on Continue, the player and Now Playing. MPRIS stayed Playing after each and switched to Paused on the direct button. Double-clicking the same recording as the last Favorite changed CanGoNext from true to false. |
+| Linux B2, B3, B6, B7, D9 | Headerless collections, number on resting rows, primary title priority and whole Arabic titles when space permits. | Inspected Favorites and History. Opening the queue hid the longer secondary title without truncating Al-Baqarah. Closing it restored the Arabic title. Dragging the first Favorite below the second reversed the two rows. |
+| Windows A7, A16, G4 | UI Automation adjusts by timing occurrence. The lens and scrubber read one pending seek from the playback clock. | Native tests cover repeated verses, gaps, the lead-in, successive paused seeks, stale samples and track changes. Live Narrator adjustment and switching seek controls on a paused stream still need verification. |
+| Windows B2, C9 | Full-row hover and keyboard focus reveal the control. Filtering hides grips and disables dragging. | Signed-in Windows captures show numbered rows, no grips after filtering Favorites and restored grips on clearing the search. |
+| Both C3, C4, G7 | The native runners now reopen an isolated store in a child process. | Add A, B, C, move A above C, reopen and verify A, C, B. Add D and verify D, A, C, B. |
+
+Both native builds and interop smoke tests passed. The Windows runner reported 41 assertions and Linux reported 20. Each runner counts its child-process result as one assertion. String synchronization and content integrity passed for all 114 chapters and 6,236 verses. Flatpak smoke passed with a D-Bus warning at shutdown. The install also warned that the GNOME 49 runtime is out of support.
+
+The original checks included macOS smoke, 55 shared tests each on macOS and Linux, and accessibility tree checks on Windows and Linux. The remaining live checks are listed in G. The Linux sleep handler still has no logind delay inhibitor.
 
 ## Git references
 
@@ -77,7 +83,7 @@ Both ports already have unified reciter profiles. Build on them. The earlier sep
 | B4 | Consistent current-track highlight and playing indicator | Ported | Ported (`PlayingBars`) | D |
 | B5 | Direct favorite heart on non-queue rows | Present | Ported (synced with profile heart) | D |
 | B6 | Surah name gets width priority over reciter | Aligned | Aligned | D |
-| B7 | Show secondary Arabic surah name whole or omit it | Aligned (`WholePairPanel`) | Ported (`AttachWholeOrOmit`) | D |
+| B7 | Show secondary Arabic surah name whole or omit it | Aligned (`WholePairPanel`) | Ported (`SecondarySurahName`) | D |
 | B8 | Independently clickable reciter and recording names | Ported | Ported | D |
 | B9 | Recording names include distinguishing variant | Ported (`splitVariant` core fix) | Ported (`RecordingDisplayName` + core fix) | D |
 | B10 | Single-click selects, double-click plays, direct button toggles current track | Aligned | Aligned | D |
@@ -161,30 +167,20 @@ For F4 and F5, verify discoverability and keyboard access before changing native
 
 ### G. Accessibility and verification
 
-These are quality issues and open checks. Historical test results predate the proposed parity work.
+The checks below distinguish automated evidence from outstanding interactive verification.
 
 | ID | Check | Platform | Status (2026-12-12) |
 |---|---|---|---|
 | G1 | Recheck the dark system accent in dark mode. [TECH.md](TECH.md) reports about 2.2:1 contrast with a dark red accent. | Windows | Unit tested (`ThemeService.EnsureContrast` in `TilawaWindowsTests`); interactive visual check still open |
 | G2 | Complete the documented outstanding live Narrator journey. | Windows | Open (UIA sweep passed; live Narrator speech unverified) |
 | G3 | Exercise real network loss and recovery in addition to simulated failure. | Windows | Open |
-| G4 | Verify screen-reader access to the lens and independent transport commands. | Both | UIA (`unnamed=0`, `RangeValue`, `ItemStatus`) & AT-SPI (`unnamed=0`, slider values, menu sensitivity) verified; live Narrator/Orca speech unverified |
-| G5 | Verify keyboard focus, row recycling and reordering. | Both | Automated collection/Favorites move & keyboard transport tested; manual drag UI & stress sweep partial |
-| G6 | Check RTL layout with the new player, lens and reordered columns. | Both | Linux RTL verified visually (`linux-p2-rtl-timed.png`); Windows `FlowDirection` coded (`RenderTargetBitmap` works, remote DWM swapchain capture black on host) |
-| G7 | Add native regression coverage for the newly ported behavior. | Both | Done (`TilawaWindowsTests`: 30 assertions; `TilawaLinuxTests`: 19 assertions) |
+| G4 | Verify screen-reader access to the lens and independent transport commands. | Both | Earlier UIA and AT-SPI sweeps found no unnamed interactive controls. Test the new UIA range with Narrator and confirm spoken navigation with Orca. |
+| G5 | Verify keyboard focus, row recycling and reordering. | Both | Linux Favorites drag verified on two rows. Check long lists, focus after recycling and queue dragging on both platforms. |
+| G6 | Check RTL layout with the new player, lens and reordered columns. | Both | Inspected Linux Favorites and History in Arabic, plus the earlier timed RTL capture. Windows English captures now work. Windows RTL still needs visual review. |
+| G7 | Add native regression coverage for the newly ported behavior. | Both | Passed on [Windows](../Tilawa/windowsTests/Program.cs) and [Linux](../Tilawa/linuxTests/Program.cs), including process restart |
 | G8 | Exercise sleep, wake, pending loads and background playback. | Both | Simulated in Phase 1 (`PauseForSleep` / session-bus `PrepareForSleep`); physical hardware sleep/wake open |
 
-> Latest phase reports (2026-12-12): `build/parity/windows-phase1.md`, `build/parity/windows-phases2-7.md`, `build/parity/linux-phase1.md`, `build/parity/linux-phases2-7.md`.
-
-## Documentation inconsistencies
-
-Use the current macOS implementation and latest dated product decisions to resolve older examples. Respect shared-core contracts and platform-native conventions when translating the behavior.
-
-- [PRODUCT.md](PRODUCT.md) describes the new player, but older acceptance lists still mention timed seek markers. Use a plain scrubber plus a separate lens.
-- The collections status describes permanent play buttons on both ports. Linux already implements hover playback on profile rows.
-- The language section tracks reciter secondary-name removal. Earlier descriptions of initials and numbered artwork predate the calligraphic tiles.
-- [DESIGN_SYSTEM.md](../design/DESIGN_SYSTEM.md) still prescribes the old fewer-than-120-markers rule. It does not apply to the lens. Preserve the guidance on isolating clock updates.
-- [TECH.md](TECH.md) records earlier Windows and Linux milestones, packaging and verification. A completed milestone does not establish parity with later macOS changes.
+Historical phase reports and screenshots are local artifacts under `build/parity/` and `build/screenshots/`. Use the runners below to repeat the checks in a clean checkout.
 
 ## Implementation plan
 

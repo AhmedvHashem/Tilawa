@@ -14,7 +14,6 @@
   <data name="Add to Favorites" xml:space="preserve"><value>Add to Favorites</value></data>
   <data name="Add to Favorites · {0}" xml:space="preserve"><value>Add to Favorites · {0}</value></data>
   <data name="Add to Queue" xml:space="preserve"><value>Add to Queue</value></data>
-  <data name="Added" xml:space="preserve"><value>Added</value></data>
   <data name="All Reciters" xml:space="preserve"><value>All Reciters</value></data>
   <data name="All recordings" xml:space="preserve"><value>All recordings</value></data>
   <data name="All riwayat" xml:space="preserve"><value>All riwayat</value></data>
@@ -129,10 +128,8 @@
   <data name="Quit" xml:space="preserve"><value>Quit</value></data>
   <data name="Recently Played" xml:space="preserve"><value>Recently Played</value></data>
   <data name="Recitations" xml:space="preserve"><value>Recitations</value></data>
-  <data name="Reciter" xml:space="preserve"><value>Reciter</value></data>
   <data name="Reciter catalog loaded." xml:space="preserve"><value>Reciter catalog loaded.</value></data>
   <data name="Reciters" xml:space="preserve"><value>Reciters</value></data>
-  <data name="Recording" xml:space="preserve"><value>Recording</value></data>
   <data name="Recording Unavailable" xml:space="preserve"><value>Recording Unavailable</value></data>
   <data name="Recordings" xml:space="preserve"><value>Recordings</value></data>
   <data name="Remove from Collection" xml:space="preserve"><value>Remove from Collection</value></data>
@@ -162,7 +159,6 @@
   <data name="Space" xml:space="preserve"><value>Space</value></data>
   <data name="Stopped at {0}" xml:space="preserve"><value>Stopped at {0}</value></data>
   <data name="Style" xml:space="preserve"><value>Style</value></data>
-  <data name="Surah" xml:space="preserve"><value>Surah</value></data>
   <data name="Surah {0}" xml:space="preserve"><value>Surah {0}</value></data>
   <data name="Surahs" xml:space="preserve"><value>Surahs</value></data>
   <data name="System" xml:space="preserve"><value>System</value></data>
@@ -183,7 +179,6 @@
   <data name="Tilawa can send crash reports and anonymous launch counts, with your Linux distribution and version, so problems get fixed. They never include what you listen to or search for. You can change this in Preferences." xml:space="preserve"><value>Tilawa can send crash reports and anonymous launch counts, with your Linux distribution and version, so problems get fixed. They never include what you listen to or search for. You can change this in Preferences.</value></data>
   <data name="Tilawa changes language when it opens again." xml:space="preserve"><value>Tilawa changes language when it opens again.</value></data>
   <data name="Tilawa {0} is available." xml:space="preserve"><value>Tilawa {0} is available.</value></data>
-  <data name="Time" xml:space="preserve"><value>Time</value></data>
   <data name="Today" xml:space="preserve"><value>Today</value></data>
   <data name="Try another name or clear the filters." xml:space="preserve"><value>Try another name or clear the filters.</value></data>
   <data name="Try another search." xml:space="preserve"><value>Try another search.</value></data>
@@ -216,5 +211,4 @@
   <data name="{0} āyāt|other" xml:space="preserve"><value>{0} āyāt</value></data>
   <data name="Āyah" xml:space="preserve"><value>Āyah</value></data>
   <data name="Āyah {0} of {1}" xml:space="preserve"><value>Āyah {0} of {1}</value></data>
-  <data name="Āyāt" xml:space="preserve"><value>Āyāt</value></data>
 </root>

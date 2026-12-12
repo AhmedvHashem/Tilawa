@@ -301,7 +301,7 @@ internal sealed partial class MainWindow
                 var recording = track.Recording;
                 var row = owner.SurahRow(recording, track.Chapter,
                     L.N(track.Chapter.Ayahs, "{0} āyah", "{0} āyāt"),
-                    () => owner.PlayOrToggle(recording, () => owner.playback.PlayTracks(queue, index)), editionRow: true, resolvedTrack: track);
+                    () => owner.playback.PlayTracks(queue, index), editionRow: true, resolvedTrack: track);
                 list.Append(row);
                 if (track.Chapter.Id == chapter) target = row;
             }

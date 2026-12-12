@@ -378,14 +378,12 @@ public sealed partial class CollectionPage : PageView
     private readonly ContentControl _recitersHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
     private readonly ContentControl _recitationsSectionHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
     private readonly Border _tableHeaderCard;
-    private readonly ContentControl _columnHeaderHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
     private readonly TextBlock _noMatch = V.Secondary("");
     private readonly Border _footer;
     private ObservableCollection<SurahRowModel> _shown = [];
     private readonly VirtualListView _list;
     private readonly List<SurahRowModel> _allModels = [];
     private CancellationTokenSource _visibleCts = new();
-    private bool _lastCanReorder;
     private bool _dirty = true;
     private bool _playbackDirty;
 
@@ -399,7 +397,7 @@ public sealed partial class CollectionPage : PageView
         _tableHeaderCard = new Border
         {
             Style = V.Style("CardHeaderBorder"),
-            Child = V.VStack(0, _columnHeaderHost, _noMatch),
+            Child = _noMatch,
         };
         var headerStack = V.VStack(24, _heroHost, _emptyHost, _recitersHost,
             V.VStack(10, _recitationsSectionHost, _tableHeaderCard));
@@ -418,7 +416,7 @@ public sealed partial class CollectionPage : PageView
             Collection?.Title ?? L.T("Collection"),
             "VirtualSurahRowTemplate",
             "CardRowItem",
-            (container, root, item, showsDivider) => ((VirtualSurahRow)root).Bind(container, (SurahRowModel)item, showsDivider, _visibleCts.Token),
+            (container, root, item, showsDivider) => ((VirtualSurahRow)root).Bind(container, (SurahRowModel)item, showsDivider, _visibleCts.Token, canReorder: CanReorder),
             root => ((VirtualSurahRow)root).Unbind(),
             reorderable: true)
         {
@@ -490,7 +488,7 @@ public sealed partial class CollectionPage : PageView
 
     private void OnDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs e)
     {
-        if (e.DropResult != DataPackageOperation.Move || Query.Trim().Length > 0 || Collection is not { } collection) return;
+        if (e.DropResult != DataPackageOperation.Move || !CanReorder || Collection is not { } collection) return;
         var entries = CollectionOrder.Display(collection.Items, collection.IsFavorites);
         var order = entries.Select(i => SurahRow.RowKey(i.Recording)).ToList();
         var now = _shown.Select(m => m.Key).ToList();
@@ -566,7 +564,7 @@ public sealed partial class CollectionPage : PageView
                 },
                 linksToRecording: true,
                 trailingText: addedText,
-                showsGrip: true, collectionColumns: true));
+                collectionColumns: true));
         }
 
         _recitationsSectionHost.Content = collection.IsFavorites && items.Count > 0
@@ -576,6 +574,8 @@ public sealed partial class CollectionPage : PageView
 
         ApplyFilter(collection);
     }
+
+    private bool CanReorder => string.IsNullOrWhiteSpace(Query);
 
     private void ApplyFilter(CollectionInfo collection)
     {
@@ -619,13 +619,7 @@ public sealed partial class CollectionPage : PageView
         }
 
         _emptyHost.Content = null;
-        var canReorder = trimmed.Length == 0;
-        _list.CanDragItems = _list.CanReorderItems = _list.AllowDrop = canReorder;
-        if (_columnHeaderHost.Content == null || _lastCanReorder != canReorder)
-        {
-            _lastCanReorder = canReorder;
-            _columnHeaderHost.Content = null;
-        }
+        _list.CanDragItems = _list.CanReorderItems = _list.AllowDrop = CanReorder;
 
         var filtered = trimmed.Length == 0
             ? _allModels

@@ -200,11 +200,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
             else
             {
                 _currentPlayIcon = V.Icon(Glyph.Play, 11, "AccentIcon");
-                _currentPlay = new NumberPlayButton(_currentPlayIcon);
-                _currentPlay.SetNumber(current.Chapter.Id);
-                _currentPlay.SetCurrent(true);
-                _currentPlay.Click += (_, _) => Services.NowPlaying.TogglePlay();
-                var track = BuildCurrentTrack(current, _currentPlay, _openCts.Token, out var menu);
+                var track = BuildCurrentTrack(current, _currentPlayIcon, _openCts.Token, out _currentPlay, out var menu);
                 _now.Content = new Border
                 {
                     Style = V.Style("CurrentRowBorder"),
@@ -246,7 +242,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
         _currentPlay.Tip(canPause ? L.T("Pause") : L.T("Play"));
     }
 
-    private static Grid BuildCurrentTrack(QueueItem item, NumberPlayButton playButton, CancellationToken token, out MenuFlyout menu)
+    private static Grid BuildCurrentTrack(QueueItem item, FontIcon icon, CancellationToken token, out NumberPlayButton playButton, out MenuFlyout menu)
     {
         var names = V.SurahTitle(item.Chapter.DisplayName, item.Chapter.SecondaryName, out var english, 13, 13);
         english.FontWeight = FontWeights.SemiBold;
@@ -266,7 +262,9 @@ public sealed partial class QueuePane : UserControl, IDisposable
         var grid = V.Columns(8, 26, 28, "*", "auto", 28);
         grid.MinHeight = 52;
         grid.Padding = new Thickness(4, 0, 4, 0);
-        playButton.VerticalAlignment = VerticalAlignment.Center;
+        playButton = new NumberPlayButton(icon, grid) { VerticalAlignment = VerticalAlignment.Center };
+        playButton.SetNumber(item.Chapter.Id);
+        playButton.Click += (_, _) => Services.NowPlaying.TogglePlay();
         grid.Add(playButton.At(1), text.At(2), length.At(3), more.At(4));
         return grid;
     }
@@ -313,7 +311,7 @@ public sealed partial class QueueRow : Grid, IVirtualRow
         grip.Width = 26;
         grip.VerticalAlignment = VerticalAlignment.Center;
 
-        _playButton = new NumberPlayButton(_playIcon) { VerticalAlignment = VerticalAlignment.Center };
+        _playButton = new NumberPlayButton(_playIcon, this) { VerticalAlignment = VerticalAlignment.Center };
         _playButton.Click += (_, _) => { if (_entry is { } e) Services.NowPlaying.PlayQueued(e.Id); };
 
         _names = V.SurahTitle("", null, out _title, 13, 13);

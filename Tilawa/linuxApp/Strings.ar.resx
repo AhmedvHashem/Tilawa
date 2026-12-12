@@ -14,7 +14,6 @@
   <data name="Add to Favorites" xml:space="preserve"><value>إضافة إلى المفضلة</value></data>
   <data name="Add to Favorites · {0}" xml:space="preserve"><value>إضافة إلى المفضلة · {0}</value></data>
   <data name="Add to Queue" xml:space="preserve"><value>إضافة إلى قائمة التشغيل</value></data>
-  <data name="Added" xml:space="preserve"><value>تاريخ الإضافة</value></data>
   <data name="All Reciters" xml:space="preserve"><value>كل القرّاء</value></data>
   <data name="All recordings" xml:space="preserve"><value>كل التسجيلات</value></data>
   <data name="All riwayat" xml:space="preserve"><value>كل الروايات</value></data>
@@ -129,10 +128,8 @@
   <data name="Quit" xml:space="preserve"><value>إنهاء</value></data>
   <data name="Recently Played" xml:space="preserve"><value>شُغّلت مؤخرًا</value></data>
   <data name="Recitations" xml:space="preserve"><value>التلاوات</value></data>
-  <data name="Reciter" xml:space="preserve"><value>القارئ</value></data>
   <data name="Reciter catalog loaded." xml:space="preserve"><value>حُمّل فهرس القرّاء.</value></data>
   <data name="Reciters" xml:space="preserve"><value>القرّاء</value></data>
-  <data name="Recording" xml:space="preserve"><value>التسجيل</value></data>
   <data name="Recording Unavailable" xml:space="preserve"><value>التسجيل غير متاح</value></data>
   <data name="Recordings" xml:space="preserve"><value>التسجيلات</value></data>
   <data name="Remove from Collection" xml:space="preserve"><value>إزالة من المجموعة</value></data>
@@ -162,7 +159,6 @@
   <data name="Space" xml:space="preserve"><value>مسافة</value></data>
   <data name="Stopped at {0}" xml:space="preserve"><value>توقف عند {0}</value></data>
   <data name="Style" xml:space="preserve"><value>الأسلوب</value></data>
-  <data name="Surah" xml:space="preserve"><value>السورة</value></data>
   <data name="Surah {0}" xml:space="preserve"><value>السورة {0}</value></data>
   <data name="Surahs" xml:space="preserve"><value>السور</value></data>
   <data name="System" xml:space="preserve"><value>النظام</value></data>
@@ -183,7 +179,6 @@
   <data name="Tilawa can send crash reports and anonymous launch counts, with your Linux distribution and version, so problems get fixed. They never include what you listen to or search for. You can change this in Preferences." xml:space="preserve"><value>يمكن لتطبيق تلاوة إرسال تقارير الأعطال وأعداد التشغيل المجهولة، مع اسم توزيعة Linux وإصدارها، لإصلاح المشكلات. ولا تتضمن أبدًا ما تستمع إليه أو تبحث عنه. يمكنك تغيير ذلك في التفضيلات.</value></data>
   <data name="Tilawa changes language when it opens again." xml:space="preserve"><value>تتغير لغة تلاوة عند فتح التطبيق مرة أخرى.</value></data>
   <data name="Tilawa {0} is available." xml:space="preserve"><value>يتوفر الإصدار {0} من تلاوة.</value></data>
-  <data name="Time" xml:space="preserve"><value>المدة</value></data>
   <data name="Today" xml:space="preserve"><value>اليوم</value></data>
   <data name="Try another name or clear the filters." xml:space="preserve"><value>جرّب اسمًا آخر أو امسح عوامل التصفية.</value></data>
   <data name="Try another search." xml:space="preserve"><value>جرّب بحثًا آخر.</value></data>
@@ -236,5 +231,4 @@
   <data name="{0} āyāt|zero" xml:space="preserve"><value>{0} آية</value></data>
   <data name="Āyah" xml:space="preserve"><value>الآية</value></data>
   <data name="Āyah {0} of {1}" xml:space="preserve"><value>الآية {0} من {1}</value></data>
-  <data name="Āyāt" xml:space="preserve"><value>الآيات</value></data>
 </root>

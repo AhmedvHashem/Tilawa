@@ -179,7 +179,7 @@ internal sealed partial class MainWindow
         playerRecordingMenu = MenuButton(controls, "view-more-symbolic", L.T("More actions"), (model, item) =>
         {
             if (playback.Current is not { } entry) return;
-            PopulateRecordingActions(model, item, entry.Track.Recording, includeQueue: true);
+            PopulateRecordingActions(model, item, entry.Track.Recording, playback.Play);
         });
         AccessibleName(playerRecordingMenu, L.T("More actions"));
         Context(current, playerRecordingMenu);
@@ -475,7 +475,7 @@ internal sealed partial class MainWindow
             {
                 var playingList = List(false);
                 playingList.Append(SurahRow(current.Track.Recording, current.Track.Chapter, current.Track.Reciter.DisplayName,
-                    playback.Toggle, queueRow: true, styleMenu: true, resolvedTrack: current.Track));
+                    playback.Play, queueRow: true, styleMenu: true, resolvedTrack: current.Track));
                 queueCurrentSlot.Append(playingList);
             }
             else queueCurrentSlot.Append(Label(L.T("Nothing playing"), "dimmed"));
@@ -611,8 +611,7 @@ internal sealed partial class MainWindow
             AccessibleName(Root, $"{name}, {reciter}");
             SetTileText(numberTile, L.Number(entry.Track.Chapter.Id));
             for (var child = names.GetFirstChild(); child != null; child = names.GetFirstChild()) names.Remove(child);
-            names.Append(owner.SurahNames(entry.Track.Recording, entry.Track.Chapter, false, true, showCredits: true,
-                reserveDuration: () => string.IsNullOrEmpty(DurationLabel.Label_)));
+            names.Append(owner.SurahNames(entry.Track.Recording, entry.Track.Chapter, false, true, showCredits: true));
             var actionsLabel = L.F("Actions for {0}", name);
             menu.TooltipText = actionsLabel;
             AccessibleName(menu, actionsLabel);
@@ -629,6 +628,7 @@ internal sealed partial class MainWindow
 
     internal sealed class CollectionColumns(bool showsAdded)
     {
+        public Gtk.SizeGroup Surah { get; } = Gtk.SizeGroup.New(Gtk.SizeGroupMode.Horizontal);
         public Gtk.SizeGroup Reciter { get; } = Gtk.SizeGroup.New(Gtk.SizeGroupMode.Horizontal);
         public Gtk.SizeGroup Riwayah { get; } = Gtk.SizeGroup.New(Gtk.SizeGroupMode.Horizontal);
         public Gtk.SizeGroup Recording { get; } = Gtk.SizeGroup.New(Gtk.SizeGroupMode.Horizontal);
@@ -645,11 +645,9 @@ internal sealed partial class MainWindow
         CollectionColumns? collectionColumns = null, string? addedText = null)
     {
         var row = Gtk.ListBoxRow.New();
-        SetRowAction(row, play == null ? null : () =>
-        {
-            if (playback.IsCurrent(recording)) playback.Play(); else play();
-        });
-        var line = Pad(Horizontal(queueRow ? 3 : 8), 4, 7);
+        // Activation and menu Play use the source queue. Only the inline button toggles.
+        SetRowAction(row, play);
+        var line = Pad(Horizontal(queueRow ? 3 : collectionColumns != null ? 6 : 8), 4, 7);
         if (leadingAction != null) line.Append(leadingAction);
         if (reorderable)
         {
@@ -686,7 +684,7 @@ internal sealed partial class MainWindow
         transport.Child = number;
         playButton.Valign = Gtk.Align.Fill;
         transport.AddOverlay(playButton);
-        row.AddCssClass("tilawa-profile-surah");
+        if (play != null) row.AddCssClass("tilawa-profile-surah");
         line.Append(transport);
 
         var name = ChapterName(recording);
@@ -709,8 +707,7 @@ internal sealed partial class MainWindow
             }
         }
         var names = SurahNames(recording, chapter, editionRow, queueRow,
-            showCredits: collectionColumns == null && !editionRow, indicator: indicator,
-            reserveDuration: () => lengthLabel != null && string.IsNullOrEmpty(lengthLabel.Label_));
+            showCredits: collectionColumns == null && !editionRow, indicator: indicator, collectionColumns: collectionColumns);
         line.Append(names);
 
         if (collectionColumns != null)
@@ -809,11 +806,7 @@ internal sealed partial class MainWindow
             var menu = MenuButton(row, "view-more-symbolic", L.F("Actions for {0}", name), (model, item) =>
             {
                 var transport = Gio.Menu.New();
-                if (play != null) item(transport, L.T("Play"), () =>
-                {
-                    if (!queueRow && playback.IsCurrent(recording)) playback.Play();
-                    else play();
-                });
+                if (play != null) item(transport, L.T("Play"), play);
                 if (!queueRow && (track ?? library.Resolve(recording)) is { } playable)
                 {
                     item(transport, L.T("Play Next"), () => playback.Enqueue(playable, next: true));
@@ -881,7 +874,7 @@ internal sealed partial class MainWindow
     }
 
     private Gtk.Box SurahNames(Recording recording, ChapterInfo? chapter, bool editionRow, bool queueRow,
-        bool showCredits = true, Gtk.Widget? indicator = null, Func<bool>? reserveDuration = null)
+        bool showCredits = true, Gtk.Widget? indicator = null, CollectionColumns? collectionColumns = null)
     {
         var names = Vertical(1);
         names.Hexpand = true;
@@ -901,16 +894,19 @@ internal sealed partial class MainWindow
             link.AddCssClass("tilawa-row-title");
             primary = link;
         }
+        if (collectionColumns != null)
+        {
+            // Reserve the primary title before distributing spare width to the reciter.
+            // Cap the reservation so long titles can still shrink on narrow windows.
+            var label = primary is Gtk.Button button ? button.Child as Gtk.Label : primary as Gtk.Label;
+            if (label != null) label.WidthChars = Math.Min(name.Length, 10);
+            collectionColumns.Surah.AddWidget(names);
+        }
         titleRow.Append(primary);
 
-        if (chapter?.SecondaryName is { Length: > 0 } arabic)
-        {
-            var secondary = ArabicLabel(arabic, "dimmed");
-            secondary.Ellipsize = Pango.EllipsizeMode.None;
-            titleRow.Append(secondary);
-            AttachWholeOrOmit(titleRow, primary, name, secondary, arabic, queueRow, reserveDuration);
-        }
         if (indicator != null) titleRow.Append(indicator);
+        if (chapter?.SecondaryName is { Length: > 0 } arabic)
+            titleRow.Append(SecondarySurahName(arabic));
         names.Append(titleRow);
 
         if (showCredits && !editionRow)
@@ -934,29 +930,28 @@ internal sealed partial class MainWindow
         return names;
     }
 
-    private static void AttachWholeOrOmit(Gtk.Widget container, Gtk.Widget primary, string primaryText,
-        Gtk.Label secondary, string secondaryText, bool tight, Func<bool>? reserveDuration = null)
+    // The primary title gets its natural width first. Paint only in the space left
+    // by GTK on this allocation, including after a resize or a duration arriving.
+    private static Gtk.DrawingArea SecondarySurahName(string arabic)
     {
-        int MeasureText(Gtk.Widget w, string t)
+        var name = Gtk.DrawingArea.New();
+        name.Hexpand = true;
+        name.AddCssClass("tilawa-arabic");
+        name.AddCssClass("dimmed");
+        AccessibleName(name, arabic);
+        name.SetDrawFunc((widget, cr, width, height) =>
         {
-            var source = w is Gtk.Button btn && btn.Child != null ? btn.Child : w;
-            using var layout = source.CreatePangoLayout(t);
-            layout.GetPixelSize(out var width, out _);
-            return width;
-        }
-        var needed = MeasureText(primary, primaryText) + MeasureText(secondary, secondaryText) + (tight ? 52 : 32);
-        if (tight && needed > 165) secondary.Visible = false;
-        container.OnMap += (_, _) => GLib.Functions.IdleAdd(80, () =>
-        {
-            if (!container.GetMapped()) return false;
-            var width = container.GetWidth();
-            if (tight && reserveDuration?.Invoke() == true) width -= 52;
-            if (width > 0) secondary.Visible = needed <= width;
-            return false;
+            using var layout = widget.CreatePangoLayout(arabic);
+            layout.GetPixelExtents(out var inkBounds, out var logical);
+            if (Math.Max(logical.Width, inkBounds.Width) > width || inkBounds.Height > height) return;
+            SurahArtwork.GetWidgetColor(widget.Handle.DangerousGetHandle(), out var ink);
+            SurahArtwork.ShowLayout(cr.Handle.DangerousGetHandle(), layout.Handle.DangerousGetHandle(),
+                -inkBounds.X, (height - inkBounds.Height) / 2.0 - inkBounds.Y, in ink);
         });
+        return name;
     }
 
-    private void PopulateRecordingActions(Gio.Menu model, Action<Gio.Menu, string, Action> add, Recording recording, bool includeQueue, Action? play = null)
+    private void PopulateRecordingActions(Gio.Menu model, Action<Gio.Menu, string, Action> add, Recording recording, Action? play)
     {
         if (play != null) add(model, L.T("Play"), play);
         add(model, L.T("Go to Reciter"), () => OpenReciter(recording.Reciter));
@@ -969,17 +964,11 @@ internal sealed partial class MainWindow
             else add(destinations, collection.Name, () => ChangeLibrary(() => library.AddToCollection(collection.Id, recording)));
         add(destinations, L.T("New Collection…"), () => NameCollection(adding: recording));
         model.AppendSubmenu(L.T("Add to Collection"), destinations);
-        if (includeQueue && library.Resolve(recording) is { } track)
+        if (library.Resolve(recording) is { } track)
         {
             add(model, L.T("Play Next"), () => playback.Enqueue(track, true));
             add(model, L.T("Add to Queue"), () => playback.Enqueue(track, false));
         }
-    }
-
-    private void PlayOrToggle(Recording recording, Action play)
-    {
-        if (playback.IsCurrent(recording)) playback.Toggle();
-        else play();
     }
 
     private static void SetTransport(Gtk.Button button, bool pause, string? surah = null)

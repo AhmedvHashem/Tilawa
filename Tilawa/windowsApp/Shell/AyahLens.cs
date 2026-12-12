@@ -45,9 +45,7 @@ public sealed partial class AyahLens : UserControl, IDisposable
     private double _downX;
     private double _downTime;
     private double _dragTime;
-    private double? _held;
     private double? _hoverX;
-    private DateTime _heldAt;
 
     public AyahLens()
     {
@@ -132,7 +130,7 @@ public sealed partial class AyahLens : UserControl, IDisposable
             }
             _dragging = false;
             _canvas.ReleasePointerCaptures();
-            Seek(target);
+            Services.Player.Seek(target);
             e.Handled = true;
         };
         _canvas.PointerCaptureLost += (_, _) => { if (_dragging) { _dragging = false; Draw(); } };
@@ -145,36 +143,29 @@ public sealed partial class AyahLens : UserControl, IDisposable
     }
 
     private double PixelsPerSecond => Math.Max(3, (_canvas.ActualWidth / 2 - 20) / Math.Max(Services.Player.Duration, 1));
-    private double ShownTime => _dragging ? _dragTime : _held ?? Services.Player.Elapsed;
-    private void Seek(double value)
-    {
-        _held = Math.Clamp(value, 0, Services.Player.Duration * 0.999);
-        _heldAt = DateTime.UtcNow;
-        Services.Player.Seek(_held.Value);
-        Draw();
-    }
+    private double ShownTime => _dragging ? _dragTime : Services.Player.Elapsed;
+
     private void Tick()
     {
-        if (Visibility != Visibility.Visible) return;
-        if (_held is double target && (Math.Abs(Services.Player.ObservedElapsed - target) < 0.8 || DateTime.UtcNow - _heldAt > TimeSpan.FromSeconds(3))) _held = null;
-        Draw();
+        if (Visibility == Visibility.Visible) Draw();
     }
+
     public void Refresh()
     {
         var currentTrack = Services.NowPlaying.Current;
         if (!ReferenceEquals(currentTrack, _shownTrack))
         {
             _shownTrack = currentTrack;
-            _held = null;
             _dragging = false;
             _hoverX = null;
         }
         _previous.IsEnabled = _next.IsEnabled = Services.NowPlaying.HasTiming;
         if (!Services.NowPlaying.HasTiming)
         {
-            _held = null;
             _dragging = false;
             _canvas.Children.Clear();
+            _number.Text = _lastStatus = "";
+            AutomationProperties.SetItemStatus(this, "");
             return;
         }
         Draw();
@@ -297,6 +288,15 @@ public sealed partial class AyahLens : UserControl, IDisposable
         }
     }
 
+    // A position identifies an occurrence, even when two spans share an āyah number.
+    // Zero represents the lead-in before a delayed first span.
+    internal static double? AccessibleTarget(IReadOnlyList<AyahSpan> spans, double position)
+    {
+        if (!double.IsFinite(position) || spans.Count == 0 || position < 0 || position > spans.Count) return null;
+        var occurrence = (int)Math.Round(position);
+        return occurrence == 0 ? 0 : spans[occurrence - 1].Start;
+    }
+
     protected override AutomationPeer OnCreateAutomationPeer() => new LensPeer(this);
     private sealed partial class LensPeer(AyahLens owner) : FrameworkElementAutomationPeer(owner), IRangeValueProvider
     {
@@ -304,11 +304,19 @@ public sealed partial class AyahLens : UserControl, IDisposable
         protected override string GetClassNameCore() => nameof(AyahLens);
         protected override object GetPatternCore(PatternInterface patternInterface) => patternInterface == PatternInterface.RangeValue ? this : base.GetPatternCore(patternInterface);
         public bool IsReadOnly => !Services.NowPlaying.HasTiming;
-        public double LargeChange => 30;
-        public double SmallChange => 5;
-        public double Maximum => Services.Player.Duration;
-        public double Minimum => 0;
-        public double Value => owner.ShownTime;
-        public void SetValue(double value) => owner.DispatcherQueue.Enqueue(() => owner.Seek(value));
+        public double LargeChange => 1;
+        public double SmallChange => 1;
+        public double Maximum => Services.NowPlaying.Spans.Count;
+        public double Minimum => Services.NowPlaying.Spans is [{ Start: 0 }, ..] ? 1 : 0;
+        public double Value => SpanIndex(Services.NowPlaying.Spans, owner.ShownTime + 0.05) + 1;
+        public void SetValue(double value)
+        {
+            var spans = Services.NowPlaying.Spans;
+            if (AccessibleTarget(spans, value) is not double target) return;
+            owner.DispatcherQueue.Enqueue(() =>
+            {
+                if (ReferenceEquals(spans, Services.NowPlaying.Spans)) Services.Player.Seek(target);
+            });
+        }
     }
 }

@@ -53,7 +53,7 @@ internal sealed partial class MainWindow
                 });
                 var row = SurahRow(recording, library.Chapter(recording.ChapterId),
                     L.F("{0:P0} heard", session.Heard) + " · " + Names.ContextualTime(session.PlayedAt),
-                    track == null ? null : () => PlayOrToggle(recording, () => Resume(track, session)),
+                    track == null ? null : () => Resume(track, session),
                     trailingAction: Icon("window-close-symbolic", L.F("Remove {0} from History", ChapterName(recording)), Remove),
                     menuItems: (menu, add) => add(menu, L.T("Remove from History"), Remove),
                     resolvedTrack: track, heard: session.Heard);
@@ -76,7 +76,7 @@ internal sealed partial class MainWindow
         var details = Vertical(4);
         details.Hexpand = true;
         var titleRow = Horizontal(10);
-        titleRow.Append(EditionLink(recording, ChapterName(recording), recording.ChapterId));
+        titleRow.Append(SurahNames(recording, library.Chapter(recording.ChapterId), editionRow: false, queueRow: false, showCredits: false));
         var track = library.Resolve(recording);
         if (track?.Edition.Timed == true)
         {
@@ -94,7 +94,7 @@ internal sealed partial class MainWindow
         details.Append(continuePosition);
         Action? play = track == null ? null : () =>
         {
-            if (playback.IsCurrent(recording)) playback.Toggle();
+            if (playback.IsCurrent(recording)) playback.Play();
             else if (session != null) Resume(track, session);
             else
             {
@@ -103,7 +103,11 @@ internal sealed partial class MainWindow
                 if (idx >= 0) playback.PlayTracks(q, idx);
             }
         };
-        continueResume = Button(L.T("Resume"), () => play?.Invoke(), suggested: true);
+        continueResume = Button(L.T("Resume"), () =>
+        {
+            if (playback.IsCurrent(recording)) playback.Toggle();
+            else play?.Invoke();
+        }, suggested: true);
         continueResume.Valign = Gtk.Align.Center;
         continueResume.Sensitive = play != null;
         if (track == null) continueResume.TooltipText = AvailabilityLabel;
@@ -111,7 +115,7 @@ internal sealed partial class MainWindow
         content.Append(details);
         content.Append(continueResume);
         var menu = MenuButton(card, "view-more-symbolic", L.F("Actions for {0}", ChapterName(recording)),
-            (model, add) => PopulateRecordingActions(model, add, recording, includeQueue: true, play: play));
+            (model, add) => PopulateRecordingActions(model, add, recording, play));
         content.Append(menu);
         Context(card, menu);
         card.Append(content);
@@ -126,6 +130,7 @@ internal sealed partial class MainWindow
 
     private void Resume(Track track, Session session)
     {
+        if (playback.IsCurrent(track.Recording)) { playback.Play(); return; }
         var tracks = library.Queue(track.Edition);
         playback.PlayTracks(tracks, Array.FindIndex(tracks, item => item.Chapter.Id == track.Chapter.Id),
             library.ResumePosition(session, track));
@@ -241,52 +246,6 @@ internal sealed partial class MainWindow
         for (var i = 0; i < tracks.Length; i++) playableByKey.TryAdd(tracks[i].Recording.Key, (tracks[i], i));
 
         var columns = new CollectionColumns(collection.IsFavorites);
-        var header = Pad(Horizontal(8), 4, 7);
-        if (query.Length == 0)
-        {
-            var gripSpacer = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
-            gripSpacer.SetSizeRequest(16, 1);
-            header.Append(gripSpacer);
-        }
-        var favSpacer = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
-        favSpacer.SetSizeRequest(34, 1);
-        header.Append(favSpacer);
-        var numSpacer = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
-        numSpacer.SetSizeRequest(34, 1);
-        header.Append(numSpacer);
-        var hSurah = Label(L.T("Surah"), "caption-heading");
-        hSurah.Hexpand = true;
-        header.Append(hSurah);
-        var hReciter = Label(L.T("Reciter"), "caption-heading");
-        columns.Reciter.AddWidget(hReciter);
-        header.Append(hReciter);
-        var hRiwayah = Label(L.T("Riwayah"), "caption-heading");
-        columns.Riwayah.AddWidget(hRiwayah);
-        header.Append(hRiwayah);
-        var hRecording = Label(L.T("Recording"), "caption-heading");
-        columns.Recording.AddWidget(hRecording);
-        header.Append(hRecording);
-        var hAyat = Label(L.T("Āyāt"), "caption-heading");
-        hAyat.Xalign = 1;
-        columns.Ayat.AddWidget(hAyat);
-        header.Append(hAyat);
-        var hTime = Label(L.T("Time"), "caption-heading");
-        hTime.Xalign = 1;
-        columns.Time.AddWidget(hTime);
-        header.Append(hTime);
-        if (columns.Added is { } hAddedGroup)
-        {
-            var hAdded = Label(L.T("Added"), "caption-heading");
-            hAdded.Xalign = 1;
-            hAdded.MarginStart = 6;
-            hAddedGroup.AddWidget(hAdded);
-            header.Append(hAdded);
-        }
-        var menuSpacer = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
-        menuSpacer.SetSizeRequest(34, 1);
-        header.Append(menuSpacer);
-        body.Append(header);
-
         var list = List();
         Gtk.ListBoxRow? rowToFocus = null;
         foreach (var (item, originalIndex) in shown)
@@ -296,7 +255,7 @@ internal sealed partial class MainWindow
             var playableIndex = hasPlayable ? playable.Index : -1;
             var row = SurahRow(item.Recording, library.Chapter(item.Recording.ChapterId),
                 collection.IsFavorites ? Names.RelativeDate(item.AddedAt) : "",
-                playableIndex == -1 ? null : () => PlayOrToggle(item.Recording, () => playback.PlayTracks(tracks, playableIndex)),
+                playableIndex == -1 ? null : () => playback.PlayTracks(tracks, playableIndex),
                 reorderable: query.Length == 0,
                 menuItems: (menu, add) =>
                 {

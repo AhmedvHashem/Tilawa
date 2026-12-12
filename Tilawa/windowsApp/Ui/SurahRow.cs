@@ -327,7 +327,6 @@ public sealed class SurahRowModel(
     Action<IList<MenuFlyoutItemBase>> menu,
     bool linksToRecording = false,
     string? trailingText = null,
-    bool showsGrip = false,
     double trailingWidth = 90,
     bool collectionColumns = false)
 {
@@ -342,7 +341,6 @@ public sealed class SurahRowModel(
     public Action<IList<MenuFlyoutItemBase>> Menu { get; } = menu;
     public bool LinksToRecording { get; } = linksToRecording;
     public string? TrailingText { get; } = trailingText;
-    public bool ShowsGrip { get; } = showsGrip;
     public double TrailingWidth { get; } = trailingWidth;
     public bool CollectionColumns { get; } = collectionColumns;
 }
@@ -402,7 +400,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         _heart.Click += (_, _) => { if (_model != null) Services.UserLibrary.ToggleFavorite(_model.Recording); };
         var leading = V.HStack(12, _grip, _heart);
 
-        _playButton = new NumberPlayButton(_playIcon);
+        _playButton = new NumberPlayButton(_playIcon, this);
         _playButton.Click += (_, _) =>
         {
             if (_model == null) return;
@@ -477,7 +475,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         Refresh();
     }
 
-    public void Bind(ListViewItem container, SurahRowModel model, bool showsDivider, CancellationToken pageToken)
+    public void Bind(ListViewItem container, SurahRowModel model, bool showsDivider, CancellationToken pageToken, bool canReorder = false)
     {
         CancelLength();
         _container = container;
@@ -486,7 +484,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         _hasRefreshed = false;
         ShowsDivider = showsDivider;
 
-        _grip.Visibility = model.ShowsGrip ? Visibility.Visible : Visibility.Collapsed;
+        _grip.Visibility = canReorder ? Visibility.Visible : Visibility.Collapsed;
         _playButton.SetNumber(model.Recording.ChapterId);
         _playButton.IsEnabled = model.Play != null;
         _cells.Opacity = model.Play == null ? 0.5 : 1.0;
@@ -617,7 +615,6 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         _wasFavorite = isFavorite;
         _wasSelected = selected;
 
-        _playButton.SetCurrent(isCurrent);
         _playIcon.Glyph = canPause ? Glyph.Pause : Glyph.Play;
         _playIcon.Style = V.Style(isCurrent ? "AccentIcon" : "SecondaryIcon");
         _playButton.Tip(canPause ? L.F("Pause {0}", model.Title) : L.F("Play {0}", model.Title));
@@ -706,7 +703,7 @@ public sealed partial class SurahRow : RowItem
         _heart.Click += (_, _) => Services.UserLibrary.ToggleFavorite(Recording);
 
         _playIcon = V.Icon(Glyph.Play, 10);
-        _playButton = new NumberPlayButton(_playIcon) { IsEnabled = play != null };
+        _playButton = new NumberPlayButton(_playIcon, this) { IsEnabled = play != null };
         _playButton.SetNumber(recording.ChapterId);
         _playButton.Click += (_, _) =>
         {
@@ -828,7 +825,6 @@ public sealed partial class SurahRow : RowItem
         _wasFavorite = isFavorite;
         _wasSelected = selected;
 
-        _playButton.SetCurrent(isCurrent);
         _playIcon.Glyph = canPause ? Glyph.Pause : Glyph.Play;
         _playIcon.Style = V.Style(isCurrent ? "AccentIcon" : "SecondaryIcon");
         _playButton.Tip(canPause ? L.F("Pause {0}", _name) : L.F("Play {0}", _name));
@@ -864,8 +860,8 @@ public sealed partial class NumberPlayButton : Button
     private readonly FontIcon _icon;
     private readonly TextBlock _number = V.Secondary("", 11.5);
     private bool _hovered;
-    private bool _current;
-    public NumberPlayButton(FontIcon icon)
+
+    public NumberPlayButton(FontIcon icon, FrameworkElement row)
     {
         _icon = icon;
         Style = V.Style("SubtleButton");
@@ -877,17 +873,19 @@ public sealed partial class NumberPlayButton : Button
         var grid = new Grid();
         grid.Add(_number, icon);
         Content = grid;
-        PointerEntered += (_, _) => { _hovered = true; Refresh(); };
-        PointerExited += (_, _) => { _hovered = false; Refresh(); };
+        if (row is Grid gridRow) gridRow.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        row.PointerEntered += (_, _) => { _hovered = true; Refresh(); };
+        row.PointerExited += (_, _) => { _hovered = false; Refresh(); };
+        row.Unloaded += (_, _) => { _hovered = false; Refresh(); };
+        IsEnabledChanged += (_, _) => Refresh();
         GotFocus += (_, _) => Refresh();
         LostFocus += (_, _) => Refresh();
         Refresh();
     }
     public void SetNumber(int number) { _number.Text = L.Number(number); Refresh(); }
-    public void SetCurrent(bool current) { _current = current; Refresh(); }
     private void Refresh()
     {
-        var show = _hovered || _current || FocusState != FocusState.Unfocused;
+        var show = IsEnabled && (_hovered || FocusState == FocusState.Keyboard);
         _icon.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         _number.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
     }

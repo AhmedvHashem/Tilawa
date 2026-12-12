@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -37,12 +38,28 @@ public static partial class Program
         _passed++;
     }
 
-    public static int Main()
+    private static void UseStore(string tempDir)
     {
-        var tempDir = Path.Combine(Path.GetTempPath(), $"tilawa-win-tests-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(tempDir);
         SetEnv("LOCALAPPDATA", tempDir);
         SetEnv("APPDATA", tempDir);
+    }
+
+    public static int Main(string[] args)
+    {
+        if (args is ["--reopen", var directory])
+        {
+            UseStore(directory);
+            using var library = new CoreQuranLibrary();
+            Assert(DisplayedFavorites(library).SequenceEqual(new[] { 1, 3, 2 }), "Manual order survives a process restart");
+            using var fourth = new Recording("mp3quran", 4, 4, 1, "Reciter A", "Murattal", "Hafs", "r1").ToNative();
+            Assert(library.AddToCollection(CoreCollection.FavoritesId, fourth, 1_000_060), "Add favorite after restart");
+            Assert(DisplayedFavorites(library).SequenceEqual(new[] { 4, 1, 3, 2 }), "New favorite precedes manual order");
+            return 0;
+        }
+
+        var tempDir = Path.Combine(Path.GetTempPath(), $"tilawa-win-tests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        UseStore(tempDir);
 
         try
         {
@@ -50,8 +67,18 @@ public static partial class Program
             TestCollectionOrder();
             TestThemeContrast();
             TestAyahLensLookup();
+            TestSeekClock();
             TestTextAndLocalization();
             TestLocalCollectionsStore(tempDir);
+
+            // Reopen through a fresh native runtime after disposing the original store.
+            var start = new ProcessStartInfo("dotnet") { UseShellExecute = false };
+            start.ArgumentList.Add(typeof(Program).Assembly.Location);
+            start.ArgumentList.Add("--reopen");
+            start.ArgumentList.Add(tempDir);
+            using var child = Process.Start(start) ?? throw new InvalidOperationException("Cannot reopen test store");
+            child.WaitForExit();
+            Assert(child.ExitCode == 0, "Favorites restart and subsequent insertion");
 
             Console.WriteLine($"TilawaWindowsTests passed ({_passed} assertions).");
             return 0;
@@ -106,6 +133,34 @@ public static partial class Program
         Assert(AyahLens.SpanAt(spans, 2.46, margin: 0.05).Ayah == 1, "50 ms margin snaps across boundary to next ayah");
         Assert(AyahLens.SpanAt(spans, 8.0).Ayah == 2, "Second ayah span matches at start");
         Assert(AyahLens.SpanAt(spans, 16.0).Ayah == 0, "Past end returns empty span");
+
+        AyahSpan[] repeated = [new(1, 2, 5), new(1, 5, 10), new(2, 12, 19)];
+        Assert(AyahLens.AccessibleTarget(repeated, 0) == 0, "Lead-in remains reachable");
+        Assert(AyahLens.AccessibleTarget(repeated, 1) == 2, "First occurrence starts after the lead-in");
+        Assert(AyahLens.AccessibleTarget(repeated, 2) == 5, "Repeated ayah has a separate adjustment");
+        Assert(AyahLens.AccessibleTarget(repeated, 3) == 12, "Adjustment skips the timing gap");
+        Assert(AyahLens.AccessibleTarget(repeated, 4) == null && AyahLens.AccessibleTarget([], 0) == null,
+            "Missing and out-of-range timing cannot seek");
+    }
+
+    private static void TestSeekClock()
+    {
+        var clock = new PlaybackClock();
+        var positions = new List<double>();
+        clock.Tick += () => positions.Add(clock.Elapsed);
+        clock.Seek(42);
+        clock.Seek(57);
+        Assert(positions.SequenceEqual(new[] { 42d, 57d }), "A second paused seek updates both controls immediately");
+        clock.Resume();
+        clock.Observe(42);
+        Assert(clock.Elapsed == 57, "An old media sample cannot undo the latest seek");
+        clock.Observe(57.1);
+        clock.Observe(60);
+        Assert(clock.Elapsed == 60, "Confirmed position follows the media clock");
+        clock.Seek(90);
+        clock.Reset();
+        clock.Observe(1);
+        Assert(clock.Elapsed == 1, "Changing tracks clears a pending seek");
     }
 
     private static void TestTextAndLocalization()
@@ -129,6 +184,14 @@ public static partial class Program
         L.Start("en");
     }
 
+    private static CollectionInfo Favorites(CoreQuranLibrary library) => library.Collections().Select(c =>
+    {
+        using (c) return CollectionInfo.From(c);
+    }).Single(c => c.IsFavorites);
+
+    private static IEnumerable<int> DisplayedFavorites(CoreQuranLibrary library) =>
+        CollectionOrder.Display(Favorites(library).Items, favorites: true).Select(item => item.Recording.ChapterId);
+
     private static void TestLocalCollectionsStore(string tempDir)
     {
         using var library = new CoreQuranLibrary();
@@ -139,6 +202,7 @@ public static partial class Program
 
         var recA = new Recording("mp3quran", 1, 1, 1, "Reciter A", "Murattal", "Hafs", "r1");
         var recB = new Recording("mp3quran", 2, 2, 1, "Reciter A", "Murattal", "Hafs", "r1");
+        using var nC = (recA with { ChapterId = 3 }).ToNative();
         using (var nA = recA.ToNative())
         using (var nB = recB.ToNative())
         {
@@ -146,18 +210,13 @@ public static partial class Program
             Assert(library.AddToCollection(colId, nB, 1_000_020), "Add second recording");
             Assert(library.AddToCollection(CoreCollection.FavoritesId, nA, 1_000_030), "Add first favorite");
             Assert(library.AddToCollection(CoreCollection.FavoritesId, nB, 1_000_040), "Add second favorite");
+            Assert(library.AddToCollection(CoreCollection.FavoritesId, nC, 1_000_045), "Add third favorite");
         }
 
-        var collections = library.Collections().Select(c =>
-        {
-            using (c) return CollectionInfo.From(c);
-        }).ToList();
-        var fav = collections.First(c => c.IsFavorites);
-        var displayedFav = CollectionOrder.Display(fav.Items, fav.IsFavorites);
-        Assert(displayedFav.Count == 2 && displayedFav[0].Recording.ChapterId == 2, "Favorites displays newest first");
-
+        var fav = Favorites(library);
+        Assert(DisplayedFavorites(library).SequenceEqual(new[] { 3, 2, 1 }), "Favorites displays newest first");
         var storedOrder = fav.Items.Select(i => i.Recording).ToList();
-        var move = CollectionOrder.Move(storedOrder, displayedFav[0].Recording, displayedFav[1].Recording, (x, y) => x.SameTrack(y));
+        var move = CollectionOrder.Move(storedOrder, recA, recA with { ChapterId = 3 }, (x, y) => x.SameTrack(y));
         Assert(move != null && library.MoveCollectionItem(fav.Id, move.Value.From, move.Value.To, 1_000_050), "MoveCollectionItem reorders Favorites safely");
         Assert(library.DeleteCollection(colId), "Cleanup test collection");
     }

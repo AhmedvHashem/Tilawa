@@ -147,7 +147,7 @@ Rules:
 - With no recording loaded, Play is available when the queue contains surahs.
 - Native system media controls mirror the bar outside the application.
 
-Status (2026-12-09): macOS shows this bar. Windows and Linux still show the earlier one: a surah tile, a seek bar with āyah markers, an `Āyah X of Y` tag, and previous and next buttons that move by āyah in a timed surah. This is a tracked parity gap.
+All three desktop apps use the surah pager, a plain time scrubber and a separate āyah lens for timed recordings. See [desktop verification](PARITY.md#implementation-evidence--2026-12-12).
 
 Phones use a compact bar that expands into the primary playback surface.
 
@@ -269,7 +269,7 @@ Content:
 - A recitations list, without a table header, whose rows show the surah number (which becomes the play/pause control on hover) and follow the canonical column order shared with the reciter surah list: Surah, Reciter, Riwayah, Recording, Āyāt, Time, and (in Favorites) Added last. When the list is narrow, the surah name keeps its room first and the reciter truncates; an Arabic name that cannot fit whole is left out.
 - Favorites and user collections keep a manual order and reorder by dragging or with Move Up and Move Down (Favorites added 2026-12-11). A new favorite lands at the top of Favorites, and a new item at the end of a user collection.
 
-Status (2026-12-11): macOS uses this column order, no header, the hover play/pause control and Favorites reordering. The reciter page, History and the queue share the same row. Windows and Linux still show the earlier column layout, a permanent row play button and a fixed newest-first Favorites. This is a tracked parity gap.
+All three desktop apps use this column order, headerless rows and manual Favorites ordering. Filtering hides drag handles and disables drag reordering.
 
 ### General settings
 
@@ -297,7 +297,7 @@ Decided 2026-12-07; updated 2026-12-11.
 - Playback controls and the timeline keep their left-to-right direction in Arabic: previous stays on the left, and elapsed time grows to the right. Everything else mirrors, including the volume control, back and disclosure chevrons and the sidebar.
 - History and collection items saved before Arabic existed show the catalog's current Arabic names, falling back to their English snapshot when the recording has left the catalog.
 
-Status (2026-12-11): English and Arabic run on macOS, Windows and Linux. Known gaps: Windows and Linux still show the reciter's Arabic name as secondary text in non-Arabic languages until ported from macOS. Windows keeps its caption buttons on the right in Arabic, as the system draws them. Linux shows libadwaita's own text, such as menus in a text field, in the language the runtime has translations for, and its Flatpak cannot reopen itself, so it offers no Restart Now.
+All three desktop apps show reciter names in the interface language. English views can show the complete Arabic surah name when space allows. Windows keeps its caption buttons on the right in Arabic, as the system draws them. Linux shows libadwaita's own text, such as menus in a text field, in the language the runtime has translations for, and its Flatpak cannot reopen itself, so it offers no Restart Now.
 
 ## Visual identity
 
