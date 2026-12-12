@@ -15,7 +15,8 @@
 param(
     [string]$OutDir,
     [int]$Wait = 10,
-    [switch]$Capture
+    [switch]$Capture,
+    [string]$CaptureExe
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,44 +25,55 @@ if (-not $OutDir) { $OutDir = Join-Path (Split-Path $PSScriptRoot) 'build\screen
 
 if ($Capture) {
     try {
-        Add-Type -AssemblyName System.Drawing
         Add-Type @'
 using System;
 using System.Runtime.InteropServices;
-public static class Shot {
-    [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
-    [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
-    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+public static class ShotWake {
+    [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint Type; public MOUSEINPUT Mouse; }
+    [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT { public int X, Y; public uint MouseData, Flags, Time; public IntPtr ExtraInfo; }
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
-    [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Rect rect, int size);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int cmd);
+    [DllImport("user32.dll")] public static extern uint SendInput(uint count, INPUT[] inputs, int size);
+    [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);
 }
 '@
-        # Per-monitor aware, so coordinates are physical pixels on every display.
-        [Shot]::SetProcessDpiAwarenessContext([IntPtr]-4) | Out-Null
         $window = (Get-Process TilawaWindows | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1).MainWindowHandle
         if (-not $window) { throw 'TilawaWindows has no window on this desktop.' }
-        # A task's process may not take the foreground, but it may reorder windows: topmost and
-        # back leaves Tilawa above the other windows (SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW).
-        [Shot]::SetWindowPos($window, [IntPtr]-1, 0, 0, 0, 0, 0x43) | Out-Null
-        [Shot]::SetWindowPos($window, [IntPtr]-2, 0, 0, 0, 0, 0x43) | Out-Null
-        [Shot]::SetForegroundWindow($window) | Out-Null
-        Start-Sleep -Milliseconds 800
+        if (-not $CaptureExe -or -not (Test-Path $CaptureExe)) { throw "Missing WinCapture executable: $CaptureExe" }
 
-        # The virtual screen spans every display (SM_XVIRTUALSCREEN to SM_CYVIRTUALSCREEN).
-        $x = [Shot]::GetSystemMetrics(76); $y = [Shot]::GetSystemMetrics(77)
-        $screen = New-Object System.Drawing.Bitmap ([Shot]::GetSystemMetrics(78)), ([Shot]::GetSystemMetrics(79))
-        $graphics = [System.Drawing.Graphics]::FromImage($screen)
-        $graphics.CopyFromScreen($x, $y, 0, 0, $screen.Size)
-        $graphics.Dispose()
-        $screen.Save((Join-Path $OutDir 'windows-full.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+        $appPng = Join-Path $OutDir 'windows-app.png'
+        $fullPng = Join-Path $OutDir 'windows-full.png'
+        $captured = $false
+        $lastError = ''
 
-        # DWMWA_EXTENDED_FRAME_BOUNDS: the visible frame, without the invisible resize border.
-        $bounds = New-Object Shot+Rect
-        [Shot]::DwmGetWindowAttribute($window, 9, [ref]$bounds, 16) | Out-Null
-        $rect = [System.Drawing.Rectangle]::FromLTRB($bounds.Left - $x, $bounds.Top - $y, $bounds.Right - $x, $bounds.Bottom - $y)
-        $rect.Intersect((New-Object System.Drawing.Rectangle 0, 0, $screen.Width, $screen.Height))
-        $screen.Clone($rect, $screen.PixelFormat).Save((Join-Path $OutDir 'windows-app.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+        for ($attempt = 1; $attempt -le 3; $attempt++) {
+            [ShotWake]::SetThreadExecutionState([uint32]'0x80000003') | Out-Null
+            $inp = New-Object ShotWake+INPUT
+            $inp.Type = 0
+            $inp.Mouse.Flags = 1
+            [ShotWake]::SendInput(1, @($inp), [System.Runtime.InteropServices.Marshal]::SizeOf($inp)) | Out-Null
+
+            if ([ShotWake]::IsIconic($window)) { [ShotWake]::ShowWindow($window, 9) | Out-Null }
+            [ShotWake]::SetWindowPos($window, [IntPtr]-1, 0, 0, 0, 0, 0x43) | Out-Null
+            [ShotWake]::SetWindowPos($window, [IntPtr]-2, 0, 0, 0, 0, 0x43) | Out-Null
+            [ShotWake]::SetForegroundWindow($window) | Out-Null
+            Start-Sleep -Milliseconds 700
+
+            $output = & $CaptureExe --hwnd $window.ToInt64() --out-app $appPng --out-full $fullPng 2>&1
+            if ($LASTEXITCODE -eq 0 -and (Test-Path $appPng)) {
+                $captured = $true
+                break
+            }
+            $lastError = ($output -join "`n").Trim()
+            Start-Sleep -Milliseconds 1200
+        }
+
+        if (-not $captured) {
+            Remove-Item $appPng, $fullPng -ErrorAction SilentlyContinue
+            throw "Windows capture failed or produced a blank client area after 3 attempts: $lastError"
+        }
     } catch {
         Set-Content -Path (Join-Path $OutDir 'windows-capture.log') -Value $_.ToString()
     }
@@ -95,14 +107,27 @@ $tilawaDir = Join-Path (Split-Path $PSScriptRoot) 'Tilawa'
 $targetDll = (dotnet msbuild (Join-Path $tilawaDir 'windowsApp\TilawaWindows.csproj') -nologo -getProperty:TargetPath).Trim()
 $exe = [System.IO.Path]::ChangeExtension($targetDll, '.exe')
 
+$captureProj = Join-Path $PSScriptRoot 'win-capture\WinCapture.csproj'
+dotnet build $captureProj -c Release -nologo | Out-Host
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$captureDll = (dotnet msbuild $captureProj -p:Configuration=Release -nologo -getProperty:TargetPath).Trim()
+$captureExe = [System.IO.Path]::ChangeExtension($captureDll, '.exe')
+
 try {
     Start-InSession 'Tilawa Screenshot App' $exe '' (Split-Path $exe)
     Start-Sleep -Seconds $Wait
     # conhost --headless keeps a console window out of the capture.
-    Start-InSession 'Tilawa Screenshot Capture' 'conhost.exe' "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Capture -OutDir `"$OutDir`"" $PSScriptRoot
-    $deadline = (Get-Date).AddSeconds(30)
-    while ((Get-Date) -lt $deadline -and -not (Test-Path (Join-Path $OutDir 'windows-app.png')) -and -not (Test-Path (Join-Path $OutDir 'windows-capture.log'))) {
-        Start-Sleep -Milliseconds 500
+    Start-InSession 'Tilawa Screenshot Capture' 'conhost.exe' "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Capture -OutDir `"$OutDir`" -CaptureExe `"$captureExe`"" $PSScriptRoot
+    $deadline = (Get-Date).AddSeconds(45)
+    $seenRunning = $false
+    while ((Get-Date) -lt $deadline) {
+        $taskState = (Get-ScheduledTask -TaskName 'Tilawa Screenshot Capture' -ErrorAction SilentlyContinue).State
+        if ($taskState -eq 'Running') { $seenRunning = $true }
+        if ((Test-Path (Join-Path $OutDir 'windows-app.png')) -or (Test-Path (Join-Path $OutDir 'windows-capture.log')) -or ($seenRunning -and $taskState -eq 'Ready')) {
+            Start-Sleep -Milliseconds 200
+            break
+        }
+        Start-Sleep -Milliseconds 300
     }
 } finally {
     # Removing a task leaves the process it started running.
