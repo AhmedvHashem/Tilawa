@@ -25,7 +25,7 @@
   <data name="Catalog Unavailable" xml:space="preserve"><value>الفهرس غير متاح</value></data>
   <data name="Catalog unavailable. {0}" xml:space="preserve"><value>الفهرس غير متاح. {0}</value></data>
   <data name="Check available disk space and try again." xml:space="preserve"><value>تحقق من المساحة المتاحة على القرص وحاول مرة أخرى.</value></data>
-  <data name="Choose a surah to start listening" xml:space="preserve"><value>اختر سورة لتبدأ الاستماع</value></data>
+  <data name="Choose a reciter to start listening" xml:space="preserve"><value>اختر قارئًا لتبدأ الاستماع</value></data>
   <data name="Choose Add to Collection from a surah’s actions menu." xml:space="preserve"><value>اختر «إضافة إلى مجموعة» من قائمة إجراءات السورة.</value></data>
   <data name="Clear" xml:space="preserve"><value>مسح</value></data>
   <data name="Clear Filters" xml:space="preserve"><value>مسح عوامل التصفية</value></data>
@@ -95,6 +95,7 @@
   <data name="No Reciters" xml:space="preserve"><value>لا قرّاء</value></data>
   <data name="No recordings available" xml:space="preserve"><value>لا تسجيلات متاحة</value></data>
   <data name="No upcoming surahs." xml:space="preserve"><value>لا سور تالية.</value></data>
+  <data name="Not Playing" xml:space="preserve"><value>لا تشغيل</value></data>
   <data name="Nothing playing" xml:space="preserve"><value>لا تشغيل</value></data>
   <data name="Now Playing" xml:space="preserve"><value>قيد التشغيل</value></data>
   <data name="Offline" xml:space="preserve"><value>غير متصل</value></data>

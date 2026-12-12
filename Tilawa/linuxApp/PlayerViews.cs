@@ -4,7 +4,7 @@ namespace Tilawa.Linux;
 
 internal sealed partial class MainWindow
 {
-    private readonly Gtk.Box playerNames = Vertical(3);
+    private readonly Gtk.Box playerNames = Vertical(1);
     private Gtk.Button playerPlay = null!;
     private readonly Gtk.Spinner playerSpinner = Gtk.Spinner.New();
     private Gtk.Button playerPrevious = null!;
@@ -12,11 +12,13 @@ internal sealed partial class MainWindow
     private Gtk.Button playerRetry = null!;
     private Gtk.VolumeButton volumeButton = null!;
     private readonly Gtk.Scale seek = Gtk.Scale.NewWithRange(Gtk.Orientation.Horizontal, 0, 1, 0.01);
-    private readonly Gtk.Label elapsed = Label("0:00", "tilawa-duration");
-    private readonly Gtk.Label duration = Label("0:00", "tilawa-duration");
-    private readonly Gtk.Label ayah = Label("", "tilawa-ayah-pill");
-    private readonly Gtk.Label playerState = Label("", "dimmed", wrap: true);
-    private readonly Gtk.Box playerStatusLine = Horizontal(8);
+    // Blank with nothing loaded, and the duration until it is known, as on macOS.
+    private readonly Gtk.Label elapsed = TimeLabel(0);
+    private readonly Gtk.Label duration = TimeLabel(1);
+    // A failure replaces the byline in the pager, in the error colour.
+    private readonly Gtk.Label playerError = Label("", "error");
+    private Gtk.Widget? playerByline;
+    private string announcedStatus = "";
     private Guid? playerIdentity;
     private bool updatingSeek;
     private double displayedSeek = -1;
@@ -54,7 +56,6 @@ internal sealed partial class MainWindow
     private Gtk.DrawingArea currentCalligraphy = null!;
     private Gtk.DrawingArea nextCalligraphy = null!;
     private Gtk.Button playerCurrentLink = null!;
-    private Gtk.MenuButton playerRecordingMenu = null!;
     private Gtk.Box lensContainer = null!;
     private Gtk.Box lensBand = null!;
     private AyahLens lens = null!;
@@ -79,6 +80,22 @@ internal sealed partial class MainWindow
         return area;
     }
 
+    private static Gtk.Label TimeLabel(float xalign)
+    {
+        var label = Label("", "tilawa-duration");
+        label.AddCssClass("caption");
+        label.AddCssClass("dimmed");
+        label.Xalign = xalign;
+        label.Ellipsize = Pango.EllipsizeMode.None;
+        // Room for 1:23:45, so the rule keeps its length while a time is blank.
+        label.WidthChars = 7;
+        return label;
+    }
+
+    /// <summary>
+    /// The persistent bar, laid out as on macOS: a 28 px time rule, a 56 px row of controls and, for a
+    /// timed recording, the 36 px āyah lens. Its height changes only with the lens.
+    /// </summary>
     private Gtk.Widget BuildPlayer()
     {
         previousCalligraphy = CalligraphyGlyph(62, 15, () => previousChapterId, align: -1);
@@ -88,8 +105,11 @@ internal sealed partial class MainWindow
         var player = Vertical(0);
         player.AddCssClass("tilawa-player-surface");
         var time = Horizontal(8);
+        time.AddCssClass("tilawa-time-rule");
         time.SetDirection(Gtk.TextDirection.Ltr);
-        duration.Xalign = 1;
+        time.SetSizeRequest(-1, 28);
+        time.MarginStart = time.MarginEnd = 16;
+        elapsed.Valign = duration.Valign = seek.Valign = Gtk.Align.Center;
         seek.Hexpand = true;
         seek.SetDirection(Gtk.TextDirection.Ltr);
         seek.DrawValue = false;
@@ -120,26 +140,25 @@ internal sealed partial class MainWindow
         playerPlay.RemoveCssClass("flat");
         playerPlay.AddCssClass("circular");
         playerPlay.AddCssClass("suggested-action");
+        playerPlay.AddCssClass("tilawa-player-play");
+        playerPlay.Halign = Gtk.Align.Start;
         playerPlay.Valign = Gtk.Align.Center;
         playerSpinner.SetSizeRequest(16, 16);
+        playerSpinner.Halign = playerSpinner.Valign = Gtk.Align.Center;
         var controls = Gtk.CenterBox.New();
+        // Centred between the time rule's knob and the lens, as on macOS.
+        controls.SetSizeRequest(-1, 49);
+        controls.MarginStart = controls.MarginEnd = 16;
+        controls.MarginBottom = 7;
         controls.StartWidget = playerPlay;
+        // The pager keeps its direction in right-to-left languages, as the media controls do.
         var pager = Horizontal(0);
         pager.SetDirection(Gtk.TextDirection.Ltr);
         pager.AddCssClass("tilawa-surah-pager");
-        var prevIcon = Gtk.Image.NewFromIconName("go-previous-symbolic");
-        prevIcon.SetDirection(Gtk.TextDirection.Ltr);
-        playerPrevious = Icon("go-previous-symbolic", L.T("Previous Surah"), playback.PreviousSurah);
-        playerPrevious.SetDirection(Gtk.TextDirection.Ltr);
-        playerPrevious.SetSizeRequest(108, 38);
-        playerPrevious.Valign = Gtk.Align.Center;
-        var previousContent = Horizontal(4);
-        previousContent.SetDirection(Gtk.TextDirection.Ltr);
-        previousContent.Halign = Gtk.Align.Start;
-        previousContent.Append(prevIcon);
-        previousContent.Append(previousCalligraphy);
-        playerPrevious.Child = previousContent;
+        pager.Valign = Gtk.Align.Center;
+        playerPrevious = Neighbour(L.T("Previous Surah"), "media-skip-backward-symbolic", previousCalligraphy, leading: true, playback.PreviousSurah);
         var current = Vertical(1);
+        current.AddCssClass("tilawa-player-title");
         current.SetSizeRequest(224, -1);
         current.Valign = Gtk.Align.Center;
         current.SetDirection(L.IsArabic ? Gtk.TextDirection.Rtl : Gtk.TextDirection.Ltr);
@@ -147,67 +166,57 @@ internal sealed partial class MainWindow
         playerCurrentLink.AddCssClass("flat");
         playerCurrentLink.Halign = Gtk.Align.Center;
         playerCurrentLink.Child = currentCalligraphy;
-        AccessibleName(playerCurrentLink, L.T("Go to Recording"));
+        AccessibleText(playerCurrentLink, Gtk.AccessibleProperty.Description, L.T("Go to Recording"));
         playerCurrentLink.OnClicked += (_, _) => { if (playback.Current is { } e) OpenEdition(e.Track.Edition.Key, e.Track.Chapter.Id); };
         current.Append(playerCurrentLink);
         current.Append(playerNames);
-        playerNames.Halign = Gtk.Align.Center;
+        playerNames.Halign = Gtk.Align.Fill;
         playerNames.Valign = Gtk.Align.Center;
-        var nextIcon = Gtk.Image.NewFromIconName("go-next-symbolic");
-        nextIcon.SetDirection(Gtk.TextDirection.Ltr);
-        playerNext = Icon("go-next-symbolic", L.T("Next Surah"), playback.NextSurah);
-        playerNext.SetDirection(Gtk.TextDirection.Ltr);
-        playerNext.SetSizeRequest(108, 38);
-        playerNext.Valign = Gtk.Align.Center;
-        var nextContent = Horizontal(4);
-        nextContent.SetDirection(Gtk.TextDirection.Ltr);
-        nextContent.Halign = Gtk.Align.End;
-        nextContent.Append(nextCalligraphy);
-        nextContent.Append(nextIcon);
-        playerNext.Child = nextContent;
+        playerError.AddCssClass("caption");
+        playerError.Halign = Gtk.Align.Center;
+        // The recording's actions are the title's context menu, as on macOS; the bar has no menu button.
+        ContextMenu(current, (model, item) =>
+        {
+            if (playback.Current is { } entry) PopulateRecordingActions(model, item, entry.Track.Recording, playback.Play);
+        });
+        // The slot keeps its width, so long names truncate instead of widening the pager.
+        var title = Adw.Clamp.New();
+        title.MaximumSize = 224;
+        title.TighteningThreshold = 224;
+        title.Child = current;
+        playerNext = Neighbour(L.T("Next Surah"), "media-skip-forward-symbolic", nextCalligraphy, leading: false, playback.NextSurah);
         pager.Append(playerPrevious);
-        pager.Append(current);
+        pager.Append(title);
         pager.Append(playerNext);
         controls.CenterWidget = pager;
         volumeButton = Gtk.VolumeButton.New();
         volumeButton.TooltipText = L.T("Volume");
         AccessibleName(volumeButton, L.T("Volume"));
         volumeButton.UseSymbolic = true;
+        volumeButton.Valign = Gtk.Align.Center;
         volumeButton.Value = playback.Volume;
         volumeButton.OnValueChanged += (_, args) => playback.Volume = args.Value;
-        var trailing = Horizontal(2);
-        playerRecordingMenu = MenuButton(controls, "view-more-symbolic", L.T("More actions"), (model, item) =>
-        {
-            if (playback.Current is not { } entry) return;
-            PopulateRecordingActions(model, item, entry.Track.Recording, playback.Play);
-        });
-        AccessibleName(playerRecordingMenu, L.T("More actions"));
-        Context(current, playerRecordingMenu);
-        trailing.Append(playerRecordingMenu);
+        playerRetry = Gtk.Button.NewWithLabel(L.T("Retry"));
+        playerRetry.AddCssClass("tilawa-player-retry");
+        playerRetry.Valign = Gtk.Align.Center;
+        playerRetry.OnClicked += (_, _) => playback.Play();
+        var trailing = Horizontal(8);
+        trailing.Halign = Gtk.Align.End;
+        trailing.Append(playerRetry);
         trailing.Append(volumeButton);
         controls.EndWidget = trailing;
 
-        playerState.Hexpand = true;
-        playerStatusLine.Append(playerState);
-        playerRetry = Button(L.T("Retry"), playback.Play, suggested: true);
-        playerStatusLine.Append(playerRetry);
-
-        var main = Pad(Vertical(3), 6, 16);
-        main.MarginBottom = 1;
-        main.Append(time);
-        main.Append(controls);
-        main.Append(playerStatusLine);
-
-        lensBand = Horizontal(4);
+        lensBand = Horizontal(2);
         lensBand.SetDirection(Gtk.TextDirection.Ltr);
-        lensBand.MarginStart = 16;
-        lensBand.MarginEnd = 16;
+        lensBand.MarginStart = lensBand.MarginEnd = 6;
         previousAyah = Icon("go-previous-symbolic", L.T("Previous Āyah"), playback.PreviousAyah);
         previousAyah.SetDirection(Gtk.TextDirection.Ltr);
         previousAyah.Child?.SetDirection(Gtk.TextDirection.Ltr);
         nextAyah = Icon("go-next-symbolic", L.T("Next Āyah"), playback.NextAyah);
         nextAyah.SetDirection(Gtk.TextDirection.Ltr);
         nextAyah.Child?.SetDirection(Gtk.TextDirection.Ltr);
+        // Centred on the rule's line, halfway down the lens.
+        previousAyah.Valign = nextAyah.Valign = Gtk.Align.Center;
         lens = new AyahLens(playback);
         lensBand.Append(previousAyah);
         lensBand.Append(lens.View);
@@ -216,19 +225,52 @@ internal sealed partial class MainWindow
         lensContainer.AddCssClass("tilawa-lens-band");
         lensContainer.Append(lensBand);
 
-        player.Append(main);
+        player.Append(time);
+        player.Append(controls);
         player.Append(lensContainer);
         PlaybackChanged();
         return player;
     }
 
+    /// <summary>⏮ or ⏭ in the pager, with the queued surah it leads to in faded calligraphy.</summary>
+    private static Gtk.Button Neighbour(string label, string icon, Gtk.Widget name, bool leading, Action action)
+    {
+        var glyph = Gtk.Image.NewFromIconName(icon);
+        glyph.SetDirection(Gtk.TextDirection.Ltr);
+        var content = Horizontal(7);
+        content.SetDirection(Gtk.TextDirection.Ltr);
+        content.Halign = leading ? Gtk.Align.Start : Gtk.Align.End;
+        content.Append(leading ? glyph : name);
+        content.Append(leading ? name : glyph);
+        var button = Gtk.Button.New();
+        button.AddCssClass("flat");
+        button.SetDirection(Gtk.TextDirection.Ltr);
+        button.SetSizeRequest(108, 38);
+        button.Valign = Gtk.Align.Center;
+        button.Child = content;
+        button.TooltipText = label;
+        AccessibleName(button, label);
+        button.OnClicked += (_, _) => action();
+        return button;
+    }
+
+    /// <summary>The name of the queued surah a pager button leads to, shown under the pointer.</summary>
+    private static void NameNeighbour(Gtk.Button button, string label, QueueEntry? neighbour)
+    {
+        var name = neighbour?.Track.Chapter.DisplayName;
+        if (button.TooltipText == (name ?? label)) return;
+        button.TooltipText = name ?? label;
+        AccessibleName(button, label);
+        AccessibleText(button, Gtk.AccessibleProperty.Description, name ?? "");
+    }
+
     private void ShowIdlePlayer()
     {
-        var heading = Label(L.T("Nothing playing"), "heading");
+        var heading = Label(L.T("Not Playing"), "heading");
         heading.Halign = Gtk.Align.Center;
-        var subtitle = Label(L.T("Choose a surah to start listening"), "dimmed");
+        var subtitle = Label(L.T("Choose a reciter to start listening"), "caption");
+        subtitle.AddCssClass("dimmed");
         subtitle.Halign = Gtk.Align.Center;
-        subtitle.Ellipsize = Pango.EllipsizeMode.End;
         playerNames.Append(heading);
         playerNames.Append(subtitle);
     }
@@ -237,7 +279,6 @@ internal sealed partial class MainWindow
     {
         var entry = playback.Current;
         playerCurrentLink.Visible = entry != null;
-        playerRecordingMenu.Sensitive = entry != null;
         if (playerIdentity != entry?.Id || playerNames.GetFirstChild() == null)
         {
             draggingSeek = false;
@@ -247,45 +288,59 @@ internal sealed partial class MainWindow
 
             if (entry == null || recording == null)
             {
+                playerByline = null;
                 ShowIdlePlayer();
             }
             else
             {
+                var surah = entry.Track.Chapter.DisplayName;
+                playerCurrentLink.TooltipText = surah;
+                AccessibleName(playerCurrentLink, surah);
+                // Secondary text whose links show only under the pointer, as on macOS. The Arabic
+                // interface needs only the reciter, since the calligraphy names the surah.
                 var byline = Horizontal(4);
+                byline.AddCssClass("tilawa-player-byline");
+                byline.AddCssClass("caption");
+                byline.AddCssClass("dimmed");
                 byline.Halign = Gtk.Align.Center;
                 if (!L.IsArabic)
                 {
-                    byline.Append(EditionLink(recording, entry.Track.Chapter.DisplayName, recording.ChapterId));
-                    byline.Append(Label("·", "dimmed"));
+                    byline.Append(EditionLink(recording, surah, recording.ChapterId));
+                    byline.Append(Label("·"));
                 }
                 byline.Append(ReciterLink(recording));
+                playerByline = byline;
                 playerNames.Append(byline);
+                playerNames.Append(playerError);
             }
         }
 
-        var status = playback.State switch
+        var failed = playback.State == PlaybackState.Failed;
+        var error = failed ? playback.Error ?? L.T("Playback failed") : null;
+        playerError.Label_ = error ?? "";
+        playerError.TooltipText = error;
+        playerError.Visible = error != null;
+        if (playerByline != null) playerByline.Visible = error == null;
+        var announcement = playback.State switch
         {
-            PlaybackState.Preparing => L.T("Preparing…"),
-            PlaybackState.Buffering => L.T("Buffering…"),
             PlaybackState.Interrupted => L.T("Playback interrupted"),
             PlaybackState.Ended => L.T("Playback ended"),
-            PlaybackState.Failed => playback.Error ?? L.T("Playback failed"),
+            PlaybackState.Failed => error!,
             _ => ""
         };
-        if (status != playerState.Label_)
+        if (announcement != announcedStatus)
         {
-            if (playback.State == PlaybackState.Failed)
-                window.Announce(status, Gtk.AccessibleAnnouncementPriority.High);
-            else if (playback.State is PlaybackState.Interrupted or PlaybackState.Ended)
-                window.Announce(status, Gtk.AccessibleAnnouncementPriority.Medium);
+            announcedStatus = announcement;
+            if (failed) window.Announce(announcement, Gtk.AccessibleAnnouncementPriority.High);
+            else if (announcement.Length > 0) window.Announce(announcement, Gtk.AccessibleAnnouncementPriority.Medium);
         }
-        playerState.Label_ = status;
-        playerStatusLine.Visible = status.Length > 0;
-        playerRetry.Visible = playback.State == PlaybackState.Failed && playback.Retryable;
+        playerRetry.Visible = failed && playback.Retryable;
+        // Loading shows a spinner inside Play, as on macOS and Windows.
         var loading = playback.State is PlaybackState.Preparing or PlaybackState.Buffering;
         if (loading)
         {
             if (playerPlay.Child != playerSpinner) playerPlay.Child = playerSpinner;
+            AccessibleName(playerSpinner, playback.State == PlaybackState.Preparing ? L.T("Preparing…") : L.T("Buffering…"));
             playerSpinner.Start();
             playerPlay.TooltipText = playback.WantsPlayback ? L.T("Pause") : L.T("Play");
         }
@@ -297,6 +352,8 @@ internal sealed partial class MainWindow
         playerPlay.Sensitive = playback.CanPlay && (playback.State != PlaybackState.Failed || playback.Retryable);
         playerPrevious.Sensitive = playback.CanPreviousSurah;
         playerNext.Sensitive = playback.CanNextSurah;
+        NameNeighbour(playerPrevious, L.T("Previous Surah"), playback.PreviousEntry);
+        NameNeighbour(playerNext, L.T("Next Surah"), playback.NextEntry);
         var nextCurrent = entry?.Track.Chapter.Id;
         var nextPrev = playback.PreviousEntry?.Track.Chapter.Id;
         var nextNext = playback.NextEntry?.Track.Chapter.Id;
@@ -317,13 +374,15 @@ internal sealed partial class MainWindow
 
     private void UpdatePlayerClock()
     {
-        var elapsedText = draggingSeek ? elapsed.Label_ : Names.Time(playback.Position);
-        var durationText = Names.Time(playback.Duration);
+        var loaded = playback.Current != null;
+        var elapsedText = !loaded ? "" : draggingSeek ? elapsed.Label_ ?? "" : Names.Time(playback.Position);
+        var durationText = loaded && playback.Duration > 0 ? Names.Time(playback.Duration) : "";
         if (elapsedText != elapsed.Label_ || durationText != duration.Label_)
         {
             if (!draggingSeek) elapsed.Label_ = elapsedText;
             duration.Label_ = durationText;
-            AccessibleText(seek, Gtk.AccessibleProperty.ValueText, L.F("{0} of {1}", elapsedText, durationText));
+            AccessibleText(seek, Gtk.AccessibleProperty.ValueText,
+                durationText.Length == 0 ? elapsedText : L.F("{0} of {1}", elapsedText, durationText));
         }
         seek.Sensitive = playback.CanSeek;
         var nextSeek = playback.Duration == 0 ? 0 : Math.Clamp((double)playback.Position / playback.Duration, 0, 1);

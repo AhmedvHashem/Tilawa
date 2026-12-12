@@ -361,6 +361,52 @@ internal static class Widgets
         owner.AddController(keys);
     }
 
+    /// <summary>A context menu with no button: a secondary click, a long press, Menu or Shift+F10 opens it.</summary>
+    public static void ContextMenu(Gtk.Widget owner, Action<Gio.Menu, Action<Gio.Menu, string, Action>> populate)
+    {
+        var popover = Gtk.PopoverMenu.NewFromModel(null);
+        popover.HasArrow = false;
+        popover.Halign = Gtk.Align.Start;
+        popover.SetParent(owner);
+        popover.OnMap += (_, _) => NameMenuItems(popover);
+        void Open(double x, double y)
+        {
+            var actions = Gio.SimpleActionGroup.New();
+            var model = Gio.Menu.New();
+            var index = 0;
+            populate(model, (menu, name, run) =>
+            {
+                var id = $"item{++index}";
+                var action = Gio.SimpleAction.New(id, null);
+                action.OnActivate += (_, _) => run();
+                actions.AddAction(action);
+                menu.Append(name, "context." + id);
+            });
+            if (model.GetNItems() == 0) return;
+            owner.InsertActionGroup("context", actions);
+            popover.MenuModel = model;
+            var point = new Gdk.Rectangle { X = (int)x, Y = (int)y, Width = 1, Height = 1 };
+            popover.SetPointingTo(point);
+            popover.Popup();
+        }
+        var click = Gtk.GestureClick.New();
+        click.Button = 3;
+        click.OnPressed += (_, args) => Open(args.X, args.Y);
+        owner.AddController(click);
+        var press = Gtk.GestureLongPress.New();
+        press.TouchOnly = true;
+        press.OnPressed += (_, args) => Open(args.X, args.Y);
+        owner.AddController(press);
+        var keys = Gtk.EventControllerKey.New();
+        keys.OnKeyPressed += (_, args) =>
+        {
+            if (args.Keyval != 0xff67 && !(args.Keyval == 0xffc7 && args.State.HasFlag(Gdk.ModifierType.ShiftMask))) return false;
+            Open(owner.GetWidth() / 2.0, owner.GetHeight() / 2.0);
+            return true;
+        };
+        owner.AddController(keys);
+    }
+
     public static void DragRow(Gtk.ListBox list, Gtk.ListBoxRow row, string scope, string id, Action<string> drop) =>
         DragItem(row, scope, () => id, (from, _) => drop(from), () => list.SelectRow(row));
 

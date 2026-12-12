@@ -118,6 +118,21 @@ menubutton.tilawa-chip.tilawa-chosen > button:hover {
 }
 
 .tilawa-player-calligraphy { color: var(--tilawa-ornament-title); }
+/* The persistent player, in macOS's proportions: Play is a 40 px accent circle. */
+button.tilawa-player-play {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+.tilawa-time-rule scale {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+button.tilawa-player-retry {
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+}
 .tilawa-surah-pager {
   min-height: 48px;
   border-radius: 24px;
@@ -128,20 +143,43 @@ menubutton.tilawa-chip.tilawa-chosen > button:hover {
 .tilawa-surah-pager > button {
   min-height: 38px;
   border-radius: 19px;
-  padding: 0 10px;
+  padding: 0 11px;
 }
-.tilawa-surah-pager > button .tilawa-player-calligraphy {
-  color: var(--window-fg-color);
-  opacity: 0.6;
-}
+/* Neighbouring surahs in the ornament gold, faded until the pointer comes. */
+.tilawa-surah-pager > button .tilawa-player-calligraphy { opacity: 0.62; }
 .tilawa-surah-pager > button:hover .tilawa-player-calligraphy,
 .tilawa-surah-pager > button:active .tilawa-player-calligraphy { opacity: 1; }
+/* The current surah: its calligraphy is a link that fades under the pointer. */
+.tilawa-player-title > button {
+  min-height: 0;
+  padding: 3px 0 0 0;
+  background: none;
+}
+.tilawa-player-title > button:hover { opacity: 0.75; }
+/* The byline is secondary text; its links show only under the pointer, with an underline. */
+.tilawa-player-byline .tilawa-link {
+  min-height: 0;
+  padding: 0 2px;
+  font-weight: normal;
+}
+.tilawa-player-byline .tilawa-link:hover,
+.tilawa-player-byline .tilawa-link:active { background: none; }
+.tilawa-player-byline .tilawa-link label.accent { color: inherit; }
 
+/* The āyah lens: a muṣḥaf-tinted band under a hairline, part of the bar. */
 .tilawa-lens-band {
   min-height: 36px;
   background-color: alpha(var(--tilawa-mushaf-bg), 0.62);
-  border-top: 1px solid alpha(var(--tilawa-ornament-border), 0.45);
+  border-top: 1px solid alpha(var(--tilawa-ornament-border), 0.35);
 }
+.tilawa-lens-band button {
+  min-width: 24px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--accent-color);
+}
+.tilawa-lens-band button:hover { background-color: alpha(var(--accent-bg-color), 0.15); }
 .tilawa-lens-accent { color: var(--accent-color); }
 .tilawa-lens-surface { color: var(--tilawa-mushaf-bg); }
 .tilawa-lens-accessible { opacity: 0; }
