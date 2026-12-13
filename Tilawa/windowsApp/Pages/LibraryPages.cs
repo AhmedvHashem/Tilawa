@@ -19,15 +19,22 @@ namespace TilawaWindows.Pages;
 /// <summary>The surah being listened to, then one flat history, newest first and grouped by day.</summary>
 public sealed partial class HistoryPage : PageView
 {
-    private readonly StackPanel _page = V.VStack(24);
-    private readonly ContentControl _continue = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
-    private readonly StackPanel _groups = V.VStack(18);
-    private readonly ContentControl _empty = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
+    private readonly ContentControl _continue = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false, Visibility = Visibility.Collapsed };
+    private readonly ContentControl _empty = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false, Visibility = Visibility.Collapsed };
+    private readonly TextBlock _noMatch = V.Secondary("");
+    private readonly Border _header;
+    private readonly Border _footer = new() { Height = 32, Visibility = Visibility.Collapsed };
     private readonly Button _clear;
     private readonly TextBlock _count;
-    private readonly Dictionary<string, HistoryRow> _rows = new();
-    private readonly List<ObservableCollection<RowItem>> _groupRows = [];
+    private readonly VirtualListView _list;
+    private List<HistoryRowModel> _models = [];
     private TextBlock? _position;
+    private Button? _continueButton;
+    private FontIcon? _continueButtonIcon;
+    private TextBlock? _continueButtonText;
+    private Session? _continueSession;
+    private bool _continueIsCurrent;
+    private bool? _continueCanPause;
     private string _lastPositionText = "";
     private string _continueSignature = "";
     private string _listSignature = "";
@@ -38,22 +45,33 @@ public sealed partial class HistoryPage : PageView
     public HistoryPage()
     {
         _clear = V.Button(L.T("Clear History"), null, ConfirmClear);
-        _page.Children.Add(V.Heading(L.T("History"), out _count, _clear));
-        _page.Add(_empty, _continue, _groups);
-        Content = V.Scroller(_page, new Thickness(32, 24, 32, 32));
+        _noMatch.Visibility = Visibility.Collapsed;
+        _header = new Border
+        {
+            Padding = new Thickness(32, 24, 32, 0),
+            Child = V.VStack(24, V.Heading(L.T("History"), out _count, _clear), LibraryCatalogNotice(), _empty, _continue, _noMatch),
+        };
+        _list = new VirtualListView(
+            L.T("History"),
+            "VirtualHistoryRowTemplate",
+            "HistoryCardItem",
+            (container, root, item, _) => ((VirtualHistoryRow)root).Bind(container, (HistoryRowModel)item),
+            root => ((VirtualHistoryRow)root).Unbind())
+        {
+            Header = _header,
+            Footer = _footer,
+        };
+        ScrollViewer.SetHorizontalScrollMode(_list, ScrollMode.Disabled);
+        ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
+        Content = _list;
+
         WatchHistory(OnDataChanged);
         WatchPlayback(OnDataChanged);
-        WatchCatalog(() => { _rows.Clear(); _listSignature = _continueSignature = ""; OnDataChanged(); });
+        WatchCatalog(() => { _listSignature = _continueSignature = ""; OnDataChanged(); });
         WatchLibrary(() =>
         {
-            if (IsPageVisible)
-            {
-                foreach (var row in _rows.Values) row.Row.Refresh();
-            }
-            else
-            {
-                _libraryDirty = true;
-            }
+            if (IsPageVisible) RefreshRealized();
+            else _libraryDirty = true;
         });
         OnDispose(DetachTick);
     }
@@ -76,7 +94,7 @@ public sealed partial class HistoryPage : PageView
             if (_libraryDirty)
             {
                 _libraryDirty = false;
-                foreach (var row in _rows.Values) row.Row.Refresh();
+                RefreshRealized();
             }
             UpdatePosition();
         }
@@ -119,43 +137,66 @@ public sealed partial class HistoryPage : PageView
         var sessions = Services.History.Sessions;
         var current = nowPlaying.Current?.Recording;
         // With nothing in the player, as after a relaunch, the newest unfinished session is the one to continue.
-        var resumable = current == null ? sessions.FirstOrDefault(s => s.HeardFraction < 0.98) : null;
+        var resumable = current == null ? sessions.FirstOrDefault(s => Services.Catalog.Item(s.Recording) is { } item && s.ResumePositionMs(item.Edition.Revision) > 0) : null;
         var continuing = current ?? resumable?.Recording;
         // The surah being continued is not history yet: it joins the list once another takes its place.
         var earlier = sessions.Where(s => s != resumable && !nowPlaying.IsCurrent(s.Recording)).ToList();
         _clear.IsEnabled = sessions.Count > 0;
-
-        var activeKeys = sessions.Select(s => SurahRow.RowKey(s.Recording)).ToHashSet();
-        foreach (var gone in _rows.Keys.Where(k => !activeKeys.Contains(k)).ToList()) _rows.Remove(gone);
 
         if (continuing == null && earlier.Count == 0)
         {
             _count.Text = "";
             _empty.Content ??= V.StateMessage(Glyph.History, L.T("Nothing played yet"),
                 L.T("Surahs you listen to appear here, newest first, so you can pick up where you stopped."));
-            _continue.Content = null;
-            _continueSignature = "";
-            ShowGroups([], showEmptyMatches: false);
+            _empty.Visibility = Visibility.Visible;
+            ClearContinueCard();
+            ShowList([], showEmptyMatches: false);
             return;
         }
         _empty.Content = null;
+        _empty.Visibility = Visibility.Collapsed;
 
         var trimmed = Query.Trim();
-        var shownContinuing = continuing != null && Matches(continuing, trimmed) ? continuing : null;
-        var isActive = Services.Player.IsActive;
+        var queryKey = trimmed.Length > 0 ? Text.SearchKey(trimmed) : "";
+        int? parsedId = queryKey.Length > 0 && int.TryParse(queryKey, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+
+        var shownContinuing = continuing != null && Services.Catalog.MatchesKey(continuing, queryKey, parsedId) ? continuing : null;
         var signature = shownContinuing == null ? "" :
-            $"{SurahRow.RowKey(shownContinuing)}|{current != null}|{isActive}|{Services.Catalog.Item(shownContinuing) != null}";
+            $"{SurahRow.RowKey(shownContinuing)}|{current != null}|{Services.Catalog.Item(shownContinuing) != null}";
         if (signature != _continueSignature)
         {
             _continueSignature = signature;
             _lastPositionText = "";
-            _continue.Content = shownContinuing == null ? null : ContinueCard(shownContinuing, resumable);
+            if (shownContinuing == null)
+            {
+                ClearContinueCard();
+            }
+            else
+            {
+                _continue.Content = ContinueCard(shownContinuing, resumable);
+                _continue.Visibility = Visibility.Visible;
+            }
         }
+        UpdateContinueButton(shownContinuing, resumable);
         UpdatePosition(resumable);
 
-        var shown = trimmed.Length == 0 ? earlier : earlier.Where(s => Matches(s.Recording, trimmed)).ToList();
+        var shown = queryKey.Length == 0
+            ? earlier
+            : earlier.Where(s => Services.Catalog.MatchesKey(s.Recording, queryKey, parsedId)).ToList();
         _count.Text = L.N(shown.Count, "{0} session", "{0} sessions");
-        ShowGroups(shown, showEmptyMatches: earlier.Count > 0 || shownContinuing == null);
+        ShowList(shown, showEmptyMatches: earlier.Count > 0 || shownContinuing == null);
+    }
+
+    private void ClearContinueCard()
+    {
+        _continue.Content = null;
+        _continue.Visibility = Visibility.Collapsed;
+        _continueSignature = "";
+        _continueButton = null;
+        _continueButtonIcon = null;
+        _continueButtonText = null;
+        _continueSession = null;
+        _continueCanPause = null;
     }
 
     // Continue listening
@@ -165,13 +206,9 @@ public sealed partial class HistoryPage : PageView
         var catalog = Services.Catalog;
         var chapter = catalog.Chapter(recording.ChapterId);
         var item = catalog.Item(recording);
-        var isCurrent = Services.NowPlaying.IsCurrent(recording);
-        var canPause = isCurrent && Services.Player.IsActive;
-        Action? resume = item == null ? null : () =>
-        {
-            if (isCurrent) Services.Player.Play();
-            else if (session != null) Resume(session);
-        };
+        _continueSession = session;
+        _continueIsCurrent = Services.NowPlaying.IsCurrent(recording);
+        _continueCanPause = null;
 
         var names = V.SurahTitle(chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId), chapter?.SecondaryName, out var title, 17, 17);
         title.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
@@ -186,17 +223,48 @@ public sealed partial class HistoryPage : PageView
             _position);
         text.VerticalAlignment = VerticalAlignment.Center;
 
-        var button = V.Button(canPause ? L.T("Pause") : L.T("Resume"), canPause ? Glyph.Pause : Glyph.Play,
-            canPause ? (Action)Services.Player.Pause : () => resume?.Invoke(), accent: true);
-        button.IsEnabled = resume != null;
-        button.VerticalAlignment = VerticalAlignment.Center;
+        _continueButtonIcon = V.Icon(Glyph.Play, 12);
+        _continueButtonText = new TextBlock { Text = L.T("Resume") };
+        _continueButton = new Button
+        {
+            Style = V.Style("AccentButtonStyle"),
+            Content = V.HStack(8, _continueButtonIcon, _continueButtonText),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        _continueButton.Click += (_, _) =>
+        {
+            if (_continueCanPause == true) Services.Player.Pause();
+            else if (_continueIsCurrent) Services.Player.Play();
+            else if (_continueSession != null) Resume(_continueSession);
+        };
+        Action? resume = item == null ? null : () =>
+        {
+            if (_continueIsCurrent) Services.Player.Play();
+            else if (_continueSession != null) Resume(_continueSession);
+        };
         var more = V.MoreButton(V.Menu(items => Menus.Recording(items, recording, resume)), L.T("More actions"));
         more.VerticalAlignment = VerticalAlignment.Center;
 
         var grid = V.Columns(18, 88, "*", "auto", "auto");
         grid.Padding = new Thickness(18, 16, 14, 16);
-        grid.Add(V.SurahTile(recording.ChapterId, 88, 12).At(0), text.At(1), button.At(2), more.At(3));
+        grid.Add(V.SurahTile(recording.ChapterId, 88, 12).At(0), text.At(1), _continueButton.At(2), more.At(3));
         return V.Card(grid);
+    }
+
+    private void UpdateContinueButton(Recording? continuing, Session? resumable)
+    {
+        if (continuing == null || _continueButton == null || _continueButtonIcon == null || _continueButtonText == null) return;
+        _continueSession = resumable;
+        _continueIsCurrent = Services.NowPlaying.IsCurrent(continuing);
+        var canPause = _continueIsCurrent && Services.Player.IsActive;
+        var canResume = Services.Catalog.Item(continuing) != null;
+        if (_continueButton.IsEnabled != canResume) _continueButton.IsEnabled = canResume;
+        if (_continueCanPause == canPause) return;
+        _continueCanPause = canPause;
+        _continueButtonIcon.Glyph = canPause ? Glyph.Pause : Glyph.Play;
+        var label = canPause ? L.T("Pause") : L.T("Resume");
+        _continueButtonText.Text = label;
+        AutomationProperties.SetName(_continueButton, label);
     }
 
     /// <summary>"Āyah 12 of 286 · 1:58:20 left", or the time when the recording is untimed.</summary>
@@ -221,7 +289,7 @@ public sealed partial class HistoryPage : PageView
         }
         else
         {
-            stored ??= Services.History.Sessions.FirstOrDefault(s => s.HeardFraction < 0.98);
+            stored ??= Services.History.Sessions.FirstOrDefault(s => Services.Catalog.Item(s.Recording) is { } item && s.ResumePositionMs(item.Edition.Revision) > 0);
             if (stored == null) return;
             ayah = stored.Ayah;
             elapsed = stored.PositionMs / 1000.0;
@@ -242,39 +310,74 @@ public sealed partial class HistoryPage : PageView
 
     // History
 
-    private void ShowGroups(List<Session> sessions, bool showEmptyMatches)
+    private void ShowList(List<Session> sessions, bool showEmptyMatches)
     {
         var groups = sessions.GroupBy(s => Text.DayGroup(s.LastPlayedAtMs)).ToList();
         var signature = $"{showEmptyMatches}|" + string.Join(";", groups.Select(g => g.Key + ":" + string.Join(",", g.Select(s => SurahRow.RowKey(s.Recording)))));
+
+        var showNoMatch = sessions.Count == 0 && showEmptyMatches && Query.Trim().Length > 0;
+        if (showNoMatch) _noMatch.Text = L.F("No session matches “{0}”", Query);
+        _noMatch.Visibility = showNoMatch ? Visibility.Visible : Visibility.Collapsed;
+        _header.Padding = new Thickness(32, 24, 32, sessions.Count > 0 ? 24 : 0);
+        _footer.Visibility = sessions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
         if (signature == _listSignature)
         {
-            foreach (var session in sessions)
-                if (_rows.TryGetValue(SurahRow.RowKey(session.Recording), out var row)) row.Update(session);
+            var index = 0;
+            foreach (var group in groups)
+                foreach (var session in group)
+                    if (index < _models.Count) _models[index++].Session = session;
+            RefreshRealized();
             return;
         }
         _listSignature = signature;
 
-        // Detach the rows from their old lists before they join new ones.
-        foreach (var rows in _groupRows) rows.Clear();
-        _groupRows.Clear();
-        _groups.Children.Clear();
-        if (sessions.Count == 0 && showEmptyMatches && Query.Trim().Length > 0)
-            _groups.Children.Add(V.Secondary(L.F("No session matches “{0}”", Query)));
-        foreach (var group in groups)
+        var catalog = Services.Catalog;
+        var nextModels = new List<HistoryRowModel>(sessions.Count);
+        for (var gIndex = 0; gIndex < groups.Count; gIndex++)
         {
-            var rows = new ObservableCollection<RowItem>();
-            foreach (var session in group)
+            var group = groups[gIndex];
+            var items = group.ToList();
+            for (var i = 0; i < items.Count; i++)
             {
-                var key = SurahRow.RowKey(session.Recording);
-                if (!_rows.TryGetValue(key, out var row)) _rows[key] = row = new HistoryRow(session, Resume);
-                row.Update(session);
-                rows.Add(row.Row);
+                var session = items[i];
+                var recording = session.Recording;
+                var chapter = catalog.Chapter(recording.ChapterId);
+                var isAvailable = catalog.Item(recording) != null;
+                var title = chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId);
+                var riwayah = isAvailable ? catalog.RiwayahShortName(recording) : "";
+                Action? play = isAvailable ? () => Resume(session) : null;
+                nextModels.Add(new HistoryRowModel(
+                    session,
+                    groupHeader: i == 0 ? group.Key : null,
+                    isFirstInGroup: i == 0,
+                    isLastInGroup: i == items.Count - 1,
+                    isFirstGroup: gIndex == 0,
+                    title: title,
+                    arabic: chapter?.SecondaryName,
+                    riwayah: riwayah,
+                    isAvailable: isAvailable,
+                    play: play,
+                    remove: Services.History.Remove));
             }
-            _groupRows.Add(rows);
-            var label = V.Text(group.Key, 12, "SecondaryText", semibold: true);
-            label.Margin = new Thickness(2, 2, 0, 0);
-            AutomationProperties.SetHeadingLevel(label, AutomationHeadingLevel.Level2);
-            _groups.Children.Add(V.VStack(6, label, V.Card(RowItem.List(group.Key, rows))));
+        }
+
+        var selectedKey = (_list.SelectedItem as HistoryRowModel)?.Key;
+        _models = nextModels;
+        _list.ItemsSource = _models;
+        if (selectedKey != null && _models.FirstOrDefault(m => m.Key == selectedKey) is { } keep)
+            _list.SelectedItem = keep;
+    }
+
+    private void RefreshRealized()
+    {
+        foreach (var row in _list.RealizedRows)
+        {
+            if (row is VirtualHistoryRow historyRow && historyRow.Model is { } model)
+            {
+                historyRow.UpdateSession(model.Session);
+                historyRow.Refresh();
+            }
         }
     }
 
@@ -289,15 +392,6 @@ public sealed partial class HistoryPage : PageView
         nowPlaying.Play(queue, start, latest.ResumePositionMs(item.Edition.Revision));
     }
 
-    private static bool Matches(Recording recording, string trimmedQuery)
-    {
-        if (trimmedQuery.Length == 0) return true;
-        var catalog = Services.Catalog;
-        var chapter = catalog.Chapter(recording.ChapterId);
-        return catalog.ReciterName(recording).MatchesTrimmed(trimmedQuery) || recording.ReciterName.MatchesTrimmed(trimmedQuery) ||
-            (chapter != null && (chapter.Name.MatchesTrimmed(trimmedQuery) || chapter.ArabicName.MatchesTrimmed(trimmedQuery) || chapter.TranslatedName.MatchesTrimmed(trimmedQuery)));
-    }
-
     private async void ConfirmClear()
     {
         try
@@ -308,59 +402,6 @@ public sealed partial class HistoryPage : PageView
         catch (Exception)
         {
             // Window closed while dialog was open.
-        }
-    }
-
-    /// <summary>A session in the list: its texts change as the history is saved.</summary>
-    private sealed class HistoryRow
-    {
-        private readonly TextBlock _heard = V.Secondary("", 11.5);
-        private readonly TextBlock _when = V.Secondary("", 11.5);
-        private readonly ProgressBar _progress = new() { Minimum = 0, Maximum = 100, Width = 64, Height = 3, IsTabStop = false };
-        private Session _session;
-
-        public HistoryRow(Session session, Action<Session> resume)
-        {
-            _session = session;
-            var recording = session.Recording;
-            var catalog = Services.Catalog;
-            var chapter = catalog.Chapter(recording.ChapterId);
-            var isAvailable = catalog.Item(recording) != null;
-            Action? play = isAvailable ? () => resume(_session) : null;
-            var title = chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId);
-
-            _heard.Width = 78;
-            _heard.TextAlignment = TextAlignment.Right;
-            _when.Width = 62;
-            _when.TextAlignment = TextAlignment.Right;
-            _when.VerticalAlignment = VerticalAlignment.Center;
-            var remove = V.IconButton(Glyph.Close, L.T("Remove from History"), () => Services.History.Remove(_session), 28, 10);
-            var detail = V.HStack(12, isAvailable ? V.Tag(catalog.RiwayahShortName(recording), accent: false) : V.Secondary(L.T("Unavailable"), 11.5), V.VStack(3, _heard, _progress));
-            detail.HorizontalAlignment = HorizontalAlignment.Right;
-            Row = new SurahRow(recording, title, chapter?.SecondaryName, null, play, detail,
-                items =>
-                {
-                    Menus.Recording(items, recording, play);
-                    items.Add(new MenuFlyoutSeparator());
-                    items.Add(V.Item(L.T("Remove from History"), () => Services.History.Remove(_session)));
-                },
-                linksToRecording: true,
-                trailing: V.HStack(6, _when, remove),
-                subtitle: V.Byline(recording),
-                timeColumn: false);
-        }
-
-        public SurahRow Row { get; }
-
-        public void Update(Session session)
-        {
-            _session = session;
-            _progress.Value = Math.Clamp(session.HeardFraction * 100, 0, 100);
-            var heard = L.F("{0}% heard", Math.Round(session.HeardFraction * 100));
-            var when = Text.HistoryTime(session.LastPlayedAtMs);
-            if (_heard.Text != heard) _heard.Text = heard;
-            if (_when.Text != when) _when.Text = when;
-            AutomationProperties.SetItemStatus(Row, $"{heard}, {when}");
         }
     }
 }
@@ -377,6 +418,11 @@ public sealed partial class CollectionPage : PageView
     private readonly ContentControl _emptyHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
     private readonly ContentControl _recitersHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
     private readonly ContentControl _recitationsSectionHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
+    private readonly TextBlock _recitersCount = V.Secondary("");
+    private readonly Grid _recitersGrid = V.Columns(12, "*", "*");
+    private readonly StackPanel _recitersPanel;
+    private readonly Dictionary<(string Provider, int ReciterId), FrameworkElement> _reciterTileCache = new();
+    private readonly List<(string Provider, int ReciterId)> _shownReciterKeys = [];
     private readonly Border _tableHeaderCard;
     private readonly TextBlock _noMatch = V.Secondary("");
     private readonly Border _footer;
@@ -391,6 +437,11 @@ public sealed partial class CollectionPage : PageView
     {
         _id = id;
         _isFavorites = id == RecitationCollection.FavoritesId;
+        var recitersHeading = V.Text(L.T("Reciters"), 14, semibold: true);
+        AutomationProperties.SetHeadingLevel(recitersHeading, AutomationHeadingLevel.Level2);
+        _recitersGrid.RowSpacing = 12;
+        _recitersPanel = V.VStack(10, V.HStack(8, recitersHeading, _recitersCount), _recitersGrid);
+
         _noMatch.HorizontalAlignment = HorizontalAlignment.Center;
         _noMatch.Margin = new Thickness(0, 34, 0, 34);
 
@@ -399,7 +450,7 @@ public sealed partial class CollectionPage : PageView
             Style = V.Style("CardHeaderBorder"),
             Child = _noMatch,
         };
-        var headerStack = V.VStack(24, _heroHost, _emptyHost, _recitersHost,
+        var headerStack = V.VStack(24, LibraryCatalogNotice(), _heroHost, _emptyHost, _recitersHost,
             V.VStack(10, _recitationsSectionHost, _tableHeaderCard));
         var header = new Border
         {
@@ -436,7 +487,11 @@ public sealed partial class CollectionPage : PageView
             if (IsPageVisible) RefreshRealized();
             else _playbackDirty = true;
         });
-        OnDispose(CancelVisibleProbes);
+        OnDispose(() =>
+        {
+            CancelVisibleProbes();
+            _visibleCts.Dispose();
+        });
     }
 
     private CollectionInfo? Collection => Services.UserLibrary.Collection(_id);
@@ -504,10 +559,15 @@ public sealed partial class CollectionPage : PageView
     private void RebuildAll()
     {
         _allModels.Clear();
+        _recitersGrid.Children.Clear();
+        _recitersGrid.RowDefinitions.Clear();
+        _reciterTileCache.Clear();
+        _shownReciterKeys.Clear();
         if (Collection is not { } collection)
         {
             _heroHost.Content = null;
             _recitersHost.Content = null;
+            _recitersHost.Visibility = Visibility.Collapsed;
             _recitationsSectionHost.Content = null;
             _tableHeaderCard.Visibility = Visibility.Collapsed;
             _footer.Visibility = Visibility.Collapsed;
@@ -527,6 +587,7 @@ public sealed partial class CollectionPage : PageView
                 ? V.StateMessage(Glyph.Heart, L.T("No favorites yet"), L.T("Use the heart on any surah or reciter."))
                 : V.StateMessage(Glyph.List, L.T("This collection is empty"), L.T("Use ⋯ on any surah and choose Add to Collection."));
             _recitersHost.Content = null;
+            _recitersHost.Visibility = Visibility.Collapsed;
             _recitationsSectionHost.Content = null;
             _tableHeaderCard.Visibility = Visibility.Collapsed;
             _footer.Visibility = Visibility.Collapsed;
@@ -543,7 +604,6 @@ public sealed partial class CollectionPage : PageView
             var item = catalog.Item(recording);
             Action? play = item == null ? null : () => PlayFrom(recording);
             var addedText = collection.IsFavorites ? Text.Added(entry.AddedAtMs) : null;
-            var unavailable = item == null;
             _allModels.Add(new SurahRowModel(
                 recording,
                 chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId),
@@ -551,7 +611,7 @@ public sealed partial class CollectionPage : PageView
                 item?.AudioUrl,
                 play,
                 detailText: null,
-                createDetail: () => V.ReciterName(recording, 12),
+                createDetail: null,
                 menu: menuItems =>
                 {
                     Menus.Recording(menuItems, recording, play, _id);
@@ -564,7 +624,8 @@ public sealed partial class CollectionPage : PageView
                 },
                 linksToRecording: true,
                 trailingText: addedText,
-                collectionColumns: true));
+                collectionColumns: true,
+                showReciter: true));
         }
 
         _recitationsSectionHost.Content = collection.IsFavorites && items.Count > 0
@@ -580,21 +641,46 @@ public sealed partial class CollectionPage : PageView
     private void ApplyFilter(CollectionInfo collection)
     {
         var trimmed = Query.Trim();
-        var reciters = collection.Reciters.Reverse().Where(r => Matches(r, trimmed)).ToList();
+        var queryKey = trimmed.Length > 0 ? Text.SearchKey(trimmed) : "";
+        int? parsedId = queryKey.Length > 0 && int.TryParse(queryKey, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+
+        var reciters = collection.Reciters.Reverse().Where(r => Matches(r, queryKey)).ToList();
         if (reciters.Count > 0)
         {
-            var grid = V.Columns(12, "*", "*");
-            grid.RowSpacing = 12;
-            for (var i = 0; i < reciters.Count; i++)
+            var sameKeys = reciters.Count == _shownReciterKeys.Count;
+            if (sameKeys)
             {
-                if (i % 2 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                grid.Add(FavoriteReciterTile(reciters[i]).At(i % 2, i / 2));
+                for (var i = 0; i < reciters.Count; i++)
+                {
+                    var key = (reciters[i].Provider, reciters[i].ReciterId);
+                    if (_shownReciterKeys[i] != key) { sameKeys = false; break; }
+                }
             }
-            _recitersHost.Content = V.VStack(10, V.Section(L.T("Reciters"), L.Number(reciters.Count)), grid);
+            if (!sameKeys || _recitersHost.Content == null)
+            {
+                _shownReciterKeys.Clear();
+                _recitersGrid.Children.Clear();
+                _recitersGrid.RowDefinitions.Clear();
+                _recitersCount.Text = L.Number(reciters.Count);
+                for (var i = 0; i < reciters.Count; i++)
+                {
+                    var r = reciters[i];
+                    var key = (r.Provider, r.ReciterId);
+                    _shownReciterKeys.Add(key);
+                    if (i % 2 == 0) _recitersGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    if (!_reciterTileCache.TryGetValue(key, out var tile))
+                        _reciterTileCache[key] = tile = FavoriteReciterTile(r);
+                    _recitersGrid.Add(tile.At(i % 2, i / 2));
+                }
+                _recitersHost.Content = _recitersPanel;
+            }
             _recitersHost.Visibility = Visibility.Visible;
         }
         else
         {
+            _shownReciterKeys.Clear();
+            _recitersGrid.Children.Clear();
+            _recitersGrid.RowDefinitions.Clear();
             _recitersHost.Content = null;
             _recitersHost.Visibility = Visibility.Collapsed;
         }
@@ -621,9 +707,9 @@ public sealed partial class CollectionPage : PageView
         _emptyHost.Content = null;
         _list.CanDragItems = _list.CanReorderItems = _list.AllowDrop = CanReorder;
 
-        var filtered = trimmed.Length == 0
+        var filtered = queryKey.Length == 0
             ? _allModels
-            : _allModels.Where(m => Matches(m.Recording, trimmed)).ToList();
+            : _allModels.Where(m => Services.Catalog.MatchesKey(m.Recording, queryKey, parsedId)).ToList();
 
         var selected = _list.SelectedItem as SurahRowModel;
         // A fresh source, as the edition page does: clearing and re-adding left the footer where a longer list had ended.
@@ -724,20 +810,11 @@ public sealed partial class CollectionPage : PageView
         return tile;
     }
 
-    private static bool Matches(Recording recording, string trimmedQuery)
-    {
-        if (trimmedQuery.Length == 0) return true;
-        var catalog = Services.Catalog;
-        var chapter = catalog.Chapter(recording.ChapterId);
-        return catalog.ReciterName(recording).MatchesTrimmed(trimmedQuery) || recording.ReciterName.MatchesTrimmed(trimmedQuery) ||
-            (chapter != null && (chapter.Name.MatchesTrimmed(trimmedQuery) || chapter.ArabicName.MatchesTrimmed(trimmedQuery) || chapter.TranslatedName.MatchesTrimmed(trimmedQuery)));
-    }
-
-    private static bool Matches(FavoriteReciterInfo favorite, string trimmedQuery) =>
-        trimmedQuery.Length == 0 ||
+    private static bool Matches(FavoriteReciterInfo favorite, string queryKey) =>
+        queryKey.Length == 0 ||
         (Services.Catalog.Reciter(favorite) is { } reciter
-            ? reciter.Name.MatchesTrimmed(trimmedQuery) || reciter.ArabicName.MatchesTrimmed(trimmedQuery)
-            : favorite.Name.MatchesTrimmed(trimmedQuery) || favorite.ArabicName?.MatchesTrimmed(trimmedQuery) == true);
+            ? reciter.NameKey.MatchesKey(queryKey) || reciter.ArabicKey.MatchesKey(queryKey)
+            : Text.SearchKey(favorite.Name).MatchesKey(queryKey) || (favorite.ArabicName != null && Text.SearchKey(favorite.ArabicName).MatchesKey(queryKey)));
 }
 
 /// <summary>
@@ -748,6 +825,11 @@ public sealed partial class SettingsPage : PageView
 {
     private static readonly string? LaunchedLanguage = Services.Preferences.Language;
     private static readonly string?[] Languages = [null, "en", "ar"];
+    private static readonly SolidColorBrush GreenLightBrush = new(ThemeService.Swatch(AccentChoice.Green, ElementTheme.Light));
+    private static readonly SolidColorBrush GreenDarkBrush = new(ThemeService.Swatch(AccentChoice.Green, ElementTheme.Dark));
+    private static readonly SolidColorBrush GoldLightBrush = new(ThemeService.Swatch(AccentChoice.Gold, ElementTheme.Light));
+    private static readonly SolidColorBrush GoldDarkBrush = new(ThemeService.Swatch(AccentChoice.Gold, ElementTheme.Dark));
+    private readonly SolidColorBrush _systemSwatchBrush = new();
     private readonly List<(AccentChoice Choice, Ellipse Swatch)> _swatches = [];
     private readonly TextBlock? _updateDescription;
     private readonly Button? _updateAction;
@@ -885,8 +967,20 @@ public sealed partial class SettingsPage : PageView
 
     private void UpdateSwatches()
     {
+        var dark = ActualTheme == ElementTheme.Dark;
         foreach (var (choice, swatch) in _swatches)
-            swatch.Fill = new SolidColorBrush(ThemeService.Swatch(choice, ActualTheme));
+        {
+            SolidColorBrush brush;
+            if (choice == AccentChoice.Green) brush = dark ? GreenDarkBrush : GreenLightBrush;
+            else if (choice == AccentChoice.Gold) brush = dark ? GoldDarkBrush : GoldLightBrush;
+            else
+            {
+                var color = ThemeService.Swatch(choice, ActualTheme);
+                if (_systemSwatchBrush.Color != color) _systemSwatchBrush.Color = color;
+                brush = _systemSwatchBrush;
+            }
+            if (!ReferenceEquals(swatch.Fill, brush)) swatch.Fill = brush;
+        }
     }
 
     public override string Title => L.T("Settings");

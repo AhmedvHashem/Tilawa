@@ -1,8 +1,21 @@
+import Foundation
 import Shared
 
 @main
 struct InteropSmoke {
     static func main() async throws {
+        if CommandLine.arguments.count == 4, CommandLine.arguments[1] == "--library-probe" {
+            try checkLibrary(marker: CommandLine.arguments[2], phase: CommandLine.arguments[3])
+            return
+        }
+        try runLibraryProbe()
+        let rules = ListeningRules()
+        precondition(rules.matches(value: "الْإِخْلَاص", query: "الاخلاص"))
+        precondition(rules.searchKey(value: "١۱٤") == "114")
+        precondition(rules.matchesEdition(riwayah: "1", style: "Mujawwad", timed: true,
+                                         selectedRiwayah: nil, selectedStyle: "Mujawwad", syncOnly: true))
+        let order = rules.shuffleOrder(size: 114, seed: 9)
+        precondition(order.map { $0.intValue }.sorted() == Array(0..<114))
         let library = QuranLibrary()
         let chapters = try await library.chapters()
         precondition(chapters.count == 114)
@@ -25,5 +38,52 @@ struct InteropSmoke {
         let invalid = try await library.surah(chapterId: 115, editionId: 123)
         precondition(invalid.failure?.code == .surahUnavailable && invalid.failure?.retryable == false)
         print("SKIE catalog, models and structured failures passed (\(reciters.reciters.count) reciters, \(track.timing?.count ?? 0) timing segments).")
+    }
+
+    private static func runLibraryProbe() throws {
+        let files = FileManager.default
+        let marker = UUID().uuidString
+        let root = files.temporaryDirectory.appendingPathComponent(marker)
+        let folder = root.appendingPathComponent("Library/Application Support/Tilawa")
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: root) }
+        let seed = """
+        [{"recording":{"editionId":123,"chapterId":1,"reciterId":123,"reciterName":"Test","style":"Murattal","riwayah":"Hafs","revision":"\(marker)"},"positionMs":0,"durationMs":60000,"heardFraction":0,"lastPlayedAtMs":0}]
+        """
+        try seed.write(to: folder.appendingPathComponent("sessions.json"), atomically: true, encoding: .utf8)
+        for phase in ["write", "read"] {
+            let child = Process()
+            child.executableURL = Bundle.main.executableURL
+            child.environment = ProcessInfo.processInfo.environment.merging(["CFFIXED_USER_HOME": root.path]) { _, new in new }
+            child.arguments = ["--library-probe", marker, phase]
+            try child.run()
+            child.waitUntilExit()
+            precondition(child.terminationStatus == 0, "Library \(phase) failed")
+        }
+        print("Cross-process replay, revision and collection checks passed.")
+    }
+
+    private static func checkLibrary(marker: String, phase: String) throws {
+        let library = QuranLibrary()
+        let sessions = library.sessions()
+        // A private fixture must be visible through the native bridge before any write.
+        guard sessions.count == 1, let session = sessions.first, session.recording.revision == marker else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        if phase == "write" {
+            for (index, position) in [60_000, 59_000, 30_000].enumerated() {
+                library.recordSession(recording: session.recording, positionMs: Int64(position),
+                                      durationMs: 60_000, ayah: nil, playedAtMs: Int64(index + 1))
+            }
+            guard let collection = library.createCollection(name: marker, nowMs: 4),
+                  library.addToCollection(id: collection.id, recording: session.recording, nowMs: 5) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+        } else {
+            precondition(session.resumePositionMs(currentRevision: marker) == 30_000)
+            precondition(session.resumePositionMs(currentRevision: "changed") == 0 && session.heardFraction == 1)
+            let collection = library.collections().first { $0.name == marker }
+            precondition(collection?.items.count == 1 && collection?.items.first?.recording.revision == marker)
+        }
     }
 }

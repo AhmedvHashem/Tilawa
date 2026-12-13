@@ -51,7 +51,6 @@
   <data name="Don’t Share" xml:space="preserve"><value>عدم المشاركة</value></data>
   <data name="Download" xml:space="preserve"><value>تنزيل</value></data>
   <data name="Drag to reorder" xml:space="preserve"><value>اسحب لإعادة الترتيب</value></data>
-  <data name="Egypt · {0}–{1}" xml:space="preserve"><value>مصر · {0}–{1}</value></data>
   <data name="Enter" xml:space="preserve"><value>Enter</value></data>
   <data name="Favorites" xml:space="preserve"><value>المفضلة</value></data>
   <data name="Featured Reciters" xml:space="preserve"><value>قرّاء مميزون</value></data>
@@ -100,7 +99,6 @@
   <data name="Now Playing" xml:space="preserve"><value>قيد التشغيل</value></data>
   <data name="Offline" xml:space="preserve"><value>غير متصل</value></data>
   <data name="Offline · The catalog could not be reached" xml:space="preserve"><value>غير متصل · تعذّر الوصول إلى الفهرس</value></data>
-  <data name="Only reciters with verified ayah timing" xml:space="preserve"><value>القرّاء الذين لهم توقيت آيات موثّق فقط</value></data>
   <data name="Open Reciter" xml:space="preserve"><value>فتح القارئ</value></data>
   <data name="Pause" xml:space="preserve"><value>إيقاف مؤقت</value></data>
   <data name="Pause {0}" xml:space="preserve"><value>إيقاف {0} مؤقتًا</value></data>
@@ -108,6 +106,7 @@
   <data name="Play" xml:space="preserve"><value>تشغيل</value></data>
   <data name="Play a surah or add one from its menu." xml:space="preserve"><value>شغّل سورة أو أضفها من قائمتها.</value></data>
   <data name="Play All" xml:space="preserve"><value>تشغيل الكل</value></data>
+  <data name="Play available surahs" xml:space="preserve"><value>تشغيل السور المتاحة</value></data>
   <data name="Play Complete Muṣḥaf" xml:space="preserve"><value>تشغيل المصحف كاملًا</value></data>
   <data name="Play Next" xml:space="preserve"><value>تشغيل التالي</value></data>
   <data name="Play or Pause" xml:space="preserve"><value>تشغيل أو إيقاف مؤقت</value></data>
@@ -131,6 +130,7 @@
   <data name="Recitations" xml:space="preserve"><value>التلاوات</value></data>
   <data name="Reciter catalog loaded." xml:space="preserve"><value>حُمّل فهرس القرّاء.</value></data>
   <data name="Reciters" xml:space="preserve"><value>القرّاء</value></data>
+  <data name="Reciters with ayah timing on at least one recording" xml:space="preserve"><value>القرّاء الذين يتوفر توقيت الآيات لتسجيل واحد لهم على الأقل</value></data>
   <data name="Recording Unavailable" xml:space="preserve"><value>التسجيل غير متاح</value></data>
   <data name="Recordings" xml:space="preserve"><value>التسجيلات</value></data>
   <data name="Remove from Collection" xml:space="preserve"><value>إزالة من المجموعة</value></data>
@@ -196,7 +196,6 @@
   <data name="Waiting for catalog" xml:space="preserve"><value>بانتظار الفهرس</value></data>
   <data name="Yesterday" xml:space="preserve"><value>أمس</value></data>
   <data name="{0:N0} of {1:N0}" xml:space="preserve"><value>{0:N0} من {1:N0}</value></data>
-  <data name="{0:P0} heard" xml:space="preserve"><value>تم سماع {0:P0}</value></data>
   <data name="{0} of 114 surahs" xml:space="preserve"><value>{0} من ١١٤ سورة</value></data>
   <data name="{0} of {1}" xml:space="preserve"><value>{0} من {1}</value></data>
   <data name="{0} recitations|few" xml:space="preserve"><value>{0} تلاوات</value></data>

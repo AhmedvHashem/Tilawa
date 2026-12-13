@@ -103,13 +103,20 @@ public sealed class Router
         Open(new Route(reciter), notifyIfTop: true);
     }
 
-    /// <summary>The link the edition page should reveal, taken once.</summary>
-    public RecordingLink? TakeRecordingLink(ReciterItem reciter)
+    /// <summary>The link the edition page should reveal without consuming it.</summary>
+    public RecordingLink? PeekRecordingLink(ReciterItem reciter)
     {
         var link = _recordingLink;
         if (link == null || link.Destination != Destination || link.Edition.Provider != reciter.Provider || link.Edition.ReciterId != reciter.Id)
             return null;
-        _recordingLink = null;
+        return link;
+    }
+
+    /// <summary>The link the edition page should reveal, taken once.</summary>
+    public RecordingLink? TakeRecordingLink(ReciterItem reciter)
+    {
+        var link = PeekRecordingLink(reciter);
+        if (link != null) _recordingLink = null;
         return link;
     }
 

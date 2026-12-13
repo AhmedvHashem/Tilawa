@@ -3,18 +3,33 @@ import SwiftUI
 
 /// The whole catalog, with search and filters. Featured reciters live on Home.
 struct ReciterGridView: View {
+    let isActive: Bool
+    let query: String
+    let clearQuery: () -> Void
+
     @EnvironmentObject private var catalog: Catalog
 
-    @State private var query = ""
     @State private var riwayahId: Int32?
     @State private var style: String?
     @State private var syncOnly = false
+    @State private var matchCache = MatchCache()
+
+    private final class MatchCache {
+        var catalogLoaded = false
+        var reciterCount = -1
+        var query = ""
+        var riwayahId: Int32?
+        var style: String?
+        var syncOnly = false
+        var matches: [Reciter] = []
+        var hasComputed = false
+    }
 
     var body: some View {
         CatalogGate {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    let matches = catalog.reciters.filter(matches)
+                    let matches = resolvedMatches()
                     SectionHeading(title: "All reciters", detail: String(localized: "\(matches.count) of \(catalog.reciters.count)"))
                         .padding(.bottom, 14)
                     filterBar.padding(.bottom, 20)
@@ -27,17 +42,13 @@ struct ReciterGridView: View {
                             action: clear
                         )
                     } else {
-                        ReciterGrid(reciters: matches)
+                        ReciterGrid(reciters: matches, filteredEdition: isFiltering ? matchingEdition : nil)
                     }
                 }
                 .padding(.horizontal, 32)
                 .padding(.top, 26)
                 .padding(.bottom, 32)
             }
-        }
-        .navigationTitle("Reciters")
-        .toolbar {
-            ToolbarSearchItem(text: $query, prompt: "Search reciters")
         }
     }
 
@@ -80,12 +91,41 @@ struct ReciterGridView: View {
         Divider().frame(height: 18)
 
         FilterToggle(title: "Verse Sync", symbol: "waveform", isOn: $syncOnly)
-            .help("Only reciters with verified ayah timing")
+            .help("Reciters with ayah timing on at least one recording")
 
         Button("Clear", action: clear)
             .buttonStyle(.borderless)
             .fixedSize()
             .disabled(!isFiltering)
+    }
+
+    private func resolvedMatches() -> [Reciter] {
+        if !isActive && matchCache.hasComputed {
+            return matchCache.matches
+        }
+        let count = catalog.reciters.count
+        if matchCache.hasComputed
+            && matchCache.catalogLoaded == catalog.isLoaded
+            && matchCache.reciterCount == count
+            && matchCache.query == query
+            && matchCache.riwayahId == riwayahId
+            && matchCache.style == style
+            && matchCache.syncOnly == syncOnly
+        {
+            return matchCache.matches
+        }
+
+        let queryKey = catalog.searchKey(for: query)
+        let filtered = catalog.reciters.filter { self.matches($0, queryKey: queryKey) }
+        matchCache.catalogLoaded = catalog.isLoaded
+        matchCache.reciterCount = count
+        matchCache.query = query
+        matchCache.riwayahId = riwayahId
+        matchCache.style = style
+        matchCache.syncOnly = syncOnly
+        matchCache.matches = filtered
+        matchCache.hasComputed = true
+        return filtered
     }
 
     private var isFiltering: Bool { riwayahId != nil || style != nil || syncOnly }
@@ -94,17 +134,22 @@ struct ReciterGridView: View {
         riwayahId = nil
         style = nil
         syncOnly = false
-        query = ""
+        clearQuery()
     }
 
     /// Filters combine: a reciter matches when one edition satisfies all of them.
-    private func matches(_ reciter: Reciter) -> Bool {
-        guard reciter.name.matches(query) || reciter.arabicName.matches(query) else { return false }
-        guard isFiltering else { return true }
-        return catalog.editions(of: reciter).contains { edition in
-            (riwayahId == nil || edition.riwayah.id?.int32Value == riwayahId) &&
-                (style == nil || edition.style == style) &&
-                (!syncOnly || edition.hasTiming)
+    private func matches(_ reciter: Reciter, queryKey: String) -> Bool {
+        guard catalog.matches(reciter, queryKey: queryKey) else { return false }
+        return !isFiltering || matchingEdition(reciter) != nil
+    }
+
+    private func matchingEdition(_ reciter: Reciter) -> RecitationEdition? {
+        let selectedRiwayah = riwayahId.map { String($0) }
+        return catalog.editions(of: reciter).first { edition in
+            Catalog.rules.matchesEdition(riwayah: edition.riwayah.id?.stringValue ?? "",
+                                         style: edition.style, timed: edition.hasTiming,
+                                         selectedRiwayah: selectedRiwayah,
+                                         selectedStyle: style, syncOnly: syncOnly)
         }
     }
 
@@ -113,26 +158,31 @@ struct ReciterGridView: View {
 /// Reciter cards in the design's portrait layout, four across at the default width.
 struct ReciterGrid: View {
     let reciters: [Reciter]
+    var filteredEdition: ((Reciter) -> RecitationEdition?)? = nil
 
     @EnvironmentObject private var catalog: Catalog
-    @EnvironmentObject private var router: AppRouter
-    @EnvironmentObject private var nowPlaying: NowPlaying
+    @Environment(\.navigator) private var navigator
+    @Environment(\.playbackActions) private var playback
 
     private let columns = [GridItem(.adaptive(minimum: 200, maximum: 280), spacing: 20)]
 
     var body: some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 20) {
             ForEach(reciters, id: \.self) { reciter in
+                let selected = filteredEdition?(reciter)
                 ReciterCard(
                     reciter: reciter,
                     styles: catalog.styles(of: reciter),
                     hasSync: catalog.hasSync(of: reciter),
-                    open: { router.open(.reciter(reciter)) }
+                    open: {
+                        if let selected { navigator.openRecording(selected, of: reciter) }
+                        else { navigator.open(.reciter(reciter)) }
+                    }
                 )
                 .contextMenu {
-                    if let edition = catalog.preferredEdition(of: reciter) {
-                        Button("Play Complete Muṣḥaf") { nowPlaying.play(catalog.queue(edition)) }
-                        Button("Shuffle Surahs") { nowPlaying.shuffle(catalog.queue(edition)) }
+                    if let edition = selected ?? catalog.preferredEdition(of: reciter), edition.availableSurahCount > 0 {
+                        Button(edition.availableSurahCount == 114 ? LocalizedStringKey("Play Complete Muṣḥaf") : LocalizedStringKey("Play available surahs")) { playback.play(catalog.queue(edition)) }
+                        Button("Shuffle Surahs") { playback.shuffle(catalog.queue(edition)) }
                     }
                 }
             }
@@ -146,7 +196,9 @@ struct CatalogGate<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        if catalog.isLoaded {
+        if catalog.isLoaded && catalog.reciters.isEmpty {
+            StateMessage(symbol: "person.2", title: "No reciters available")
+        } else if catalog.isLoaded {
             content
         } else if catalog.failure != nil {
             StateMessage(
@@ -161,6 +213,23 @@ struct CatalogGate<Content: View>: View {
                 Text("Loading reciters").font(.system(size: 12)).foregroundStyle(Theme.labelSecondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+/// Saved items stay readable when a catalog request fails.
+struct LibraryCatalogNotice: View {
+    @EnvironmentObject private var catalog: Catalog
+
+    var body: some View {
+        if catalog.failure != nil {
+            HStack {
+                Label("Couldn't reach the catalogue", systemImage: "wifi.exclamationmark")
+                Spacer()
+                Button("Try Again") { Task { await catalog.load() } }
+            }
+            .padding()
+            .card()
         }
     }
 }

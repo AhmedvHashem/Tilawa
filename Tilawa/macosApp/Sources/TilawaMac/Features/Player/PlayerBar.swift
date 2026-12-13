@@ -180,12 +180,12 @@ struct PlayerBar: View {
 /// The surah's name in calligraphy, which opens its recording.
 private struct SurahCalligraphyLink: View {
     let item: QueueItem
-    @EnvironmentObject private var router: AppRouter
+    @Environment(\.navigator) private var navigator
     @State private var isHovered = false
 
     var body: some View {
         Button {
-            router.openRecording(item.edition, of: item.reciter, chapterId: item.chapter.id)
+            navigator.openRecording(item.edition, of: item.reciter, chapterId: item.chapter.id)
         } label: {
             Group {
                 if let bounds = SurahCalligraphy.glyphPath(for: item.chapter.id)?.bounds {

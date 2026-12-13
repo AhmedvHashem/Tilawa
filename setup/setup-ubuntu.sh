@@ -86,7 +86,7 @@ EOF
     export PATH="$DOTNET_ROOT:$HOME/.dotnet/tools:$PATH"
 fi
 
-# 3. GNOME 49 Flatpak runtime & SDK (for Flatpak build & CI parity)
+# 3. GNOME 51 Flatpak runtime & SDK (for Flatpak build & CI parity)
 if flatpak remotes --user --columns=name 2>/dev/null | grep -qx 'flathub'; then
     ok "Flatpak user remote: flathub"
 else
@@ -95,7 +95,7 @@ else
 fi
 
 missing_flatpak=()
-for ref in org.gnome.Platform//49 org.gnome.Sdk//49; do
+for ref in org.gnome.Platform//51 org.gnome.Sdk//51; do
     if flatpak info --user "$ref" >/dev/null 2>&1; then
         ok "Flatpak: $ref"
     else

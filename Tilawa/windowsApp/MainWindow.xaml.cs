@@ -27,7 +27,10 @@ public sealed partial class MainWindow : Window
 {
     private readonly Dictionary<Destination, PageStack> _stacks = new();
     private readonly List<NavigationViewItemBase> _collectionItems = [];
+    private readonly List<NavigationViewItem> _collectionNavItems = [];
+    private readonly List<string> _collectionIds = [];
     private readonly NavigationViewItem _favoritesItem = new();
+    private readonly Button _updateBannerButton = new();
     private readonly PlayerBar _playerBar;
     private readonly QueuePane _queuePane;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _searchDebounce;
@@ -45,10 +48,13 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         if (L.IsArabic) Root.FlowDirection = FlowDirection.RightToLeft;
+        var titleBarInitialized = false;
         AppTitleBar.Loaded += (_, _) =>
         {
+            if (titleBarInitialized) return;
             if (Descendant(AppTitleBar, "PART_BackButton") is not { Parent: Grid bar } back ||
                 Descendant(AppTitleBar, "PART_PaneToggleButton") is not { } toggle) return;
+            titleBarInitialized = true;
             // WinUI sizes the caption-button gap in pixels as if they were DIPs, so above 100% it is
             // too wide, and right to left it holds the toggle away from Minimise. Size it in DIPs.
             void FitInsets()
@@ -100,6 +106,8 @@ public sealed partial class MainWindow : Window
         PlayerHost.Child = _playerBar;
         QueueHost.Child = _queuePane;
         AppTitleBar.SizeChanged += (_, e) => _queuePane.TitleBarHeight = e.NewSize.Height;
+        _updateBannerButton.Click += (_, _) => _ = Services.Updates.ApplyUpdateAsync();
+        UpdateBanner.ActionButton = _updateBannerButton;
         BuildNavigation();
 
         var router = Services.Router;
@@ -196,9 +204,9 @@ public sealed partial class MainWindow : Window
             UpdateState.ReadyToRestart => L.T("Restart Now"),
             _ => L.T("Install update"),
         };
-        var button = new Button { Content = actionLabel, IsEnabled = updates.State != UpdateState.Downloading };
-        button.Click += (_, _) => _ = updates.ApplyUpdateAsync();
-        UpdateBanner.ActionButton = button;
+        if (_updateBannerButton.Content as string != actionLabel) _updateBannerButton.Content = actionLabel;
+        _updateBannerButton.IsEnabled = updates.State != UpdateState.Downloading;
+        if (!ReferenceEquals(UpdateBanner.ActionButton, _updateBannerButton)) UpdateBanner.ActionButton = _updateBannerButton;
         AutomationProperties.SetName(UpdateBanner, $"{UpdateBanner.Title}. {UpdateBanner.Message}");
         UpdateBanner.IsOpen = true;
     }
@@ -208,7 +216,18 @@ public sealed partial class MainWindow : Window
         if (args.Reason == InfoBarCloseReason.CloseButton) Services.Updates.DismissBanner();
     }
 
-    private void ApplyTheme() => ThemeService.Apply(this, Root);
+    private void ApplyTheme()
+    {
+        // Pages out of sight keep the theme they have and catch up when shown, so a theme or accent
+        // change re-resolves only what is on screen.
+        foreach (var other in _stacks.Values)
+        {
+            if (other.Host.Visibility != Visibility.Collapsed || other.Host.RequestedTheme != ElementTheme.Default) continue;
+            other.Host.RequestedTheme = other.Host.ActualTheme;
+            other.PinnedRamp = ThemeService.RampVersion;
+        }
+        ThemeService.Apply(this, Root);
+    }
 
     private static FrameworkElement? Descendant(DependencyObject parent, string name)
     {
@@ -224,7 +243,7 @@ public sealed partial class MainWindow : Window
     private void OnActualThemeChanged(FrameworkElement sender, object args) =>
         ThemeService.ColorCaptions(this, Root.ActualTheme);
 
-    private void OnSystemColorsChanged() => ThemeService.Apply(this, Root);
+    private void OnSystemColorsChanged() => ApplyTheme();
 
     private void DisposeUi()
     {
@@ -252,7 +271,7 @@ public sealed partial class MainWindow : Window
         _stacks.Clear();
         _playerBar.Dispose();
         _queuePane.Dispose();
-        TrayIcon.Remove();
+        TrayIcon.Dispose();
     }
 
     // Window
@@ -324,9 +343,27 @@ public sealed partial class MainWindow : Window
         var favorites = library.Favorites;
         SetLabel(_favoritesItem, L.T("Favorites"), favorites.Items.Count + favorites.Reciters.Count);
 
+        var collections = library.UserCollections.ToList();
+        var sameSequence = collections.Count == _collectionIds.Count;
+        if (sameSequence)
+        {
+            for (var i = 0; i < collections.Count; i++)
+            {
+                if (collections[i].Id != _collectionIds[i]) { sameSequence = false; break; }
+            }
+        }
+        if (sameSequence)
+        {
+            for (var i = 0; i < collections.Count; i++)
+                SetLabel(_collectionNavItems[i], collections[i].Name, collections[i].Items.Count);
+            return;
+        }
+
         foreach (var item in _collectionItems) Nav.MenuItems.Remove(item);
         _collectionItems.Clear();
-        var collections = library.UserCollections.ToList();
+        _collectionNavItems.Clear();
+        _collectionIds.Clear();
+
         if (collections.Count > 0) _collectionItems.Add(new NavigationViewItemSeparator());
         for (var index = 0; index < collections.Count; index++)
         {
@@ -365,13 +402,17 @@ public sealed partial class MainWindow : Window
             item.DropCompleted += (_, _) => _draggedCollectionId = null;
             item.ContextFlyout = V.Menu(items =>
             {
-                items.Add(V.Item(L.T("Rename…"), () => Services.Router.Rename(collection)));
-                items.Add(V.Item(L.T("Delete…"), () => Services.Router.Delete(collection)));
+                if (library.Collection(collectionId) is not { } current) return;
+                var total = library.Collections.Count - 1;
+                items.Add(V.Item(L.T("Rename…"), () => Services.Router.Rename(current)));
+                items.Add(V.Item(L.T("Delete…"), () => Services.Router.Delete(current)));
                 items.Add(new MenuFlyoutSeparator());
                 items.Add(V.Item(L.T("Move Up"), () => library.Move(collectionId, position - 1), position > 0));
-                items.Add(V.Item(L.T("Move Down"), () => library.Move(collectionId, position + 1), position < collections.Count - 1));
+                items.Add(V.Item(L.T("Move Down"), () => library.Move(collectionId, position + 1), position < total - 1));
             });
             _collectionItems.Add(item);
+            _collectionNavItems.Add(item);
+            _collectionIds.Add(collectionId);
         }
         foreach (var item in _collectionItems) Nav.MenuItems.Add(item);
         SelectNav();
@@ -379,13 +420,29 @@ public sealed partial class MainWindow : Window
 
     private static void SetLabel(NavigationViewItem item, string title, int count)
     {
-        var grid = V.Columns(8, "*", "auto");
-        grid.Add(V.Text(title, 14).At(0));
-        if (count > 0) grid.Add(V.Secondary(L.Number(count), 11).At(1));
-        foreach (var child in grid.Children.OfType<FrameworkElement>()) child.VerticalAlignment = VerticalAlignment.Center;
-        item.Content = grid;
-        AutomationProperties.SetName(item, count > 0 ? $"{title}, {L.Number(count)}" : title);
-        ToolTipService.SetToolTip(item, title);
+        if (item.Content is not Grid grid || grid.Children.Count != 2 ||
+            grid.Children[0] is not TextBlock titleBlock || grid.Children[1] is not TextBlock countBlock)
+        {
+            grid = V.Columns(8, "*", "auto");
+            titleBlock = V.Text("", 14);
+            titleBlock.VerticalAlignment = VerticalAlignment.Center;
+            countBlock = V.Secondary("", 11);
+            countBlock.VerticalAlignment = VerticalAlignment.Center;
+            grid.Add(titleBlock.At(0), countBlock.At(1));
+            item.Content = grid;
+        }
+        if (titleBlock.Text != title)
+        {
+            titleBlock.Text = title;
+            ToolTipService.SetToolTip(item, title);
+        }
+        var countText = count > 0 ? L.Number(count) : "";
+        if (countBlock.Text != countText) countBlock.Text = countText;
+        var countVis = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (countBlock.Visibility != countVis) countBlock.Visibility = countVis;
+
+        var a11yName = count > 0 ? $"{title}, {countText}" : title;
+        if (AutomationProperties.GetName(item) != a11yName) AutomationProperties.SetName(item, a11yName);
     }
 
     private void OnNavSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -417,8 +474,15 @@ public sealed partial class MainWindow : Window
         // A deleted collection's pages go with it.
         foreach (var destination in _stacks.Keys.Where(d => d.Kind == "collection" && Services.UserLibrary.Collection(d.CollectionId!) == null).ToList())
         {
-            _stacks[destination].Dispose();
-            PageHost.Children.Remove(_stacks[destination].Host);
+            var stack = _stacks[destination];
+            stack.Top.SetPageVisible(false);
+            if (_top == stack.Top)
+            {
+                _top.QueryReset -= OnQueryReset;
+                _top = null;
+            }
+            stack.Dispose();
+            PageHost.Children.Remove(stack.Host);
             _stacks.Remove(destination);
             Services.Router.Forget(destination);
         }
@@ -443,6 +507,13 @@ public sealed partial class MainWindow : Window
             PageHost.Children.Add(stack.Host);
         }
         stack.Reconcile(Services.Router.Path, Page);
+        if (stack.Host.RequestedTheme != ElementTheme.Default)
+        {
+            // Switching away and back re-resolves the accent the page missed while hidden.
+            if (stack.PinnedRamp != ThemeService.RampVersion)
+                stack.Host.RequestedTheme = stack.Host.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+            stack.Host.RequestedTheme = ElementTheme.Default;
+        }
         foreach (var other in _stacks.Values) other.Host.Visibility = other == stack ? Visibility.Visible : Visibility.Collapsed;
 
         var top = stack.Top;
@@ -661,6 +732,9 @@ public sealed partial class MainWindow : Window
         private readonly List<(Route? Route, PageView Page)> _pages = [(null, root)];
 
         public Grid Host { get; } = new() { Children = { root } };
+
+        /// <summary>The accent version the host was left in when it was hidden through a theme change.</summary>
+        public int PinnedRamp { get; set; }
 
         public PageView Top => _pages[^1].Page;
 

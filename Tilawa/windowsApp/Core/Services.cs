@@ -11,6 +11,7 @@ namespace TilawaWindows.Core;
 public static class Services
 {
     private static CancellationTokenSource _shutdown = new();
+    private static CancellationToken _shutdownToken = _shutdown.Token;
     private static Task<QuranLibrary>? _libraryTask;
     private static QuranLibrary? _library;
     private static int _shutdownStarted;
@@ -24,15 +25,17 @@ public static class Services
     public static AppUpdater Updates { get; private set; } = null!;
     public static Router Router { get; } = new();
     public static Preferences Preferences { get; } = new();
-    public static CancellationToken ShutdownToken => _shutdown.Token;
+    public static CancellationToken ShutdownToken => _shutdownToken;
 
     public static void Start(DispatcherQueue dispatcher)
     {
         _shutdown = new CancellationTokenSource();
+        _shutdownToken = _shutdown.Token;
         _shutdownStarted = 0;
         _library = null;
-        History = new ListeningHistory(dispatcher);
-        UserLibrary = new UserLibrary(dispatcher);
+        var coordinator = new LibraryWriteCoordinator();
+        History = new ListeningHistory(dispatcher, coordinator);
+        UserLibrary = new UserLibrary(dispatcher, coordinator);
         Catalog = new Catalog(GetLibraryAsync, dispatcher);
         Player = new PlaybackController(dispatcher);
         NowPlaying = new NowPlaying(GetLibraryAsync, Player, History);
@@ -62,6 +65,9 @@ public static class Services
     {
         try { NowPlaying.SaveSession(); } catch (Exception) { }
         try { History.Flush(); } catch (Exception) { }
+        try { UserLibrary.Flush(); } catch (Exception) { }
+        try { Preferences.Flush(); } catch (Exception) { }
+        try { Diagnostics.Flush(); } catch (Exception) { }
         Shell.TrayIcon.Remove();
     }
 
@@ -74,6 +80,8 @@ public static class Services
         if (Interlocked.Exchange(ref _shutdownStarted, 1) != 0) return;
         try { NowPlaying.SaveSession(); } catch (Exception) { }
         History.Flush();
+        UserLibrary.Flush();
+        Preferences.Flush();
         try { _shutdown.Cancel(); } catch (Exception) { }
         NowPlaying.Dispose();
         Player.Dispose();
@@ -91,6 +99,7 @@ public static class Services
                 library.Dispose();
             }
         }
+        Diagnostics.Flush();
         _shutdown.Dispose();
     }
 
@@ -100,6 +109,8 @@ public static class Services
         if (Interlocked.Exchange(ref _shutdownStarted, 1) != 0) return;
         try { NowPlaying.SaveSession(); } catch (Exception) { }
         History.Flush();
+        UserLibrary.Flush();
+        Preferences.Flush();
         try { _shutdown.Cancel(); } catch (Exception) { }
         NowPlaying.Dispose();
         Player.Dispose();
@@ -107,6 +118,7 @@ public static class Services
         var library = _library;
         if (library == null && _libraryTask is { IsCompletedSuccessfully: true } done) library = done.Result;
         library?.Dispose();
+        Diagnostics.Flush();
         _shutdown.Dispose();
     }
 }

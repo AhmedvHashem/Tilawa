@@ -434,6 +434,46 @@
         <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
         <Setter Property="BorderThickness" Value="1,0,1,0" />
     </Style>
+    <Style x:Key="RowHoverFill" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+    </Style>
+    <Style x:Key="RowPressedFill" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+    </Style>
+    <Style x:Key="RowSelectedFill" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TilawaRowSelectedBrush}" />
+    </Style>
+    <!-- History rows draw their own card slice (and optional day-group heading above it), so the ListViewItem container stays transparent. -->
+    <Style x:Key="HistoryCardItem" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="32,0" />
+        <Setter Property="MinHeight" Value="52" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListViewItem">
+                    <Grid x:Name="ContentBorder" Control.IsTemplateFocusTarget="True"
+                          FocusVisualMargin="{TemplateBinding FocusVisualMargin}"
+                          Background="{TemplateBinding Background}"
+                          BorderBrush="{TemplateBinding BorderBrush}"
+                          BorderThickness="{TemplateBinding BorderThickness}"
+                          CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter x:Name="ContentPresenter"
+                                          ContentTransitions="{TemplateBinding ContentTransitions}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Content="{TemplateBinding Content}"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          Margin="{TemplateBinding Padding}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="QueueItem" TargetType="ListViewItem" BasedOn="{StaticResource RowItem}">
         <Setter Property="Padding" Value="4,0" />
         <Setter Property="MinHeight" Value="52" />
@@ -445,6 +485,9 @@
     </ItemsPanelTemplate>
     <DataTemplate x:Key="VirtualSurahRowTemplate">
         <ui:VirtualSurahRow />
+    </DataTemplate>
+    <DataTemplate x:Key="VirtualHistoryRowTemplate">
+        <ui:VirtualHistoryRow />
     </DataTemplate>
     <DataTemplate x:Key="VirtualQueueRowTemplate">
         <shell:QueueRow />

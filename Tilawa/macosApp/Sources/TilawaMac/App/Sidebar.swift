@@ -8,6 +8,7 @@ struct Sidebar: View {
     @EnvironmentObject private var userLibrary: UserLibrary
     @Environment(\.tilawaAccent) private var accent
     @State private var deleting: RecitationCollection?
+    @StateObject private var reclickMonitor = SidebarReclickMonitor()
 
     var body: some View {
         let favorites = AppRouter.Destination.collection(userLibrary.favorites.id)
@@ -65,6 +66,7 @@ struct Sidebar: View {
             Button("Delete Collection", role: .destructive) {
                 if router.destination == .collection(collection.id) { router.destination = .home }
                 userLibrary.delete(collection.id)
+                router.clearPath(for: .collection(collection.id))
             }
         } message: { _ in
             Text("The collection is removed. The recitations in it stay in the catalog.")
@@ -81,7 +83,13 @@ struct Sidebar: View {
         @ViewBuilder menu: () -> some View = { EmptyView() }
     ) -> some View {
         let isSelected = router.destination == destination
-        return SidebarLabel(title: title, symbol: symbol, isSelected: isSelected, count: count)
+        return SidebarLabel(
+            title: title,
+            symbol: symbol,
+            isSelected: isSelected,
+            count: count,
+            onOutlineView: { reclickMonitor.attach(outlineView: $0, router: router) }
+        )
             .contextMenu { menu() }
             .listRowBackground(SidebarSelection(isSelected: isSelected))
             .tag(destination)
@@ -116,6 +124,7 @@ private struct SidebarLabel: View {
     let symbol: String
     let isSelected: Bool
     var count: Int?
+    let onOutlineView: (NSOutlineView) -> Void
 
     @Environment(\.tilawaAccent) private var accent
     @Environment(\.controlActiveState) private var activeState
@@ -136,7 +145,7 @@ private struct SidebarLabel: View {
                     .foregroundStyle(onFill ? Color.white.opacity(0.85) : .secondary)
             }
         }
-        .background(RowHighlightOff())
+        .background(RowHighlightOff(onOutlineView: onOutlineView))
     }
 }
 
@@ -149,11 +158,22 @@ private struct SidebarLabel: View {
 /// window constraints passes, which AppKit ends by throwing
 /// (`_postWindowNeedsUpdateConstraints`).
 private struct RowHighlightOff: NSViewRepresentable {
-    func makeNSView(context: Context) -> Probe { Probe() }
+    let onOutlineView: (NSOutlineView) -> Void
 
-    func updateNSView(_ probe: Probe, context: Context) { probe.apply() }
+    func makeNSView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.onOutlineView = onOutlineView
+        return probe
+    }
+
+    func updateNSView(_ probe: Probe, context: Context) {
+        probe.onOutlineView = onOutlineView
+        probe.apply()
+    }
 
     final class Probe: NSView {
+        var onOutlineView: ((NSOutlineView) -> Void)?
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             apply()
@@ -162,8 +182,90 @@ private struct RowHighlightOff: NSViewRepresentable {
         func apply() {
             var view = superview
             while let current = view, !(current is NSTableRowView) { view = current.superview }
-            guard let row = view as? NSTableRowView, row.selectionHighlightStyle != .none else { return }
-            row.selectionHighlightStyle = .none
+            guard let row = view as? NSTableRowView else { return }
+            if row.selectionHighlightStyle != .none {
+                row.selectionHighlightStyle = .none
+            }
+            if let outline = row.superview as? NSOutlineView {
+                onOutlineView?(outline)
+            }
         }
+    }
+}
+
+/// Detects left-clicks on an already-selected sidebar row so re-clicking the
+/// active destination returns it to its root page, matching Windows and Linux.
+/// Distinguishes re-clicks from selection switches (by checking `isRowSelected`
+/// before `NSOutlineView` handles `leftMouseDown`) and from drag-reordering.
+@MainActor
+private final class SidebarReclickMonitor: ObservableObject {
+    private weak var outlineView: NSOutlineView?
+    private weak var router: AppRouter?
+    private var monitor: Any?
+    private var pendingRow: Int?
+    private var pendingDownLocation: NSPoint = .zero
+    private var pendingDestination: AppRouter.Destination?
+
+    func attach(outlineView: NSOutlineView, router: AppRouter) {
+        self.router = router
+        if self.outlineView !== outlineView {
+            self.outlineView = outlineView
+        }
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
+            MainActor.assumeIsolated {
+                self?.handle(event)
+            }
+            return event
+        }
+    }
+
+    private func handle(_ event: NSEvent) {
+        guard let outlineView, let router,
+              let window = outlineView.window,
+              event.window === window,
+              window.attachedSheet == nil else {
+            pendingRow = nil
+            return
+        }
+
+        switch event.type {
+        case .leftMouseDown:
+            pendingRow = nil
+            let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            guard modifiers.isEmpty else { return }
+            guard let hit = window.contentView?.hitTest(event.locationInWindow),
+                  hit.isDescendant(of: outlineView) else { return }
+            let point = outlineView.convert(event.locationInWindow, from: nil)
+            guard outlineView.visibleRect.contains(point) else { return }
+            let row = outlineView.row(at: point)
+            guard row >= 0, outlineView.isRowSelected(row) else { return }
+            pendingRow = row
+            pendingDownLocation = event.locationInWindow
+            pendingDestination = router.current
+
+        case .leftMouseUp:
+            guard let row = pendingRow, let destination = pendingDestination else { return }
+            pendingRow = nil
+            pendingDestination = nil
+            let dx = event.locationInWindow.x - pendingDownLocation.x
+            let dy = event.locationInWindow.y - pendingDownLocation.y
+            guard hypot(dx, dy) < 6 else { return }
+            guard let hit = window.contentView?.hitTest(event.locationInWindow),
+                  hit.isDescendant(of: outlineView) else { return }
+            let point = outlineView.convert(event.locationInWindow, from: nil)
+            guard outlineView.visibleRect.contains(point),
+                  outlineView.row(at: point) == row,
+                  outlineView.isRowSelected(row),
+                  router.current == destination else { return }
+            router.popToRoot()
+
+        default:
+            break
+        }
+    }
+
+    deinit {
+        if let monitor { NSEvent.removeMonitor(monitor) }
     }
 }

@@ -8,18 +8,17 @@ namespace TilawaWindows.Core;
 /// <summary>Formatting and matching shared by every screen.</summary>
 public static class Text
 {
-    private static readonly CompareInfo Compare = CultureInfo.InvariantCulture.CompareInfo;
+    internal static readonly Tilawa.Core.Api.ListeningRules Rules = new();
 
-    /// <summary>
-    /// Case-, mark- and width-insensitive matching, never for display: folds Latin diacritics
-    /// and Arabic harakat and hamza seats alike, like the macOS app's searchKey.
-    /// shortcut: Foundation-style folding; switch to the shared core's normalization once T1 adds it.
-    /// </summary>
-    public static bool Matches(this string text, string query) => MatchesTrimmed(text, query.Trim());
+    public static string SearchKey(string text) => text.Length == 0 ? "" : Rules.SearchKey(text);
+
+    public static bool MatchesKey(this string searchKey, string queryKey) =>
+        queryKey.Length == 0 || searchKey.Contains(queryKey, StringComparison.Ordinal);
+
+    public static bool Matches(this string text, string query) => MatchesTrimmed(text, query);
 
     public static bool MatchesTrimmed(this string text, string trimmedQuery) =>
-        trimmedQuery.Length == 0 || Compare.IndexOf(text, trimmedQuery,
-            CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace | CompareOptions.IgnoreWidth | CompareOptions.IgnoreKanaType) >= 0;
+        trimmedQuery.Length == 0 || Rules.Matches(text, trimmedQuery);
 
     /// <summary>
     /// <c>Ḥafṣ</c> from <c>Ḥafṣ ʿan ʿĀṣim</c>, <c>حفص</c> from <c>حفص عن عاصم</c>;
@@ -33,18 +32,6 @@ public static class Text
             if (cut >= 0) return name[..cut];
         }
         return name;
-    }
-
-    /// <summary>Typed Arabic-Indic or Persian digits as ASCII, so a surah number parses.</summary>
-    public static string AsciiDigits(this string text)
-    {
-        var chars = text.ToCharArray();
-        for (var i = 0; i < chars.Length; i++)
-        {
-            if (chars[i] is >= '٠' and <= '٩') chars[i] = (char)('0' + chars[i] - '٠');
-            else if (chars[i] is >= '۰' and <= '۹') chars[i] = (char)('0' + chars[i] - '۰');
-        }
-        return new string(chars);
     }
 
     /// <summary>Written in Arabic script, so drawn in the Quran font.</summary>

@@ -82,6 +82,27 @@ public abstract partial class PageView : UserControl, IDisposable
     protected void WatchCatalog(Action handler) =>
         Watch(h => Services.Catalog.Changed += h, h => Services.Catalog.Changed -= h, handler);
 
+    // Saved pages stay usable when the catalog is offline.
+    protected InfoBar LibraryCatalogNotice()
+    {
+        var catalog = Services.Catalog;
+        var notice = new InfoBar
+        {
+            Title = L.T("Couldn't reach the catalogue"),
+            Severity = InfoBarSeverity.Warning,
+            IsClosable = false,
+            ActionButton = V.Button(L.T("Try Again"), null, () => _ = catalog.LoadAsync(Services.ShutdownToken)),
+        };
+        void Update()
+        {
+            notice.IsOpen = catalog.Failure != null;
+            notice.Visibility = notice.IsOpen ? Visibility.Visible : Visibility.Collapsed;
+        }
+        WatchCatalog(Update);
+        Update();
+        return notice;
+    }
+
     protected void WatchHistory(Action handler) =>
         Watch(h => Services.History.Changed += h, h => Services.History.Changed -= h, handler);
 

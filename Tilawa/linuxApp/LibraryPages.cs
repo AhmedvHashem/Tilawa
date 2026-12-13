@@ -4,12 +4,19 @@ namespace Tilawa.Linux;
 
 internal sealed partial class MainWindow
 {
-    private readonly List<(Gtk.ListBoxRow Row, Gtk.Button Play, Recording Recording)> rowPlayers = [];
     private string Query => Names.SearchKey(CurrentPage.Query.Trim());
+
+    // Persistent Home view widgets.
+    private bool homePageBuilt;
+    private bool homeDirty = true;
+    private readonly Gtk.Box homeBody = Vertical(18);
+    private readonly List<ReciterCardHolder> homeCards = [];
 
     // Persistent virtualized Reciters page widgets (reused across filter/search/navigation).
     private bool recitersPageBuilt;
     private bool recitersChipsInitialized;
+    private long catalogVersion;
+    private (long CatalogVersion, string Query, string? Riwayah, string? Style, bool Timed)? lastReciterFilterState;
     private Gtk.Label? recitersCountLabel;
     private Gtk.Box? recitersFilterSlot;
     private Gtk.Box? recitersContentSlot;
@@ -173,6 +180,8 @@ internal sealed partial class MainWindow
 
     private void ResetRecitersCatalogState()
     {
+        catalogVersion++;
+        lastReciterFilterState = null;
         reciterByModelKey.Clear();
         foreach (var reciter in library.Reciters)
             reciterByModelKey[ReciterModelKey(reciter)] = reciter;
@@ -192,6 +201,14 @@ internal sealed partial class MainWindow
         }
     }
 
+    private EditionInfo? CardEdition(CatalogKey key) =>
+        destination == Reciters && (riwayah != null || style != null || timed)
+            ? library.Editions(key).FirstOrDefault(e =>
+                (riwayah == null || e.Riwayah == riwayah)
+                && (style == null || e.Style == style)
+                && (!timed || e.Timed))
+            : library.PreferredEdition(key);
+
     private void SyncReciterModel()
     {
         if (!library.Loaded || recitersModel == null || recitersCountLabel == null) return;
@@ -200,23 +217,15 @@ internal sealed partial class MainWindow
         var filtering = riwayah != null || style != null || timed;
         SyncFilterChipStates(filtering);
 
+        var filterState = (catalogVersion, query, riwayah, style, timed);
+        if (lastReciterFilterState == filterState) return;
+        lastReciterFilterState = filterState;
+
         var matches = new List<string>(library.Reciters.Length);
         foreach (var reciter in library.Reciters)
         {
             if (!Names.MatchesPrecomputed(query, reciter.NameKey, reciter.ArabicKey)) continue;
-            if (filtering)
-            {
-                var ok = false;
-                foreach (var e in library.Editions(reciter.Key))
-                {
-                    if ((riwayah == null || e.Riwayah == riwayah) && (style == null || e.Style == style) && (!timed || e.Timed))
-                    {
-                        ok = true;
-                        break;
-                    }
-                }
-                if (!ok) continue;
-            }
+            if (filtering && CardEdition(reciter.Key) == null) continue;
             matches.Add(ReciterModelKey(reciter));
         }
 
@@ -243,19 +252,53 @@ internal sealed partial class MainWindow
             if (card.IsBound) card.RefreshFavorite();
     }
 
-    private void RenderCatalog(bool featured)
+    private void ShowHomePage(double initialScroll)
     {
-        if (featured) body.Append(Label(L.T("Home"), "title-1"));
+        if (!homePageBuilt)
+        {
+            homePageBuilt = true;
+            var clamp = Adw.Clamp.New();
+            clamp.MaximumSize = 1200;
+            clamp.Child = Pad(homeBody, 24, 28);
+            homeHost.Child = clamp;
+        }
+        if (!homeDirty) return;
+        homeDirty = false;
+        homeCards.Clear();
+        for (var child = homeBody.GetFirstChild(); child != null; child = homeBody.GetFirstChild())
+            homeBody.Remove(child);
+        RenderCatalog(homeBody, featured: true);
+        var version = ++renderVersion;
+        if (homeHost.Vadjustment is { } adj)
+        {
+            GLib.Functions.IdleAdd(200, () =>
+            {
+                if (version != renderVersion || destination != Home || CurrentRoute != null) return false;
+                adj.Value = Math.Clamp(initialScroll, 0, Math.Max(0, adj.Upper - adj.PageSize));
+                return false;
+            });
+        }
+    }
+
+    private void RefreshHomeFavorites()
+    {
+        foreach (var card in homeCards)
+            if (card.IsBound) card.RefreshFavorite();
+    }
+
+    private void RenderCatalog(Gtk.Box target, bool featured)
+    {
+        if (featured) target.Append(Label(L.T("Home"), "title-1"));
         if (!library.Loaded)
         {
-            body.Append(CatalogStatus());
+            target.Append(CatalogStatus());
             return;
         }
         var reciters = library.Reciters.Where(reciter => library.Editions(reciter.Key).Any(e => e.Featured)).ToArray();
-        body.Append(Section(L.T("Featured Reciters"), L.Number(reciters.Length)));
+        target.Append(Section(L.T("Featured Reciters"), L.Number(reciters.Length)));
         if (reciters.Length == 0)
         {
-            body.Append(Status("system-users-symbolic", L.T("No Reciters"), L.T("There are no reciters in the catalog yet.")));
+            target.Append(Status("system-users-symbolic", L.T("No Reciters"), L.T("There are no reciters in the catalog yet.")));
             return;
         }
         var cards = Gtk.FlowBox.New();
@@ -269,9 +312,10 @@ internal sealed partial class MainWindow
         {
             var card = new ReciterCardHolder(this);
             card.Bind(reciter);
+            homeCards.Add(card);
             cards.Append(card.Root);
         }
-        body.Append(cards);
+        target.Append(cards);
     }
 
     /// <summary>
@@ -280,6 +324,7 @@ internal sealed partial class MainWindow
     /// </summary>
     private Gtk.Widget BuildFilterChips()
     {
+        var weakMain = new WeakReference<MainWindow>(this);
         var bar = Vertical(8);
         var riwayat = ChipRow();
         AddChips(riwayat, L.T("All riwayat"), L.T("More riwayat"), library.FilterRiwayat, library.MoreRiwayat,
@@ -302,17 +347,18 @@ internal sealed partial class MainWindow
         verseSyncChip = Gtk.ToggleButton.New();
         verseSyncChip.Child = syncLabel;
         verseSyncChip.Active = timed;
-        verseSyncChip.TooltipText = L.T("Only reciters with verified ayah timing");
+        verseSyncChip.TooltipText = L.T("Reciters with ayah timing on at least one recording");
         verseSyncChip.AddCssClass("tilawa-chip");
-        verseSyncChip.OnToggled += (_, _) =>
+        verseSyncChip.OnToggled += (sender, _) =>
         {
-            if (restoringPage) return;
-            timed = verseSyncChip.Active;
-            SyncReciterModel();
+            if (sender is not Gtk.ToggleButton toggle || !weakMain.TryGetTarget(out var main)) return;
+            if (main.restoringPage) return;
+            main.timed = toggle.Active;
+            main.SyncReciterModel();
         };
         others.Append(verseSyncChip);
         clearFilterChip = Gtk.Button.NewWithLabel(L.T("Clear"));
-        clearFilterChip.OnClicked += (_, _) => ClearFilters(clearSearch: true);
+        clearFilterChip.OnClicked += (_, _) => { if (weakMain.TryGetTarget(out var main)) main.ClearFilters(clearSearch: true); };
         clearFilterChip.AddCssClass("flat");
         clearFilterChip.AddCssClass("tilawa-chip");
         others.Append(clearFilterChip);
@@ -344,11 +390,12 @@ internal sealed partial class MainWindow
                     allChip = chip;
                 }
                 else chip.SetGroup(first);
-                chip.OnToggled += (_, _) =>
+                chip.OnToggled += (sender, _) =>
                 {
-                    if (restoringPage || !chip.Active) return;
+                    if (sender is not Gtk.ToggleButton toggle || !weakMain.TryGetTarget(out var main)) return;
+                    if (main.restoringPage || !toggle.Active) return;
                     choose(option);
-                    SyncReciterModel();
+                    main.SyncReciterModel();
                 };
                 chipList.Add((option, chip));
                 row.Append(chip);
@@ -415,7 +462,13 @@ internal sealed partial class MainWindow
 
     private sealed class ReciterCardHolder
     {
-        private readonly MainWindow owner;
+        private sealed class CardState
+        {
+            public required WeakReference<MainWindow> Owner;
+            public ReciterInfo? Current;
+        }
+
+        private readonly CardState state;
         private readonly Gtk.Button button;
         private readonly AvatarTile avatar;
         private readonly Gtk.Label name;
@@ -426,12 +479,12 @@ internal sealed partial class MainWindow
         private readonly Gtk.MenuButton menu;
 
         public Gtk.Overlay Root { get; }
-        public ReciterInfo? Current { get; private set; }
+        public ReciterInfo? Current => state.Current;
         public bool IsBound { get; private set; }
 
         public ReciterCardHolder(MainWindow owner)
         {
-            this.owner = owner;
+            state = new CardState { Owner = new WeakReference<MainWindow>(owner) };
             Root = Gtk.Overlay.New();
             Root.AddCssClass("tilawa-card");
 
@@ -460,7 +513,12 @@ internal sealed partial class MainWindow
             captions.Append(tags);
             contents.Append(Pad(captions, 10, 10));
             button.Child = contents;
-            button.OnClicked += (_, _) => { if (Current != null) owner.OpenReciter(Current.Key); };
+            var cardState = state;
+            button.OnClicked += (_, _) =>
+            {
+                if (cardState.Current is { } reciter && cardState.Owner.TryGetTarget(out var main))
+                    main.OpenReciter(reciter.Key, main.CardEdition(reciter.Key));
+            };
             Root.Child = button;
 
             var controls = Pad(Horizontal(2), 5, 5);
@@ -468,7 +526,8 @@ internal sealed partial class MainWindow
             controls.Valign = Gtk.Align.Start;
             favorite = Icon("tilawa-heart-symbolic", "", () =>
             {
-                if (Current != null) owner.ChangeLibrary(() => owner.library.ToggleFavorite(Current));
+                if (cardState.Current is { } reciter && cardState.Owner.TryGetTarget(out var main))
+                    main.ChangeLibrary(() => main.library.ToggleFavorite(reciter));
             });
             favorite.Valign = Gtk.Align.Center;
             favorite.AddCssClass("circular");
@@ -477,14 +536,14 @@ internal sealed partial class MainWindow
 
             menu = MenuButton(Root, "view-more-symbolic", "", (m, item) =>
             {
-                if (Current is not { } reciter) return;
-                item(m, L.T("Open Reciter"), () => owner.OpenReciter(reciter.Key));
-                item(m, owner.library.IsFavorite(reciter.Key) ? L.T("Remove from Favorites") : L.T("Add to Favorites"),
-                    () => owner.ChangeLibrary(() => owner.library.ToggleFavorite(reciter)));
-                if (owner.library.PreferredEdition(reciter.Key) is { } preferred)
+                if (cardState.Current is not { } reciter || !cardState.Owner.TryGetTarget(out var main)) return;
+                item(m, L.T("Open Reciter"), () => main.OpenReciter(reciter.Key, main.CardEdition(reciter.Key)));
+                item(m, main.library.IsFavorite(reciter.Key) ? L.T("Remove from Favorites") : L.T("Add to Favorites"),
+                    () => main.ChangeLibrary(() => main.library.ToggleFavorite(reciter)));
+                if (main.CardEdition(reciter.Key) is { } preferred && preferred.Available.Count > 0)
                 {
-                    item(m, L.T("Play Complete Muṣḥaf"), () => owner.playback.PlayTracks(owner.library.Queue(preferred)));
-                    item(m, L.T("Shuffle Surahs"), () => owner.playback.Shuffle(owner.library.Queue(preferred)));
+                    item(m, preferred.Available.Count == 114 ? L.T("Play Complete Muṣḥaf") : L.T("Play available surahs"), () => main.playback.PlayTracks(main.library.Queue(preferred)));
+                    item(m, L.T("Shuffle Surahs"), () => main.playback.Shuffle(main.library.Queue(preferred)));
                 }
             });
             menu.AddCssClass("tilawa-card-action");
@@ -496,7 +555,7 @@ internal sealed partial class MainWindow
 
         public void Bind(ReciterInfo reciter)
         {
-            Current = reciter;
+            state.Current = reciter;
             IsBound = true;
             AccessibleName(button, reciter.DisplayName);
             avatar.Bind(reciter.ArtworkName);
@@ -504,8 +563,11 @@ internal sealed partial class MainWindow
             var hasSecondary = !string.IsNullOrEmpty(reciter.SecondaryName);
             arabic.Visible = hasSecondary;
             if (hasSecondary) UpdateLabel(arabic, reciter.SecondaryName!);
-            UpdateLabel(styles, owner.library.ReciterStyles(reciter.Key));
-            syncTag.Visible = owner.library.ReciterHasTiming(reciter.Key);
+            if (state.Owner.TryGetTarget(out var main))
+            {
+                UpdateLabel(styles, main.library.ReciterStyles(reciter.Key));
+                syncTag.Visible = main.library.ReciterHasTiming(reciter.Key);
+            }
             menu.TooltipText = L.F("Actions for {0}", reciter.DisplayName);
             RefreshFavorite();
         }
@@ -513,13 +575,13 @@ internal sealed partial class MainWindow
         public void Unbind()
         {
             IsBound = false;
-            Current = null;
+            state.Current = null;
         }
 
         public void RefreshFavorite()
         {
-            if (Current is not { } reciter) return;
-            var saved = owner.library.IsFavorite(reciter.Key);
+            if (state.Current is not { } reciter || !state.Owner.TryGetTarget(out var main)) return;
+            var saved = main.library.IsFavorite(reciter.Key);
             var icon = saved ? "tilawa-heart-filled-symbolic" : "tilawa-heart-symbolic";
             if (favorite.IconName != icon) favorite.IconName = icon;
             favorite.TooltipText = saved
@@ -585,20 +647,7 @@ internal sealed partial class MainWindow
     private static bool MatchesChapter(ChapterInfo chapter, string query)
     {
         if (query.Length == 0) return true;
-        var allDigits = true;
-        var parsed = 0;
-        foreach (var c in query)
-        {
-            var digit = char.GetNumericValue(c);
-            if (!char.IsDigit(c) || digit < 0 || digit > 9)
-            {
-                allDigits = false;
-                break;
-            }
-            parsed = parsed * 10 + (int)digit;
-            if (parsed > 999) { allDigits = false; break; }
-        }
-        if (allDigits) return chapter.Id == parsed;
+        if (int.TryParse(query, out var number)) return chapter.Id == number;
         return Names.MatchesPrecomputed(query, chapter.NameKey, chapter.ArabicKey, chapter.TranslationKey);
     }
 }

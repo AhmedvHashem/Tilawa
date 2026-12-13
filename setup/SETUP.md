@@ -8,7 +8,7 @@ The setup connects an Apple Silicon Mac to Windows x64 and Ubuntu x64 (26.04+) b
 |---|---|
 | `setup.sh` | Auto-detects the OS and runs the matching setup script (macOS, Ubuntu, or Windows Git Bash). |
 | `setup-mac.sh` | Idempotent macOS Apple Silicon bootstrap (Xcode check, Homebrew, JDK 21, Python 3, Mutagen). |
-| `setup-ubuntu.sh` | Idempotent Ubuntu 26.04+ `x64` bootstrap (apt deps, GTK 4/libadwaita, GStreamer, JDK 21, .NET 10, Flatpak GNOME 49, OpenSSH). |
+| `setup-ubuntu.sh` | Idempotent Ubuntu 26.04+ `x64` bootstrap (apt deps, GTK 4/libadwaita, GStreamer, JDK 21, .NET 10, Flatpak GNOME 51, OpenSSH). |
 | `setup-windows.ps1` | Idempotent Windows `x64` bootstrap (Git, JDK 21, .NET 10, Python 3 via `winget`, plus Developer Mode / RDP / OpenSSH checks). |
 | `dev-mac.sh` | Fast macOS build/run loop (`--core`, `--no-test`, `--tokens`, `--smoke`, `--build-only`, `--attach`). |
 | `dev-win.ps1` | Fast Windows unpackaged Debug loop (`-Core`, `-NoTest`, `-Smoke`, `-BuildOnly`, `-Attach`). |
@@ -176,7 +176,7 @@ Requirements:
 ## 3. Platform notes & gotchas
 
 - **Stale `Tilawa.Core` NuGet cache:** `Tilawa.Core` stays pinned at `0.2.0` during development (`Tilawa/shared/build/nuget`), and every checkout on a machine shares the global NuGet cache. `dev-win.ps1` and `dev-linux.sh` delete the cached `tilawa.core` directory (`~/.nuget/packages/tilawa.core` or `%USERPROFILE%\.nuget\packages\tilawa.core`, or under `NUGET_PACKAGES` when it is set) before every build, so dotnet always restores the running checkout's package. When you run `dotnet` yourself, clear that folder first.
-- **Ubuntu 26.04 native vs. Flatpak:** Ubuntu 26.04 ships GTK 4.20+ and libadwaita 1.8+, so `dev-linux.sh` runs directly via `dotnet run` for instant UI iteration. Use `--flatpak` or `--flatpak-smoke` before PRs/releases to match CI and the GNOME 49 Flatpak runtime.
+- **Ubuntu 26.04 native vs. Flatpak:** Ubuntu 26.04 ships GTK 4.20+ and libadwaita 1.8+, so `dev-linux.sh` runs directly via `dotnet run` for instant UI iteration. Use `--flatpak` or `--flatpak-smoke` before PRs/releases to match CI and the GNOME 51 Flatpak runtime.
 - **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `./setup/screenshots.sh windows` opens the build on the signed-in desktop from macOS without an RDP terminal, and a T3 Code thread on the Windows machine already runs in that session.
 - **Mutagen needs `cmd.exe` as the Windows SSH shell:** Mutagen 0.18 cannot install its agent when Windows OpenSSH's default shell is PowerShell. In an elevated PowerShell, run `Set-ItemProperty HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\Windows\System32\cmd.exe`. The `ssh … "powershell -File …"` commands above work under either shell.
 - **Verify sync:** `mutagen sync list` should show `Watching for changes` for both sessions. `mutagen sync flush --all` blocks until both are current. A file created on macOS should appear on Ubuntu and Windows within about 2 seconds.

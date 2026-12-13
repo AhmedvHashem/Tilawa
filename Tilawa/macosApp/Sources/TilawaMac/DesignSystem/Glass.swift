@@ -154,7 +154,12 @@ private struct ToolbarSearchField: NSViewRepresentable {
 
     func updateNSView(_ field: NSSearchField, context: Context) {
         context.coordinator.text = $text
-        if field.stringValue != text { field.stringValue = text }
+        if field.stringValue != text {
+            if let editor = field.currentEditor(), field.window?.firstResponder === editor {
+                field.window?.makeFirstResponder(nil)
+            }
+            field.stringValue = text
+        }
         if field.placeholderString != prompt {
             field.placeholderString = prompt
             field.setAccessibilityLabel(prompt)

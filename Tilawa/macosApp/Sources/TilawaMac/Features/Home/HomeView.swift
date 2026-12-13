@@ -8,9 +8,7 @@ struct HomeView: View {
 
     var body: some View {
         CatalogGate {
-            let featured = catalog.reciters.filter { reciter in
-                catalog.editions(of: reciter).contains(where: \.isFeatured)
-            }
+            let featured = catalog.featuredReciters
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     SectionHeading(title: "Featured reciters", detail: featured.count.formatted())
@@ -21,6 +19,5 @@ struct HomeView: View {
                 .padding(.bottom, 32)
             }
         }
-        .navigationTitle("Home")
     }
 }

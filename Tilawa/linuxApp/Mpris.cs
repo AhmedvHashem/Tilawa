@@ -46,6 +46,7 @@ internal sealed class Mpris : IDisposable
     private readonly MethodHandler method;
     private readonly GetHandler getter;
     private readonly SetHandler setter;
+    private readonly Action refreshArtwork;
     private uint rootId;
     private uint playerId;
     private uint ownerId;
@@ -56,6 +57,8 @@ internal sealed class Mpris : IDisposable
     private long lastDuration;
     private uint lastAccentRgb;
     private string? lastArtUri;
+    private (int ChapterId, uint AccentRgb)? cachedArtKey;
+    private string? cachedArtUri;
     private double lastVolume;
     private bool lastCanNext;
     private bool lastCanPrevious;
@@ -68,6 +71,7 @@ internal sealed class Mpris : IDisposable
         this.playback = playback;
         this.raise = raise;
         this.quit = quit;
+        refreshArtwork = () => { if (!disposed) RefreshArtwork(); };
         connection = Gio.Functions.BusGetSync(Gio.BusType.Session, null);
         method = MethodCall;
         getter = GetProperty;
@@ -266,8 +270,19 @@ internal sealed class Mpris : IDisposable
         return builder.End();
     }
 
-    private string? CurrentArtUri(int chapterId) =>
-        SurahArtwork.TryArtworkUri(chapterId, () => { if (!disposed) RefreshArtwork(); });
+    private string? CurrentArtUri(int chapterId)
+    {
+        var accentRgb = SurahArtwork.ActiveAccentRgb;
+        var key = (chapterId, accentRgb);
+        if (cachedArtKey == key && cachedArtUri != null) return cachedArtUri;
+        var uri = SurahArtwork.TryArtworkUri(chapterId, refreshArtwork);
+        if (uri != null)
+        {
+            cachedArtKey = key;
+            cachedArtUri = uri;
+        }
+        return uri;
+    }
 
     private static void Add(VariantBuilder builder, string property, Variant value)
     {

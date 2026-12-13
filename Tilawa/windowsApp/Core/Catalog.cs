@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
@@ -22,6 +24,7 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
     private Dictionary<(string, int), string> _stylesByReciter = new();
     private HashSet<(string, int)> _hasSyncByReciter = [];
     private Dictionary<(string, int), EditionItem> _preferredByReciter = new();
+    private readonly ConditionalWeakTable<Recording, string?[]> _recordingSearchKeys = new();
     private readonly CancellationTokenSource _shutdown = new();
     private bool _disposed;
 
@@ -51,24 +54,14 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
         try
         {
             var result = await Task.Run(() => FetchAndMarshalAsync(token), token).ConfigureAwait(false);
-            if (_disposed)
-            {
-                if (result.Editions != null)
-                    foreach (var edition in result.Editions) edition.Dispose();
-                return;
-            }
+            if (_disposed) return;
 
             var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             if (!dispatcher.Enqueue(() =>
             {
                 try
                 {
-                    if (_disposed)
-                    {
-                        if (result.Editions != null)
-                            foreach (var edition in result.Editions) edition.Dispose();
-                        return;
-                    }
+                    if (_disposed) return;
                     if (result.Chapters != null) Chapters = result.Chapters;
                     if (result.Failure != null)
                     {
@@ -76,7 +69,6 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
                     }
                     else if (result.Reciters != null && result.Editions != null)
                     {
-                        foreach (var previous in AllEditions) previous.Dispose();
                         _editionsByReciter = result.EditionsByReciter!;
                         _editionsById = result.EditionsById!;
                         _recitersById = result.RecitersById!;
@@ -100,8 +92,6 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
                 }
             }))
             {
-                if (result.Editions != null)
-                    foreach (var edition in result.Editions) edition.Dispose();
                 applied.TrySetResult();
             }
             await applied.Task.ConfigureAwait(false);
@@ -211,20 +201,13 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
         }
 
         var loadedEditions = new List<EditionItem>(editionHandles.Count);
-        var wrapped = 0;
         try
         {
-            foreach (var handle in editionHandles)
-            {
-                loadedEditions.Add(new EditionItem(handle));
-                wrapped++;
-            }
+            foreach (var handle in editionHandles) loadedEditions.Add(new EditionItem(handle));
         }
-        catch
+        finally
         {
-            foreach (var item in loadedEditions) item.Dispose();
-            for (var i = wrapped; i < editionHandles.Count; i++) editionHandles[i].Dispose();
-            throw;
+            foreach (var handle in editionHandles) handle.Dispose();
         }
 
         var editionsByReciter = new Dictionary<(string, int), List<EditionItem>>(loadedReciters.Count);
@@ -311,6 +294,8 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
             using var result = await task.ConfigureAwait(false);
             using var failure = result.Failure;
             foreach (var edition in result.Editions) edition.Dispose();
+            foreach (var riwayah in result.FilterRiwayat) riwayah.Dispose();
+            foreach (var riwayah in result.MoreRiwayat) riwayah.Dispose();
         }
         catch (Exception) { }
     }
@@ -321,7 +306,6 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
         _disposed = true;
         _shutdown.Cancel();
         _shutdown.Dispose();
-        foreach (var edition in AllEditions) edition.Dispose();
         AllEditions = [];
         _editionsByReciter.Clear();
         _editionsById.Clear();
@@ -343,6 +327,48 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
 
     /// <summary>The catalog's current riwayah for a saved recording, else the saved snapshot.</summary>
     public string RiwayahShortName(Recording recording) => Edition(recording)?.RiwayahShortName ?? recording.RiwayahShortName;
+
+    public bool Matches(Recording recording, string query)
+    {
+        if (query.Length == 0) return true;
+        var queryKey = Text.SearchKey(query);
+        if (queryKey.Length == 0) return true;
+        int? parsedId = int.TryParse(queryKey, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
+        return MatchesKey(recording, queryKey, parsedId);
+    }
+
+    public bool MatchesKey(Recording recording, string queryKey, int? chapterId = null)
+    {
+        if (queryKey.Length == 0) return true;
+        if (chapterId is int id && id == recording.ChapterId) return true;
+        var reciter = Reciter(recording);
+        var chapter = Chapter(recording.ChapterId);
+        var edition = Edition(recording);
+        if (reciter != null && (reciter.NameKey.MatchesKey(queryKey) || reciter.ArabicKey.MatchesKey(queryKey))) return true;
+        if (chapter != null && (chapter.NameKey.MatchesKey(queryKey) || chapter.ArabicKey.MatchesKey(queryKey) || chapter.TranslatedKey.MatchesKey(queryKey))) return true;
+        if (edition != null && (edition.ArabicStyleKey.MatchesKey(queryKey) || edition.RiwayahDisplayKey.MatchesKey(queryKey))) return true;
+
+        var recKeys = RecordingSearchKeys(recording, reciter, edition);
+        for (var i = 0; i < recKeys.Length; i++)
+            if (recKeys[i]?.MatchesKey(queryKey) == true) return true;
+        return false;
+    }
+
+    private string?[] RecordingSearchKeys(Recording recording, ReciterItem? reciter, EditionItem? edition)
+    {
+        if (_recordingSearchKeys.TryGetValue(recording, out var cached)) return cached;
+        var keys = new[]
+        {
+            recording.ReciterName == reciter?.Name ? reciter.NameKey : Text.SearchKey(recording.ReciterName),
+            recording.ReciterArabicName is { } ran ? (ran == reciter?.ArabicName ? reciter.ArabicKey : Text.SearchKey(ran)) : null,
+            recording.Style == edition?.Style ? edition.StyleKey : Text.SearchKey(recording.Style),
+            recording.ArabicStyle is { } ras ? (ras == edition?.ArabicStyle ? edition.ArabicStyleKey : Text.SearchKey(ras)) : null,
+            recording.Riwayah == edition?.RiwayahName ? edition.RiwayahNameKey : Text.SearchKey(recording.Riwayah),
+            recording.ArabicRiwayah is { } rar ? (rar == edition?.ArabicRiwayah ? edition.ArabicRiwayahKey : Text.SearchKey(rar)) : null,
+        };
+        _recordingSearchKeys.AddOrUpdate(recording, keys);
+        return keys;
+    }
 
     public ReciterItem? Reciter(Recording recording) =>
         _recitersById.GetValueOrDefault((recording.Provider, recording.ReciterId));

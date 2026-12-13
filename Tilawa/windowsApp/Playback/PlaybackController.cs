@@ -81,6 +81,7 @@ public sealed class PlaybackController : IDisposable
     private bool _pendingAutoplay;
     private FirstAudio? _firstAudio;
     private double _volume = 1;
+    private int _thumbnailGeneration;
     private bool _disposed;
 
     public PlaybackController(DispatcherQueue dispatcher)
@@ -183,6 +184,7 @@ public sealed class PlaybackController : IDisposable
         _source = null;
         _item = null;
         _metadata = null;
+        _thumbnailGeneration++;
         _player.Source = null;
         previousSource?.Dispose();
 
@@ -195,10 +197,11 @@ public sealed class PlaybackController : IDisposable
 
         var source = MediaSource.CreateFromUri(url);
         var item = new MediaPlaybackItem(source);
-        _metadata = metadata;
-        if (metadata != null) ApplyDisplayProperties(item, metadata);
         _source = source;
         _item = item;
+        _metadata = metadata;
+        _thumbnailGeneration++;
+        if (metadata != null) ApplyDisplayProperties(item, metadata);
         _player.Source = item;
         _player.Volume = _volume;
         SetState(PlaybackState.Preparing);
@@ -264,22 +267,44 @@ public sealed class PlaybackController : IDisposable
         _source = null;
         _item = null;
         _metadata = null;
+        _thumbnailGeneration++;
         _player.Source = null;
         previousSource?.Dispose();
         State = PlaybackState.Idle;
         _timer.Stop();
     }
 
-    private static void ApplyDisplayProperties(MediaPlaybackItem item, PlaybackMetadata metadata)
+    private void ApplyDisplayProperties(MediaPlaybackItem item, PlaybackMetadata metadata)
     {
         var properties = item.GetDisplayProperties();
         properties.Type = MediaPlaybackType.Music;
         properties.MusicProperties.Title = metadata.Title;
         properties.MusicProperties.Artist = metadata.Artist;
         properties.MusicProperties.AlbumTitle = metadata.Album;
-        if (SurahArtwork.Thumbnail(metadata.ChapterId) is { } thumbnail)
-            properties.Thumbnail = thumbnail;
         item.ApplyDisplayProperties(properties);
+
+        _ = ApplyThumbnailAsync(item, metadata.ChapterId, ThemeService.CurrentAccentRgb(), ++_thumbnailGeneration);
+    }
+
+    private async Task ApplyThumbnailAsync(MediaPlaybackItem item, int chapterId, uint accentRgb, int generation)
+    {
+        try
+        {
+            var thumbnail = await Task.Run(() =>
+                _disposed || generation != _thumbnailGeneration ? null : SurahArtwork.Thumbnail(chapterId, accentRgb)).ConfigureAwait(false);
+            if (thumbnail == null || _disposed || generation != _thumbnailGeneration) return;
+            _dispatcher.Enqueue(() =>
+            {
+                if (_disposed || generation != _thumbnailGeneration || !ReferenceEquals(item, _item)) return;
+                var properties = item.GetDisplayProperties();
+                properties.Thumbnail = thumbnail;
+                item.ApplyDisplayProperties(properties);
+            });
+        }
+        catch (Exception error)
+        {
+            Diagnostics.Log($"Thumbnail update failed for chapter {chapterId}: {error.GetType().Name}");
+        }
     }
 
     private void OnSuspendStatusChanged(object? sender, object args)
@@ -307,7 +332,7 @@ public sealed class PlaybackController : IDisposable
     private void RefreshArtwork()
     {
         if (_disposed || _item == null || _metadata == null) return;
-        ApplyDisplayProperties(_item, _metadata);
+        _ = ApplyThumbnailAsync(_item, _metadata.ChapterId, ThemeService.CurrentAccentRgb(), ++_thumbnailGeneration);
     }
 
     /// <summary>Runs MediaPlayer's worker-thread events on the UI thread, ignoring a replaced item's.</summary>

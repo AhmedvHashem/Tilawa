@@ -71,3 +71,37 @@ row.tilawa-now-playing {
   color: #E2C88E;
   border: 1px solid alpha(var(--accent-bg-color), 0.28);
 }
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tilawa-accent-green: #3FBF8F;
+    --tilawa-accent-green-fg: #062117;
+    --tilawa-accent-gold: #D8B463;
+    --tilawa-accent-gold-fg: #211705;
+    --tilawa-mushaf-bg: #17140F;
+    --tilawa-mushaf-ink: #EDE6D8;
+    --tilawa-ornament-bg: #211B12;
+    --tilawa-ornament-border: #C9A45C;
+    --tilawa-ornament-title: #E2C88E;
+    --tilawa-ornament-subtitle: #B69A63;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .tilawa-reciter-tile {
+    background-color: var(--window-bg-color);
+    background-image: none;
+    color: var(--window-fg-color);
+    border: 1px solid currentColor;
+  }
+  .tilawa-mushaf-tile, .tilawa-ornament-tile {
+    border: 1px solid currentColor;
+  }
+  .tilawa-ayah-pill, .tilawa-sync-tag {
+    background-color: transparent;
+    border: 1px solid currentColor;
+  }
+  row.tilawa-now-playing {
+    box-shadow: inset 3px 0 var(--accent-color);
+  }
+}

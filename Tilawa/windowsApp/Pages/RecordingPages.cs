@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using Microsoft.UI.Dispatching;
@@ -94,7 +95,10 @@ public sealed partial class ReciterPage : PageView
             return;
         }
 
-        SelectEdition(_groups[0][0], 0);
+        var linked = Services.Router.PeekRecordingLink(reciter);
+        var initialGroup = linked == null ? -1 : Array.FindIndex(_groups, group => group.Contains(linked.Edition));
+        if (initialGroup >= 0) SelectEdition(linked!.Edition, initialGroup);
+        else SelectEdition(_groups[0][0], 0);
         Content = _list;
         WatchPlayback(OnStateChanged);
         WatchLibrary(OnStateChanged);
@@ -114,15 +118,7 @@ public sealed partial class ReciterPage : PageView
         AutomationProperties.SetHeadingLevel(name, AutomationHeadingLevel.Level1);
         var arabic = _reciter.SecondaryName is { } secondary ? V.Arabic(secondary, 22) : null;
         if (arabic != null) arabic.TextAlignment = TextAlignment.Center;
-        var byline = _reciter.Id switch
-        {
-            118 => L.F("Egypt · {0}–{1}", 1917, 1980),
-            112 => L.F("Egypt · {0}–{1}", 1920, 1969),
-            _ => null,
-        };
-        var dates = byline == null ? null : V.Secondary(byline);
-        if (dates != null) dates.TextAlignment = TextAlignment.Center;
-        var profile = V.VStack(5, name, arabic, dates);
+        var profile = V.VStack(5, name, arabic);
         profile.HorizontalAlignment = HorizontalAlignment.Center;
         var actions = V.HStack(8, _play, _shuffle, _heart);
         actions.HorizontalAlignment = HorizontalAlignment.Center;
@@ -299,14 +295,15 @@ public sealed partial class ReciterPage : PageView
         else
         {
             shown = new List<SurahRowModel>(_models.Count);
-            var hasNumber = int.TryParse(trimmed.AsciiDigits(), out var number);
+            var queryKey = Text.SearchKey(trimmed);
+            var hasNumber = int.TryParse(queryKey, NumberStyles.None, CultureInfo.InvariantCulture, out var number);
             for (var i = 0; i < _models.Count; i++)
             {
                 var chapter = _queue[i].Chapter;
                 if ((hasNumber && chapter.Id == number) ||
-                    chapter.Name.MatchesTrimmed(trimmed) ||
-                    chapter.TranslatedName.MatchesTrimmed(trimmed) ||
-                    chapter.ArabicName.MatchesTrimmed(trimmed))
+                    chapter.NameKey.MatchesKey(queryKey) ||
+                    chapter.TranslatedKey.MatchesKey(queryKey) ||
+                    chapter.ArabicKey.MatchesKey(queryKey))
                 {
                     shown.Add(_models[i]);
                 }

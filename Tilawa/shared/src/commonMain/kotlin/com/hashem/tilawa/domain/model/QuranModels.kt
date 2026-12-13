@@ -1,6 +1,8 @@
 package com.hashem.tilawa.domain.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+import kotlin.concurrent.Volatile
 
 const val DEFAULT_PROVIDER = "mp3quran.net"
 
@@ -15,7 +17,14 @@ data class Reciter(
     val arabicName: String,
     val provider: String = DEFAULT_PROVIDER,
 ) {
-    val artworkName: String get() = reciterArtworkName(provider, id, arabicName, name)
+    @Transient
+    @Volatile
+    private var cachedArtworkName: String? = null
+
+    val artworkName: String
+        get() = cachedArtworkName ?: reciterArtworkName(provider, id, arabicName, name).also {
+            cachedArtworkName = it
+        }
 }
 
 private val featuredArtworkNames = mapOf(
@@ -64,25 +73,29 @@ data class RecitationEdition(
     val variant: String? = null,
     val arabicVariant: String? = variant,
 ) {
+    @Transient
+    @Volatile
+    private var cachedSurahMasks: LongArray? = null
+
     /** Bitmask of available surahs 1..64 (bit `id - 1`) for compact FFI transfer. */
-    val availableSurahsLow: Long
-        get() {
-            var mask = 0L
-            for (chapterId in availableSurahs) {
-                if (chapterId in 1..64) mask = mask or (1L shl (chapterId - 1))
-            }
-            return mask
-        }
+    val availableSurahsLow: Long get() = surahMasks()[0]
 
     /** Bitmask of available surahs 65..114 (bit `id - 65`) for compact FFI transfer. */
-    val availableSurahsHigh: Long
-        get() {
-            var mask = 0L
-            for (chapterId in availableSurahs) {
-                if (chapterId in 65..114) mask = mask or (1L shl (chapterId - 65))
+    val availableSurahsHigh: Long get() = surahMasks()[1]
+
+    private fun surahMasks(): LongArray {
+        cachedSurahMasks?.let { return it }
+        var low = 0L
+        var high = 0L
+        for (chapterId in availableSurahs) {
+            if (chapterId in 1..64) {
+                low = low or (1L shl (chapterId - 1))
+            } else if (chapterId in 65..114) {
+                high = high or (1L shl (chapterId - 65))
             }
-            return mask
         }
+        return longArrayOf(low, high).also { cachedSurahMasks = it }
+    }
 
     /** The continuous audio file of one surah in this edition. */
     fun audioUrl(chapterId: Int): String = surahAudioUrl(serverBaseUrl, chapterId)

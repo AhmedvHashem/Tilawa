@@ -1,4 +1,73 @@
+using System.Diagnostics;
 using Tilawa.Core.Api;
+
+if (args is ["--library-probe", var marker, var phase])
+{
+    await using var library = new QuranLibrary();
+    var sessions = library.Sessions();
+    try
+    {
+        using var recording = sessions.Single().Recording;
+        // Refuse to write unless the native bridge read this run's private fixture.
+        if (recording.Revision != marker) throw new Exception("Unexpected library directory.");
+        if (phase == "write")
+        {
+            library.RecordSession(recording, 60_000, 60_000, null, 1);
+            library.RecordSession(recording, 59_000, 60_000, null, 2);
+            library.RecordSession(recording, 30_000, 60_000, null, 3);
+            using var collection = library.CreateCollection(marker, 4) ?? throw new Exception("Collection write failed.");
+            if (!library.AddToCollection(collection.Id, recording, 5)) throw new Exception("Item write failed.");
+        }
+        else
+        {
+            var session = sessions.Single();
+            if (session.ResumePositionMs(marker) != 30_000 || session.ResumePositionMs("changed") != 0 ||
+                session.HeardFraction != 1) throw new Exception("Replay did not survive restart.");
+            var collections = library.Collections();
+            try
+            {
+                var items = collections.Single(c => c.Name == marker).Items;
+                try
+                {
+                    using var saved = items.Single().Recording;
+                    if (saved.Revision != marker) throw new Exception("Wrong saved recording.");
+                }
+                finally { foreach (var item in items) item.Dispose(); }
+            }
+            finally { foreach (var collection in collections) collection.Dispose(); }
+        }
+    }
+    finally { foreach (var session in sessions) session.Dispose(); }
+    return;
+}
+
+RunLibraryProbe();
+
+static void RunLibraryProbe()
+{
+    var root = Directory.CreateTempSubdirectory("tilawa-smoke-");
+    try
+    {
+        var marker = Guid.NewGuid().ToString();
+        var folder = root.CreateSubdirectory(OperatingSystem.IsWindows() ? "Tilawa" : "tilawa");
+        File.WriteAllText(Path.Combine(folder.FullName, "sessions.json"), $$$"""
+            [{"recording":{"editionId":123,"chapterId":1,"reciterId":123,"reciterName":"Test","style":"Murattal","riwayah":"Hafs","revision":"{{{marker}}}"},"positionMs":0,"durationMs":60000,"heardFraction":0,"lastPlayedAtMs":0}]
+            """);
+        foreach (var phase in new[] { "write", "read" })
+        {
+            var start = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+            start.Environment[OperatingSystem.IsWindows() ? "LOCALAPPDATA" : "XDG_STATE_HOME"] = root.FullName;
+            start.ArgumentList.Add("--library-probe");
+            start.ArgumentList.Add(marker);
+            start.ArgumentList.Add(phase);
+            using var child = Process.Start(start)!;
+            child.WaitForExit();
+            if (child.ExitCode != 0) throw new Exception($"Library {phase} failed.");
+        }
+        Console.WriteLine("Cross-process replay, revision and collection checks passed.");
+    }
+    finally { root.Delete(recursive: true); }
+}
 
 // Run on each real RID; compilation alone cannot prove native loading or disposal.
 await using (var library = new QuranLibrary())

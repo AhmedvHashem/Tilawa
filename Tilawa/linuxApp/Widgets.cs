@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Tilawa.Linux;
@@ -83,6 +84,30 @@ internal static class Widgets
         button.AddCssClass("tilawa-link");
         button.OnClicked += (_, _) => action();
         return button;
+    }
+
+    private const int ScreenfulOfRows = 24;
+
+    /// <summary>
+    /// Replaces the model's items from <paramref name="position"/> on. A list view without a size binds every item
+    /// it is given, up to 200, so one that has not been laid out yet gets a screenful now and the rest once it has
+    /// its height, when only the visible rows bind. <paramref name="current"/> drops the rest once a newer fill starts.
+    /// </summary>
+    public static void SpliceScreenfulFirst(Gtk.ListView list, Gtk.StringList model, uint position, string[] keys, Func<bool> current)
+    {
+        if (keys.Length <= ScreenfulOfRows || list.GetHeight() > 0)
+        {
+            model.Splice(position, model.GetNItems() - position, keys);
+            return;
+        }
+        model.Splice(position, model.GetNItems() - position, keys[..ScreenfulOfRows]);
+        list.AddTickCallback((widget, _) =>
+        {
+            if (!current()) return false;
+            if (widget.GetHeight() == 0) return true;
+            model.Splice(position + ScreenfulOfRows, 0, keys[ScreenfulOfRows..]);
+            return false;
+        });
     }
 
     public static Gtk.ScrolledWindow Scroll(Gtk.Widget child)
@@ -173,14 +198,19 @@ internal static class Widgets
 
     internal sealed class AvatarTile
     {
+        private sealed class RenderState
+        {
+            public string ArtworkName = "";
+            public bool Wraps;
+            public int FittedPx;
+        }
+
         private readonly bool compact;
         private readonly int boxW;
         private readonly int boxH;
         private readonly int basePx;
         private readonly int minPx;
-        private string artworkName = "";
-        private bool wraps;
-        private int fittedPx;
+        private readonly RenderState state = new();
 
         public Gtk.DrawingArea Widget { get; }
 
@@ -192,7 +222,7 @@ internal static class Widgets
             boxH = size - (compact ? 6 : 16);
             basePx = compact ? 18 : cover ? 94 : wide ? 46 : 36;
             minPx = compact ? 9 : 14;
-            fittedPx = basePx;
+            state.FittedPx = basePx;
 
             Widget = Gtk.DrawingArea.New();
             // A card's tile is at least as wide as a macOS card, which also keeps the reciter's name under it readable.
@@ -201,22 +231,23 @@ internal static class Widgets
             Widget.AddCssClass("tilawa-reciter-tile");
             if (compact) Widget.AddCssClass("compact");
             Widget.Valign = Gtk.Align.Center;
-            Widget.SetDrawFunc((widget, cr, width, height) =>
+            var drawState = state;
+            Widget.SetDrawFunc((widget, cr, w, h) =>
             {
-                if (artworkName.Length == 0) return;
-                using var layout = widget.CreatePangoLayout(artworkName);
-                layout.SetFontDescription(GetAvatarFont(fittedPx));
+                if (drawState.ArtworkName.Length == 0) return;
+                using var layout = widget.CreatePangoLayout(drawState.ArtworkName);
+                layout.SetFontDescription(GetAvatarFont(drawState.FittedPx));
                 layout.SetAlignment(Pango.Alignment.Center);
-                if (wraps)
+                if (drawState.Wraps)
                 {
-                    layout.SetWidth(width * PangoScale);
+                    layout.SetWidth(w * PangoScale);
                     layout.SetWrap(Pango.WrapMode.Word);
                     layout.SetAttributes(GetAvatarWrapAttrs());
                 }
                 layout.GetPixelExtents(out _, out var logical);
                 SurahArtwork.GetWidgetColor(widget.Handle.DangerousGetHandle(), out var ink);
                 SurahArtwork.ShowLayout(cr.Handle.DangerousGetHandle(), layout.Handle.DangerousGetHandle(),
-                    (width - logical.Width) / 2.0 - logical.X, (height - logical.Height) / 2.0 - logical.Y, in ink);
+                    (w - logical.Width) / 2.0 - logical.X, (h - logical.Height) / 2.0 - logical.Y, in ink);
             });
         }
 
@@ -224,10 +255,10 @@ internal static class Widgets
         {
             var nextWraps = !compact && name.Length > 12 && name.Contains(' ');
             var nextPx = FitReciterArtworkPx(Widget, name, basePx, minPx, boxW, boxH, nextWraps);
-            if (artworkName == name && wraps == nextWraps && fittedPx == nextPx) return;
-            artworkName = name;
-            wraps = nextWraps;
-            fittedPx = nextPx;
+            if (state.ArtworkName == name && state.Wraps == nextWraps && state.FittedPx == nextPx) return;
+            state.ArtworkName = name;
+            state.Wraps = nextWraps;
+            state.FittedPx = nextPx;
             AccessibleName(Widget, name);
             Widget.QueueDraw();
         }
@@ -298,6 +329,11 @@ internal static class Widgets
     }
 
 
+    private static readonly ConditionalWeakTable<Gtk.Popover, object> HookedPopovers = [];
+    private static readonly object HookedPopoverMarker = new();
+
+    private static void OnPopoverMap(Gtk.Widget sender, EventArgs _) => NameMenuItems(sender);
+
     public static Gtk.MenuButton MenuButton(Gtk.Widget owner, string? icon, string label, Action<Gio.Menu, Action<Gio.Menu, string, Action>> populate)
     {
         var button = Gtk.MenuButton.New();
@@ -305,8 +341,10 @@ internal static class Widgets
         button.TooltipText = label;
         button.AddCssClass("flat");
         button.Valign = Gtk.Align.Center;
-        button.SetCreatePopupFunc(_ =>
+        var weakOwner = new WeakReference<Gtk.Widget>(owner);
+        button.SetCreatePopupFunc(menuButton =>
         {
+            if (!weakOwner.TryGetTarget(out var targetOwner)) return;
             var actions = Gio.SimpleActionGroup.New();
             var model = Gio.Menu.New();
             var index = 0;
@@ -318,9 +356,10 @@ internal static class Widgets
                 actions.AddAction(action);
                 menu.Append(name, "local." + id);
             });
-            owner.InsertActionGroup("local", actions);
-            button.MenuModel = model;
-            if (button.Popover is { } popover) popover.OnMap += (_, _) => NameMenuItems(popover);
+            targetOwner.InsertActionGroup("local", actions);
+            menuButton.MenuModel = model;
+            if (menuButton.Popover is { } popover && HookedPopovers.TryAdd(popover, HookedPopoverMarker))
+                popover.OnMap += OnPopoverMap;
         });
         return button;
     }
@@ -347,15 +386,16 @@ internal static class Widgets
 
     public static void Context(Gtk.Widget owner, Gtk.MenuButton button)
     {
+        var weakButton = new WeakReference<Gtk.MenuButton>(button);
         var click = Gtk.GestureClick.New();
         click.Button = 3;
-        click.OnPressed += (_, _) => button.Popup();
+        click.OnPressed += (_, _) => { if (weakButton.TryGetTarget(out var target)) target.Popup(); };
         owner.AddController(click);
         var keys = Gtk.EventControllerKey.New();
         keys.OnKeyPressed += (_, args) =>
         {
             if (args.Keyval != 0xff67 && !(args.Keyval == 0xffc7 && args.State.HasFlag(Gdk.ModifierType.ShiftMask))) return false;
-            button.Popup();
+            if (weakButton.TryGetTarget(out var target)) target.Popup();
             return true;
         };
         owner.AddController(keys);
@@ -368,9 +408,11 @@ internal static class Widgets
         popover.HasArrow = false;
         popover.Halign = Gtk.Align.Start;
         popover.SetParent(owner);
-        popover.OnMap += (_, _) => NameMenuItems(popover);
-        void Open(double x, double y)
+        popover.OnMap += OnPopoverMap;
+        var weakPopover = new WeakReference<Gtk.PopoverMenu>(popover);
+        void Open(Gtk.Widget? targetOwner, double x, double y)
         {
+            if (targetOwner == null || !weakPopover.TryGetTarget(out var targetPopover)) return;
             var actions = Gio.SimpleActionGroup.New();
             var model = Gio.Menu.New();
             var index = 0;
@@ -383,73 +425,84 @@ internal static class Widgets
                 menu.Append(name, "context." + id);
             });
             if (model.GetNItems() == 0) return;
-            owner.InsertActionGroup("context", actions);
-            popover.MenuModel = model;
+            targetOwner.InsertActionGroup("context", actions);
+            targetPopover.MenuModel = model;
             var point = new Gdk.Rectangle { X = (int)x, Y = (int)y, Width = 1, Height = 1 };
-            popover.SetPointingTo(point);
-            popover.Popup();
+            targetPopover.SetPointingTo(point);
+            targetPopover.Popup();
         }
         var click = Gtk.GestureClick.New();
         click.Button = 3;
-        click.OnPressed += (_, args) => Open(args.X, args.Y);
+        click.OnPressed += (gesture, args) => Open(gesture.GetWidget(), args.X, args.Y);
         owner.AddController(click);
         var press = Gtk.GestureLongPress.New();
         press.TouchOnly = true;
-        press.OnPressed += (_, args) => Open(args.X, args.Y);
+        press.OnPressed += (gesture, args) => Open(gesture.GetWidget(), args.X, args.Y);
         owner.AddController(press);
         var keys = Gtk.EventControllerKey.New();
-        keys.OnKeyPressed += (_, args) =>
+        keys.OnKeyPressed += (controller, args) =>
         {
             if (args.Keyval != 0xff67 && !(args.Keyval == 0xffc7 && args.State.HasFlag(Gdk.ModifierType.ShiftMask))) return false;
-            Open(owner.GetWidth() / 2.0, owner.GetHeight() / 2.0);
+            if (controller.GetWidget() is not { } targetOwner) return false;
+            Open(targetOwner, targetOwner.GetWidth() / 2.0, targetOwner.GetHeight() / 2.0);
             return true;
         };
         owner.AddController(keys);
     }
 
-    public static void DragRow(Gtk.ListBox list, Gtk.ListBoxRow row, string scope, string id, Action<string> drop) =>
-        DragItem(row, scope, () => id, (from, _) => drop(from), () => list.SelectRow(row));
+    public static void DragRow(Gtk.ListBox list, Gtk.ListBoxRow row, string scope, string id, Action<string> drop)
+    {
+        var weakList = new WeakReference<Gtk.ListBox>(list);
+        var weakRow = new WeakReference<Gtk.ListBoxRow>(row);
+        DragItem(row, scope, () => id, (from, _) => drop(from), () =>
+        {
+            if (weakList.TryGetTarget(out var l) && weakRow.TryGetTarget(out var r)) l.SelectRow(r);
+        });
+    }
 
-    public static void DragItem(Gtk.Widget row, string scope, Func<string> getId, Action<string, string> drop, Action? onDragBegin = null)
+    public static void DragItem(Gtk.Widget row, string scope, Func<string?> getId, Action<string, string> drop, Action? onDragBegin = null)
     {
         var drag = Gtk.DragSource.New();
         drag.Actions = Gdk.DragAction.Move;
         drag.PropagationPhase = Gtk.PropagationPhase.Capture;
         drag.OnPrepare += (_, _) =>
         {
-            using var contents = new GObject.Value(scope + ":" + getId());
+            if (getId() is not { Length: > 0 } id) return null!;
+            using var contents = new GObject.Value(scope + ":" + id);
             return Gdk.ContentProvider.NewForValue(contents);
         };
-        drag.OnDragBegin += (_, _) =>
+        drag.OnDragBegin += (source, _) =>
         {
             onDragBegin?.Invoke();
-            row.AddCssClass("tilawa-dragging");
-            drag.SetIcon(Gtk.WidgetPaintable.New(row), 20, row.GetHeight() / 2);
+            if (source.GetWidget() is not { } widget) return;
+            widget.AddCssClass("tilawa-dragging");
+            source.SetIcon(Gtk.WidgetPaintable.New(widget), 20, widget.GetHeight() / 2);
         };
-        drag.OnDragEnd += (_, _) => row.RemoveCssClass("tilawa-dragging");
+        drag.OnDragEnd += (source, _) => source.GetWidget()?.RemoveCssClass("tilawa-dragging");
         row.AddController(drag);
 
         var target = Gtk.DropTarget.New(GObject.Type.String, Gdk.DragAction.Move);
         target.Preload = true;
-        static bool Accept(string? value, string scope, string id) =>
-            value?.StartsWith(scope + ":", StringComparison.Ordinal) == true && value != scope + ":" + id;
-        target.OnMotion += (_, _) =>
+        static bool Accept(string? value, string scope, string? id) =>
+            id is { Length: > 0 } && value?.StartsWith(scope + ":", StringComparison.Ordinal) == true && value != scope + ":" + id;
+        target.OnMotion += (dropTarget, _) =>
         {
-            var value = target.Value?.GetString();
-            var valid = value == null || Accept(value, scope, getId());
-            if (valid) row.AddCssClass("tilawa-drop");
+            if (dropTarget.GetWidget() is not { } widget) return 0;
+            var value = dropTarget.Value?.GetString();
+            var valid = getId() is { Length: > 0 } id && (value == null || Accept(value, scope, id));
+            if (valid) widget.AddCssClass("tilawa-drop");
             return valid ? Gdk.DragAction.Move : 0;
         };
-        target.OnLeave += (_, _) => row.RemoveCssClass("tilawa-drop");
-        target.OnDrop += (_, args) =>
+        target.OnLeave += (dropTarget, _) => dropTarget.GetWidget()?.RemoveCssClass("tilawa-drop");
+        target.OnDrop += (dropTarget, args) =>
         {
-            row.RemoveCssClass("tilawa-drop");
+            dropTarget.GetWidget()?.RemoveCssClass("tilawa-drop");
             var targetId = getId();
             var value = args.Value.GetString();
             if (value == null || !Accept(value, scope, targetId)) return false;
             var sourceId = value[(scope.Length + 1)..];
             // Rebuilding or mutating a list during the drop callback can dispose its controller.
-            GLib.Functions.IdleAdd(200, () => { drop(sourceId, targetId); return false; });
+            GLib.Functions.IdleAdd(200, () => { drop(sourceId, targetId!); return false; });
             return true;
         };
         row.AddController(target);

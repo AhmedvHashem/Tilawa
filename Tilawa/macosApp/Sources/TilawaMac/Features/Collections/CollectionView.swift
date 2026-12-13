@@ -6,66 +6,57 @@ import SwiftUI
 /// lands at the top.
 struct CollectionView: View {
     let collectionId: String
+    let query: String
 
     @EnvironmentObject private var userLibrary: UserLibrary
     @EnvironmentObject private var catalog: Catalog
-    @EnvironmentObject private var nowPlaying: NowPlaying
-    @EnvironmentObject private var router: AppRouter
+    @Environment(\.playbackActions) private var playback
     @Environment(\.tilawaAccent) private var accent
-    @State private var query = ""
-    @State private var isConfirmingDelete = false
+    @State private var currentRecording: SurahRecording?
     @State private var selection: SurahRecording?
     /// The row being dragged, while a reorder is in progress.
     @State private var dragging: SurahRecording?
     @StateObject private var lift = RowLift()
 
+    private static let addedFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        return formatter
+    }()
+
+    private static let updatedFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.dateTimeStyle = .named
+        return formatter
+    }()
+
     var body: some View {
-        if let collection = userLibrary.collection(collectionId) {
-            content(collection)
-                .navigationTitle(collection.title)
-                .toolbar {
-                    // Sits just left of the search field, like the design's toolbar actions.
-                    if !collection.isFavorites {
-                        ToolbarItem(placement: .primaryAction) {
-                            Menu {
-                                Button("Rename…") { router.rename(collection) }
-                                Button("Delete…") { isConfirmingDelete = true }
-                            } label: {
-                                Label("Collection actions", systemImage: "ellipsis")
-                            }
-                            .menuIndicator(.hidden)
-                            .help("Rename or delete this collection")
-                        }
-                    }
-                    ToolbarSearchItem(
-                        text: $query,
-                        prompt: collection.isFavorites ? "Search favorites" : "Filter in collection",
-                        separated: !collection.isFavorites
-                    )
-                }
-                .confirmationDialog("Delete “\(collection.name)”?", isPresented: $isConfirmingDelete) {
-                    Button("Delete Collection", role: .destructive) {
-                        router.destination = .home
-                        userLibrary.delete(collection.id)
-                    }
-                } message: {
-                    Text("The collection is removed. The recitations in it stay in the catalog.")
-                }
-        } else {
-            StateMessage(symbol: "questionmark.folder", title: "This collection no longer exists")
+        let activeCurrent = currentRecording ?? playback.currentRecordingValue
+        Group {
+            if let collection = userLibrary.collection(collectionId) {
+                content(collection, activeCurrent: activeCurrent)
+            } else {
+                StateMessage(symbol: "questionmark.folder", title: "This collection no longer exists")
+            }
         }
+        .onAppear { currentRecording = playback.currentRecordingValue }
+        .onReceive(playback.currentRecordingPublisher) { currentRecording = $0 }
     }
 
-    private func content(_ collection: RecitationCollection) -> some View {
+    private func content(_ collection: RecitationCollection, activeCurrent: SurahRecording?) -> some View {
         // Favorites reads newest first; a user collection keeps its own order.
         let items = collection.isFavorites ? Array(collection.items.reversed()) : collection.items
         let playable = items.compactMap { catalog.item(for: $0.recording) }
+        let queryKey = catalog.searchKey(for: query)
+        let queryNumber = Int32(queryKey)
         // Only Favorites keeps reciters, newest first, above its recitations.
-        let reciters = collection.reciters.reversed().filter(matches)
+        let reciters = collection.reciters.reversed().filter { catalog.matches($0, queryKey: queryKey) }
+        let now = Date()
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                hero(collection, playable: playable)
+                LibraryCatalogNotice()
+                hero(collection, playable: playable, now: now)
                 if items.isEmpty && collection.reciters.isEmpty {
                     StateMessage(
                         symbol: collection.isFavorites ? "heart" : "music.note.list",
@@ -89,7 +80,15 @@ struct CollectionView: View {
                             SectionHeading(title: "Recitations", detail: items.count.formatted(), size: 13)
                                 .padding(.bottom, -14)
                         }
-                        list(collection, items: items, playable: playable)
+                        list(
+                            collection,
+                            items: items,
+                            playable: playable,
+                            activeCurrent: activeCurrent,
+                            queryKey: queryKey,
+                            queryNumber: queryNumber,
+                            now: now
+                        )
                     }
                 }
             }
@@ -99,7 +98,7 @@ struct CollectionView: View {
         }
     }
 
-    private func hero(_ collection: RecitationCollection, playable: [QueueItem]) -> some View {
+    private func hero(_ collection: RecitationCollection, playable: [QueueItem], now: Date) -> some View {
         HStack(alignment: .bottom, spacing: 20) {
             if collection.isFavorites {
                 OrnamentTile(surface: accent.opacity(0.10), ink: accent) {
@@ -121,13 +120,13 @@ struct CollectionView: View {
                     .font(.system(size: 30, weight: .bold))
 
                     .accessibilityAddTraits(.isHeader)
-                Text(metadata(collection))
+                Text(metadata(collection, now: now))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.labelSecondary)
                 HStack(spacing: 9) {
-                    PillButton(title: "Play All", symbol: "play.fill", isPrimary: true) { nowPlaying.play(playable) }
+                    PillButton(title: "Play All", symbol: "play.fill", isPrimary: true) { playback.play(playable) }
                         .disabled(playable.isEmpty)
-                    PillButton(title: "Shuffle", symbol: "shuffle") { nowPlaying.shuffle(playable) }
+                    PillButton(title: "Shuffle", symbol: "shuffle") { playback.shuffle(playable) }
                         .disabled(playable.isEmpty)
                 }
                 .padding(.top, 5)
@@ -136,7 +135,7 @@ struct CollectionView: View {
         }
     }
 
-    private func metadata(_ collection: RecitationCollection) -> String {
+    private func metadata(_ collection: RecitationCollection, now: Date) -> String {
         let count = collection.items.count
         let reciters = Set(collection.items.map { CatalogKey(provider: $0.recording.provider, id: $0.recording.reciterId) }).count
         var parts = [
@@ -144,52 +143,86 @@ struct CollectionView: View {
             String(localized: "\(reciters) reciters"),
         ]
         if !collection.isFavorites, collection.updatedAtMs > 0 {
-            parts.append(String(localized: "updated \(Date(milliseconds: collection.updatedAtMs).formatted(.relative(presentation: .named)))"))
+            let relative = Self.updatedFormatter.localizedString(for: Date(milliseconds: collection.updatedAtMs), relativeTo: now)
+            parts.append(String(localized: "updated \(relative)"))
         }
         return parts.joined(separator: " · ")
     }
 
-    private func list(_ collection: RecitationCollection, items: [CollectionItem], playable: [QueueItem]) -> some View {
+    private func list(
+        _ collection: RecitationCollection,
+        items: [CollectionItem],
+        playable: [QueueItem],
+        activeCurrent: SurahRecording?,
+        queryKey: String,
+        queryNumber: Int32?,
+        now: Date
+    ) -> some View {
         // The order on screen, read fresh: the drag keeps the closure it started with.
         let order = { () -> [SurahRecording] in
             let stored = userLibrary.collection(collection.id)?.items.map(\.recording) ?? []
             return collection.isFavorites ? stored.reversed() : stored
         }
-        let shown = items.enumerated().filter { matches($0.element.recording) }
-        return VStack(spacing: 0) {
+        let calendar = Calendar.current
+        let shown = items.enumerated().filter { catalog.matches($0.element.recording, queryKey: queryKey, queryNumber: queryNumber) }
+        let lastRecording = shown.last?.element.recording
+        return LazyVStack(spacing: 0) {
             ForEach(shown, id: \.element.recording) { offset, entry in
-                row(entry, at: offset, of: items, in: collection, playable: playable)
-                    .reorderable(entry.recording, order: order, isEnabled: query.isEmpty,
-                                 dragging: $dragging, lift: lift) { from, to in
-                        move(from, to: to, in: collection.id)
-                    }
-                    .rowDivider(entry.recording != shown.last?.element.recording)
+                row(
+                    entry,
+                    at: offset,
+                    of: items,
+                    in: collection,
+                    playable: playable,
+                    isCurrent: activeCurrent.map { $0.sameTrack(other: entry.recording) } ?? false,
+                    addedText: collection.isFavorites ? addedLabel(entry.addedAtMs, now: now, calendar: calendar) : nil
+                )
+                .reorderable(entry.recording, order: order, isEnabled: query.isEmpty,
+                             dragging: $dragging, lift: lift) { from, to in
+                    move(from, to: to, in: collection.id)
+                }
+                .rowDivider(entry.recording != lastRecording)
             }
         }
         .card()
         .liftedRow(lift) {
             if let offset = items.firstIndex(where: { $0.recording == dragging }) {
-                row(items[offset], at: offset, of: items, in: collection, playable: playable)
+                row(
+                    items[offset],
+                    at: offset,
+                    of: items,
+                    in: collection,
+                    playable: playable,
+                    isCurrent: activeCurrent.map { $0.sameTrack(other: items[offset].recording) } ?? false,
+                    addedText: collection.isFavorites ? addedLabel(items[offset].addedAtMs, now: now, calendar: calendar) : nil
+                )
             }
         }
         .onChange(of: dragging) { if let recording = $0 { selection = recording } }
     }
 
     @ViewBuilder
-    private func row(_ entry: CollectionItem, at offset: Int, of items: [CollectionItem],
-                     in collection: RecitationCollection, playable: [QueueItem]) -> some View {
+    private func row(
+        _ entry: CollectionItem,
+        at offset: Int,
+        of items: [CollectionItem],
+        in collection: RecitationCollection,
+        playable: [QueueItem],
+        isCurrent: Bool,
+        addedText: String?
+    ) -> some View {
         if let chapter = catalog.chapter(entry.recording.chapterId) {
             let item = catalog.item(for: entry.recording)
             let play = { () -> Void in
                 guard let item, let start = playable.firstIndex(of: item) else { return }
-                nowPlaying.play(playable, startingAt: start)
+                playback.play(playable, startingAt: start)
             }
             SurahRow(
                 recording: entry.recording,
                 showsDragHandle: query.isEmpty,
                 linksToRecording: true,
                 chapter: chapter,
-                isCurrent: nowPlaying.isCurrent(entry.recording),
+                isCurrent: isCurrent,
                 isSelected: selection == entry.recording,
                 isAvailable: item != nil,
                 audio: item?.audioURL,
@@ -219,8 +252,8 @@ struct CollectionView: View {
                 .lineLimit(1)
                 .frame(width: SurahColumns.recording, alignment: .leading)
             } trailing: {
-                if collection.isFavorites {
-                    Text(addedLabel(entry.addedAtMs))
+                if let addedText {
+                    Text(addedText)
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.labelSecondary)
                         .lineLimit(1)
@@ -246,24 +279,12 @@ struct CollectionView: View {
         userLibrary.moveItem(in: id, from: source, to: destination)
     }
 
-    private func addedLabel(_ milliseconds: Int64) -> String {
+    private func addedLabel(_ milliseconds: Int64, now: Date, calendar: Calendar) -> String {
         let date = Date(milliseconds: milliseconds)
-        let calendar = Calendar.current
         if calendar.isDateInToday(date) { return String(localized: "Today") }
         if calendar.isDateInYesterday(date) { return String(localized: "Yesterday") }
-        if let days = calendar.dateComponents([.day], from: date, to: .now).day, days < 7 { return String(localized: "\(days) days ago") }
-        return date.formatted(.dateTime.day().month(.abbreviated))
-    }
-
-    private func matches(_ recording: SurahRecording) -> Bool {
-        guard let chapter = catalog.chapter(recording.chapterId) else { return query.isEmpty }
-        return chapter.name.matches(query) || chapter.arabicName.matches(query) ||
-            chapter.translatedName.matches(query) || catalog.reciterName(of: recording).matches(query)
-    }
-
-    private func matches(_ favorite: FavoriteReciter) -> Bool {
-        guard let reciter = catalog.reciter(of: favorite) else { return favorite.name.matches(query) }
-        return reciter.name.matches(query) || reciter.arabicName.matches(query)
+        if let days = calendar.dateComponents([.day], from: date, to: now).day, days < 7 { return String(localized: "\(days) days ago") }
+        return Self.addedFormatter.string(from: date)
     }
 }
 
@@ -273,7 +294,7 @@ private struct FavoriteReciterTile: View {
     let favorite: FavoriteReciter
 
     @EnvironmentObject private var catalog: Catalog
-    @EnvironmentObject private var router: AppRouter
+    @Environment(\.navigator) private var navigator
     @EnvironmentObject private var userLibrary: UserLibrary
     @Environment(\.tilawaAccent) private var accent
     @State private var isHovered = false
@@ -281,7 +302,7 @@ private struct FavoriteReciterTile: View {
     var body: some View {
         let reciter = catalog.reciter(of: favorite)
         Button {
-            if let reciter { router.open(.reciter(reciter)) }
+            if let reciter { navigator.open(.reciter(reciter)) }
         } label: {
             HStack(spacing: 12) {
                 ReciterTile(

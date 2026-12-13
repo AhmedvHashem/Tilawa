@@ -50,9 +50,9 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
     @ViewBuilder let detail: Detail
     @ViewBuilder let trailing: Trailing
     @ViewBuilder let control: Control
-    @ViewBuilder let actions: Actions
+    @ViewBuilder let actions: () -> Actions
 
-    @EnvironmentObject private var nowPlaying: NowPlaying
+    @Environment(\.playbackActions) private var playback
     @Environment(\.tilawaAccent) private var accent
     @State private var isHovered = false
 
@@ -68,9 +68,9 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
             if showsFavorite {
                 FavoriteButton(recording: recording, name: title)
             }
-            RowPlayButton(player: nowPlaying.player, isCurrent: isCurrent, name: title, number: recording.chapterId) {
+            RowPlayButton(player: playback.player, isCurrent: isCurrent, name: title, number: recording.chapterId) {
                 select()
-                isCurrent ? nowPlaying.togglePlay() : play()
+                isCurrent ? playback.togglePlay() : play()
             }
             .disabled(!isAvailable)
             titleColumn(title)
@@ -96,7 +96,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
         .opacity(isAvailable ? 1 : 0.5)
         .surahRowClicks(select: select, play: isAvailable ? play : nil)
         .onHover { isHovered = $0 }
-        .contextMenu { actions }
+        .contextMenu { actions() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(chapter?.spokenName ?? title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -148,9 +148,8 @@ extension SurahRow where Subtitle == EmptyView, Control == RowMenu<Actions> {
         play: @escaping () -> Void,
         @ViewBuilder detail: () -> Detail,
         @ViewBuilder trailing: () -> Trailing,
-        @ViewBuilder actions: () -> Actions
+        @ViewBuilder actions: @escaping () -> Actions
     ) {
-        let menuActions = actions()
         self.init(
             recording: recording,
             chapter: chapter,
@@ -166,8 +165,8 @@ extension SurahRow where Subtitle == EmptyView, Control == RowMenu<Actions> {
             subtitle: { EmptyView() },
             detail: detail,
             trailing: trailing,
-            control: { RowMenu(label: "More actions for \(chapter.displayName)") { menuActions } },
-            actions: { menuActions }
+            control: { RowMenu(label: "More actions for \(chapter.displayName)", actions: actions) },
+            actions: actions
         )
     }
 }
@@ -184,7 +183,7 @@ extension SurahRow where Subtitle == EmptyView, Detail == EmptyView, Trailing ==
         audio: URL? = nil,
         select: @escaping () -> Void,
         play: @escaping () -> Void,
-        @ViewBuilder actions: () -> Actions
+        @ViewBuilder actions: @escaping () -> Actions
     ) {
         self.init(
             recording: recording,
@@ -226,16 +225,25 @@ struct SurahLength: View {
 /// part-way can be off by a few seconds.
 actor SurahLengths {
     static let shared = SurahLengths()
+    private struct InFlightLoad {
+        let id: UUID
+        let asset: AVURLAsset
+        let task: Task<Double?, Never>
+        var waiters: Int
+    }
+
     private let maxConcurrent = 3
     private var active = 0
     private var waiters: [(id: UUID, continuation: CheckedContinuation<Bool, Never>)] = []
     // ponytail: kept for the session only; persist it if re-reading on launch shows up.
     private var known: [URL: Double] = [:]
-    private var inFlight: [URL: Task<Double?, Never>] = [:]
+    private var inFlight: [URL: InFlightLoad] = [:]
 
     func seconds(for url: URL) async -> Double? {
         if let seconds = known[url] { return seconds }
-        if let existing = inFlight[url] { return await existing.value }
+        if inFlight[url] != nil {
+            return await joinInFlight(url: url)
+        }
 
         guard await acquireSlot() else { return nil }
         if Task.isCancelled {
@@ -246,21 +254,62 @@ actor SurahLengths {
             releaseSlot()
             return seconds
         }
-        if let existing = inFlight[url] {
+        if inFlight[url] != nil {
             releaseSlot()
-            return await existing.value
+            return await joinInFlight(url: url)
         }
 
+        let loadID = UUID()
+        let asset = AVURLAsset(url: url)
         let task = Task<Double?, Never> {
-            guard let time = try? await AVURLAsset(url: url).load(.duration), time.isNumeric else { return nil }
+            guard !Task.isCancelled,
+                  let time = try? await asset.load(.duration),
+                  time.isNumeric else { return nil }
             return time.seconds
         }
-        inFlight[url] = task
-        let result = await task.value
-        inFlight[url] = nil
-        releaseSlot()
-        if let result { known[url] = result }
+        inFlight[url] = InFlightLoad(id: loadID, asset: asset, task: task, waiters: 1)
+
+        let result = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            Task { await self.cancelCaller(url: url, loadID: loadID) }
+        }
+        finishLoad(url: url, loadID: loadID, result: result)
         return result
+    }
+
+    private func joinInFlight(url: URL) async -> Double? {
+        guard var existing = inFlight[url] else { return known[url] }
+        let loadID = existing.id
+        let task = existing.task
+        existing.waiters += 1
+        inFlight[url] = existing
+        return await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            Task { await self.cancelCaller(url: url, loadID: loadID) }
+        }
+    }
+
+    private func cancelCaller(url: URL, loadID: UUID) {
+        guard var load = inFlight[url], load.id == loadID else { return }
+        load.waiters -= 1
+        if load.waiters <= 0 {
+            inFlight[url] = nil
+            load.task.cancel()
+            load.asset.cancelLoading()
+            releaseSlot()
+        } else {
+            inFlight[url] = load
+        }
+    }
+
+    private func finishLoad(url: URL, loadID: UUID, result: Double?) {
+        if inFlight[url]?.id == loadID {
+            inFlight[url] = nil
+            releaseSlot()
+        }
+        if let result { known[url] = result }
     }
 
     private func acquireSlot() async -> Bool {
@@ -310,7 +359,7 @@ actor SurahLengths {
 /// hover. Only the current row watches the player, whose position ticks five
 /// times a second.
 struct RowPlayButton: View {
-    let player: PlaybackController
+    let player: PlaybackController?
     let isCurrent: Bool
     let name: String
     let number: Int32
@@ -321,7 +370,7 @@ struct RowPlayButton: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        if isCurrent {
+        if isCurrent, let player {
             Watching(player) { button(canPause: $0.isActive) }
         } else {
             button(canPause: false)
@@ -397,12 +446,12 @@ struct SurahTitle: View {
     var arabicSize: CGFloat = 14
 
     @EnvironmentObject private var catalog: Catalog
-    @EnvironmentObject private var router: AppRouter
+    @Environment(\.navigator) private var navigator
 
     var body: some View {
         Group {
             if let recording, let edition = catalog.edition(of: recording), let reciter = catalog.reciter(of: edition) {
-                NameLink(action: { router.openRecording(edition, of: reciter, chapterId: recording.chapterId) }) {
+                NameLink(action: { navigator.openRecording(edition, of: reciter, chapterId: recording.chapterId) }) {
                     NamePair(title: title, arabic: arabic, arabicSize: arabicSize, underlined: $0)
                 }
                 .accessibilityLabel(title)
@@ -426,18 +475,22 @@ struct NamePair: View {
     var arabicSize: CGFloat = 14
     var underlined = false
 
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            names(arabic: arabic)
-            names(arabic: nil)
-        }
-    }
+    @Environment(\.layoutDirection) private var layoutDirection
 
-    private func names(arabic: String?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).layoutPriority(1)
+    var body: some View {
+        Group {
             if let arabic {
-                Text(arabic).arabic(arabicSize).foregroundStyle(Theme.labelSecondary)
+                WholePairLayout(spacing: 8, isRTL: layoutDirection == .rightToLeft) {
+                    Text(title)
+                    Text(arabic)
+                        .arabic(arabicSize)
+                        .foregroundStyle(Theme.labelSecondary)
+                        .fixedSize()
+                        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                        .clipShape(CollapseWhenZero())
+                }
+            } else {
+                Text(title)
             }
         }
         .overlay(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
@@ -451,17 +504,107 @@ struct NamePair: View {
     }
 }
 
+private struct CollapseWhenZero: Shape {
+    func path(in rect: CGRect) -> Path {
+        rect.width <= 0 || rect.height <= 0 ? Path() : Path(rect.insetBy(dx: -8, dy: -24))
+    }
+}
+
+private struct WholePairLayout: Layout {
+    let spacing: CGFloat
+    let isRTL: Bool
+
+    struct Cache {
+        var primaryIdeal: CGSize = .zero
+        var secondaryIdeal: CGSize = .zero
+        var primaryBaseline: CGFloat = 0
+        var secondaryBaseline: CGFloat = 0
+    }
+
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        guard subviews.count == 2 else { return subviews.first?.sizeThatFits(proposal) ?? .zero }
+        let d0 = subviews[0].dimensions(in: .unspecified)
+        let d1 = subviews[1].dimensions(in: .unspecified)
+        cache.primaryIdeal = CGSize(width: d0.width, height: d0.height)
+        cache.secondaryIdeal = CGSize(width: d1.width, height: d1.height)
+        cache.primaryBaseline = d0[.firstTextBaseline]
+        cache.secondaryBaseline = d1[.firstTextBaseline]
+
+        let availableWidth = proposal.width ?? .infinity
+        if cache.primaryIdeal.width + spacing + cache.secondaryIdeal.width <= availableWidth + 0.5 {
+            let maxAbove = max(cache.primaryBaseline, cache.secondaryBaseline)
+            let maxBelow = max(
+                cache.primaryIdeal.height - cache.primaryBaseline,
+                cache.secondaryIdeal.height - cache.secondaryBaseline
+            )
+            return CGSize(
+                width: cache.primaryIdeal.width + spacing + cache.secondaryIdeal.width,
+                height: maxAbove + maxBelow
+            )
+        }
+        return subviews[0].sizeThatFits(proposal)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        guard subviews.count == 2 else {
+            subviews.first?.place(at: bounds.origin, proposal: proposal)
+            return
+        }
+        if cache.primaryIdeal.width + spacing + cache.secondaryIdeal.width <= bounds.width + 0.5 {
+            let maxAbove = max(cache.primaryBaseline, cache.secondaryBaseline)
+            let y0 = bounds.minY + (maxAbove - cache.primaryBaseline)
+            let y1 = bounds.minY + (maxAbove - cache.secondaryBaseline)
+            if isRTL {
+                let x0 = bounds.maxX - cache.primaryIdeal.width
+                let x1 = x0 - spacing - cache.secondaryIdeal.width
+                subviews[0].place(at: CGPoint(x: x0, y: y0), proposal: ProposedViewSize(cache.primaryIdeal))
+                subviews[1].place(at: CGPoint(x: x1, y: y1), proposal: ProposedViewSize(cache.secondaryIdeal))
+            } else {
+                subviews[0].place(at: CGPoint(x: bounds.minX, y: y0), proposal: ProposedViewSize(cache.primaryIdeal))
+                subviews[1].place(
+                    at: CGPoint(x: bounds.minX + cache.primaryIdeal.width + spacing, y: y1),
+                    proposal: ProposedViewSize(cache.secondaryIdeal)
+                )
+            }
+        } else {
+            subviews[0].place(
+                at: bounds.origin,
+                proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+            )
+            subviews[1].place(at: bounds.origin, proposal: .zero)
+        }
+    }
+
+    func explicitAlignment(
+        of guide: VerticalAlignment,
+        in bounds: CGRect,
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache: inout Cache
+    ) -> CGFloat? {
+        guard guide == .firstTextBaseline, let primary = subviews.first else { return nil }
+        if subviews.count == 2,
+           cache.primaryIdeal.width + spacing + cache.secondaryIdeal.width <= bounds.width + 0.5 {
+            return bounds.minY + max(cache.primaryBaseline, cache.secondaryBaseline)
+        }
+        let d0 = primary.dimensions(in: ProposedViewSize(width: bounds.width, height: bounds.height))
+        return bounds.minY + d0[.firstTextBaseline]
+    }
+}
+
 /// The reciter's name, linked to their page.
 struct ReciterName: View {
     let recording: SurahRecording
 
     @EnvironmentObject private var catalog: Catalog
-    @EnvironmentObject private var router: AppRouter
+    @Environment(\.navigator) private var navigator
 
     var body: some View {
         Group {
             if let reciter = catalog.reciter(of: recording) {
-                NameLink(title: reciter.displayName) { router.open(.reciter(reciter)) }
+                NameLink(title: reciter.displayName) { navigator.open(.reciter(reciter)) }
             } else {
                 Text(recording.displayReciterName)
             }
@@ -475,12 +618,12 @@ struct RecordingName: View {
     let recording: SurahRecording
 
     @EnvironmentObject private var catalog: Catalog
-    @EnvironmentObject private var router: AppRouter
+    @Environment(\.navigator) private var navigator
 
     var body: some View {
         Group {
             if let edition = catalog.edition(of: recording), let reciter = catalog.reciter(of: edition) {
-                NameLink(title: edition.recordingName) { router.openRecording(edition, of: reciter) }
+                NameLink(title: edition.recordingName) { navigator.openRecording(edition, of: reciter) }
             } else {
                 Text(recording.displayStyle)
             }
@@ -495,20 +638,20 @@ struct RecordingByline: View {
     var showsRiwayah = false
 
     @EnvironmentObject private var catalog: Catalog
-    @EnvironmentObject private var router: AppRouter
+    @Environment(\.navigator) private var navigator
 
     // Spacing, not spaces, around each dot: a space at the edge of a Text is
     // lost in right-to-left layout.
     var body: some View {
         HStack(spacing: 4) {
             if let reciter = catalog.reciter(of: recording) {
-                NameLink(title: reciter.displayName) { router.open(.reciter(reciter)) }
+                NameLink(title: reciter.displayName) { navigator.open(.reciter(reciter)) }
             } else {
                 Text(recording.displayReciterName)
             }
             Text(verbatim: "·")
             if let edition = catalog.edition(of: recording), let reciter = catalog.reciter(of: edition) {
-                NameLink(title: edition.recordingName) { router.openRecording(edition, of: reciter) }
+                NameLink(title: edition.recordingName) { navigator.openRecording(edition, of: reciter) }
                     .layoutPriority(1)
             } else {
                 Text(recording.displayStyle)
@@ -612,7 +755,7 @@ struct ReciterFavoriteButton: View {
 struct RowMenu<Actions: View>: View {
     let label: LocalizedStringKey
     var width: CGFloat = 28
-    @ViewBuilder let actions: Actions
+    @ViewBuilder let actions: () -> Actions
 
     @Environment(\.tilawaAccent) private var accent
     @Environment(\.isRowHovered) private var isRowHovered
@@ -620,7 +763,7 @@ struct RowMenu<Actions: View>: View {
     var body: some View {
         // AppKit draws a borderless menu's label and repaints it only under
         // the pointer, so the dots are drawn over an invisible label instead.
-        Menu { actions } label: {
+        Menu { actions() } label: {
             Image(systemName: "ellipsis").opacity(0)
         }
         .menuStyle(.borderlessButton)
@@ -675,7 +818,7 @@ struct DragHandle: View {
 /// The order is saved as it changes.
 @MainActor
 final class RowLift: ObservableObject {
-    static let space = "reorderable rows"
+    nonisolated static let space = "reorderable rows"
 
     /// The lifted row's top edge in the list. Only the lifted copy watches it.
     @Published fileprivate(set) var top: CGFloat = 0
@@ -750,12 +893,7 @@ private struct Reorderable<ID: Hashable>: ViewModifier {
                         .padding(2)
                 }
             }
-            .background(GeometryReader { proxy in
-                let frame = proxy.frame(in: .named(RowLift.space))
-                Color.clear
-                    .onAppear { slot = frame }
-                    .onChange(of: frame) { slot = $0 }
-            })
+            .reorderSlotTracking(enabled: isEnabled) { slot = $0 }
             .zIndex(isLifted ? 1 : 0)
             .simultaneousGesture(
                 DragGesture(minimumDistance: 4, coordinateSpace: .named(RowLift.space))
@@ -815,9 +953,9 @@ struct RecordingActions: View {
     var showsQueueInsertion = true
 
     @EnvironmentObject private var userLibrary: UserLibrary
-    @EnvironmentObject private var router: AppRouter
+    @Environment(\.navigator) private var navigator
     @EnvironmentObject private var catalog: Catalog
-    @EnvironmentObject private var nowPlaying: NowPlaying
+    @Environment(\.playbackActions) private var playback
 
     var body: some View {
         let reciter = catalog.reciter(of: recording)
@@ -826,21 +964,21 @@ struct RecordingActions: View {
         if showsQueueInsertion {
             let item = catalog.item(for: recording)
             Button("Play Next") {
-                if let item { nowPlaying.enqueue(item, next: true) }
+                if let item { playback.enqueue(item, next: true) }
             }
             .disabled(item == nil)
             Button("Add to Queue") {
-                if let item { nowPlaying.enqueue(item) }
+                if let item { playback.enqueue(item) }
             }
             .disabled(item == nil)
         }
         Divider()
         Button("Go to Reciter") {
-            if let reciter { router.open(.reciter(reciter)) }
+            if let reciter { navigator.open(.reciter(reciter)) }
         }
         .disabled(reciter == nil)
         Button("Go to Recording") {
-            if let edition, let reciter { router.openRecording(edition, of: reciter, chapterId: recording.chapterId) }
+            if let edition, let reciter { navigator.openRecording(edition, of: reciter, chapterId: recording.chapterId) }
         }
         .disabled(edition == nil || reciter == nil)
         Divider()
@@ -853,11 +991,33 @@ struct RecordingActions: View {
                     .disabled(userLibrary.contains(recording, in: collection.id))
             }
             if !userLibrary.userCollections.isEmpty { Divider() }
-            Button("New Collection…") { router.newCollection(adding: recording) }
+            Button("New Collection…") { navigator.newCollection(adding: recording) }
         }
         if let collectionId, collectionId != userLibrary.favorites.id {
             Divider()
             Button("Remove from Collection") { userLibrary.remove(recording, from: collectionId) }
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func reorderSlotTracking(enabled: Bool, update: @escaping (CGRect) -> Void) -> some View {
+        if !enabled {
+            self
+        } else if #available(macOS 15, *) {
+            onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .named(RowLift.space))
+            } action: { newValue in
+                update(newValue)
+            }
+        } else {
+            background(GeometryReader { proxy in
+                let frame = proxy.frame(in: .named(RowLift.space))
+                Color.clear
+                    .onAppear { update(frame) }
+                    .onChange(of: frame) { update($0) }
+            })
         }
     }
 }

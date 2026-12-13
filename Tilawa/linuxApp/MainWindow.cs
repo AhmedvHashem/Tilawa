@@ -29,15 +29,17 @@ internal sealed partial class MainWindow
     private readonly Adw.OverlaySplitView queuePane = Adw.OverlaySplitView.New();
     private readonly Gtk.Box sidebar = Vertical(3);
     private readonly Gtk.Box main = Vertical();
-    private readonly Gtk.Box body = Vertical(18);
+    private readonly Gtk.Stack pageStack = Gtk.Stack.New();
+    private readonly Gtk.ScrolledWindow homeHost = Gtk.ScrolledWindow.New();
     private readonly Gtk.Box recitersHost = Vertical();
+    private readonly Gtk.ScrolledWindow historyHost = Gtk.ScrolledWindow.New();
+    private readonly Gtk.ScrolledWindow collectionHost = Gtk.ScrolledWindow.New();
+    private readonly Gtk.Box reciterHost = Vertical();
     private readonly Gtk.Box queueBody = Vertical();
     private readonly Gtk.Box collectionHeader = Horizontal();
     private readonly Gtk.Box continueSlot = Vertical();
     private readonly Gtk.SearchBar searchBar = Gtk.SearchBar.New();
     private readonly Gtk.SearchEntry search = Gtk.SearchEntry.New();
-    private readonly Gtk.ScrolledWindow scroll;
-    private readonly Gtk.Adjustment scrollPosition;
     private readonly Adw.WindowTitle title = Adw.WindowTitle.New(L.T("Home"), "");
     private readonly Gtk.Button back;
     private readonly Gtk.Button destinations;
@@ -65,6 +67,8 @@ internal sealed partial class MainWindow
     private ReciterProfile? reciterProfile;
     private long renderVersion;
     private UpdateState announcedUpdate;
+    private GObject.SignalHandler<GObject.Object, GObject.Object.NotifySignalArgs>? styleManagerNotifyHandler;
+    private GObject.SignalHandler<Gtk.Widget>? accentProbeMapHandler;
 
     public bool RestartRequested { get; private set; }
 
@@ -139,26 +143,35 @@ internal sealed partial class MainWindow
                 CurrentPage.Query = query;
                 if (IsRecitersGridActive) SyncReciterModel();
                 else if (reciterProfile != null) reciterProfile.Filter();
-                else RenderBody(false);
+                else if (destination == History && CurrentRoute == null) SyncHistoryView(keepScroll: false);
+                else if (IsCollection && CurrentRoute == null) RenderCollectionView(keepScroll: false);
             }
         };
         search.OnStopSearch += (_, _) => searchBar.SearchModeEnabled = false;
 
-        var clamp = Adw.Clamp.New();
-        clamp.MaximumSize = 1200;
-        clamp.Child = Pad(body, 24, 28);
-        scroll = Scroll(clamp);
-        scrollPosition = scroll.Vadjustment ?? throw new InvalidOperationException("The library scroll view has no vertical adjustment.");
-        scrollPosition.OnValueChanged += (_, _) => ScheduleDurationProbe();
+        homeHost.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
+        homeHost.Vexpand = true;
         recitersHost.Vexpand = true;
-        recitersHost.Visible = false;
+        historyHost.Vexpand = true;
+        collectionHost.Vexpand = true;
+        reciterHost.Vexpand = true;
+
+        pageStack.TransitionType = Gtk.StackTransitionType.None;
+        pageStack.Hhomogeneous = false;
+        pageStack.Vhomogeneous = false;
+        pageStack.Vexpand = true;
+        pageStack.AddNamed(homeHost, "home");
+        pageStack.AddNamed(recitersHost, "reciters");
+        pageStack.AddNamed(historyHost, "history");
+        pageStack.AddNamed(collectionHost, "collection");
+        pageStack.AddNamed(reciterHost, "reciter");
+
         updateBanner.Revealed = false;
         updateBanner.ButtonStyle = Adw.BannerButtonStyle.Suggested;
         updateBanner.OnButtonClicked += (_, _) => HandleUpdateAction();
         main.Append(updateBanner);
         main.Append(searchBar);
-        main.Append(scroll);
-        main.Append(recitersHost);
+        main.Append(pageStack);
 
         var contentView = Adw.ToolbarView.New();
         contentView.AddTopBar(header);
@@ -192,6 +205,24 @@ internal sealed partial class MainWindow
         var player = BuildPlayer();
         root.AddBottomBar(player);
         window.Content = root;
+
+        var weakMainWindow = new WeakReference<MainWindow>(this);
+        accentProbeMapHandler = (_, _) =>
+        {
+            if (weakMainWindow.TryGetTarget(out var mainWindow)) mainWindow.RefreshAccentFromTheme();
+        };
+        window.OnMap += (_, _) =>
+        {
+            if (weakMainWindow.TryGetTarget(out var mainWindow)) mainWindow.RefreshAccentFromTheme();
+        };
+        lens.AccentProbe.OnMap += accentProbeMapHandler;
+        styleManagerNotifyHandler = (_, args) =>
+        {
+            var prop = args.Pspec.GetName();
+            if (prop is "accent-color" or "dark" or "color-scheme" && weakMainWindow.TryGetTarget(out var mainWindow))
+                mainWindow.RefreshAccentFromTheme();
+        };
+        Adw.StyleManager.GetDefault().OnNotify += styleManagerNotifyHandler;
 
         var breakpoint = Adw.Breakpoint.New(Adw.BreakpointCondition.Parse("max-width: 790px")!);
         using var yes = new GObject.Value(true);
@@ -256,33 +287,40 @@ internal sealed partial class MainWindow
         library.CatalogChanged += () =>
         {
             ResetRecitersCatalogState();
-            if (IsRecitersGridActive) ShowRecitersPage(ActiveScrollAdjustment.Value);
-            else RenderBody(true);
+            homeDirty = true;
+            historyDirty = true;
+            collectionDirty = true;
+            if (CurrentRoute != null) RenderPage();
+            else if (destination == Home) ShowHomePage(ActiveScrollAdjustment?.Value ?? 0);
+            else if (destination == Reciters) ShowRecitersPage(ActiveScrollAdjustment?.Value ?? 0);
+            else if (destination == History) ShowHistoryPage(keepScroll: true);
+            else if (IsCollection) RenderCollectionView(keepScroll: true);
             if (library.Loaded) window.Announce(L.T("Reciter catalog loaded."), Gtk.AccessibleAnnouncementPriority.Medium);
             else if (library.Failure is { } failure) window.Announce(L.F("Catalog unavailable. {0}", failure), Gtk.AccessibleAnnouncementPriority.Medium);
         };
         library.CollectionsChanged += () =>
         {
-            if (IsCollection && library.Collections.All(c => c.Id != CollectionId)) Switch(Home);
+            collectionDirty = true;
+            if (IsCollection && library.Collections.All(c => c.Id != CollectionId))
+            {
+                Switch(Home);
+                RefreshSidebarCollections();
+            }
             else
             {
                 RememberScroll();
                 RefreshSidebarCollections();
-                if (IsRecitersGridActive)
-                {
-                    RefreshRecitersFavorites();
-                }
-                else if (reciterProfile != null)
-                {
-                    reciterProfile.RefreshFavorite();
-                }
-                else
-                {
-                    RenderPage();
-                }
-                queueIdentity = null;
-                if (queuePane.ShowSidebar) RenderQueue();
+                RefreshHomeFavorites();
+                RefreshRecitersFavorites();
+                reciterProfile?.RefreshFavorite();
+                RefreshHistoryFavorites();
+                if (IsCollection && CurrentRoute == null) RenderCollectionView(keepScroll: true);
             }
+        };
+        library.SessionsChanged += () =>
+        {
+            historyDirty = true;
+            clearHistory.Sensitive = library.HasSessions;
         };
         // While audio plays, closing hides the window so listening continues, as on macOS.
         // Launching Tilawa again or MPRIS Raise presents it; Quit ends it.
@@ -306,8 +344,16 @@ internal sealed partial class MainWindow
 
     private bool IsCollection => destination.StartsWith("collection:", StringComparison.Ordinal);
     private bool IsRecitersGridActive => destination == Reciters && CurrentRoute == null;
-    private Gtk.Adjustment ActiveScrollAdjustment =>
-        IsRecitersGridActive && recitersScroll?.Vadjustment is { } recitersAdj ? recitersAdj : scrollPosition;
+    private Gtk.Adjustment? ActiveScrollAdjustment => CurrentRoute != null
+        ? reciterProfile?.Scroll.Vadjustment
+        : destination switch
+        {
+            Home => homeHost.Vadjustment,
+            Reciters => recitersScroll?.Vadjustment,
+            History => historyHost.Vadjustment,
+            _ when IsCollection => collectionHost.Vadjustment,
+            _ => null,
+        };
     private string CollectionId => destination["collection:".Length..];
     private List<Route> PathForDestination => paths.TryGetValue(destination, out var path) ? path : paths[destination] = [];
     private Route? CurrentRoute => PathForDestination.LastOrDefault();
@@ -323,13 +369,26 @@ internal sealed partial class MainWindow
 
     };
 
-    private void RememberScroll() => CurrentPage.Scroll = ActiveScrollAdjustment.Value;
+    private void RememberScroll()
+    {
+        if (ActiveScrollAdjustment is { } adj) CurrentPage.Scroll = adj.Value;
+    }
 
     private void Switch(string target)
     {
-        if (destination == target && CurrentRoute == null)
+        if (destination == target)
         {
+            if (CurrentRoute == null)
+            {
+                navigation.ShowContent = true;
+                return;
+            }
+            RememberScroll();
+            PathForDestination.Clear();
+            pendingChapter = null;
             navigation.ShowContent = true;
+            SelectSidebarRow();
+            RenderPage();
             return;
         }
         RememberScroll();
@@ -456,8 +515,8 @@ internal sealed partial class MainWindow
         {
             var menu = MenuButton(row, "view-more-symbolic", L.F("Actions for {0}", name), (m, add) =>
             {
-                add(m, L.T("Rename…"), () => NameCollection(library.Collections.First(c => "collection:" + c.Id == id)));
-                add(m, L.T("Delete…"), () => ConfirmDeleteCollection(library.Collections.First(c => "collection:" + c.Id == id)));
+                add(m, L.T("Rename…"), () => { if (library.Collections.FirstOrDefault(c => "collection:" + c.Id == id) is { } col) NameCollection(col); });
+                add(m, L.T("Delete…"), () => { if (library.Collections.FirstOrDefault(c => "collection:" + c.Id == id) is { } col) ConfirmDeleteCollection(col); });
                 if (index > 0) add(m, L.T("Move Up"), () => ChangeLibrary(() => library.MoveCollection(id["collection:".Length..], index - 1)));
                 if (index < library.Collections.Length - 2) add(m, L.T("Move Down"), () => ChangeLibrary(() => library.MoveCollection(id["collection:".Length..], index + 1)));
             });
@@ -538,61 +597,49 @@ internal sealed partial class MainWindow
         search.Text_ = CurrentPage.Query;
         searchBar.SearchModeEnabled = Searchable && CurrentPage.Search;
         restoringPage = false;
-        if (IsRecitersGridActive)
+        clearHistory.Sensitive = library.HasSessions;
+
+        ClearTransientBody();
+        if (route != null)
         {
-            scroll.Visible = false;
-            recitersHost.Visible = true;
-            StopPageDurationProbes();
-            reciterProfile = null;
-            pageDurationLabels.Clear();
-            rowPlayers.Clear();
-            rowPlayingIndicators.Clear();
-            rowHearts.Clear();
-            for (var child = body.GetFirstChild(); child != null; child = body.GetFirstChild()) body.Remove(child);
+            pageStack.VisibleChildName = "reciter";
+            RenderReciterRoute(CurrentPage.Scroll);
+        }
+        else if (destination == Home)
+        {
+            pageStack.VisibleChildName = "home";
+            ShowHomePage(CurrentPage.Scroll);
+        }
+        else if (destination == Reciters)
+        {
+            pageStack.VisibleChildName = "reciters";
             ShowRecitersPage(CurrentPage.Scroll);
+        }
+        else if (destination == History)
+        {
+            pageStack.VisibleChildName = "history";
+            ShowHistoryPage(false, CurrentPage.Scroll);
         }
         else
         {
-            recitersHost.Visible = false;
-            scroll.Visible = true;
-            RenderBody(false, CurrentPage.Scroll);
+            pageStack.VisibleChildName = "collection";
+            RenderCollectionView(false, CurrentPage.Scroll);
         }
     }
 
-    private void RenderBody(bool keepScroll, double initialScroll = 0)
+    private void ClearTransientBody()
     {
-        if (IsRecitersGridActive)
-        {
-            ShowRecitersPage(keepScroll ? ActiveScrollAdjustment.Value : initialScroll);
-            return;
-        }
-        var version = ++renderVersion;
-        var position = keepScroll ? scrollPosition.Value : initialScroll;
         StopPageDurationProbes();
-        reciterProfile = null;
-        for (var child = body.GetFirstChild(); child != null; child = body.GetFirstChild()) body.Remove(child);
-        rowPlayers.Clear();
-        rowPlayingIndicators.Clear();
-        rowHearts.Clear();
-        pageDurationLabels.Clear();
         continueIdentity = null;
         continuePosition = null;
-        var route = CurrentRoute;
-        Gtk.ListBoxRow? chapterToReveal = null;
-        if (route != null) chapterToReveal = RenderReciter(library.Reciter(route.Key));
-        else if (destination == Home) RenderCatalog(featured: true);
-        else if (destination == History) RenderHistory();
-        else RenderCollection(library.Collections.FirstOrDefault(c => c.Id == CollectionId));
-        clearHistory.Sensitive = library.HasSessions;
-        GLib.Functions.IdleAdd(200, () =>
+        continueResume = null;
+        if (reciterProfile != null)
         {
-            if (version != renderVersion) return false;
-            // The enclosing GTK viewport scrolls the focused row into view.
-            if (chapterToReveal is { } row) row.GrabFocus();
-            else scrollPosition.Value = position;
-            ProbeVisibleDurations();
-            return false;
-        });
+            reciterProfile.Dispose();
+            reciterProfile = null;
+        }
+        for (var child = reciterHost.GetFirstChild(); child != null; child = reciterHost.GetFirstChild())
+            reciterHost.Remove(child);
     }
 
     private void Retry() => _ = library.Load(lifetime.Token);
@@ -622,14 +669,21 @@ internal sealed partial class MainWindow
         dialog.SetResponseEnabled("save", entry.Text_.Trim().Length > 0);
         dialog.DefaultResponse = "save";
         dialog.CloseResponse = "cancel";
-        entry.OnChanged += (_, _) => dialog.SetResponseEnabled("save", entry.Text_.Trim().Length > 0);
+        var weakDialog = new WeakReference<Adw.AlertDialog>(dialog);
+        var weakEntry = new WeakReference<Gtk.Entry>(entry);
+        entry.OnChanged += (sender, _) =>
+        {
+            if (weakDialog.TryGetTarget(out var targetDialog))
+                targetDialog.SetResponseEnabled("save", (sender.Text_ ?? "").Trim().Length > 0);
+        };
         dialog.OnResponse += (_, args) =>
         {
             if (args.Response != "save") return;
+            var text = weakEntry.TryGetTarget(out var targetEntry) ? targetEntry.Text_ ?? "" : "";
             ChangeLibrary(() =>
             {
-                if (existing != null) library.RenameCollection(existing.Id, entry.Text_);
-                else if (library.CreateCollection(entry.Text_, adding) is { } id && adding == null) Switch("collection:" + id);
+                if (existing != null) library.RenameCollection(existing.Id, text);
+                else if (library.CreateCollection(text, adding) is { } id && adding == null) Switch("collection:" + id);
             });
         };
         dialog.Present(window);
@@ -649,7 +703,7 @@ internal sealed partial class MainWindow
     }
 
     private void ConfirmClearHistory() => Confirm(L.T("Clear History?"), L.T("Listening history and saved resume positions will be removed."),
-        L.T("Clear History"), () => { library.ClearHistory(); RenderBody(true); });
+        L.T("Clear History"), () => { library.ClearHistory(); SyncHistoryView(keepScroll: true); });
 
     private void ConfirmDeleteCollection(Collection collection) => Confirm(L.F("Delete “{0}”?", collection.Name),
 
@@ -677,9 +731,9 @@ internal sealed partial class MainWindow
             share.Title = L.T("Share Crash Reports");
             share.Subtitle = L.T("Crash reports and anonymous launch counts, with your distribution and version. Never what you listen to or search for.");
             share.Active = preferences.ShareDiagnostics == true;
-            share.OnNotify += (_, args) =>
+            share.OnNotify += (sender, args) =>
             {
-                if (args.Pspec.GetName() == "active") SetSharing(share.Active);
+                if (args.Pspec.GetName() == "active" && sender is Adw.SwitchRow switchRow) SetSharing(switchRow.Active);
             };
             privacy.Add(share);
             page.Add(privacy);
@@ -693,10 +747,10 @@ internal sealed partial class MainWindow
             row.Title = name;
             row.Model = Gtk.StringList.New(options);
             row.Selected = initial;
-            row.OnNotify += (_, args) =>
+            row.OnNotify += (sender, args) =>
             {
-                if (args.Pspec.GetName() != "selected") return;
-                preferences = update(row.Selected);
+                if (args.Pspec.GetName() != "selected" || sender is not Adw.ComboRow combo) return;
+                preferences = update(combo.Selected);
                 ApplyPreferences();
                 SavePreferences();
             };
@@ -713,11 +767,11 @@ internal sealed partial class MainWindow
         // Each language is named in itself.
         row.Model = Gtk.StringList.New([L.T("System"), "English", "العربية"]);
         row.Selected = (uint)Array.IndexOf(PreferencesStore.Languages, preferences.Language);
-        row.OnNotify += (_, args) =>
+        row.OnNotify += (sender, args) =>
         {
-            if (args.Pspec.GetName() != "selected") return;
-            preferences = preferences with { Language = PreferencesStore.Languages[row.Selected] };
-            row.Subtitle = preferences.Language == launchedLanguage ? "" : L.T("Tilawa changes language when it opens again.");
+            if (args.Pspec.GetName() != "selected" || sender is not Adw.ComboRow combo) return;
+            preferences = preferences with { Language = PreferencesStore.Languages[combo.Selected] };
+            combo.Subtitle = preferences.Language == launchedLanguage ? "" : L.T("Tilawa changes language when it opens again.");
             SavePreferences();
         };
         group.Add(row);
@@ -764,21 +818,44 @@ internal sealed partial class MainWindow
             2 => 0xD8B463u,
             _ => ResolveSystemAccentRgb(),
         };
-        lens?.Refresh();
+        lens?.ForceRedraw();
+        mpris?.RefreshArtwork();
+    }
+
+    private void RefreshAccentFromTheme()
+    {
+        if (preferences.Accent != 0) return;
+        var next = ResolveSystemAccentRgb();
+        if (next == SurahArtwork.ActiveAccentRgb) return;
+        SurahArtwork.ActiveAccentRgb = next;
+        lens?.ForceRedraw();
         mpris?.RefreshArtwork();
     }
 
     private uint ResolveSystemAccentRgb()
     {
-        if (currentCalligraphy is { } tile && tile.GetMapped())
+        if (lens?.AccentProbe is { } probe && probe.GetMapped())
         {
-            SurahArtwork.GetWidgetColor(tile.Handle.DangerousGetHandle(), out var c);
-            var r = (uint)Math.Clamp((int)MathF.Round(c.Red * 255f), 0, 255);
-            var g = (uint)Math.Clamp((int)MathF.Round(c.Green * 255f), 0, 255);
-            var b = (uint)Math.Clamp((int)MathF.Round(c.Blue * 255f), 0, 255);
-            if (r != 0 || g != 0 || b != 0) return (r << 16) | (g << 8) | b;
+            SurahArtwork.GetWidgetColor(probe.Handle.DangerousGetHandle(), out var c);
+            return PackRgb(c.Red, c.Green, c.Blue) ?? 0x3584E4u;
         }
-        return 0x3584E4u;
+        try
+        {
+            using var accent = Adw.StyleManager.GetDefault().GetAccentColorRgba();
+            return PackRgb(accent.Red, accent.Green, accent.Blue) ?? 0x3584E4u;
+        }
+        catch
+        {
+            return 0x3584E4u;
+        }
+    }
+
+    private static uint? PackRgb(float red, float green, float blue)
+    {
+        var r = (uint)Math.Clamp((int)MathF.Round(red * 255f), 0, 255);
+        var g = (uint)Math.Clamp((int)MathF.Round(green * 255f), 0, 255);
+        var b = (uint)Math.Clamp((int)MathF.Round(blue * 255f), 0, 255);
+        return r != 0 || g != 0 || b != 0 ? (r << 16) | (g << 8) | b : null;
     }
 
     private bool Typing => window.FocusWidget is Gtk.Editable or Gtk.TextView
@@ -908,15 +985,28 @@ internal sealed partial class MainWindow
     public void Shutdown()
     {
         lifetime.Cancel();
+        if (styleManagerNotifyHandler != null)
+        {
+            Adw.StyleManager.GetDefault().OnNotify -= styleManagerNotifyHandler;
+            styleManagerNotifyHandler = null;
+        }
+        if (accentProbeMapHandler != null)
+        {
+            lens.AccentProbe.OnMap -= accentProbeMapHandler;
+            accentProbeMapHandler = null;
+        }
         if (updates != null)
         {
             updates.Changed -= SyncUpdateBanner;
             updates.Dispose();
         }
         mpris?.Dispose();
+        ClearTransientBody();
         StopDurationProbes();
         reciterCardPool.Clear();
         queueRowPool.Clear();
+        historyRowPool.Clear();
+        collectionRowPool.Clear();
         playback.Dispose();
         lifetime.Dispose();
     }

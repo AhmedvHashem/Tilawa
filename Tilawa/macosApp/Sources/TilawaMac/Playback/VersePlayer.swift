@@ -20,6 +20,10 @@ struct PlaybackMetadata {
     let album: String
 }
 
+private struct ArtworkImageBox: @unchecked Sendable {
+    let image: NSImage?
+}
+
 /// The playback position, which ticks five times a second, and the ayah at
 /// it. Kept apart from the controller so that only the views showing the
 /// position re-render on each tick.
@@ -64,6 +68,8 @@ final class PlaybackController: ObservableObject {
     private var notificationObservers: [NSObjectProtocol] = []
     private var accentObserver: NSObjectProtocol?
     private var remoteTargets: [(MPRemoteCommand, Any)] = []
+    private var artworkGeneration = 0
+    private var artworkTask: Task<Void, Never>?
 
     init() {
         timeObserver = player.addPeriodicTimeObserver(
@@ -87,6 +93,7 @@ final class PlaybackController: ObservableObject {
     }
 
     deinit {
+        artworkTask?.cancel()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         itemObservers.forEach { $0.invalidate() }
         notificationObservers.forEach(NotificationCenter.default.removeObserver)
@@ -97,12 +104,10 @@ final class PlaybackController: ObservableObject {
     /// Loads an item; `startAt` is applied once the item is ready to seek.
     func load(_ url: URL?, metadata: PlaybackMetadata? = nil, startAt: Double = 0, autoplay: Bool = false) {
         clearItemObservers()
+        artworkTask?.cancel()
+        artworkGeneration += 1
+        artwork = nil
         self.metadata = metadata
-        if let chapterId = metadata?.chapterId, let image = SurahCalligraphy.artworkImage(for: chapterId) {
-            artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
-        } else {
-            artwork = nil
-        }
         pendingStart = startAt
         clock.elapsed = 0
         duration = 0
@@ -125,6 +130,7 @@ final class PlaybackController: ObservableObject {
             player.play()
         }
         updateNowPlaying()
+        scheduleArtworkRender(for: metadata?.chapterId)
     }
 
     func play() {
@@ -158,12 +164,33 @@ final class PlaybackController: ObservableObject {
     /// Re-renders Now Playing artwork when the app or system accent changes.
     func refreshArtwork() {
         guard let chapterId = metadata?.chapterId else { return }
-        if let image = SurahCalligraphy.artworkImage(for: chapterId) {
-            artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
-        } else {
-            artwork = nil
+        scheduleArtworkRender(for: chapterId)
+    }
+
+    private func scheduleArtworkRender(for chapterId: Int32?) {
+        artworkTask?.cancel()
+        artworkGeneration += 1
+        let generation = artworkGeneration
+        guard let chapterId else {
+            if artwork != nil {
+                artwork = nil
+                updateNowPlaying()
+            }
+            return
         }
-        updateNowPlaying()
+        let accent = AccentChoice.current.artworkAccentRGB()
+        artworkTask = Task { [weak self] in
+            let boxed = await Task.detached(priority: .utility) {
+                ArtworkImageBox(image: SurahCalligraphy.artworkImage(for: chapterId, accent: accent))
+            }.value
+            guard !Task.isCancelled, let self, self.artworkGeneration == generation else { return }
+            if let image = boxed.image {
+                self.artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            } else {
+                self.artwork = nil
+            }
+            self.updateNowPlaying()
+        }
     }
 
     private func observe(_ item: AVPlayerItem) {

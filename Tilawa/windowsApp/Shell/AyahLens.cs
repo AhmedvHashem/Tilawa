@@ -20,7 +20,19 @@ namespace TilawaWindows.Shell;
 /// <summary>A local-clock sliding āyah rule. Dragging the rule left advances playback.</summary>
 public sealed partial class AyahLens : UserControl, IDisposable
 {
-    private readonly Canvas _canvas = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Height = 36 };
+    private static readonly SolidColorBrush TransparentBrush = new(Microsoft.UI.Colors.Transparent);
+
+    private readonly Canvas _canvas = new() { Background = TransparentBrush, Height = 36 };
+    private readonly Rectangle _trackBg = new() { Height = 1, Opacity = 0.35, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private readonly Rectangle _trackPlayed = new() { Height = 1.6, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private readonly Rectangle _activeBand = new() { Height = 12, RadiusX = 6, RadiusY = 6, Opacity = 0.11, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private readonly Rectangle _hoverBand = new() { Height = 12, RadiusX = 6, RadiusY = 6, Opacity = 0.06, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private readonly Ellipse _firstDot = new() { Width = 3.5, Height = 3.5, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private readonly List<Ellipse> _dotPool = [];
+    private readonly List<TextBlock> _labelPool = [];
+    private int _usedDots;
+    private int _usedLabels;
+
     private readonly TextBlock _number = new()
     {
         Style = V.Style("AccentText"),
@@ -46,6 +58,12 @@ public sealed partial class AyahLens : UserControl, IDisposable
     private double _downTime;
     private double _dragTime;
     private double? _hoverX;
+    private double _lastDrawnWidth = -1;
+    private IReadOnlyList<AyahSpan>? _lastDrawnSpans;
+    private double _lastDrawnDuration = -1;
+    private double? _lastDrawnHoverX;
+    private bool _lastDrawnDragging;
+    private double _lastDrawnTime = double.NaN;
 
     public AyahLens()
     {
@@ -79,6 +97,7 @@ public sealed partial class AyahLens : UserControl, IDisposable
         _medallion.Add(_fadeDisc, _octagram, _innerCircle, _number);
 
         var rule = new Grid { Height = 36 };
+        _canvas.Add(_trackBg, _trackPlayed, _activeBand, _hoverBand, _firstDot);
         rule.Add(_canvas, _medallion);
         var grid = V.Columns(4, 26, "*", 26);
         grid.Margin = new Thickness(16, 0, 16, 0);
@@ -91,10 +110,10 @@ public sealed partial class AyahLens : UserControl, IDisposable
         _canvas.SizeChanged += (_, e) =>
         {
             _canvas.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
-            Draw();
+            Draw(force: true);
         };
-        Loaded += (_, _) => { UpdateMedallionTheme(); Draw(); };
-        ActualThemeChanged += (_, _) => { UpdateMedallionTheme(); Draw(); };
+        Loaded += (_, _) => { UpdateMedallionTheme(); Draw(force: true); };
+        ActualThemeChanged += (_, _) => { UpdateMedallionTheme(); Draw(force: true); };
         ThemeService.AccentChanged += OnThemeChanged;
         _canvas.PointerPressed += (_, e) =>
         {
@@ -163,12 +182,14 @@ public sealed partial class AyahLens : UserControl, IDisposable
         if (!Services.NowPlaying.HasTiming)
         {
             _dragging = false;
-            _canvas.Children.Clear();
+            HideVisuals();
+            _lastDrawnSpans = null;
+            _lastDrawnTime = double.NaN;
             _number.Text = _lastStatus = "";
             AutomationProperties.SetItemStatus(this, "");
             return;
         }
-        Draw();
+        Draw(force: true);
     }
 
     public void Dispose()
@@ -180,7 +201,7 @@ public sealed partial class AyahLens : UserControl, IDisposable
     private void OnThemeChanged()
     {
         UpdateMedallionTheme();
-        Draw();
+        Draw(force: true);
     }
 
     private void UpdateMedallionTheme()
@@ -214,14 +235,73 @@ public sealed partial class AyahLens : UserControl, IDisposable
         return i >= 0 && time < spans[i].End && spans[i].Ayah > 0 ? spans[i] : default;
     }
 
-    private void Draw()
+    private void HideVisuals()
     {
-        _canvas.Children.Clear();
+        _trackBg.Visibility = Visibility.Collapsed;
+        _trackPlayed.Visibility = Visibility.Collapsed;
+        _activeBand.Visibility = Visibility.Collapsed;
+        _hoverBand.Visibility = Visibility.Collapsed;
+        _firstDot.Visibility = Visibility.Collapsed;
+        for (var i = 0; i < _usedDots; i++) _dotPool[i].Visibility = Visibility.Collapsed;
+        _usedDots = 0;
+        for (var i = 0; i < _usedLabels; i++) _labelPool[i].Visibility = Visibility.Collapsed;
+        _usedLabels = 0;
+    }
+
+    private Ellipse ObtainDot(int index)
+    {
+        if (index < _dotPool.Count) return _dotPool[index];
+        var dot = new Ellipse { Width = 3.5, Height = 3.5, IsHitTestVisible = false };
+        _dotPool.Add(dot);
+        _canvas.Children.Add(dot);
+        return dot;
+    }
+
+    private TextBlock ObtainLabel(int index)
+    {
+        if (index < _labelPool.Count) return _labelPool[index];
+        var label = V.Text("", 9);
+        label.Width = 26;
+        label.TextAlignment = TextAlignment.Center;
+        label.TextLineBounds = TextLineBounds.Tight;
+        label.IsHitTestVisible = false;
+        _labelPool.Add(label);
+        _canvas.Children.Add(label);
+        return label;
+    }
+
+    private void Draw(bool force = false)
+    {
         var width = _canvas.ActualWidth;
-        if (width <= 0) return;
+        if (width <= 0 || !Services.NowPlaying.HasTiming)
+        {
+            HideVisuals();
+            _lastDrawnWidth = width;
+            return;
+        }
         var spans = Services.NowPlaying.Spans;
+        var duration = Services.Player.Duration;
         var time = ShownTime;
         var scale = PixelsPerSecond;
+        var hoverChanged = !_dragging && _hoverX != _lastDrawnHoverX;
+        if (!force &&
+            width == _lastDrawnWidth &&
+            ReferenceEquals(spans, _lastDrawnSpans) &&
+            duration == _lastDrawnDuration &&
+            !hoverChanged &&
+            _dragging == _lastDrawnDragging &&
+            !double.IsNaN(_lastDrawnTime) &&
+            Math.Abs((time - _lastDrawnTime) * scale) < 0.25)
+        {
+            return;
+        }
+        _lastDrawnWidth = width;
+        _lastDrawnSpans = spans;
+        _lastDrawnDuration = duration;
+        _lastDrawnHoverX = _hoverX;
+        _lastDrawnDragging = _dragging;
+        _lastDrawnTime = time;
+
         var middle = width / 2;
         const double y = 18;
         var accent = _accentProbe.Foreground;
@@ -238,23 +318,68 @@ public sealed partial class AyahLens : UserControl, IDisposable
             AutomationProperties.SetItemStatus(this, status);
         }
         double X(double seconds) => middle + (seconds - time) * scale;
-        void Add(FrameworkElement element, double x, double top) { Canvas.SetLeft(element, x); Canvas.SetTop(element, top); _canvas.Children.Add(element); }
-        void AddDot(double dx, bool read)
+        static void Place(FrameworkElement element, double x, double top)
         {
-            if (dx < 0 || dx > width) return;
-            var dotFade = Math.Clamp(Math.Min(dx, width - dx) / 20, 0, 1);
-            Add(new Ellipse { Width = 3.5, Height = 3.5, Fill = read ? accent : secondary, Opacity = dotFade }, dx - 1.75, y - 1.75);
+            Canvas.SetLeft(element, x);
+            Canvas.SetTop(element, top);
+            if (element.Visibility != Visibility.Visible) element.Visibility = Visibility.Visible;
         }
-        var firstSpan = spans.FirstOrDefault(s => s.Ayah > 0);
-        var first = firstSpan.Ayah > 0 ? firstSpan.Start : 0;
+
+        double first = 0;
+        for (var i = 0; i < spans.Count; i++)
+        {
+            if (spans[i].Ayah > 0) { first = spans[i].Start; break; }
+        }
+
         var lineStart = Math.Max(X(first), -2);
-        var lineEnd = Math.Min(X(Services.Player.Duration), width + 2);
+        var lineEnd = Math.Min(X(duration), width + 2);
         if (lineStart < lineEnd)
         {
-            Add(new Rectangle { Fill = secondary, Opacity = 0.35, Width = lineEnd - lineStart, Height = 1 }, lineStart, y - 0.5);
-            if (middle > lineStart) Add(new Rectangle { Fill = accent, Width = Math.Min(middle, lineEnd) - lineStart, Height = 1.6 }, lineStart, y - 0.8);
+            if (!ReferenceEquals(_trackBg.Fill, secondary)) _trackBg.Fill = secondary;
+            _trackBg.Width = lineEnd - lineStart;
+            Place(_trackBg, lineStart, y - 0.5);
+
+            if (middle > lineStart)
+            {
+                if (!ReferenceEquals(_trackPlayed.Fill, accent)) _trackPlayed.Fill = accent;
+                _trackPlayed.Width = Math.Min(middle, lineEnd) - lineStart;
+                Place(_trackPlayed, lineStart, y - 0.8);
+            }
+            else
+            {
+                _trackPlayed.Visibility = Visibility.Collapsed;
+            }
         }
-        if (first > 0.5) AddDot(X(first), X(first) <= middle);
+        else
+        {
+            _trackBg.Visibility = Visibility.Collapsed;
+            _trackPlayed.Visibility = Visibility.Collapsed;
+        }
+
+        if (first > 0.5)
+        {
+            var firstX = X(first);
+            if (firstX >= 0 && firstX <= width)
+            {
+                var firstFill = firstX <= middle ? accent : secondary;
+                if (!ReferenceEquals(_firstDot.Fill, firstFill)) _firstDot.Fill = firstFill;
+                _firstDot.Opacity = Math.Clamp(Math.Min(firstX, width - firstX) / 20, 0, 1);
+                Place(_firstDot, firstX - 1.75, y - 1.75);
+            }
+            else
+            {
+                _firstDot.Visibility = Visibility.Collapsed;
+            }
+        }
+        else
+        {
+            _firstDot.Visibility = Visibility.Collapsed;
+        }
+
+        var dotIndex = 0;
+        var labelIndex = 0;
+        var showActive = false;
+        var showHover = false;
         var reach = middle / scale + 1;
         var startIndex = Math.Max(0, SpanIndex(spans, time - reach));
         var hoverTime = _hoverX is double hx ? time + (hx - middle) / scale : -1;
@@ -270,22 +395,40 @@ public sealed partial class AyahLens : UserControl, IDisposable
             {
                 var left = Math.Max(0, start);
                 var right = Math.Min(width, end);
-                if (right > left) Add(new Rectangle { Fill = accent, Opacity = span == current ? 0.11 : 0.06, Width = right - left, Height = 12, RadiusX = 6, RadiusY = 6 }, left, y - 6);
+                if (right > left)
+                {
+                    var band = span == current ? _activeBand : _hoverBand;
+                    if (!ReferenceEquals(band.Fill, accent)) band.Fill = accent;
+                    band.Width = right - left;
+                    Place(band, left, y - 6);
+                    if (span == current) showActive = true;
+                    else showHover = true;
+                }
             }
             if (end < 0 || end > width) continue;
             var isRead = end <= middle;
-            AddDot(end, isRead);
+            var dotFill = isRead ? accent : secondary;
+            var dot = ObtainDot(dotIndex++);
+            if (!ReferenceEquals(dot.Fill, dotFill)) dot.Fill = dotFill;
+            dot.Opacity = Math.Clamp(Math.Min(end, width - end) / 20, 0, 1);
+            Place(dot, end - 1.75, y - 1.75);
+
             if ((span.End - span.Start) * scale >= 18)
             {
-                var label = V.Text(L.Number(span.Ayah), 9);
-                label.Foreground = isRead ? accent : secondary;
+                var label = ObtainLabel(labelIndex++);
+                var num = L.Number(span.Ayah);
+                if (label.Text != num) label.Text = num;
+                if (!ReferenceEquals(label.Foreground, dotFill)) label.Foreground = dotFill;
                 label.Opacity = Math.Clamp(Math.Min(end, width - end) / 20, 0, 1);
-                label.Width = 26;
-                label.TextAlignment = TextAlignment.Center;
-                label.TextLineBounds = TextLineBounds.Tight;
-                Add(label, end - 13, y - 15);
+                Place(label, end - 13, y - 15);
             }
         }
+        if (!showActive) _activeBand.Visibility = Visibility.Collapsed;
+        if (!showHover) _hoverBand.Visibility = Visibility.Collapsed;
+        for (var i = dotIndex; i < _usedDots; i++) _dotPool[i].Visibility = Visibility.Collapsed;
+        _usedDots = dotIndex;
+        for (var i = labelIndex; i < _usedLabels; i++) _labelPool[i].Visibility = Visibility.Collapsed;
+        _usedLabels = labelIndex;
     }
 
     // A position identifies an occurrence, even when two spans share an āyah number.
