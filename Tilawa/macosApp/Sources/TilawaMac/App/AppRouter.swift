@@ -94,6 +94,15 @@ final class AppRouter: ObservableObject {
         }
     }
 
+    /// Returns the shown destination to its root page.
+    func popToRoot() {
+        switchGeneration &+= 1
+        suppressPopFor = nil
+        recordingLink = nil
+        guard !(paths[current]?.isEmpty ?? true) else { return }
+        paths[current] = []
+    }
+
     /// The reciter's page at the recording's tab, at the surah when one is given.
     func openRecording(_ edition: RecitationEdition, of reciter: Reciter, chapterId: Int32? = nil) {
         open(.reciter(reciter))
