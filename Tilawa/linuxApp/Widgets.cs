@@ -33,7 +33,26 @@ internal static class Widgets
     private static extern void UpdateAccessibleProperty(IntPtr widget, int length, ref Gtk.AccessibleProperty property,
         GObject.Internal.ValueHandle value);
 
+    [DllImport("libgtk-4.so.1", EntryPoint = "gtk_accessible_reset_property")]
+    private static extern void ResetAccessibleProperty(IntPtr widget, Gtk.AccessibleProperty property);
+
+    [DllImport("libgtk-4.so.1", EntryPoint = "gtk_widget_get_parent")]
+    private static extern IntPtr GetWidgetParent(IntPtr widget);
+
     public static void AccessibleName(Gtk.Widget widget, string name) => AccessibleText(widget, Gtk.AccessibleProperty.Label, name);
+
+    public static void AccessibleListItemName(Gtk.Widget child, string? name)
+    {
+        var parent = GetWidgetParent(child.Handle.DangerousGetHandle());
+        if (parent == IntPtr.Zero) return;
+        if (name == null) ResetAccessibleProperty(parent, Gtk.AccessibleProperty.Label);
+        else
+        {
+            using var value = new GObject.Value(name);
+            var property = Gtk.AccessibleProperty.Label;
+            UpdateAccessibleProperty(parent, 1, ref property, value.Handle);
+        }
+    }
 
     public static void AccessibleText(Gtk.Widget widget, Gtk.AccessibleProperty property, string text)
     {

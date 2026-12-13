@@ -63,6 +63,7 @@ internal sealed partial class MainWindow
     private bool timed;
     private bool restoringPage;
     private bool askedToShare;
+    private bool queueSidebarOpen;
     private int? pendingChapter;
     private ReciterProfile? reciterProfile;
     private long renderVersion;
@@ -181,7 +182,6 @@ internal sealed partial class MainWindow
         queueHeader.ShowTitle = false;
         queueHeader.ShowBackButton = false;
         queueHeader.ShowStartTitleButtons = false;
-        queueHeader.PackStart(Label(L.T("Now Playing"), "heading"));
         var queueView = Adw.ToolbarView.New();
         queueView.AddTopBar(queueHeader);
         queueView.Content = queueBody;
@@ -195,8 +195,18 @@ internal sealed partial class MainWindow
         queuePane.ShowSidebar = false;
         queuePane.OnNotify += (_, props) =>
         {
-            if (props.Pspec.GetName() == "show-sidebar")
-                queueButton.TooltipText = queuePane.ShowSidebar ? L.T("Hide Queue") : L.T("Show Queue");
+            if (props.Pspec.GetName() != "show-sidebar") return;
+            var open = queuePane.ShowSidebar;
+            queueButton.TooltipText = open ? L.T("Hide Queue") : L.T("Show Queue");
+            if (open && !queueSidebarOpen)
+            {
+                queueSidebarOpen = true;
+                RenderQueue(anchorOnOpen: true);
+            }
+            else if (!open)
+            {
+                queueSidebarOpen = false;
+            }
         };
         navigation.Content = Adw.NavigationPage.New(queuePane, "Tilawa");
         navigation.ShowContent = true;
@@ -457,11 +467,7 @@ internal sealed partial class MainWindow
         if (searchBar.SearchModeEnabled) search.GrabFocus();
     }
 
-    private void ToggleQueue()
-    {
-        queuePane.ShowSidebar = !queuePane.ShowSidebar;
-        if (queuePane.ShowSidebar) RenderQueue();
-    }
+    private void ToggleQueue() => queuePane.ShowSidebar = !queuePane.ShowSidebar;
 
     private void InitSidebar()
     {
@@ -1004,6 +1010,9 @@ internal sealed partial class MainWindow
         ClearTransientBody();
         StopDurationProbes();
         reciterCardPool.Clear();
+        queueAnchorVersion++;
+        boundQueueStaticItems.Clear();
+        realizedQueueRows.Clear();
         queueRowPool.Clear();
         historyRowPool.Clear();
         collectionRowPool.Clear();

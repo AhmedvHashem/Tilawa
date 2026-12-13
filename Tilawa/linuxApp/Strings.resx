@@ -117,6 +117,7 @@
   <data name="Playback interrupted" xml:space="preserve"><value>Playback interrupted</value></data>
   <data name="Playback Position" xml:space="preserve"><value>Playback Position</value></data>
   <data name="Playback timed out. Check your connection and try again." xml:space="preserve"><value>Playback timed out. Check your connection and try again.</value></data>
+  <data name="Played" xml:space="preserve"><value>Played</value></data>
   <data name="Played surahs and resume positions appear here." xml:space="preserve"><value>Played surahs and resume positions appear here.</value></data>
   <data name="Preferences" xml:space="preserve"><value>Preferences</value></data>
   <data name="Preparing…" xml:space="preserve"><value>Preparing…</value></data>
@@ -209,6 +210,7 @@
   <data name="{0} surahs|other" xml:space="preserve"><value>{0} surahs</value></data>
   <data name="{0} āyāt|one" xml:space="preserve"><value>{0} āyah</value></data>
   <data name="{0} āyāt|other" xml:space="preserve"><value>{0} āyāt</value></data>
+  <data name="{0}, played" xml:space="preserve"><value>{0}, played</value></data>
   <data name="Āyah" xml:space="preserve"><value>Āyah</value></data>
   <data name="Āyah {0} of {1}" xml:space="preserve"><value>Āyah {0} of {1}</value></data>
 </root>
