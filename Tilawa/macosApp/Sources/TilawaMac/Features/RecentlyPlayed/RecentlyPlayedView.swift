@@ -207,7 +207,7 @@ struct RecentlyPlayedView: View {
                                      duration: player.duration, chapter: chapter, isStopped: false)
                     }
                 } else if let session {
-                    positionLine(ayah: session.ayah?.int32Value, elapsed: Double(session.positionMs) / 1000,
+                    positionLine(ayah: session.ayah, elapsed: Double(session.positionMs) / 1000,
                                  duration: Double(session.durationMs) / 1000, chapter: chapter, isStopped: true)
                 }
             }

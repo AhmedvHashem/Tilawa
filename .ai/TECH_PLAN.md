@@ -39,9 +39,9 @@ Goal: make the smallest real shared API call from each selected native stack bef
 Tasks:
 
 - [x] Record a green baseline for shared tests and the current macOS build.
-- [x] Align Kotlin, KSP, Gradle, SKIE and `kotlin-native-nuget` on one pinned compatibility set.
+- [x] Align Kotlin, KSP, Gradle, and `kotlin-native-nuget` on one pinned compatibility set.
 - [x] Remove the `macosX64` target and all Intel macOS packaging configuration.
-- [x] Configure SKIE for `iosArm64`, `iosSimulatorArm64` and `macosArm64` frameworks.
+- [x] Configure Swift Export for `iosArm64`, `iosSimulatorArm64` and `macosArm64`.
 - [x] Confirm a Swift caller can await one shared suspend operation and consume its returned models.
 - [x] Configure `kotlin-native-nuget` to publish only the intended shared API for `win-x64` and `linux-x64`.
 - [x] Restrict the Windows project and package output to x64.
@@ -53,7 +53,7 @@ Tasks:
 Acceptance:
 
 - Android calls the shared core directly.
-- iOS and macOS compile against the SKIE-enhanced framework.
+- iOS and macOS compile against the Swift Export module.
 - Windows and Linux load the RID-specific native asset from the generated NuGet package.
 - One reciter-loading call succeeds on all five targets.
 - Cancellation and generated-object disposal are exercised on Windows and Linux.
@@ -138,7 +138,7 @@ Tasks:
 - [x] Apply the dependency policy order and record the candidates with their target support.
 - [x] Verify Kotlin/Native support for `mingwX64` before anything else.
 - [x] Verify `linuxX64`, `macosArm64`, `iosArm64` and Android support.
-- [x] Pin the store version with the existing Kotlin, SKIE and `kotlin-native-nuget` compatibility set.
+- [x] Pin the store version with the existing Kotlin and `kotlin-native-nuget` compatibility set.
 - [x] Implement the common document store and one platform state directory per target.
 - [x] Port `DownloadStore` onto it and delete the two mechanisms it replaced.
 - [x] Prove a write in one store instance is readable by the next instance.
@@ -214,7 +214,7 @@ Tasks:
 
 - [ ] Prove the [mobile first journey](verification/parity.md#mobile-first-journey) before completing the library.
 - [ ] Implement consent, release health and first-audio reporting with the [privacy constraints](decisions/privacy.md).
-- [ ] Build Swift-facing adapters only where the SKIE API still needs presentation-friendly shaping.
+- [ ] Build Swift-facing adapters only where the exported API still needs presentation-friendly shaping.
 - [ ] Replace the template with the canonical screens and the persistent player bar.
 - [ ] Use `NavigationStack` on compact devices and `NavigationSplitView` where the device/window supports it.
 - [ ] Add an application-owned AVPlayer controller with observed playback/buffering/failure state.

@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Liquid Glass, applied through one seam so the deployment floor stays at
-/// macOS 13: on 26+ these render as real glass, below they fall back to the
+/// macOS 15: on 26+ these render as real glass, below they fall back to the
 /// flat Figma fills. Nothing outside this file names a `Glass` type.
 enum Surface {
     case plain

@@ -53,7 +53,7 @@ try {
         -o $PublishDir | Out-Host
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    foreach ($File in @('TilawaWindows.exe', 'Shared.dll', 'coreclr.dll', 'Microsoft.UI.Xaml.dll', 'Velopack.dll')) {
+    foreach ($File in @('TilawaWindows.exe', 'kn_tilawa_core.dll', 'coreclr.dll', 'Microsoft.UI.Xaml.dll', 'Velopack.dll')) {
         if (-not (Test-Path (Join-Path $PublishDir $File) -PathType Leaf)) {
             throw "Velopack publish is missing $File."
         }

@@ -49,12 +49,12 @@ Ensure-Component -Name 'Git' -WingetId 'Git.Git' -Check {
     [bool](Get-Command git -ErrorAction SilentlyContinue)
 }
 
-# 2. Temurin JDK 21
-Ensure-Component -Name 'JDK 21' -WingetId 'EclipseAdoptium.Temurin.21.JDK' -Check {
+# 2. Bootstrap the Gradle wrapper. Gradle provisions JDK 26 for the build.
+Ensure-Component -Name 'Gradle launcher JDK' -WingetId 'EclipseAdoptium.Temurin.21.JDK' -Check {
     $cmd = Get-Command java -ErrorAction SilentlyContinue
     if (-not $cmd) { return $false }
     $out = (& java -version 2>&1) -join "`n"
-    return ($out -match 'version "21(\.|")')
+    return ($out -match 'version "2[1-6](\.|")')
 }
 
 # 3. .NET 10 SDK

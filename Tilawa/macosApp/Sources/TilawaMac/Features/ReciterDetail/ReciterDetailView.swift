@@ -339,11 +339,11 @@ enum RecordingOrder {
     }
 
     private static func isHafsMurattal(_ edition: RecitationEdition) -> Bool {
-        edition.riwayah.id?.int32Value == 1 && edition.style == "Murattal"
+        edition.riwayah.id == 1 && edition.style == "Murattal"
     }
 
     private static func key(_ edition: RecitationEdition) -> [Int] {
-        let riwayah = riwayat.firstIndex(of: edition.riwayah.id?.int32Value ?? -1) ?? riwayat.count
+        let riwayah = riwayat.firstIndex(of: edition.riwayah.id ?? -1) ?? riwayat.count
         let style = styles.firstIndex(of: edition.style) ?? styles.count
         return [isHafsMurattal(edition) ? 0 : 1, riwayah, style, edition.hasTiming ? 0 : 1, -edition.availableSurahCount, Int(edition.id)]
     }

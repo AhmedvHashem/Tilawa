@@ -53,7 +53,7 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
 
-    private let library: QuranLibrary
+    private let library: api.QuranLibrary
     private let history: ListeningHistory
     private let currentRecordingSubject = CurrentValueSubject<SurahRecording?, Never>(nil)
     private var subscriptions: Set<AnyCancellable> = []
@@ -65,7 +65,7 @@ final class NowPlaying: ObservableObject {
         currentRecordingSubject.eraseToAnyPublisher()
     }
 
-    init(library: QuranLibrary, player: PlaybackController, history: ListeningHistory) {
+    init(library: api.QuranLibrary, player: PlaybackController, history: ListeningHistory) {
         self.library = library
         self.player = player
         self.history = history
@@ -149,7 +149,7 @@ final class NowPlaying: ObservableObject {
 
     func shuffle(_ items: [QueueItem]) {
         let order = Catalog.rules.shuffleOrder(size: Int32(items.count), seed: .random(in: .min ... .max))
-        play(order.map { items[$0.intValue] })
+        play(order.map { items[Int($0)] })
     }
 
     func retry() {
@@ -333,9 +333,9 @@ extension QuranFailure {
     /// The shared core reports what failed; the words are the app's, in its own language.
     var localizedMessage: String {
         switch code {
-        case .network: String(localized: "Could not connect. Please try again.")
-        case .editionNotFound: String(localized: "This recording is no longer available.")
-        case .surahUnavailable: String(localized: "This surah is unavailable in the selected recording.")
+        case .NETWORK: String(localized: "Could not connect. Please try again.")
+        case .EDITION_NOT_FOUND: String(localized: "This recording is no longer available.")
+        case .SURAH_UNAVAILABLE: String(localized: "This surah is unavailable in the selected recording.")
         }
     }
 }

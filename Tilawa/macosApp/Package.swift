@@ -5,20 +5,23 @@ import PackageDescription
 let package = Package(
     name: "TilawaMac",
     platforms: [
-        .macOS(.v13)
+        .macOS("15.0")
     ],
     products: [
         .executable(name: "TilawaMac", targets: ["TilawaMac"])
     ],
+    dependencies: [
+        .package(name: "Shared", path: "../shared/build/SwiftPackage/Release")
+    ],
     targets: [
         .executableTarget(
             name: "InteropSmoke",
-            dependencies: ["Shared"],
+            dependencies: [.product(name: "SharedLibrary", package: "Shared")],
             path: "Sources/InteropSmoke"
         ),
         .executableTarget(
             name: "TilawaMac",
-            dependencies: ["Shared", "Sentry", "Sparkle"],
+            dependencies: [.product(name: "SharedLibrary", package: "Shared"), "Sentry", "Sparkle"],
             path: "Sources/TilawaMac",
             resources: [
                 .process("Resources")
@@ -26,10 +29,10 @@ let package = Package(
             // SwiftPM's default build system stamps the deployment target as the
             // SDK version, so AppKit runs the app in pre-macOS 26 compatibility
             // mode: no Liquid Glass sidebar, toolbar or controls. Declare the
-            // macOS 26 SDK the app is designed for; the floor stays macOS 13.
+            // macOS 26 SDK the app is designed for; the floor stays macOS 15.
             linkerSettings: [
                 .unsafeFlags([
-                    "-Xlinker", "-platform_version", "-Xlinker", "macos", "-Xlinker", "13.0",
+                    "-Xlinker", "-platform_version", "-Xlinker", "macos", "-Xlinker", "15.0",
                     "-Xlinker", "26.0",
                     "-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks",
                 ]),
@@ -56,10 +59,6 @@ let package = Package(
             name: "Sparkle",
             url: "https://github.com/sparkle-project/Sparkle/releases/download/2.10.1/Sparkle-for-Swift-Package-Manager.zip",
             checksum: "4c2e48a3e50ebcc2c88a58a4c7264a1a99c3c31857ce754357afb9cdb323022a"
-        ),
-        .binaryTarget(
-            name: "Shared",
-            path: "../shared/build/XCFrameworks/release/Shared.xcframework"
         ),
     ]
 )

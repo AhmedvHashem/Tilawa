@@ -52,16 +52,15 @@ extension EnvironmentValues {
 final class ListeningHistory: ObservableObject {
     @Published private(set) var sessions: [ListeningSession] = []
 
-    private let library: QuranLibrary
+    private let library: api.QuranLibrary
 
-    init(library: QuranLibrary) {
+    init(library: api.QuranLibrary) {
         self.library = library
         sessions = LibraryWriteQueue.sync { library.sessions() }
     }
 
     func record(_ recording: SurahRecording, positionMs: Int64, durationMs: Int64, ayah: Int32?) {
         let playedAtMs = Int64(Date().timeIntervalSince1970 * 1000)
-        let boxedAyah = ayah.map { KotlinInt(int: $0) }
         if durationMs > 0 {
             let position = min(max(positionMs, 0), durationMs)
             let previous = sessions.first { $0.recording.sameTrack(other: recording) }
@@ -72,7 +71,7 @@ final class ListeningHistory: ObservableObject {
             let heard = min(max(max(previousHeard, Double(position) / Double(durationMs)), 0), 1)
             let mergedRecording: SurahRecording
             if recording.revision == nil, let prevRevision = previous?.recording.revision {
-                mergedRecording = recording.doCopy(
+                mergedRecording = recording.copy(
                     editionId: recording.editionId,
                     chapterId: recording.chapterId,
                     reciterId: recording.reciterId,
@@ -92,7 +91,7 @@ final class ListeningHistory: ObservableObject {
                 recording: mergedRecording,
                 positionMs: position,
                 durationMs: durationMs,
-                ayah: boxedAyah,
+                ayah: ayah,
                 heardFraction: heard,
                 lastPlayedAtMs: playedAtMs
             )
@@ -108,7 +107,7 @@ final class ListeningHistory: ObservableObject {
                 recording: recording,
                 positionMs: positionMs,
                 durationMs: durationMs,
-                ayah: boxedAyah,
+                ayah: ayah,
                 playedAtMs: playedAtMs
             )
         }
@@ -151,12 +150,12 @@ private struct TrackKey: Hashable {
 final class UserLibrary: ObservableObject {
     @Published private(set) var collections: [RecitationCollection] = []
 
-    private let library: QuranLibrary
+    private let library: api.QuranLibrary
     private var collectionsById: [String: RecitationCollection] = [:]
     private var trackKeysByCollection: [String: Set<TrackKey>] = [:]
     private var favoriteReciters: Set<CatalogKey> = []
 
-    init(library: QuranLibrary) {
+    init(library: api.QuranLibrary) {
         self.library = library
         let initial = LibraryWriteQueue.sync { library.collections() }
         applyCollections(initial)
@@ -164,7 +163,7 @@ final class UserLibrary: ObservableObject {
 
     private func applyCollections(_ raw: [RecitationCollection]) {
         let fav = raw.first { $0.isFavorites }
-            ?? RecitationCollection(id: RecitationCollection.companion.FAVORITES_ID, name: "Favorites", items: [], updatedAtMs: 0, reciters: [])
+            ?? RecitationCollection(id: RecitationCollection.Companion.shared.FAVORITES_ID, name: "Favorites", items: [], updatedAtMs: 0, reciters: [])
         let updated = [fav] + raw.filter { !$0.isFavorites }
         var byId: [String: RecitationCollection] = [:]
         var tracks: [String: Set<TrackKey>] = [:]
@@ -183,7 +182,7 @@ final class UserLibrary: ObservableObject {
     }
 
     private func updateCollection(id: String, userOnly: Bool = false, _ change: (RecitationCollection) -> RecitationCollection) {
-        if userOnly && id == RecitationCollection.companion.FAVORITES_ID { return }
+        if userOnly && id == RecitationCollection.Companion.shared.FAVORITES_ID { return }
         guard let current = collectionsById[id] else { return }
         let updated = change(current)
         guard updated != current else { return }
@@ -216,7 +215,7 @@ final class UserLibrary: ObservableObject {
         let now = nowMs
         if isFavorite(reciter) {
             updateCollection(id: favorites.id) { fav in
-                fav.doCopy(
+                fav.copy(
                     id: fav.id,
                     name: fav.name,
                     items: fav.items,
@@ -239,7 +238,7 @@ final class UserLibrary: ObservableObject {
                     provider: reciter.provider,
                     arabicName: reciter.arabicName
                 )
-                return fav.doCopy(
+                return fav.copy(
                     id: fav.id,
                     name: fav.name,
                     items: fav.items,
@@ -263,7 +262,7 @@ final class UserLibrary: ObservableObject {
     func removeFavoriteReciter(_ favorite: FavoriteReciter) {
         let now = nowMs
         updateCollection(id: favorites.id) { fav in
-            fav.doCopy(
+            fav.copy(
                 id: fav.id,
                 name: fav.name,
                 items: fav.items,
@@ -288,10 +287,10 @@ final class UserLibrary: ObservableObject {
 
     func rename(_ id: String, to name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, id != RecitationCollection.companion.FAVORITES_ID else { return }
+        guard !trimmed.isEmpty, id != RecitationCollection.Companion.shared.FAVORITES_ID else { return }
         let now = nowMs
         updateCollection(id: id, userOnly: true) {
-            $0.doCopy(id: $0.id, name: trimmed, items: $0.items, updatedAtMs: now, reciters: $0.reciters)
+            $0.copy(id: $0.id, name: trimmed, items: $0.items, updatedAtMs: now, reciters: $0.reciters)
         }
         LibraryWriteQueue.async {
             _ = self.library.renameCollection(id: id, name: name, nowMs: now)
@@ -299,7 +298,7 @@ final class UserLibrary: ObservableObject {
     }
 
     func delete(_ id: String) {
-        guard id != RecitationCollection.companion.FAVORITES_ID, collectionsById[id] != nil else { return }
+        guard id != RecitationCollection.Companion.shared.FAVORITES_ID, collectionsById[id] != nil else { return }
         applyCollections(collections.filter { $0.id != id })
         LibraryWriteQueue.async {
             _ = self.library.deleteCollection(id: id)
@@ -324,7 +323,7 @@ final class UserLibrary: ObservableObject {
                 return collection
             }
             let item = CollectionItem(recording: recording, addedAtMs: now)
-            return collection.doCopy(
+            return collection.copy(
                 id: collection.id,
                 name: collection.name,
                 items: collection.items + [item],
@@ -340,7 +339,7 @@ final class UserLibrary: ObservableObject {
     func remove(_ recording: SurahRecording, from id: String) {
         let now = nowMs
         updateCollection(id: id) { collection in
-            collection.doCopy(
+            collection.copy(
                 id: collection.id,
                 name: collection.name,
                 items: collection.items.filter { !$0.recording.sameTrack(other: recording) },
@@ -360,7 +359,7 @@ final class UserLibrary: ObservableObject {
             var items = collection.items
             let moved = items.remove(at: from)
             items.insert(moved, at: min(max(to, 0), items.count))
-            return collection.doCopy(
+            return collection.copy(
                 id: collection.id,
                 name: collection.name,
                 items: items,

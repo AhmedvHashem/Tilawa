@@ -26,7 +26,7 @@ extension QueueItem {
 /// library destinations resolve reciters, editions and surahs through it.
 @MainActor
 final class Catalog: ObservableObject {
-    nonisolated static let rules = ListeningRules()
+    nonisolated static let rules = api.ListeningRules()
 
     @Published private(set) var reciters: [Reciter] = []
     @Published private(set) var featuredReciters: [Reciter] = []
@@ -51,11 +51,11 @@ final class Catalog: ObservableObject {
     private var chapterSearchKeys: [Int32: (name: String, translated: String, arabic: String)] = [:]
     private var editionSearchKeys: [CatalogKey: (arabicStyle: String, arabicRiwayah: String)] = [:]
     private var snapshotKeyCache: [String: String] = [:]
-    private let library: QuranLibrary
+    private let library: api.QuranLibrary
 
     private static let styleOrder = ["Murattal", "Mujawwad", "Muʿallim", "مرتل", "مجود", "معلم"]
 
-    init(library: QuranLibrary) { self.library = library }
+    init(library: api.QuranLibrary) { self.library = library }
 
     @Published private(set) var isLoaded = false
 
@@ -120,10 +120,10 @@ final class Catalog: ObservableObject {
             rebuildDerivedCaches(from: grouped)
             // The shared core picks the choices, so every app offers the same ones.
             riwayahOptions = editions.filterRiwayat.compactMap { riwayah in
-                riwayah.id.map { (id: $0.int32Value, name: riwayah.shortName) }
+                riwayah.id.map { (id: $0, name: riwayah.shortName) }
             }
             moreRiwayahOptions = editions.moreRiwayat.compactMap { riwayah in
-                riwayah.id.map { (id: $0.int32Value, name: riwayah.displayName) }
+                riwayah.id.map { (id: $0, name: riwayah.displayName) }
             }
             let styleName = { (style: String) in
                 (style: style, name: editions.editions.first { $0.style == style }?.displayStyle ?? style)

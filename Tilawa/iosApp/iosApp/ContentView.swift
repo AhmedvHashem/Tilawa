@@ -2,9 +2,9 @@ import Shared
 import SwiftUI
 
 struct ContentView: View {
-    @State private var reciters: [Reciter] = []
+    @State private var reciters: [com.hashem.tilawa.domain.model.Reciter] = []
     @State private var status: String? = "Loading reciters…"
-    private let library = QuranLibrary()
+    private let library = api.QuranLibrary()
     private let columns = [GridItem(.adaptive(minimum: 156, maximum: 220), spacing: 14)]
 
     var body: some View {
@@ -43,7 +43,7 @@ struct ContentView: View {
             let result = try await library.reciters()
             guard !Task.isCancelled else { return }
             if let failure = result.failure {
-                status = failure.message ?? "Could not load reciters"
+                status = failure.message
             } else {
                 reciters = result.reciters
                 status = nil
@@ -57,7 +57,7 @@ struct ContentView: View {
 }
 
 private struct ReciterCard: View {
-    let reciter: Reciter
+    let reciter: com.hashem.tilawa.domain.model.Reciter
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

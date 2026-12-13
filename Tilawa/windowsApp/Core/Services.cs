@@ -41,7 +41,7 @@ public static class Services
         NowPlaying = new NowPlaying(GetLibraryAsync, Player, History);
         Updates = new AppUpdater(dispatcher);
 
-        // Load Shared.dll, Kotlin/Native runtime, and durable stores off the UI thread so the
+        // Load kn_tilawa_core.dll, Kotlin/Native runtime, and durable stores off the UI thread so the
         // window paints immediately instead of blocking OnLaunched for ~450 ms.
         _libraryTask = Task.Run(() =>
         {

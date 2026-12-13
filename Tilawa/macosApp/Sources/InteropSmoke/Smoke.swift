@@ -9,14 +9,14 @@ struct InteropSmoke {
             return
         }
         try runLibraryProbe()
-        let rules = ListeningRules()
+        let rules = api.ListeningRules()
         precondition(rules.matches(value: "الْإِخْلَاص", query: "الاخلاص"))
         precondition(rules.searchKey(value: "١۱٤") == "114")
         precondition(rules.matchesEdition(riwayah: "1", style: "Mujawwad", timed: true,
                                          selectedRiwayah: nil, selectedStyle: "Mujawwad", syncOnly: true))
         let order = rules.shuffleOrder(size: 114, seed: 9)
-        precondition(order.map { $0.intValue }.sorted() == Array(0..<114))
-        let library = QuranLibrary()
+        precondition(order.map(Int.init).sorted() == Array(0..<114))
+        let library = api.QuranLibrary()
         let chapters = try await library.chapters()
         precondition(chapters.count == 114)
         let reciters = try await library.reciters()
@@ -33,11 +33,11 @@ struct InteropSmoke {
         let track = result.track!
         precondition(track.verses.count == 7)
         if let timing = track.timing, let first = timing.first {
-            precondition(library.verseAt(positionMs: first.startMs, timing: timing)?.int32Value == first.verseNumber)
+            precondition(library.verseAt(positionMs: first.startMs, timing: timing) == first.verseNumber)
         }
         let invalid = try await library.surah(chapterId: 115, editionId: 123)
-        precondition(invalid.failure?.code == .surahUnavailable && invalid.failure?.retryable == false)
-        print("SKIE catalog, models and structured failures passed (\(reciters.reciters.count) reciters, \(track.timing?.count ?? 0) timing segments).")
+        precondition(invalid.failure?.code == .SURAH_UNAVAILABLE && invalid.failure?.retryable == false)
+        print("Swift Export catalog, models and structured failures passed (\(reciters.reciters.count) reciters, \(track.timing?.count ?? 0) timing segments).")
     }
 
     private static func runLibraryProbe() throws {
@@ -64,7 +64,7 @@ struct InteropSmoke {
     }
 
     private static func checkLibrary(marker: String, phase: String) throws {
-        let library = QuranLibrary()
+        let library = api.QuranLibrary()
         let sessions = library.sessions()
         // A private fixture must be visible through the native bridge before any write.
         guard sessions.count == 1, let session = sessions.first, session.recording.revision == marker else {

@@ -1,12 +1,11 @@
+import io.github.xxfast.kotlin.native.nuget.NugetExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
+import org.jetbrains.kotlin.gradle.swiftexport.ExperimentalSwiftExportDsl
 
 plugins {
     alias(libs.plugins.android.multiplatform.library)
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.skie)
-    alias(libs.plugins.kotlin.native.nuget)
 }
 
 // Durable library state is a serialized document on kotlinx-io, not SQL.
@@ -29,42 +28,31 @@ kotlin {
         }
     }
 
-    val xcf = XCFramework("Shared")
-    val macosOnlyXCFramework = providers.gradleProperty("tilawa.macosOnlyXCFramework").isPresent
+    iosArm64()
+    iosSimulatorArm64()
+    macosArm64()
 
-    listOf(
-        iosArm64(),
-        iosSimulatorArm64()
-    ).forEach { appleTarget ->
-        appleTarget.binaries.framework {
-            baseName = "Shared"
-            isStatic = true
-            if (!macosOnlyXCFramework) {
-                xcf.add(this)
+    export {
+        @OptIn(ExperimentalSwiftExportDsl::class)
+        swift {
+            moduleName = "Shared"
+            rootPackage = "com.hashem.tilawa"
+            xcodeIntegration()
+            swiftPackageIntegration {
+                outputDirectory = layout.buildDirectory.dir("SwiftPackage")
             }
         }
     }
 
-    macosArm64().binaries.framework {
-        baseName = "Shared"
-        isStatic = true
-        xcf.add(this)
-    }
-
     linuxX64 {
         binaries.sharedLib {
-            baseName = "Shared"
             // Drop unused native dependencies, including the legacy libcrypt.so.1 absent from GNOME 49.
             // Keep the bundled Curl/OpenSSL symbols private when the host loads its own TLS stack.
             linkerOpts("--as-needed", "--exclude-libs=ALL")
         }
     }
 
-    mingwX64 {
-        binaries.sharedLib {
-            baseName = "Shared"
-        }
-    }
+    mingwX64().binaries.sharedLib()
 
     applyDefaultHierarchyTemplate()
 
@@ -101,14 +89,19 @@ kotlin {
     }
 }
 
-nuget {
-    publish {
-        packageId = "Tilawa.Core"
-        version = "0.2.0"
-        authors = "Tilawa"
-        description = "Tilawa shared Quran catalog and playback-domain core"
-        rootPackage = "com.hashem.tilawa"
-        include("com.hashem.tilawa.api")
-        include("com.hashem.tilawa.domain.model")
+// NuGet registers C# bridge sources on every native target. Swift Export
+// would expose those entry points and emit duplicate Swift declarations.
+if (System.getProperty("os.name") != "Mac OS X") {
+    pluginManager.apply(libs.plugins.kotlin.native.nuget.get().pluginId)
+    extensions.configure<NugetExtension> {
+        publish {
+            packageId = "Tilawa.Core"
+            version = "0.2.0"
+            authors = "Tilawa"
+            description = "Tilawa shared Quran catalog and playback-domain core"
+            rootPackage = "com.hashem.tilawa"
+            include("com.hashem.tilawa.api")
+            include("com.hashem.tilawa.domain.model")
+        }
     }
 }

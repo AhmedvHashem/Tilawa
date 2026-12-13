@@ -3,7 +3,7 @@
 [![macOS](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-macos.yml?event=pull_request&label=macOS)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-macos.yml)
 [![Windows](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-windows.yml?event=pull_request&label=Windows)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-windows.yml)
 [![Linux](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-linux.yml?event=pull_request&label=Linux)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-linux.yml)
-![Kotlin Multiplatform 2.4.10](https://img.shields.io/badge/Kotlin_Multiplatform-2.4.10-7F52FF?logo=kotlin&logoColor=white)
+![Kotlin Multiplatform 2.5.0](https://img.shields.io/badge/Kotlin_Multiplatform-2.5.0-7F52FF?logo=kotlin&logoColor=white)
 
 For desktop downloads, see the [README](../README.md). For current availability and product scope, see [Product status](PRODUCT.md).
 
@@ -24,8 +24,8 @@ flowchart LR
     end
 
     Shared -->|"Direct Kotlin/JVM"| Android["Android · Compose + Media3"]
-    Shared -->|"XCFramework + SKIE"| iOS["iOS · SwiftUI + AVPlayer"]
-    Shared -->|"XCFramework + SKIE"| macOS["macOS · SwiftUI/AppKit + AVPlayer"]
+    Shared -->|"Swift Export"| iOS["iOS · SwiftUI + AVPlayer"]
+    Shared -->|"Swift Export"| macOS["macOS · SwiftUI/AppKit + AVPlayer"]
     Shared -->|"kotlin-native-nuget (DLL)"| Windows["Windows · WinUI 3 + MediaPlayer"]
     Shared -->|"kotlin-native-nuget (.so)"| Linux["Linux · GTK 4/libadwaita + GStreamer"]
 ```
@@ -34,10 +34,10 @@ flowchart LR
 
 | Platform | Target | UI | Playback and system controls |
 | --- | --- | --- | --- |
-| macOS | `macosArm64` | SwiftUI and AppKit, with Liquid Glass on macOS 26+ | `AVPlayer`, Now Playing, and media keys |
+| macOS 15+ | `macosArm64` | SwiftUI and AppKit, with Liquid Glass on macOS 26+ | `AVPlayer`, Now Playing, and media keys |
 | Windows | `win-x64` / `mingwX64` | C# and .NET 10, WinUI 3, Fluent 2 materials and navigation | `Windows.Media.Playback.MediaPlayer` and SMTC |
 | Linux | `linux-x64` / `linuxX64` | C# and .NET 10, [Gir.Core](https://github.com/gircore/gir.core), GTK 4 and libadwaita | GStreamer and MPRIS over D-Bus |
-| iOS | `iosArm64`, `iosSimulatorArm64` | SwiftUI | `AVPlayer`, `AVAudioSession`, and Control Center |
+| iOS 18+ | `iosArm64`, `iosSimulatorArm64` | SwiftUI | `AVPlayer`, `AVAudioSession`, and Control Center |
 | Android | Kotlin/JVM, `minSdk` 30 | Jetpack Compose and Material 3 | Media3 `ExoPlayer` and `MediaSessionService` |
 
 The mobile rows describe the platform stacks for the iOS and Android apps in development.
@@ -56,7 +56,7 @@ The mobile rows describe the platform stacks for the iOS and Android apps in dev
 
 ## Build and verify
 
-Use JDK 21 and Python 3 for the shared build. macOS builds use Xcode 26 or later. Windows and Linux builds use the .NET 10 SDK. The native Linux build also needs GTK 4.20, libadwaita 1.8, GStreamer with MP3 playback, Fontconfig, and `glib-compile-resources`. See the [platform setup guide](../setup/SETUP.md) for installation, one-way sync from macOS, and interactive testing on Windows and Ubuntu.
+Use JDK 26 and Python 3 for the shared build. macOS builds use Xcode 26 or later. Windows and Linux builds use the .NET 10 SDK. The native Linux build also needs GTK 4.20, libadwaita 1.8, GStreamer with MP3 playback, Fontconfig, and `glib-compile-resources`. See the [platform setup guide](../setup/SETUP.md) for installation, one-way sync from macOS, and interactive testing on Windows and Ubuntu.
 
 Run the commands for your target from the repository root.
 
