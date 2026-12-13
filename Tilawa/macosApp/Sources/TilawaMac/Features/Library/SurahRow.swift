@@ -106,7 +106,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
         .onHover { isHovered = $0 }
         .contextMenu { actions() }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(isDimmed ? String(localized: "\(spoken), played") : spoken)
+        .accessibilityLabel(isDimmed ? String(localized: "\(spoken), listened") : spoken)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction(named: primaryActionLabel) {
             guard isAvailable else { return }

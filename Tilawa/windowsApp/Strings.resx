@@ -77,6 +77,8 @@
   <data name="Language" xml:space="preserve"><value>Language</value></data>
   <data name="Library" xml:space="preserve"><value>Library</value></data>
   <data name="Light" xml:space="preserve"><value>Light</value></data>
+  <data name="Listened" xml:space="preserve"><value>Listened</value></data>
+  <data name="Listening Now" xml:space="preserve"><value>Listening Now</value></data>
   <data name="Loading reciters" xml:space="preserve"><value>Loading reciters</value></data>
   <data name="More" xml:space="preserve"><value>More</value></data>
   <data name="More actions" xml:space="preserve"><value>More actions</value></data>
@@ -100,11 +102,10 @@
   <data name="No recordings available" xml:space="preserve"><value>No recordings available</value></data>
   <data name="No session matches “{0}”" xml:space="preserve"><value>No session matches “{0}”</value></data>
   <data name="No surah matches “{0}”" xml:space="preserve"><value>No surah matches “{0}”</value></data>
+  <data name="No surah selected" xml:space="preserve"><value>No surah selected</value></data>
   <data name="No surahs available in this edition" xml:space="preserve"><value>No surahs available in this edition</value></data>
   <data name="No upcoming surahs" xml:space="preserve"><value>No upcoming surahs</value></data>
-  <data name="Not Playing" xml:space="preserve"><value>Not Playing</value></data>
-  <data name="Nothing played yet" xml:space="preserve"><value>Nothing played yet</value></data>
-  <data name="Now Playing" xml:space="preserve"><value>Now Playing</value></data>
+  <data name="Nothing listened to yet" xml:space="preserve"><value>Nothing listened to yet</value></data>
   <data name="Open Tilawa" xml:space="preserve"><value>Open Tilawa</value></data>
   <data name="Pause" xml:space="preserve"><value>Pause</value></data>
   <data name="Pause (Space)" xml:space="preserve"><value>Pause (Space)</value></data>
@@ -119,7 +120,6 @@
   <data name="Play Next" xml:space="preserve"><value>Play Next</value></data>
   <data name="Play {0}" xml:space="preserve"><value>Play {0}</value></data>
   <data name="Playback failed" xml:space="preserve"><value>Playback failed</value></data>
-  <data name="Played" xml:space="preserve"><value>Played</value></data>
   <data name="Player" xml:space="preserve"><value>Player</value></data>
   <data name="Position" xml:space="preserve"><value>Position</value></data>
   <data name="Previous Surah (Ctrl+Left)" xml:space="preserve"><value>Previous Surah (Ctrl+Left)</value></data>
@@ -230,7 +230,7 @@
   <data name="{0} years ago|other" xml:space="preserve"><value>{0} years ago</value></data>
   <data name="{0} āyāt|one" xml:space="preserve"><value>{0} āyah</value></data>
   <data name="{0} āyāt|other" xml:space="preserve"><value>{0} āyāt</value></data>
-  <data name="{0}, played" xml:space="preserve"><value>{0}, played</value></data>
+  <data name="{0}, listened" xml:space="preserve"><value>{0}, listened</value></data>
   <data name="{0}, unavailable" xml:space="preserve"><value>{0}, unavailable</value></data>
   <data name="{0}, Verse Sync. Shows riwayat and recording styles" xml:space="preserve"><value>{0}, Verse Sync. Shows riwayat and recording styles</value></data>
   <data name="{0}. Shows riwayat and recording styles" xml:space="preserve"><value>{0}. Shows riwayat and recording styles</value></data>

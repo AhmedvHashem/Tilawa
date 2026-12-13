@@ -195,12 +195,12 @@
         }
       }
     },
-    "%@, played" : {
+    "%@, listened" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@، سبق تشغيلها"
+            "value" : "%@، استمعت إليها"
           }
         }
       }
@@ -1710,6 +1710,26 @@
         }
       }
     },
+    "Listened" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استمعت إليها"
+          }
+        }
+      }
+    },
+    "Listening Now" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تستمع الآن"
+          }
+        }
+      }
+    },
     "Loading reciters" : {
       "localizations" : {
         "ar" : {
@@ -1890,6 +1910,16 @@
         }
       }
     },
+    "No surah selected" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم تُختر سورة"
+          }
+        }
+      }
+    },
     "No upcoming surahs" : {
       "localizations" : {
         "ar" : {
@@ -1900,32 +1930,12 @@
         }
       }
     },
-    "Not Playing" : {
+    "Nothing listened to yet" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "لا تشغيل"
-          }
-        }
-      }
-    },
-    "Nothing played yet" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لم يُشغَّل شيء بعد"
-          }
-        }
-      }
-    },
-    "Now Playing" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "قيد التشغيل"
+            "value" : "لم تستمع إلى شيء بعد"
           }
         }
       }
@@ -2046,16 +2056,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تعذّر التشغيل"
-          }
-        }
-      }
-    },
-    "Played" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "سبق تشغيلها"
           }
         }
       }
@@ -2672,7 +2672,7 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "التالي"
+            "value" : "التالية"
           }
         }
       }

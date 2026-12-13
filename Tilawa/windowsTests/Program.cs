@@ -291,11 +291,11 @@ public static partial class Program
 
         L.Start("ar");
         Assert(Text.ClockTime(65) == "١:٠٥", "Arabic-Indic clock formatting");
-        Assert(L.T("Played") == "سبق تشغيلها", "Arabic Played heading translation");
-        Assert(L.F("{0}, played", "الفاتحة") == "الفاتحة، سبق تشغيلها", "Arabic played accessible row label");
+        Assert(L.T("Listened") == "استمعت إليها", "Arabic Listened heading translation");
+        Assert(L.F("{0}, listened", "الفاتحة") == "الفاتحة، استمعت إليها", "Arabic listened accessible row label");
         L.Start("en");
-        Assert(L.T("Played") == "Played", "English Played heading");
-        Assert(L.F("{0}, played", "Al-Fatihah") == "Al-Fatihah, played", "English played accessible row label");
+        Assert(L.T("Listened") == "Listened", "English Listened heading");
+        Assert(L.F("{0}, listened", "Al-Fatihah") == "Al-Fatihah, listened", "English listened accessible row label");
     }
 
     private static void TestQueuePlayed()

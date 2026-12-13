@@ -77,6 +77,8 @@
   <data name="Language" xml:space="preserve"><value>اللغة</value></data>
   <data name="Library" xml:space="preserve"><value>المكتبة</value></data>
   <data name="Light" xml:space="preserve"><value>فاتح</value></data>
+  <data name="Listened" xml:space="preserve"><value>استمعت إليها</value></data>
+  <data name="Listening Now" xml:space="preserve"><value>تستمع الآن</value></data>
   <data name="Loading reciters" xml:space="preserve"><value>جارٍ تحميل القرّاء</value></data>
   <data name="More" xml:space="preserve"><value>المزيد</value></data>
   <data name="More actions" xml:space="preserve"><value>إجراءات أخرى</value></data>
@@ -100,11 +102,10 @@
   <data name="No recordings available" xml:space="preserve"><value>لا تسجيلات متاحة</value></data>
   <data name="No session matches “{0}”" xml:space="preserve"><value>لا جلسة تطابق «{0}»</value></data>
   <data name="No surah matches “{0}”" xml:space="preserve"><value>لا سورة تطابق «{0}»</value></data>
+  <data name="No surah selected" xml:space="preserve"><value>لم تُختر سورة</value></data>
   <data name="No surahs available in this edition" xml:space="preserve"><value>لا سور متاحة في هذا التسجيل</value></data>
   <data name="No upcoming surahs" xml:space="preserve"><value>لا سور تالية</value></data>
-  <data name="Not Playing" xml:space="preserve"><value>لا تشغيل</value></data>
-  <data name="Nothing played yet" xml:space="preserve"><value>لم يُشغَّل شيء بعد</value></data>
-  <data name="Now Playing" xml:space="preserve"><value>قيد التشغيل</value></data>
+  <data name="Nothing listened to yet" xml:space="preserve"><value>لم تستمع إلى شيء بعد</value></data>
   <data name="Open Tilawa" xml:space="preserve"><value>فتح تلاوة</value></data>
   <data name="Pause" xml:space="preserve"><value>إيقاف مؤقت</value></data>
   <data name="Pause (Space)" xml:space="preserve"><value>إيقاف مؤقت (مسافة)</value></data>
@@ -119,7 +120,6 @@
   <data name="Play Next" xml:space="preserve"><value>تشغيل التالي</value></data>
   <data name="Play {0}" xml:space="preserve"><value>تشغيل {0}</value></data>
   <data name="Playback failed" xml:space="preserve"><value>تعذّر التشغيل</value></data>
-  <data name="Played" xml:space="preserve"><value>سبق تشغيلها</value></data>
   <data name="Player" xml:space="preserve"><value>المشغّل</value></data>
   <data name="Position" xml:space="preserve"><value>الموضع</value></data>
   <data name="Previous Surah (Ctrl+Left)" xml:space="preserve"><value>السورة السابقة (Ctrl+Left)</value></data>
@@ -183,7 +183,7 @@
   <data name="Try Again" xml:space="preserve"><value>إعادة المحاولة</value></data>
   <data name="Try another name, or clear the filters." xml:space="preserve"><value>جرّب اسمًا آخر، أو امسح عوامل التصفية.</value></data>
   <data name="Unavailable" xml:space="preserve"><value>غير متاح</value></data>
-  <data name="Up Next" xml:space="preserve"><value>التالي</value></data>
+  <data name="Up Next" xml:space="preserve"><value>التالية</value></data>
   <data name="Update available" xml:space="preserve"><value>يتوفر تحديث</value></data>
   <data name="Update couldn’t be installed. Try again later." xml:space="preserve"><value>تعذّر تثبيت التحديث. حاول مرة أخرى لاحقًا.</value></data>
   <data name="Update couldn’t be installed. Try updating in Microsoft Store." xml:space="preserve"><value>تعذّر تثبيت التحديث. جرّب التحديث من Microsoft Store.</value></data>
@@ -278,7 +278,7 @@
   <data name="{0} āyāt|other" xml:space="preserve"><value>{0} آية</value></data>
   <data name="{0} āyāt|two" xml:space="preserve"><value>آيتان</value></data>
   <data name="{0} āyāt|zero" xml:space="preserve"><value>{0} آية</value></data>
-  <data name="{0}, played" xml:space="preserve"><value>{0}، سبق تشغيلها</value></data>
+  <data name="{0}, listened" xml:space="preserve"><value>{0}، استمعت إليها</value></data>
   <data name="{0}, unavailable" xml:space="preserve"><value>{0}، غير متاح</value></data>
   <data name="{0}, Verse Sync. Shows riwayat and recording styles" xml:space="preserve"><value>{0}، مزامنة الآيات. يعرض الروايات وأساليب التلاوة</value></data>
   <data name="{0}. Shows riwayat and recording styles" xml:space="preserve"><value>{0}. يعرض الروايات وأساليب التلاوة</value></data>

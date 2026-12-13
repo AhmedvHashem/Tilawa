@@ -156,12 +156,12 @@ Phones use a compact bar that expands into the primary playback surface.
 
 ### Playback queue
 
-- The far-right toolbar button opens and closes the queue sidebar on macOS. The panel omits a top title and shows three uniform sections in playback order: **Played** (hidden when empty), **Now Playing**, and **Up Next**. Each row shows the surah number and length.
-- **Played** lists earlier surahs in the current queue, oldest first, above Now Playing. Opening the panel and starting each new surah put Now Playing at the top, as when nothing has played, so Played is a scroll up. Other queue edits keep the list where it is.
-- Playing a played surah goes back to it and returns subsequent surahs (including the previous current one) to Up Next, the same as pressing Previous that many times.
-- Played rows cannot be dragged; their menu offers Play, Play Next, Add to Queue, Go to Reciter, Go to Recording, Add/Remove Favorites, and Add to Collection.
+- The far-right toolbar button opens and closes the queue sidebar on macOS. The panel omits a top title and shows three uniform sections in playback order: **Listened** (hidden when empty), **Listening Now**, and **Up Next**. Each row shows the surah number and length.
+- **Listened** lists earlier surahs in the current queue, oldest first, above Listening Now. Opening the panel and starting each new surah put Listening Now at the top, as when nothing has played, so Listened is a scroll up. Other queue edits keep the list where it is.
+- Playing a surah from Listened goes back to it and returns subsequent surahs (including the previous current one) to Up Next, the same as pressing Previous that many times.
+- Listened rows cannot be dragged; their menu offers Play, Play Next, Add to Queue, Go to Reciter, Go to Recording, Add/Remove Favorites, and Add to Collection.
 - The surah menu offers Play Next and Add to Queue. Play Next inserts immediately after the current surah, and Add to Queue appends to the end. Starting playback from an edition or collection loads that source's queue.
-- Upcoming surahs can be reordered by dragging or with Move Up and Move Down. A dragged row is selected and lifts above the list, and its slot is outlined where it will land. Their menu offers Remove from Queue. Clear empties only Up Next while Played and Now Playing stay intact.
+- Upcoming surahs can be reordered by dragging or with Move Up and Move Down. A dragged row is selected and lifts above the list, and its slot is outlined where it will land. Their menu offers Remove from Queue. Clear empties only Up Next while Listened and Listening Now stay intact.
 - Play All follows muṣḥaf order for a recording or manual order for a collection. Shuffle creates a fresh random permutation of available entries. Each slot plays once, including deliberately repeated tracks. Neither action changes the saved order.
 - Queue edits apply to the current listening session. Playback follows the edited order and stops when the queue ends. Editions play as separate surah tracks.
 

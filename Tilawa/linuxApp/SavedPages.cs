@@ -80,7 +80,7 @@ internal sealed partial class MainWindow
         historyHeaderRoot.Append(continueSlot);
 
         var section = Horizontal(9);
-        var heading = Label(L.T("Recently Played"), "title-3");
+        var heading = Label(L.T("Recently Listened"), "title-3");
         heading.Hexpand = true;
         historyCountLabel = Label("", "dimmed");
         section.Append(heading);
@@ -255,7 +255,7 @@ internal sealed partial class MainWindow
         {
             historyEmptySlot.Visible = true;
             historyEmptySlot.Append(library.Sessions.Length == 0 && continuing == null
-                ? Status("document-open-recent-symbolic", L.T("No Listening History"), L.T("Played surahs and resume positions appear here."),
+                ? Status("document-open-recent-symbolic", L.T("No Listening History"), L.T("Surahs you listen to and resume positions appear here."),
                     Button(L.T("Browse Reciters"), () => Switch(Reciters)))
                 : NoMatches(L.T("No Matching Sessions")));
         }

@@ -77,7 +77,7 @@ struct RecentlyPlayedView: View {
             if resolved.continuing == nil && resolved.earlierEmpty {
                 StateMessage(
                     symbol: "clock",
-                    title: "Nothing played yet",
+                    title: "Nothing listened to yet",
                     message: "Surahs you listen to appear here, newest first, so you can pick up where you stopped."
                 )
             } else {

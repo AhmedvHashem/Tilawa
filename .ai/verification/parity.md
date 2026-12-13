@@ -49,6 +49,8 @@ Each platform was checked as follows:
 
 The Windows suite passed 116 assertions and the Ubuntu suite 75.
 
+Later the same day the queue headings became **Listened**, **Listening Now** and **Up Next**, and the empty player **No surah selected**. Captures showed them on all three desktops and in Arabic on macOS (استمعت إليها · تستمع الآن · التالية · لم تُختر سورة). The same suites passed again.
+
 These checks do not establish the full spoken VoiceOver, Narrator or Orca journeys, large text and increased contrast over live materials, physical sleep and resume, real outage recovery, or end-to-end replay after process restart on every desktop. Recheck Arabic layouts and the filtered context-menu playback actions on release candidates.
 
 ## Isolated desktop checks

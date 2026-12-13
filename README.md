@@ -19,10 +19,10 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-edition-queue-dark.png" />
   <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-edition-queue-light.png" />
-  <img src="docs/images/macos-edition-queue-light.png" alt="Tilawa on macOS showing Saad Al-Ghamdi Murattal playing Al-Baqarah with Verse Sync and the Now Playing queue open" width="100%" />
+  <img src="docs/images/macos-edition-queue-light.png" alt="Tilawa on macOS showing Saad Al-Ghamdi Murattal playing Al-Baqarah with Verse Sync and the queue open" width="100%" />
 </picture>
 
-<sub>Saad Al-Ghamdi (Murattal · Ḥafṣ) playing Al-Baqarah with Verse Sync and the Now Playing queue open. Screenshots adapt automatically to your Light or Dark theme.</sub>
+<sub>Saad Al-Ghamdi (Murattal · Ḥafṣ) playing Al-Baqarah with Verse Sync and the queue open. Screenshots adapt automatically to your Light or Dark theme.</sub>
 
 </div>
 
@@ -52,7 +52,7 @@ Each app keeps itself up to date: Sparkle on macOS, the installer's own updates 
 ## The Listening Experience
 
 - **Discover reciters effortlessly** — Start with curated featured reciters or search the full catalog in English, Arabic, or transliteration, with filters for *riwāyah*, recitation style, and **Verse Sync**.
-- **Listen without interruption** — Stream complete surahs in a persistent player bar that follows you everywhere, arrange what plays next in the **Now Playing** queue, and track the current ayah (`Āyah X of Y`) on recordings with verified timing.
+- **Listen without interruption** — Stream complete surahs in a persistent player bar that follows you everywhere, arrange what plays next in the **queue**, and track the current ayah (`Āyah X of Y`) on recordings with verified timing.
 - **Pick up right where you left off** — Resume unfinished recitations from the **Continue Listening** card and browse your day-grouped **History**.
 - **Build your personal library** — Save favorite reciters and surahs in **Favorites**, and organize recitations into your own custom collections such as *Night Recitation* and *Ramadan Time*.
 - **Calm, private, and tailored** — Your listening history and collections stay on your device. Choose Light, Dark, or System appearance and System, Green, or Gold accents.
@@ -73,7 +73,7 @@ Every desktop app is built natively for its operating system while sharing the s
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/macos-edition-queue-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-edition-queue-light.png" />
-        <img src="docs/images/macos-edition-queue-light.png" alt="Tilawa on macOS playing Al-Baqarah by Saad Al-Ghamdi with Verse Sync and the Now Playing queue open" width="640" />
+        <img src="docs/images/macos-edition-queue-light.png" alt="Tilawa on macOS playing Al-Baqarah by Saad Al-Ghamdi with Verse Sync and the queue open" width="640" />
       </picture>
       <br /><sub><strong>Recording edition and queue</strong></sub>
     </td>
@@ -112,7 +112,7 @@ Every desktop app is built natively for its operating system while sharing the s
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/windows-edition-queue-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/windows-edition-queue-light.png" />
-        <img src="docs/images/windows-edition-queue-light.png" alt="Tilawa on Windows playing Al-Baqarah by Saad Al-Ghamdi with Verse Sync and the Now Playing queue open" width="640" />
+        <img src="docs/images/windows-edition-queue-light.png" alt="Tilawa on Windows playing Al-Baqarah by Saad Al-Ghamdi with Verse Sync and the queue open" width="640" />
       </picture>
       <br /><sub><strong>Recording edition and queue</strong></sub>
     </td>
@@ -151,7 +151,7 @@ Every desktop app is built natively for its operating system while sharing the s
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/linux-edition-queue-dark.png" />
         <source media="(prefers-color-scheme: light)" srcset="docs/images/linux-edition-queue-light.png" />
-        <img src="docs/images/linux-edition-queue-light.png" alt="Tilawa on Linux playing Al-Baqarah by Saad Al-Ghamdi with Verse Sync and the Now Playing queue open" width="640" />
+        <img src="docs/images/linux-edition-queue-light.png" alt="Tilawa on Linux playing Al-Baqarah by Saad Al-Ghamdi with Verse Sync and the queue open" width="640" />
       </picture>
       <br /><sub><strong>Recording edition and queue</strong></sub>
     </td>

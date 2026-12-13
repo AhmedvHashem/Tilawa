@@ -172,7 +172,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
             {
                 _byline = null;
                 _title.ContextFlyout = null;
-                var emptyTitle = V.Text(L.T("Not Playing"), 13, semibold: true);
+                var emptyTitle = V.Text(L.T("No surah selected"), 13, semibold: true);
                 emptyTitle.TextAlignment = TextAlignment.Center;
                 var emptySubtitle = V.Secondary(L.T("Choose a reciter to start listening"), 10.5);
                 emptySubtitle.TextAlignment = TextAlignment.Center;

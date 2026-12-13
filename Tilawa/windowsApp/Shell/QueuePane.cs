@@ -52,7 +52,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
         IsHitTestVisible = false,
         Opacity = 0,
     };
-    private readonly TextBlock _nowPlayingTitle = V.Text(L.T("Now Playing"), 13, semibold: true);
+    private readonly TextBlock _nowPlayingTitle = V.Text(L.T("Listening Now"), 13, semibold: true);
     private readonly Border _filler = new() { Height = 0 };
     private ScrollViewer? _scroller;
     private CancellationTokenSource _openCts = new();
@@ -69,7 +69,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
 
     public QueuePane()
     {
-        var playedTitle = V.Text(L.T("Played"), 13, semibold: true);
+        var playedTitle = V.Text(L.T("Listened"), 13, semibold: true);
         AutomationProperties.SetHeadingLevel(playedTitle, AutomationHeadingLevel.Level2);
         _playedCount.VerticalAlignment = VerticalAlignment.Center;
         var playedHeading = V.HStack(8, playedTitle, _playedCount);
@@ -82,7 +82,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
             Layout = new StackLayout { Orientation = Orientation.Vertical },
             ItemsSource = _played,
         };
-        AutomationProperties.SetName(_playedRepeater, L.T("Played"));
+        AutomationProperties.SetName(_playedRepeater, L.T("Listened"));
         _playedRepeater.ElementPrepared += (_, args) =>
         {
             if (args.Element is PlayedQueueRow row && args.Index >= 0 && args.Index < _played.Count)
@@ -291,7 +291,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
             if (current == null)
             {
                 _currentPlayIcon = null;
-                _now.Content = V.Text(L.T("Not Playing"), 13, "SecondaryText");
+                _now.Content = V.Text(L.T("No surah selected"), 13, "SecondaryText");
                 ((FrameworkElement)_now.Content).Margin = new Thickness(4, 0, 0, 8);
             }
             else
@@ -758,7 +758,7 @@ public sealed partial class PlayedQueueRow : UserControl
         var baseName = item.Chapter.SecondaryName == null
             ? item.Chapter.DisplayName
             : $"{item.Chapter.DisplayName}, {item.Chapter.SecondaryName}";
-        AutomationProperties.SetName(this, L.F("{0}, played", baseName));
+        AutomationProperties.SetName(this, L.F("{0}, listened", baseName));
 
         _lengthLoader.Bind(item.AudioUrl, paneToken);
     }

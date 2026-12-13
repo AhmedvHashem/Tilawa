@@ -42,7 +42,7 @@ struct PlaylistQueueView: View {
     @ViewBuilder
     private func playedSection(_ entries: [QueueEntry]) -> some View {
         if !entries.isEmpty {
-            sectionTitle("Played")
+            sectionTitle("Listened")
                 .padding(.top, 8)
             ForEach(entries) { entry in
                 playedRow(entry)
@@ -53,7 +53,7 @@ struct PlaylistQueueView: View {
 
     @ViewBuilder
     private func nowPlayingSection(hasPlayed: Bool) -> some View {
-        sectionTitle("Now Playing")
+        sectionTitle("Listening Now")
             .padding(.top, hasPlayed ? 10 : 8)
             // Opening the panel and starting each surah put Now Playing at the top.
             .background(NowPlayingPin(key: isPresented ? nowPlaying.currentID : nil))
@@ -66,7 +66,7 @@ struct PlaylistQueueView: View {
                 RecordingActions(recording: current.recording, play: nowPlaying.player.play, showsQueueInsertion: false)
             }
         } else {
-            Text("Not Playing")
+            Text("No surah selected")
                 .font(.callout)
                 .foregroundStyle(Theme.labelSecondary)
                 .padding(.leading, 4)

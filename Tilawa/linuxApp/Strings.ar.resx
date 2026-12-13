@@ -72,7 +72,9 @@
   <data name="Library" xml:space="preserve"><value>المكتبة</value></data>
   <data name="Library could not be updated" xml:space="preserve"><value>تعذّر تحديث المكتبة</value></data>
   <data name="Light" xml:space="preserve"><value>فاتح</value></data>
+  <data name="Listened" xml:space="preserve"><value>استمعت إليها</value></data>
   <data name="Listening history and saved resume positions will be removed." xml:space="preserve"><value>سيُحذف سجل الاستماع ومواضع المتابعة المحفوظة.</value></data>
+  <data name="Listening Now" xml:space="preserve"><value>تستمع الآن</value></data>
   <data name="Loading Catalog" xml:space="preserve"><value>جارٍ تحميل الفهرس</value></data>
   <data name="Main Menu" xml:space="preserve"><value>القائمة الرئيسية</value></data>
   <data name="More" xml:space="preserve"><value>المزيد</value></data>
@@ -93,10 +95,8 @@
   <data name="No Matching Surahs" xml:space="preserve"><value>لا سور مطابقة</value></data>
   <data name="No Reciters" xml:space="preserve"><value>لا قرّاء</value></data>
   <data name="No recordings available" xml:space="preserve"><value>لا تسجيلات متاحة</value></data>
+  <data name="No surah selected" xml:space="preserve"><value>لم تُختر سورة</value></data>
   <data name="No upcoming surahs." xml:space="preserve"><value>لا سور تالية.</value></data>
-  <data name="Not Playing" xml:space="preserve"><value>لا تشغيل</value></data>
-  <data name="Nothing playing" xml:space="preserve"><value>لا تشغيل</value></data>
-  <data name="Now Playing" xml:space="preserve"><value>قيد التشغيل</value></data>
   <data name="Offline" xml:space="preserve"><value>غير متصل</value></data>
   <data name="Offline · The catalog could not be reached" xml:space="preserve"><value>غير متصل · تعذّر الوصول إلى الفهرس</value></data>
   <data name="Open Reciter" xml:space="preserve"><value>فتح القارئ</value></data>
@@ -117,8 +117,6 @@
   <data name="Playback interrupted" xml:space="preserve"><value>توقف التشغيل</value></data>
   <data name="Playback Position" xml:space="preserve"><value>موضع التشغيل</value></data>
   <data name="Playback timed out. Check your connection and try again." xml:space="preserve"><value>انتهت مهلة التشغيل. تحقق من اتصالك وحاول مرة أخرى.</value></data>
-  <data name="Played" xml:space="preserve"><value>سبق تشغيلها</value></data>
-  <data name="Played surahs and resume positions appear here." xml:space="preserve"><value>تظهر هنا السور التي استمعت إليها ومواضع المتابعة.</value></data>
   <data name="Preferences" xml:space="preserve"><value>التفضيلات</value></data>
   <data name="Preparing…" xml:space="preserve"><value>جارٍ التحضير…</value></data>
   <data name="Previous Surah" xml:space="preserve"><value>السورة السابقة</value></data>
@@ -127,7 +125,7 @@
   <data name="Queue" xml:space="preserve"><value>قائمة التشغيل</value></data>
   <data name="Queue actions" xml:space="preserve"><value>إجراءات قائمة التشغيل</value></data>
   <data name="Quit" xml:space="preserve"><value>إنهاء</value></data>
-  <data name="Recently Played" xml:space="preserve"><value>شُغّلت مؤخرًا</value></data>
+  <data name="Recently Listened" xml:space="preserve"><value>استمعت إليها مؤخرًا</value></data>
   <data name="Recitations" xml:space="preserve"><value>التلاوات</value></data>
   <data name="Reciter catalog loaded." xml:space="preserve"><value>حُمّل فهرس القرّاء.</value></data>
   <data name="Reciters" xml:space="preserve"><value>القرّاء</value></data>
@@ -163,6 +161,7 @@
   <data name="Style" xml:space="preserve"><value>الأسلوب</value></data>
   <data name="Surah {0}" xml:space="preserve"><value>السورة {0}</value></data>
   <data name="Surahs" xml:space="preserve"><value>السور</value></data>
+  <data name="Surahs you listen to and resume positions appear here." xml:space="preserve"><value>تظهر هنا السور التي استمعت إليها ومواضع المتابعة.</value></data>
   <data name="System" xml:space="preserve"><value>النظام</value></data>
   <data name="The audio output was interrupted. Choose an output and try again." xml:space="preserve"><value>انقطع مخرج الصوت. اختر مخرجًا وحاول مرة أخرى.</value></data>
   <data name="The GStreamer playback plugin is unavailable." xml:space="preserve"><value>إضافة التشغيل في GStreamer غير متاحة.</value></data>
@@ -185,7 +184,7 @@
   <data name="Try another name or clear the filters." xml:space="preserve"><value>جرّب اسمًا آخر أو امسح عوامل التصفية.</value></data>
   <data name="Try another search." xml:space="preserve"><value>جرّب بحثًا آخر.</value></data>
   <data name="Unavailable" xml:space="preserve"><value>غير متاح</value></data>
-  <data name="Up Next" xml:space="preserve"><value>التالي</value></data>
+  <data name="Up Next" xml:space="preserve"><value>التالية</value></data>
   <data name="Update" xml:space="preserve"><value>تحديث</value></data>
   <data name="Update couldn’t be installed. Try updating in your Software app." xml:space="preserve"><value>تعذّر تثبيت التحديث. جرّب التحديث من تطبيق البرمجيات.</value></data>
   <data name="Update installed. Restart Tilawa to finish." xml:space="preserve"><value>ثُبّت التحديث. أعد تشغيل تلاوة لإكماله.</value></data>
@@ -230,7 +229,7 @@
   <data name="{0} āyāt|other" xml:space="preserve"><value>{0} آية</value></data>
   <data name="{0} āyāt|two" xml:space="preserve"><value>آيتان</value></data>
   <data name="{0} āyāt|zero" xml:space="preserve"><value>{0} آية</value></data>
-  <data name="{0}, played" xml:space="preserve"><value>{0}، سبق تشغيلها</value></data>
+  <data name="{0}, listened" xml:space="preserve"><value>{0}، استمعت إليها</value></data>
   <data name="Āyah" xml:space="preserve"><value>الآية</value></data>
   <data name="Āyah {0} of {1}" xml:space="preserve"><value>الآية {0} من {1}</value></data>
 </root>

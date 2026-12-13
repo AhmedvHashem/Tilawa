@@ -112,13 +112,13 @@ public static class Program
         Assert(rules.ShuffleOrder(114, 9).Order().SequenceEqual(Enumerable.Range(0, 114)), "Every playable slot once");
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         Assert(Names.RelativeDate(nowMs) == "Today", "RelativeDate formats today");
-        Assert(L.T("Played") == "Played", "English Played heading string");
-        Assert(L.F("{0}, played", "Al-Fatihah, Reciter A") == "Al-Fatihah, Reciter A, played", "English played accessible label");
+        Assert(L.T("Listened") == "Listened", "English Listened heading string");
+        Assert(L.F("{0}, listened", "Al-Fatihah, Reciter A") == "Al-Fatihah, Reciter A, listened", "English listened accessible label");
 
         L.Start("ar");
         Assert(Names.Time(65_000) == "١:٠٥", "Arabic-Indic time formatting");
-        Assert(L.T("Played") == "سبق تشغيلها", "Arabic Played heading string");
-        Assert(L.F("{0}, played", "الفاتحة، القارئ") == "الفاتحة، القارئ، سبق تشغيلها", "Arabic played accessible label");
+        Assert(L.T("Listened") == "استمعت إليها", "Arabic Listened heading string");
+        Assert(L.F("{0}, listened", "الفاتحة، القارئ") == "الفاتحة، القارئ، استمعت إليها", "Arabic listened accessible label");
         L.Start("en");
     }
 

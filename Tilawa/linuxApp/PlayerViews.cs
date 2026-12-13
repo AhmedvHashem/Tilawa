@@ -293,7 +293,7 @@ internal sealed partial class MainWindow
 
     private void ShowIdlePlayer()
     {
-        var heading = Label(L.T("Not Playing"), "heading");
+        var heading = Label(L.T("No surah selected"), "heading");
         heading.Halign = Gtk.Align.Center;
         var subtitle = Label(L.T("Choose a reciter to start listening"), "caption");
         subtitle.AddCssClass("dimmed");
@@ -500,17 +500,17 @@ internal sealed partial class MainWindow
         if (queueViewBuilt) return;
         queueViewBuilt = true;
 
-        queuePlayedHeading = QueueSectionHeading(L.T("Played"));
+        queuePlayedHeading = QueueSectionHeading(L.T("Listened"));
         queuePlayedHeading.MarginTop = 10;
         queuePlayedHeading.MarginBottom = 8;
         queuePlayedHeading.MarginStart = queuePlayedHeading.MarginEnd = 2;
 
-        queueNowPlayingHeading = QueueSectionHeading(L.T("Now Playing"));
+        queueNowPlayingHeading = QueueSectionHeading(L.T("Listening Now"));
         queueNowPlayingHeading.MarginTop = 10;
         queueNowPlayingHeading.MarginBottom = 8;
         queueNowPlayingHeading.MarginStart = queueNowPlayingHeading.MarginEnd = 2;
 
-        queueNothingPlayingLabel = Label(L.T("Nothing playing"), "dimmed");
+        queueNothingPlayingLabel = Label(L.T("No surah selected"), "dimmed");
         queueNothingPlayingLabel.MarginStart = queueNothingPlayingLabel.MarginEnd = 2;
         queueNothingPlayingLabel.MarginBottom = 4;
 
@@ -1163,7 +1163,7 @@ internal sealed partial class MainWindow
             var name = chapter.DisplayName;
             var reciter = entry.Track.Reciter.DisplayName;
             var description = $"{name}, {reciter}";
-            var rowLabel = isPlayed ? L.F("{0}, played", description) : description;
+            var rowLabel = isPlayed ? L.F("{0}, listened", description) : description;
             AccessibleName(Root, rowLabel);
             AccessibleListItemName(Root, rowLabel);
             SetTileText(numberTile, L.Number(chapter.Id));

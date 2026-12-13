@@ -146,7 +146,7 @@ public sealed partial class HistoryPage : PageView
         if (continuing == null && earlier.Count == 0)
         {
             _count.Text = "";
-            _empty.Content ??= V.StateMessage(Glyph.History, L.T("Nothing played yet"),
+            _empty.Content ??= V.StateMessage(Glyph.History, L.T("Nothing listened to yet"),
                 L.T("Surahs you listen to appear here, newest first, so you can pick up where you stopped."));
             _empty.Visibility = Visibility.Visible;
             ClearContinueCard();

@@ -90,7 +90,7 @@ struct PlayerBar: View {
                     }
                 }
             } else {
-                Text("Not Playing")
+                Text("No surah selected")
                     .font(.system(size: 13, weight: .semibold))
                 Text("Choose a reciter to start listening")
             }
