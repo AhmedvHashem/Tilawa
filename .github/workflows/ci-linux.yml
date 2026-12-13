@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '26'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -44,7 +44,7 @@ jobs:
         run: ../setup/dev-linux.sh --core --build-only
       - name: Check that the shared core keeps its OpenSSL symbols private
         run: |
-          nm -D --defined-only linuxApp/bin/Debug/net10.0/linux-x64/libShared.so > "$RUNNER_TEMP/native-symbols.txt"
+          nm -D --defined-only linuxApp/bin/Debug/net10.0/linux-x64/libkn_tilawa_core.so > "$RUNNER_TEMP/native-symbols.txt"
           if grep -Eq ' (OPENSSL_|CRYPTO_|SSL_)' "$RUNNER_TEMP/native-symbols.txt"; then
             echo "The Linux shared core exports its bundled OpenSSL symbols."
             exit 1

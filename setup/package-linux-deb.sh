@@ -69,7 +69,7 @@ if [[ -z "$publish_dir" ]]; then
 fi
 
 test -x "$publish_dir/TilawaLinux"
-test -f "$publish_dir/libShared.so"
+test -f "$publish_dir/libkn_tilawa_core.so"
 test -f "$publish_dir/tilawa.gresource"
 
 pkg="$stage/pkg"

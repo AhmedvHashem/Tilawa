@@ -146,7 +146,7 @@ struct ReciterGridView: View {
     private func matchingEdition(_ reciter: Reciter) -> RecitationEdition? {
         let selectedRiwayah = riwayahId.map { String($0) }
         return catalog.editions(of: reciter).first { edition in
-            Catalog.rules.matchesEdition(riwayah: edition.riwayah.id?.stringValue ?? "",
+            Catalog.rules.matchesEdition(riwayah: edition.riwayah.id.map(String.init) ?? "",
                                          style: edition.style, timed: edition.hasTiming,
                                          selectedRiwayah: selectedRiwayah,
                                          selectedStyle: style, syncOnly: syncOnly)

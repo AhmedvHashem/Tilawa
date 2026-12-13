@@ -2,14 +2,16 @@
 
 The setup connects an Apple Silicon Mac to Windows x64 and Ubuntu x64 (26.04+) build hosts.
 
+Gradle runs the build on **JDK 26**. CI installs it directly. The setup scripts supply a bootstrap JDK to launch the wrapper. If Gradle cannot find JDK 26 locally, it downloads Temurin into the Gradle user home on the first build. Android still targets Java 11 bytecode.
+
 ## Scripts in this directory
 
 | File | Purpose |
 |---|---|
 | `setup.sh` | Auto-detects the OS and runs the matching setup script (macOS, Ubuntu, or Windows Git Bash). |
-| `setup-mac.sh` | Idempotent macOS Apple Silicon bootstrap (Xcode check, Homebrew, JDK 21, Python 3, Mutagen). |
-| `setup-ubuntu.sh` | Idempotent Ubuntu 26.04+ `x64` bootstrap (apt deps, GTK 4/libadwaita, GStreamer, JDK 21, .NET 10, Flatpak GNOME 51, OpenSSH). |
-| `setup-windows.ps1` | Idempotent Windows `x64` bootstrap (Git, JDK 21, .NET 10, Python 3 via `winget`, plus Developer Mode / RDP / OpenSSH checks). |
+| `setup-mac.sh` | Idempotent macOS Apple Silicon bootstrap (Xcode check, Homebrew, bootstrap JDK 21, Python 3, Mutagen). |
+| `setup-ubuntu.sh` | Idempotent Ubuntu 26.04+ `x64` bootstrap (apt deps, GTK 4/libadwaita, GStreamer, bootstrap JDK 21, .NET 10, Flatpak GNOME 51, OpenSSH). |
+| `setup-windows.ps1` | Idempotent Windows `x64` bootstrap (Git, bootstrap JDK 21, .NET 10, Python 3 via `winget`, plus Developer Mode / RDP / OpenSSH checks). |
 | `dev-mac.sh` | Fast macOS build/run loop (`--core`, `--no-test`, `--tokens`, `--smoke`, `--build-only`, `--attach`). |
 | `dev-win.ps1` | Fast Windows unpackaged Debug loop (`-Core`, `-NoTest`, `-Smoke`, `-BuildOnly`, `-Attach`). |
 | `dev-linux.sh` | Fast Ubuntu native + Flatpak loop (`--core`, `--no-test`, `--smoke`, `--flatpak`, `--flatpak-smoke`, `--deb`, `--rpm`, `--build-only`, `--attach`). |
@@ -87,6 +89,8 @@ Run each command from the repository root on the indicated host. For an interact
 Append the core flag to the build or smoke command to rebuild the native bridge and run the host’s Kotlin tests. For rapid iteration, `--no-test` or `-NoTest` skips tests. Each runner also turns the core flag on by itself when a file under `Tilawa/shared/src`, `shared/build.gradle.kts` or `gradle/libs.versions.toml` is newer than its last core build, so a forgotten flag never runs an old core.
 
 On Ubuntu, run `./setup/dev-linux.sh --flatpak-smoke` for the headless Flatpak and MPRIS check.
+
+The macOS runner exports the local Swift package to `Tilawa/shared/build/SwiftPackage/Release` before SwiftPM resolves it. iOS runs `:shared:embedSwiftExportForXcode` directly from Xcode. The minimum versions are macOS 15 and iOS 18. Run `:shared:packNuget` on Windows or Linux. Applying the NuGet generator on macOS would also export its C# bridge through Swift Export.
 
 ### Design token edit (`design/tokens.json`)
 Regenerate the platform outputs on macOS.
@@ -175,7 +179,7 @@ Requirements:
 
 ## 3. Platform notes & gotchas
 
-- **Stale `Tilawa.Core` NuGet cache:** `Tilawa.Core` stays pinned at `0.2.0` during development (`Tilawa/shared/build/nuget`), and every checkout on a machine shares the global NuGet cache. `dev-win.ps1` and `dev-linux.sh` delete the cached `tilawa.core` directory (`~/.nuget/packages/tilawa.core` or `%USERPROFILE%\.nuget\packages\tilawa.core`, or under `NUGET_PACKAGES` when it is set) before every build, so dotnet always restores the running checkout's package. When you run `dotnet` yourself, clear that folder first.
+- **Local NuGet cache** — Each checkout restores packages into `Tilawa/build/nuget-packages`. The Windows and Linux runners evict only `tilawa.core` before each build because the generated package keeps version `0.2.0`. For manual restores after rebuilding the core, remove that subdirectory first. If you set `NUGET_PACKAGES`, use a separate absolute path per checkout. It overrides the default for both NuGet and the runners.
 - **Ubuntu 26.04 native vs. Flatpak:** Ubuntu 26.04 ships GTK 4.20+ and libadwaita 1.8+, so `dev-linux.sh` runs directly via `dotnet run` for instant UI iteration. Use `--flatpak` or `--flatpak-smoke` before PRs/releases to match CI and the GNOME 51 Flatpak runtime.
 - **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `./setup/screenshots.sh windows` opens the build on the signed-in desktop from macOS without an RDP terminal, and a T3 Code thread on the Windows machine already runs in that session.
 - **Mutagen needs `cmd.exe` as the Windows SSH shell:** Mutagen 0.18 cannot install its agent when Windows OpenSSH's default shell is PowerShell. In an elevated PowerShell, run `Set-ItemProperty HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\Windows\System32\cmd.exe`. The `ssh … "powershell -File …"` commands above work under either shell.

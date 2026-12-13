@@ -5,7 +5,7 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo_dir=$(cd "$script_dir/.." && pwd)
 tilawa_dir="$repo_dir/Tilawa"
 nuget_out="$tilawa_dir/shared/build/nuget"
-nuget_cache="${NUGET_PACKAGES:-$HOME/.nuget/packages}/tilawa.core"
+nuget_cache="${NUGET_PACKAGES:-$tilawa_dir/build/nuget-packages}/tilawa.core"
 
 build_core=false
 run_tests=true
@@ -24,7 +24,7 @@ Usage: setup/dev-linux.sh [options]
 Options:
   --core           Rebuild shared KMP core, pack Tilawa.Core NuGet, and evict NuGet cache
   --no-test        With --core, skip :shared:linuxX64Test for faster iteration
-  --smoke          Run InteropSmoke against linux-x64 libShared.so
+  --smoke          Run InteropSmoke against linux-x64 libkn_tilawa_core.so
   --deb            Build x64 .deb installer package
   --rpm            Build x64 .rpm installer package
   --flatpak        Build, install, and launch the x64 Flatpak (use --build-only to skip launch)
@@ -71,8 +71,7 @@ if [[ "$build_core" == true ]]; then
     touch "$nuget_out" # Gradle leaves an up-to-date package untouched; mark it current for the check above.
 fi
 
-# Tilawa.Core keeps a fixed dev version (0.2.0) in the machine-wide NuGet cache, which every checkout
-# on this machine shares. Evict it before each build so dotnet restores this checkout's package.
+# Match NuGet.config and refresh the fixed-version core on every build.
 rm -rf "$nuget_cache"
 
 if [[ "$deb_mode" == true ]]; then

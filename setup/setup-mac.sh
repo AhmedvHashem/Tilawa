@@ -43,12 +43,9 @@ else
     eval "$(/opt/homebrew/bin/brew shellenv)"
 fi
 
-# 3. JDK 21 (Temurin)
-if /usr/libexec/java_home -v 21 >/dev/null 2>&1; then
-    java21_home=$(/usr/libexec/java_home -v 21)
-    ok "JDK 21 ($java21_home)"
-elif command -v java >/dev/null 2>&1 && java -version 2>&1 | grep -qE 'version "21(\.|")'; then
-    ok "JDK 21 ($(java -version 2>&1 | head -n1))"
+# 3. Bootstrap the Gradle wrapper. Gradle provisions JDK 26 for the build.
+if command -v java >/dev/null 2>&1 && java -version 2>&1 | grep -qE 'version "2[1-6](\.|")'; then
+    ok "Gradle launcher ($(java -version 2>&1 | head -n1))"
 else
     info "Installing Temurin JDK 21 via Homebrew..."
     brew install --cask temurin@21

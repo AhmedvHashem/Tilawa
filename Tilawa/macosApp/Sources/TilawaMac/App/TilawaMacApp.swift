@@ -21,7 +21,7 @@ struct TilawaMacApp: App {
         Diagnostics.apply(sharing: UserDefaults.standard.bool(forKey: Diagnostics.consentKey))
         LibraryWriteQueue.install()
         // One shared-core instance for the whole app; features never build their own.
-        let library = QuranLibrary()
+        let library = api.QuranLibrary()
         let userLibrary = UserLibrary(library: library)
         _catalog = State(initialValue: Catalog(library: library))
         let history = ListeningHistory(library: library)

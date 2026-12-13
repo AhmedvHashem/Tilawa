@@ -14,6 +14,14 @@ Baseline reviewed 2026-12-13. Each row summarizes earlier evidence. New requirem
 
 All targets still need [release validation](release-checklist.md). Desktop feature parity describes the established preview experience. Older passes do not cover the changes below.
 
+## Kotlin 2.5.0 and Swift Export
+
+2026-12-13, worktree based on `55364e2`, Gradle 9.4.1 and JDK 26. The macOS arm64, Windows x64 and Linux x64 shared test suites each passed 59 tests. The three interop smoke runs loaded 246 reciters and passed the cross-process library checks. Windows passed 77 app assertions and Linux passed 45. The first Windows run encountered an incompatible cached `Tilawa.Core` 0.2.0 from another checkout. After setting a checkout-local NuGet cache, the base and migration builds ran concurrently on both Windows and Linux without cache overrides. Both checkouts passed their app tests and interop smoke checks on both hosts.
+
+With a fresh Gradle user home containing only the Gradle 9.4.1 wrapper distribution, the Java 21.0.10 launcher downloaded Temurin 26.0.2.1 and started the build daemon on that JDK. The project configured successfully with `./gradlew help --no-configuration-cache`. The English and Arabic download pages both specify macOS 15.
+
+On macOS 27.2.1 with Xcode 27.2, the debug app built and the local release bundle reported macOS 15.0 in both the executable and Info.plist. The iOS 27 iPhone 18 Pro simulator displayed Arabic and English reciter names after a clean debug build. Android assembled the debug APK. The Android unit-test task had no sources. The CI toolchain (Xcode 26.3), physical devices, release signing and installation on the minimum Apple OS versions remain unverified.
+
 ## Desktop listening checks
 
 2026-12-13, working tree based on `ce17958`. The three native shared test runs each passed 59 tests. New cases cover a completed track replayed halfway across store instances, near-end offsets, changed revisions, Arabic and Latin matching, mixed digits, combined filters and repeatable queue permutations. All three interop smoke runs passed. Bundled content and localization checks passed.

@@ -9,7 +9,7 @@
 [![macOS](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-macos.yml?event=pull_request&label=macOS)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-macos.yml)
 [![Windows](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-windows.yml?event=pull_request&label=Windows)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-windows.yml)
 [![Linux](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-linux.yml?event=pull_request&label=Linux)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-linux.yml)
-![Kotlin Multiplatform 2.4.10](https://img.shields.io/badge/Kotlin_Multiplatform-2.4.10-7F52FF?logo=kotlin&logoColor=white)
+![Kotlin Multiplatform 2.5.0](https://img.shields.io/badge/Kotlin_Multiplatform-2.5.0-7F52FF?logo=kotlin&logoColor=white)
 ![Mobile: iOS and Android coming soon](https://img.shields.io/badge/iOS_%26_Android-Coming_soon-6E7681)
 
 [Website](https://ahmedvhashem.dev/Tilawa/) · [Overview](#overview) · [Download](#download) · [Screenshots](#screenshots) · [Listening Experience](#the-listening-experience) · [Architecture](docs/DEVELOPMENT.md#architecture) · [Roadmap](docs/PRODUCT.md#whats-next) · [Feedback](#feedback)
@@ -40,7 +40,7 @@ Download Tilawa from the **[website](https://ahmedvhashem.dev/Tilawa/#download)*
 
 | Platform | Requirements | Download |
 | --- | --- | --- |
-| **macOS** | Apple Silicon · macOS 13 or later | [Download for Mac](https://ahmedvhashem.dev/Tilawa/#download-mac) |
+| **macOS** | Apple Silicon · macOS 15 or later | [Download for Mac](https://ahmedvhashem.dev/Tilawa/#download-mac) |
 | **Windows** | x64 · Windows 10 or 11 | [Download for Windows](https://ahmedvhashem.dev/Tilawa/#download-windows) |
 | **Linux** | x64 · Ubuntu 26.04+, Debian 13+, Fedora 42+ | [Download `.deb` or `.rpm`](https://ahmedvhashem.dev/Tilawa/#download-linux) |
 | **iOS & Android** | Coming soon | — |

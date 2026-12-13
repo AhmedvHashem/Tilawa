@@ -4,7 +4,7 @@ set -euo pipefail
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo_dir=$(cd "$script_dir/.." && pwd)
 tilawa_dir="$repo_dir/Tilawa"
-xcf="$tilawa_dir/shared/build/XCFrameworks/release/Shared.xcframework"
+manifest="$tilawa_dir/shared/build/SwiftPackage/Release/Package.swift"
 
 build_core=false
 run_tests=true
@@ -18,7 +18,7 @@ usage() {
 Usage: setup/dev-mac.sh [options]
 
 Options:
-  --core        Rebuild the shared Release XCFramework for macOS (runs macosArm64Test first)
+  --core        Rebuild the shared Release Swift package for macOS (runs macosArm64Test first)
   --no-test     With --core, skip :shared:macosArm64Test for faster iteration
   --tokens      Regenerate design tokens from design/tokens.json before building
   --smoke       Run InteropSmoke instead of launching TilawaMac
@@ -42,10 +42,10 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
-if [[ ! -d "$xcf" ]]; then
-    echo "Shared.xcframework not found; enabling --core build."
+if [[ ! -f "$manifest" ]]; then
+    echo "Shared Swift package not found; enabling --core build."
     build_core=true
-elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/shared/build.gradle.kts" "$tilawa_dir/gradle/libs.versions.toml" -newer "$xcf" -print -quit) ]]; then
+elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/shared/build.gradle.kts" "$tilawa_dir/gradle/libs.versions.toml" -newer "$manifest" -print -quit) ]]; then
     echo "Shared core sources changed since the last core build; enabling --core build."
     build_core=true
 fi
@@ -55,12 +55,12 @@ if [[ "$regen_tokens" == true ]]; then
 fi
 
 if [[ "$build_core" == true ]]; then
-    gradle_tasks=(:shared:assembleSharedReleaseXCFramework)
+    gradle_tasks=(:shared:exportReleaseSwiftPackage)
     if [[ "$run_tests" == true ]]; then
         gradle_tasks=(:shared:macosArm64Test "${gradle_tasks[@]}")
     fi
-    (cd "$tilawa_dir" && ./gradlew -Ptilawa.macosOnlyXCFramework "${gradle_tasks[@]}")
-    touch "$xcf" # Gradle leaves an up-to-date framework untouched; mark it current for the check above.
+    (cd "$tilawa_dir" && ./gradlew "${gradle_tasks[@]}")
+    touch "$manifest" # Gradle leaves an up-to-date manifest untouched; mark it current for the check above.
 fi
 
 cd "$tilawa_dir/macosApp"
@@ -113,7 +113,7 @@ bundle_app() {
     <key>CFBundleIconFile</key><string>AppIcon.icns</string>
     <key>CFBundleShortVersionString</key><string>dev</string>
     <key>CFBundleVersion</key><string>1</string>
-    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.music</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>

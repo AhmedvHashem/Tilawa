@@ -13,8 +13,8 @@ Tilawa uses a Kotlin Multiplatform shared core and five platform-native applicat
 ```text
 Kotlin Multiplatform shared core
 ├── Android: Kotlin/JVM API → Kotlin + Jetpack Compose
-├── iOS: Kotlin/Native XCFramework → SKIE Swift overlay → Swift + SwiftUI
-├── macOS: Kotlin/Native XCFramework → SKIE Swift overlay → Swift + SwiftUI
+├── iOS: Kotlin/Native Swift Export → Swift + SwiftUI
+├── macOS: Kotlin/Native Swift Export → Swift + SwiftUI
 ├── Windows: Kotlin/Native DLL → kotlin-native-nuget → C# + WinUI 3
 └── Linux: Kotlin/Native .so → kotlin-native-nuget → C# host
                                       └── Gir.Core → GTK 4 + libadwaita
@@ -36,8 +36,8 @@ The governing boundary is:
 | Platform | Required target | Explicitly unsupported |
 |---|---|---|
 | Android | Kotlin/JVM Android target | — |
-| iOS | `iosArm64`, `iosSimulatorArm64` | Intel simulator support unless later required |
-| macOS | `macosArm64` | `macosX64` |
+| iOS 18+ | `iosArm64`, `iosSimulatorArm64` | Intel simulator support unless later required |
+| macOS 15+ | `macosArm64` | `macosX64` |
 | Windows | `mingwX64` / `win-x64` | Windows ARM and x86 |
 | Linux | `linuxX64` / `linux-x64` | Other architectures until a product requirement and CI exist |
 
@@ -136,33 +136,33 @@ Primary references: [Jetpack Compose](https://developer.android.com/develop/ui/c
 | Concern | Decision |
 |---|---|
 | Language | Swift |
-| Shared integration | Kotlin/Native XCFramework enhanced by SKIE |
+| Shared integration | Swift Export via the Xcode build phase (iOS 18+) |
 | UI | SwiftUI, with UIKit only when it provides a required system capability |
 | Navigation | `NavigationStack` and `NavigationSplitView` as appropriate for the device class |
-| State/lifecycle | Swift Observation and structured concurrency around the SKIE-exposed API |
+| State/lifecycle | Swift Observation and structured concurrency around the exported API |
 | Media | AVFoundation `AVPlayer`; `AVQueuePlayer` only when a real multi-track queue requires it |
 | System playback | `AVAudioSession`, Now Playing information and remote commands |
 | Downloads (later) | Background `URLSession`, with app-owned file validation and metadata |
 | Distribution | Signed App Store archive |
 
-SKIE is the selected Swift interop layer. It augments the Objective-C-compatible Kotlin framework with a Swift overlay for better Swift-facing types, coroutine APIs and Flow consumption. Kotlin Swift Export is not used alongside it.
+The iOS build runs `:shared:embedSwiftExportForXcode`. The macOS runner generates a local Swift package with `:shared:exportReleaseSwiftPackage`. Both apps consume the Shared module. The core has no Swift package dependencies.
 
-Primary references: [SKIE](https://skie.touchlab.co/intro), [SwiftUI navigation](https://developer.apple.com/documentation/swiftui/navigation), [AVPlayer](https://developer.apple.com/documentation/avfoundation/avplayer), [background downloads](https://developer.apple.com/documentation/foundation/downloading-files-in-the-background).
+Primary references: [Swift Export](https://kotlinlang.org/docs/native-swift-export-setup.html), [SwiftUI navigation](https://developer.apple.com/documentation/swiftui/navigation), [AVPlayer](https://developer.apple.com/documentation/avfoundation/avplayer), [background downloads](https://developer.apple.com/documentation/foundation/downloading-files-in-the-background).
 
 ### macOS
 
 | Concern | Decision |
 |---|---|
 | Language | Swift |
-| Shared integration | `macosArm64` Kotlin/Native XCFramework enhanced by SKIE |
+| Shared integration | Swift Export via a generated Swift package (macOS 15+) |
 | UI | SwiftUI, with AppKit for capabilities not adequately exposed by SwiftUI |
 | Navigation | Native macOS split views, sidebars, commands and window behavior |
-| State/lifecycle | Swift Observation and structured concurrency around the SKIE-exposed API |
+| State/lifecycle | Swift Observation and structured concurrency around the exported API |
 | Media | AVFoundation `AVPlayer` owned at application level |
 | System playback | Now Playing, remote commands, media keys and interruption handling |
 | Downloads (later) | Deferred with the product feature; background `URLSession` and atomic replacement when it returns |
 | Materials | Liquid Glass on macOS 26+: system sidebar, toolbar, search and segmented controls, a full-width glass player bar floating over the content, glass (`.glass`, `.glassProminent`) action buttons, and reciter filters as glass chips (`FilterChips`). Content cards stay opaque. The bar lives in its own `NSHostingView`, added to the window's frame view above the content view (`FloatingPlayerBar`). `NavigationSplitView`'s columns are AppKit views stacked over anything SwiftUI floats on top of them, so a SwiftUI overlay or `safeAreaInset` let clicks through to rows beneath and was covered by pushed pages. Scroll views get the bar's height as bottom `contentMargins` so every page ends above it. Below macOS 26 the same views fall back to flat fills through `DesignSystem/Glass.swift` and `PillButton` |
-| SDK stamp | `Package.swift` links with `-platform_version macos 13.0 26.0`. SwiftPM's default `swiftbuild` backend otherwise stamps the deployment target (13.0) as the SDK version, and AppKit then runs the app in pre-26 compatibility mode with no Liquid Glass chrome. Check with `otool -l .build/debug/TilawaMac \| grep -A5 LC_BUILD_VERSION` |
+| SDK stamp | `Package.swift` links with `-platform_version macos 15.0 26.0`. SwiftPM's default `swiftbuild` backend otherwise stamps the deployment target (15.0) as the SDK version, and AppKit then runs the app in pre-26 compatibility mode with no Liquid Glass chrome. Check with `otool -l .build/debug/TilawaMac \| grep -A5 LC_BUILD_VERSION` |
 | Lists | Card lists of surah rows, without column headers. One `SurahRow` serves the reciter page, Favorites, collections, History and the queue |
 | Search | `.searchable` with native filter controls |
 | Distribution | Signed and notarized macOS application for Apple Silicon, updated via Sparkle 2 |
@@ -217,11 +217,9 @@ Primary references: [Gir.Core](https://github.com/gircore/gir.core), [libadwaita
 
 ### Apple
 
-- Export a narrow Objective-C-compatible framework surface.
-- Use SKIE for the Swift overlay and Flow/coroutine ergonomics.
+- Use Swift Export for the public Kotlin API and keep implementation dependencies private.
 - Prefer immutable values and explicit cancellation/lifecycle ownership.
 - Keep UI-specific Swift models in the Swift application when they do not belong to shared product logic.
-- Pin SKIE and Kotlin to a documented compatible pair.
 
 ### Windows and Linux
 
@@ -235,9 +233,9 @@ Primary references: [Gir.Core](https://github.com/gircore/gir.core), [libadwaita
 
 `kotlin-native-nuget` is currently pre-1.0. Its Windows x64 target is exercised upstream; its Linux targets are mapped but are not exercised in upstream CI. Tilawa therefore requires its own Linux integration test and release gate. Gir.Core is also pre-1.0, so its version is pinned and upgrades require a native UI/media smoke test.
 
-The initial shared toolchain must use the intersection supported by SKIE and `kotlin-native-nuget`. As of this decision, that intersection is Kotlin 2.4.10. Re-check both compatibility tables before any upgrade.
+Build with JDK 26 and Kotlin 2.5.0. The NuGet plugin 0.10.0 reports Kotlin 2.4.20 as its last tested compiler. Verify generated bindings on both desktop hosts when upgrading.
 
-References: [NuGet compatibility and targets](https://github.com/xxfast/kotlin-native-nuget/blob/main/docs/topics/prerequisites.md), [SKIE compatibility](https://skie.touchlab.co/intro), [Kotlin/Native target support](https://kotlinlang.org/docs/native-target-support.html).
+References: [NuGet compatibility and targets](https://github.com/xxfast/kotlin-native-nuget/blob/main/docs/topics/prerequisites.md), [Kotlin/Native target support](https://kotlinlang.org/docs/native-target-support.html).
 
 ## Native implementation rule
 
@@ -339,7 +337,7 @@ Decided 2026-12-05 for the desktop shells. Local logs always. Sentry crash repor
 - WinUI's `Application.UnhandledException` and Gir.Core's `GLib.UnhandledException` are captured explicitly. Sentry captures AppDomain and unobserved-task exceptions itself. Gir.Core still exits with code 1 after its handler.
 - WinUI fails fast (stowed exception `0xc000027b`) on an exception in a `DispatcherQueue` callback, without raising `Application.UnhandledException`. Every `TryEnqueue` and timer `Tick` therefore goes through `Diagnostics.Enqueue` or `Diagnostics.Guard`, which report the crash first. Sentry's own WinUI hook is off (`DisableWinUiUnhandledExceptionIntegration`), so each crash is reported once. Exceptions from `async void` handlers already reach `Application.UnhandledException`.
 - The macOS release job uploads the release binary's dSYM with `sentry debug-files upload` when the `SENTRY_AUTH_TOKEN` secret exists. Without it, TilawaMac frames show addresses only. .NET frames carry method names without an upload.
-- A native fault inside `Shared.dll` or `libShared.so` ends the .NET process unseen by the managed SDK. Windows Error Reporting and systemd-coredump record it. Capturing it needs sentry-native, which is deferred until such a crash is seen.
+- A native fault inside `kn_tilawa_core.dll` or `libkn_tilawa_core.so` ends the .NET process unseen by the managed SDK. Windows Error Reporting and systemd-coredump record it. Capturing it needs sentry-native, which is deferred until such a crash is seen.
 - Gir.Core 0.8.1 cannot parse a GStreamer error message, so the Linux log records the failure without its domain and code.
 - Android and iOS have no diagnostics yet. This is a tracked parity gap.
 
@@ -371,8 +369,8 @@ Hosted CI and desktop prereleases build macOS, Windows, and Linux. The Android a
 |---|---|
 | Shared | Common unit tests, API compatibility, content/timing validation and durable-document round-trip tests |
 | Android | JVM/unit tests, Compose UI smoke test and Media3 lifecycle test |
-| iOS | XCFramework/SKIE build, Swift compile and simulator flow test |
-| macOS ARM64 | XCFramework/SKIE build, Swift build, product-flow test and packaging smoke test |
+| iOS | Swift Export build, Swift compile and simulator flow test |
+| macOS ARM64 | Swift Export build, Swift build, product-flow test and packaging smoke test |
 | Windows x64 | Native core/NuGet generation, WinUI build, generated-binding lifecycle test and MSIX smoke test |
 | Linux x64 | Native core/NuGet generation, Gir.Core app build, GTK/GStreamer integration test and Flatpak smoke test |
 

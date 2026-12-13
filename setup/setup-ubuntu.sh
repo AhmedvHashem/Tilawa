@@ -35,9 +35,9 @@ apt_packages=(
     xauth
 )
 
-# Only request openjdk-21-jdk if JDK 21 is not already available on PATH
-if command -v java >/dev/null 2>&1 && java -version 2>&1 | grep -qE 'version "21(\.|")'; then
-    ok "JDK 21 ($(java -version 2>&1 | head -n1))"
+# Gradle provisions JDK 26 for its daemon. Use a local JDK to launch the wrapper.
+if command -v java >/dev/null 2>&1 && java -version 2>&1 | grep -qE 'version "2[1-6](\.|")'; then
+    ok "Gradle launcher ($(java -version 2>&1 | head -n1))"
 else
     apt_packages+=(openjdk-21-jdk)
 fi

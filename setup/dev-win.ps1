@@ -23,7 +23,7 @@ $ErrorActionPreference = 'Stop'
 $RepoDir    = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $TilawaDir  = Join-Path $RepoDir 'Tilawa'
 $NugetOut   = Join-Path $TilawaDir 'shared\build\nuget'
-$NugetRoot  = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget\packages' }
+$NugetRoot  = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $TilawaDir 'build\nuget-packages' }
 $NugetCache = Join-Path $NugetRoot 'tilawa.core'
 
 $hasPkg = (Test-Path $NugetOut) -and (@(Get-ChildItem -Path $NugetOut -Filter 'Tilawa.Core.*.nupkg' -ErrorAction SilentlyContinue).Count -gt 0)
@@ -52,8 +52,7 @@ try {
         (Get-Item $NugetOut).LastWriteTime = Get-Date
     }
 
-    # Tilawa.Core keeps a fixed dev version (0.2.0) in the machine-wide NuGet cache, which every checkout
-    # on this machine shares. Evict it before each build so dotnet restores this checkout's package.
+    # Match NuGet.config and refresh the fixed-version core on every build.
     if (Test-Path $NugetCache) {
         Remove-Item -Recurse -Force $NugetCache
     }
