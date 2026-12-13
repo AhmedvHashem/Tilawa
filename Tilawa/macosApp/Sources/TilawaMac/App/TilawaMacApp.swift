@@ -386,14 +386,21 @@ private struct DetailRoot: View {
     @State private var isConfirmingClearHistory = false
     @State private var confirmingDeleteCollection: RecitationCollection?
 
-    var body: some View {
-        let currentCollection: RecitationCollection? = {
-            guard case .collection(let id) = destination else { return nil }
-            if let cached = activeCollection, cached.id == id { return cached }
-            return userLibrary.collection(id)
-        }()
-        let historyEmptyNow = destination == .recentlyPlayed ? history.sessions.isEmpty : isHistoryEmpty
+    private var currentCollection: RecitationCollection? {
+        guard case .collection(let id) = destination else { return nil }
+        if let cached = activeCollection, cached.id == id { return cached }
+        return userLibrary.collection(id)
+    }
 
+    private var confirmingDeleteBinding: Binding<Bool> {
+        Binding(
+            get: { confirmingDeleteCollection != nil },
+            set: { if !$0 { confirmingDeleteCollection = nil } }
+        )
+    }
+
+    @ViewBuilder
+    private var detailStack: some View {
         ZStack {
             if visited.contains(.home) || destination == .home {
                 HomeView()
@@ -425,50 +432,54 @@ private struct DetailRoot: View {
                 .zIndex(2)
             }
         }
-        .navigationTitle(navigationTitle(currentCollection: currentCollection))
-        .toolbar {
-            toolbarContent(currentCollection: currentCollection, historyEmpty: historyEmptyNow)
-        }
-        .confirmationDialog("Clear all listening history?", isPresented: $isConfirmingClearHistory) {
-            Button("Clear History", role: .destructive) { history.clearHistory() }
-        } message: {
-            Text("Every resume point on this Mac is removed.")
-        }
-        .confirmationDialog(
-            "Delete “\(confirmingDeleteCollection?.name ?? "")”?",
-            isPresented: Binding(
-                get: { confirmingDeleteCollection != nil },
-                set: { if !$0 { confirmingDeleteCollection = nil } }
-            ),
-            presenting: confirmingDeleteCollection
-        ) { collection in
-            Button("Delete Collection", role: .destructive) {
-                searchStore.clear(.collection(collection.id))
-                onDeleteCollection(collection.id)
+    }
+
+    var body: some View {
+        let collection = currentCollection
+        let historyEmptyNow = destination == .recentlyPlayed ? history.sessions.isEmpty : isHistoryEmpty
+
+        detailStack
+            .navigationTitle(navigationTitle(currentCollection: collection))
+            .toolbar {
+                toolbarContent(currentCollection: collection, historyEmpty: historyEmptyNow)
             }
-        } message: { _ in
-            Text("The collection is removed. The recitations in it stay in the catalog.")
-        }
-        .onAppear {
-            syncForDestination(destination)
-        }
-        .onChange(of: destination) { next in
-            syncForDestination(next)
-        }
-        .onReceive(userLibrary.$collections) { _ in
-            guard case .collection(let id) = destination else { return }
-            let latest = userLibrary.collection(id)
-            if activeCollection?.id != latest?.id ||
-                activeCollection?.name != latest?.name ||
-                activeCollection?.isFavorites != latest?.isFavorites {
-                activeCollection = latest
+            .confirmationDialog("Clear all listening history?", isPresented: $isConfirmingClearHistory) {
+                Button("Clear History", role: .destructive) { history.clearHistory() }
+            } message: {
+                Text("Every resume point on this Mac is removed.")
             }
-        }
-        .onReceive(history.$sessions) { sessions in
-            guard destination == .recentlyPlayed else { return }
-            let empty = sessions.isEmpty
-            if isHistoryEmpty != empty { isHistoryEmpty = empty }
-        }
+            .confirmationDialog(
+                "Delete “\(confirmingDeleteCollection?.name ?? "")”?",
+                isPresented: confirmingDeleteBinding,
+                presenting: confirmingDeleteCollection
+            ) { target in
+                Button("Delete Collection", role: .destructive) {
+                    searchStore.clear(.collection(target.id))
+                    onDeleteCollection(target.id)
+                }
+            } message: { _ in
+                Text("The collection is removed. The recitations in it stay in the catalog.")
+            }
+            .onAppear {
+                syncForDestination(destination)
+            }
+            .onChange(of: destination) { next in
+                syncForDestination(next)
+            }
+            .onReceive(userLibrary.$collections) { _ in
+                guard case .collection(let id) = destination else { return }
+                let latest = userLibrary.collection(id)
+                if activeCollection?.id != latest?.id ||
+                    activeCollection?.name != latest?.name ||
+                    activeCollection?.isFavorites != latest?.isFavorites {
+                    activeCollection = latest
+                }
+            }
+            .onReceive(history.$sessions) { sessions in
+                guard destination == .recentlyPlayed else { return }
+                let empty = sessions.isEmpty
+                if isHistoryEmpty != empty { isHistoryEmpty = empty }
+            }
     }
 
     private func syncForDestination(_ next: AppRouter.Destination) {
@@ -502,35 +513,59 @@ private struct DetailRoot: View {
                 text: searchStore.binding(for: .reciters),
                 prompt: "Search reciters"
             )
-        } else if destination == .recentlyPlayed {
+        }
+        if destination == .recentlyPlayed {
+            historyToolbar(historyEmpty: historyEmpty)
+        }
+        if case .collection(let id) = destination, let currentCollection {
+            collectionToolbar(id: id, collection: currentCollection)
+        }
+    }
+
+    @ToolbarContentBuilder
+    private func historyToolbar(historyEmpty: Bool) -> some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) {
+            Button("Clear History") { isConfirmingClearHistory = true }
+                .disabled(historyEmpty)
+        }
+        ToolbarSearchItem(
+            text: searchStore.binding(for: .recentlyPlayed),
+            prompt: "Search history",
+            separated: true
+        )
+    }
+
+    @ToolbarContentBuilder
+    private func collectionToolbar(id: String, collection: RecitationCollection) -> some ToolbarContent {
+        if !collection.isFavorites {
             ToolbarItem(placement: .primaryAction) {
-                Button("Clear History") { isConfirmingClearHistory = true }
-                    .disabled(historyEmpty)
+                collectionActionsMenu(collection)
             }
-            ToolbarSearchItem(
-                text: searchStore.binding(for: .recentlyPlayed),
-                prompt: "Search history",
-                separated: true
-            )
-        } else if case .collection(let id) = destination, let currentCollection {
-            if !currentCollection.isFavorites {
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Button("Rename…") { navigator.rename(currentCollection) }
-                        Button("Delete…") { confirmingDeleteCollection = currentCollection }
-                    } label: {
-                        Label("Collection actions", systemImage: "ellipsis")
-                    }
-                    .menuIndicator(.hidden)
-                    .help("Rename or delete this collection")
-                }
-            }
+        }
+        if collection.isFavorites {
             ToolbarSearchItem(
                 text: searchStore.binding(for: .collection(id)),
-                prompt: currentCollection.isFavorites ? "Search favorites" : "Filter in collection",
-                separated: !currentCollection.isFavorites
+                prompt: "Search favorites",
+                separated: false
+            )
+        } else {
+            ToolbarSearchItem(
+                text: searchStore.binding(for: .collection(id)),
+                prompt: "Filter in collection",
+                separated: true
             )
         }
+    }
+
+    private func collectionActionsMenu(_ collection: RecitationCollection) -> some View {
+        Menu {
+            Button("Rename…") { navigator.rename(collection) }
+            Button("Delete…") { confirmingDeleteCollection = collection }
+        } label: {
+            Label("Collection actions", systemImage: "ellipsis")
+        }
+        .menuIndicator(.hidden)
+        .help("Rename or delete this collection")
     }
 }
 
