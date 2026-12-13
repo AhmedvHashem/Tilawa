@@ -116,16 +116,16 @@ struct ReciterGridView: View {
         }
 
         let queryKey = catalog.searchKey(for: query)
-        let matches = catalog.reciters.filter { matches($0, queryKey: queryKey) }
+        let filtered = catalog.reciters.filter { self.matches($0, queryKey: queryKey) }
         matchCache.catalogLoaded = catalog.isLoaded
         matchCache.reciterCount = count
         matchCache.query = query
         matchCache.riwayahId = riwayahId
         matchCache.style = style
         matchCache.syncOnly = syncOnly
-        matchCache.matches = matches
+        matchCache.matches = filtered
         matchCache.hasComputed = true
-        return matches
+        return filtered
     }
 
     private var isFiltering: Bool { riwayahId != nil || style != nil || syncOnly }
