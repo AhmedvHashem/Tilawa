@@ -108,3 +108,6 @@ __pycache__/
 
 # Local output, such as setup/screenshots.sh captures
 /build/
+
+# Local design explorations and HTML drafts
+/design/explorations/

@@ -14,7 +14,7 @@ The setup connects an Apple Silicon Mac to Windows x64 and Ubuntu x64 (26.04+) b
 | `dev-win.ps1` | Fast Windows unpackaged Debug loop (`-Core`, `-NoTest`, `-Smoke`, `-BuildOnly`, `-Attach`). |
 | `dev-linux.sh` | Fast Ubuntu native + Flatpak loop (`--core`, `--no-test`, `--smoke`, `--flatpak`, `--flatpak-smoke`, `--deb`, `--rpm`, `--build-only`, `--attach`). |
 | `remote.sh` | From macOS: flushes Mutagen, then builds and tests on Windows and Ubuntu at once over SSH (`windows`, `linux`, plus `dev-linux.sh` flags). |
-| `screenshots.sh` | From macOS: builds, opens and captures the Windows and Linux apps on their signed-in desktops over SSH (`windows`, `linux`, `--wait`). Runs `screenshot-windows.ps1` and `screenshot-linux.py` on the remotes. |
+| `screenshots.sh` | From macOS: builds, opens and captures the macOS, Windows and Linux apps on their signed-in desktops (`mac`, `windows`, `linux`, `--wait`). Runs `screenshot-mac.sh` locally and `screenshot-windows.ps1` / `screenshot-linux.py` on the remotes. |
 
 All setup scripts check each component before installing and are safe to re-run. All `dev-*` runners launch the app **detached** so your terminal returns immediately (pass `--attach` / `-Attach` to keep logs attached to the terminal).
 
@@ -139,26 +139,29 @@ The Windows and Ubuntu projects pull `main` automatically and open new threads i
 | Ubuntu | Run Flatpak | `./setup/dev-linux.sh --flatpak` |
 | Ubuntu | Flatpak Smoke | `./setup/dev-linux.sh --core --flatpak-smoke` |
 
-### Open and capture the remote apps from macOS
+### Open and capture the apps from macOS
 ```bash
-./setup/screenshots.sh                    # Windows and Linux
+./setup/screenshots.sh                    # macOS, Windows and Linux
+./setup/screenshots.sh mac                # macOS only
 ./setup/screenshots.sh linux --wait 15    # one machine; wait longer before capturing
 ```
-For each machine the script flushes Mutagen, builds the current sources with the `dev-*` runner, quits any running Tilawa (it runs as one instance, so a running build would only show its own window), opens the new build on the signed-in desktop and waits `--wait` seconds (default 10) for the catalog. It then copies two PNGs into gitignored `build/screenshots/` on macOS:
+For each machine the script flushes Mutagen (for remote targets), builds the current sources with the `dev-*` runner, quits any running Tilawa (it runs as one instance, so a running build would only show its own window), opens the new build on the signed-in desktop and waits `--wait` seconds (default 10) for the catalog. It saves two PNGs per target into gitignored `build/screenshots/` on macOS:
 
 | File | Contents |
 |---|---|
-| `windows-full.png`, `linux-full.png` | The whole desktop, every display |
-| `windows-app.png`, `linux-app.png` | The Tilawa window alone, at its physical pixel size |
+| `mac-full.png`, `windows-full.png`, `linux-full.png` | The desktop display showing the app (all displays on Linux) |
+| `mac-app.png`, `windows-app.png`, `linux-app.png` | The Tilawa window alone, at its physical pixel size |
 
-Hosts and remote paths come from the `windows` and `ubuntu` sessions in `mutagen.yml`. The app stays open afterwards, so you can keep checking it over RDP.
+Remote hosts and paths come from the `windows` and `ubuntu` sessions in `mutagen.yml`; running `mac` alone does not require Mutagen. The app stays open afterwards.
 
 How each side reaches the desktop:
+- **macOS** (`screenshot-mac.sh`): checks Screen Recording permission (`CGPreflightScreenCaptureAccess`), builds and opens `Tilawa.app` through `dev-mac.sh`, brings the window to the front, finds its `CGWindowID` and display bounds via CoreGraphics, and runs `screencapture -x -R` (that display) and `screencapture -x -o -l` (window without drop shadow).
 - **Windows** (`screenshot-windows.ps1`, `win-capture/`): SSH runs in Session 0, which has no desktop. The script builds `setup/win-capture/WinCapture.csproj`, starts TilawaWindows, then runs itself with `-Capture` as *Interactive* scheduled tasks in the signed-in user's session, removing both tasks afterwards. Before capturing, it pulses display/input wake (`SetThreadExecutionState` and a zero-delta `SendInput`), restores and raises Tilawa above other windows, captures the window (`DWMWA_EXTENDED_FRAME_BOUNDS` crop) and its monitor via `Windows.Graphics.Capture`, and samples the client interior with up to 3 retries so an idle/blank DWM swapchain fails cleanly instead of writing a black PNG. Headless screenshot hosts should keep AC display sleep disabled (`powercfg /change monitor-timeout-ac 0`).
 - **Ubuntu** (`screenshot-linux.py`): it takes `WAYLAND_DISPLAY` and the session bus from the systemd user manager, launches through `dev-linux.sh`, captures the screen through the screenshot portal (`org.freedesktop.portal.Screenshot`, non-interactive) and records the focused window, which is Tilawa just after launch, through Mutter's screencast API and a one-frame GStreamer `pipewiresrc` pipeline. The window frame arrives inside a screen-sized transparent buffer, so the script crops it to the window's opaque area.
 
 Requirements:
 - A user signed in on each desktop, at the console or over RDP, with the screen unlocked. A locked or signed-out desktop has nothing to capture.
+- **macOS, once:** grant Screen Recording permission to your terminal or T3 Code in *System Settings → Privacy & Security → Screen & System Audio Recording*. Without it `screenshot-mac.sh` stops before calling `screencapture`.
 - **Ubuntu, once:** GNOME asks before an unsandboxed process takes a screenshot, and over SSH nobody can answer. Grant it in the portal's permission store from an SSH shell:
   ```bash
   export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus

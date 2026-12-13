@@ -3,10 +3,10 @@ name: Linux
 on:
   workflow_dispatch:
   pull_request:
-    paths-ignore: [website/**, docs/**, .ai/**, '**/*.md']
+    paths-ignore: [website/**, docs/**, .ai/**, design/explorations/**, '**/*.md']
   push:
     branches: [main]
-    paths-ignore: [website/**, docs/**, .ai/**, '**/*.md']
+    paths-ignore: [website/**, docs/**, .ai/**, design/explorations/**, '**/*.md']
 
 permissions:
   contents: read
