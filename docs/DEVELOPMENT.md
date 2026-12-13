@@ -89,11 +89,11 @@ python3 -m http.server -d design 8080
 
 ### Build the Linux Flatpak
 
-On a Linux x64 host with Flatpak Builder and elfutils installed, build the shared NuGet package with `./setup/dev-linux.sh --core --build-only`, then run the following commands from the repository root. The bundle uses GNOME 49.
+On a Linux x64 host with Flatpak Builder and elfutils installed, build the shared NuGet package with `./setup/dev-linux.sh --core --build-only`, then run the following commands from the repository root. The bundle uses GNOME 51.
 
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-flatpak install --user flathub org.gnome.Platform//49 org.gnome.Sdk//49
+flatpak install --user flathub org.gnome.Platform//51 org.gnome.Sdk//51
 ./setup/package-linux.sh
 flatpak install --user --bundle Tilawa/linuxApp/bin/flatpak/com.hashem.Tilawa.flatpak
 flatpak run com.hashem.Tilawa
@@ -113,7 +113,7 @@ Linux bundles Noto Naskh Arabic 2.021 for Arabic labels and Arabic-Indic numeral
 | --- | --- | --- |
 | macOS Apple Silicon | Developer ID-signed and notarized `Tilawa.app` in a ZIP | Ad-hoc-signed `Tilawa.app` in a ZIP |
 | Windows x64 | Signed MSIX | Self-contained ZIP containing `TilawaWindows.exe` |
-| Linux x64 | Flatpak with the GNOME 49 runtime from Flathub | Flatpak with the same runtime |
+| Linux x64 | Flatpak with the GNOME 51 runtime from Flathub | Flatpak with the same runtime |
 
 For signed releases, configure the GitHub Actions secrets below. Keep the Windows certificate subject consistent across releases so Windows recognizes updates to the installed package.
 

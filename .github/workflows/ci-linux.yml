@@ -54,7 +54,7 @@ jobs:
       - name: Install GNOME Flatpak runtime and SDK
         run: |
           flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          flatpak install --user --noninteractive --no-related flathub org.gnome.Platform//49 org.gnome.Sdk//49
+          flatpak install --user --noninteractive --no-related flathub org.gnome.Platform//51 org.gnome.Sdk//51
       - name: Build Flatpak and smoke-test desktop media controls
         run: ../setup/dev-linux.sh --flatpak-smoke
       - name: Verify .deb and .rpm packaging

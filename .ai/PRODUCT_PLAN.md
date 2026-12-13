@@ -28,7 +28,7 @@ P10 Accessibility and failure recovery across every increment
 P11 Five-platform release parity after all in-scope increments
 ```
 
-P5 (reader) and P9 (downloads) are deferred to Later features since 2026-11-23; their numbers are kept so references stay stable. P6 to P8 use the T2 store. Cross-process verification remains open.
+P5 (reader) and P9 (downloads) are deferred to Later features since 2026-11-23; their numbers are kept so references stay stable. P6 to P8 use the T2 store. Desktop interop smoke tests now exercise cross-process persistence. Hosted CI evidence and mobile verification remain open.
 
 ## P0 — Lock the v1 product contract
 
@@ -46,11 +46,11 @@ Tasks:
 - [x] Confirm that untimed audio remains fully playable with no highlighted ayah.
 - [x] Define compact, expanded and desktop arrangements in the canonical screens and platform expression checklist.
 - [x] Adopt the redesign as the canonical macOS direction and record it under Design source (2026-09-22).
-- [ ] Confirm the two capability labels describe edition availability accurately in both languages.
-- [ ] Define history retention: a session cap, an age cap or neither.
-- [ ] Verify the latest-position resume rule with partial replay, completion and revision changes.
-- [ ] Define the shuffle rule for an edition and for a collection.
-- [ ] Confirm the Arabic terms added to the terminology table.
+- [x] Define Verse Sync (مزامنة الآيات) and Full Audio (تلاوة كاملة) as edition capabilities. A specific surah still needs valid timing.
+- [x] Keep local History until removed or cleared, with one entry per track and no age or count cap.
+- [x] Verify the latest-position rule for partial replay, completion and revision changes in shared tests and the [desktop smoke tests](verification/parity.md#isolated-desktop-checks). Keep device journeys in P7.
+- [x] Define [Play All and Shuffle](PRODUCT.md#playback-queue) for an edition and a collection.
+- [x] Adopt the v1 Arabic terms in the product table. Desktop resource checks cover both capability labels, History and Resume. Check the remaining strings in context during P10.
 
 Acceptance:
 
@@ -99,7 +99,7 @@ Tasks:
 - [ ] Show the cover with the reciter's gold calligraphy and name in the interface language, and the country and dates when curated.
 - [ ] Show one tab per riwayah and a chip per recording, Ḥafṣ ʿan ʿĀṣim · Murattal first and open for unfiltered visits when available, then by riwayah and style.
 - [ ] Show available-surah count and one exclusive capability badge for the open recording.
-- [ ] Hide placeholder profile metadata until curated facts are available.
+- [x] Remove placeholder biographies from all desktop apps. Keep metadata hidden until curated.
 - [ ] Label the default recording "Default".
 - [ ] Offer Play: the open recording from its first available surah.
 - [ ] Show a one-recording reciter with a riwayah heading above the recording summary and surahs.
@@ -193,10 +193,12 @@ Technical dependency: T1 and T2, then the relevant platform phase.
 
 Outcome: a user returns to what they were listening to.
 
+Desktop behavior is implemented. See [restart and recovery evidence](verification/parity.md#isolated-desktop-checks). The boxes below cover all five targets.
+
 Tasks:
 
 - [ ] Record a session per recording edition and surah.
-- [ ] Store the latest position, duration, derived ayah and last-played time. Show position and duration instead of a percentage heard.
+- [ ] Store the latest position, duration, derived ayah and last-played time. Show position, duration and a progress bar based on the most recent saved position.
 - [ ] Update an existing session on replay instead of adding a duplicate.
 - [ ] Show the continue-listening card with the stopped position, remaining time and a resume action.
 - [ ] Group history by day, newest first, with a session count.

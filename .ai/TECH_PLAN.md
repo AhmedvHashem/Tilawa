@@ -101,14 +101,14 @@ The original audio contract is in place. Before expanding timing behavior, prove
 
 First establish safe resume for the mobile journey. Add search and selection during discovery and shared queue rules during library work.
 
-- [ ] Expose one shared resume decision for Continue eligibility and playback. Check latest position, end state and revision. Replace desktop 98% checks and test replay after completion.
-- [ ] Return the first canonical edition satisfying all filters. Use the same identity for opening, playing and shuffling.
+- [x] Use one shared resume decision for Continue eligibility and playback. Check latest position, end state and revision. Replace desktop 98% checks and test replay after completion.
+- [x] Use the shared edition predicate on each desktop’s ordered catalog. Open, play and shuffle the first matching edition.
 
 - [x] Add listening-session identity, last media position, derived ayah, historical furthest position and newest-first ordering (`LibraryStore`, `sessions.json`).
 - [x] Add collection identity, the pinned Favorites rule and manual ordering (`collections.json`). Items carry a name snapshot so an item whose recording left the catalog stays readable; native shells resolve validity against the catalog.
 - [x] Add `allEditions()` so reciter filters need one catalog call, and map MP3Quran's muṣḥaf-named styles to Mujawwad and Muʿallim.
-- [ ] Add search normalization and matching predicates for English names, Arabic names, transliterations and surah numbers. Keep display text verbatim. macOS uses Foundation's diacritic- and case-insensitive folding until this lands.
-- [ ] Add deterministic play-all and shuffle order for an edition and for a collection. macOS uses the system shuffle until P0 defines the rule.
+- [x] Share search keys for Arabic, English, transliteration marks and Arabic-Indic, Persian and Latin digits. Keep display text intact.
+- [x] Share seeded shuffle over playable queue slots. Native shells supply the edition or collection in playback order and choose a fresh seed.
 - [x] Keep the exported API narrow: expose product operations, not the store.
 - [x] Keep reciters in Favorites: `reciters` on the Favorites collection (`provider`, id, name snapshot, added time) in `collections.json`, through `addFavoriteReciter` and `removeFavoriteReciter`. A document written before the field existed still loads (2026-11-24).
 - [x] Namespace persisted `SurahRecording`, `FavoriteReciter` and `DownloadRecord` entries with `provider` and audio `revision` (`LibraryModels`, `DownloadStore`), migrating legacy pre-namespace JSON seamlessly to `mp3quran.net` and guarding `ListeningSession.resumePositionMs` against stale seeks when an edition's audio master revision changes (2026-12-04).
@@ -122,7 +122,7 @@ Smallest required tests for the additions:
 - [x] A collection keeps its manual order across a new store instance.
 - [x] An item whose recording left the catalog stays present (verified in the macOS app, shown as unavailable).
 - [x] A favorite reciter is kept once, survives a new store instance and can be removed.
-- [ ] An Arabic query and an English query find the same reciter (waits for shared normalization).
+- [ ] Confirm equivalent reciter results for English and Arabic queries in each installed application. See [desktop evidence](verification/parity.md#desktop-listening-checks).
 
 See [T1 tests and historical contracts](verification/parity.md#t1).
 
@@ -143,7 +143,8 @@ Tasks:
 - [x] Port `DownloadStore` onto it and delete the two mechanisms it replaced.
 - [x] Prove a write in one store instance is readable by the next instance.
 - [x] Prove every target compiles and links, including `mingwX64` and `linuxX64` from a macOS host.
-- [ ] Prove a cross-process write and read on Windows and Linux CI hosts through the generated NuGet bindings.
+- [x] Exercise cross-process replay and collection writes through the generated bindings on Windows and Linux and through Swift on macOS. Each existing desktop CI smoke step invokes the probe.
+- [ ] Record results from hosted Windows and Linux CI runs.
 - [ ] Add the document round-trip check to every platform CI lane.
 
 See [T2 alternatives and proof](verification/parity.md#t2).
@@ -155,7 +156,7 @@ Acceptance:
 - Windows and Linux exercise the store on their real CI hosts through the generated bindings.
 - Cancellation and disposal behave the same as the rest of the shared API.
 
-The store was proved on a macOS host. T2 also requires cross-process reads on Windows and Linux CI hosts. The desktop restart tests cover Favorites ordering in separate processes. Track CI evidence separately.
+The [desktop probes](verification/parity.md#isolated-desktop-checks) use unique temporary libraries. A child must read its fixture marker before writing. A fresh child verifies the stored replay position and collection. Mobile restart and hosted CI evidence remain open.
 
 ## T3 — Finish the canonical macOS v1 slice
 
@@ -174,7 +175,7 @@ Tasks:
 - [x] Add search and the reciter filter chips (riwayah, style, Verse Sync, clear).
 - [x] Build the library destinations on the T2 store: history and resume, Favorites and user collections.
 - [x] Add play all and shuffle for an edition and a collection.
-- [ ] Implement loading, buffering, offline, unavailable, error and retry states from `PRODUCT.md` on every screen. Catalog, playback and unavailable-item states exist; an offline banner does not.
+- [ ] Implement loading, buffering, offline, unavailable, error and retry states from `PRODUCT.md` on every screen. Catalog failures now offer Retry in History and Collections. Verify offline launch and recovery with saved data.
 - [ ] Apply the redesign's translucent materials, and verify contrast with reduced transparency and increased contrast.
 - [ ] Add keyboard navigation, focus labels, VoiceOver labels and scalable text across the whole journey. Rows, controls and the seek bar carry labels; a full VoiceOver pass is still due.
 - Deferred with the product scope change on 2026-11-23: downloads and offline restart, the reader overlay, focus mode and text-size controls.
@@ -237,7 +238,7 @@ Tasks:
 - [x] Handle generated wrapper disposal and cancellation deterministically.
 - [x] Bind the library destinations to the shared durable store through the generated bindings.
 - [ ] Implement every required state from `PRODUCT.md` with keyboard and Narrator support. The states and keyboard paths exist and every interactive control has a UI Automation name; a live Narrator pass is not yet done.
-- [ ] Produce and clean-install a signed-development x64 MSIX package. The package builds and is signed; the clean install is not yet done.
+- [x] Produce and clean-install a development-signed x64 MSIX. [Windows Sandbox install and launch](verification/parity.md#desktop-listening-checks) passed on 2026-12-13. The full installed journey remains open.
 
 Acceptance: the full v1 journey passes on a clean Windows x64 environment from the installed MSIX package.
 

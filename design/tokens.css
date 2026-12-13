@@ -43,8 +43,8 @@
   --tilawa-card-fallback: #FFFFFF;
   --tilawa-content: #FFFFFF;
   --tilawa-label: #000000;
-  --tilawa-label-secondary: #8A8A8E;
-  --tilawa-label-tertiary: rgba(0,0,0,0.35);
+  --tilawa-label-secondary: #606065;
+  --tilawa-label-tertiary: rgba(0,0,0,0.58);
   --tilawa-hairline: rgba(0,0,0,0.12);
   --tilawa-segment: rgba(120,120,128,0.14);
 }
@@ -61,7 +61,7 @@
   --tilawa-content: #141416;
   --tilawa-label: #FFFFFF;
   --tilawa-label-secondary: #98989D;
-  --tilawa-label-tertiary: rgba(255,255,255,0.40);
+  --tilawa-label-tertiary: rgba(255,255,255,0.56);
   --tilawa-hairline: rgba(255,255,255,0.14);
   --tilawa-segment: rgba(255,255,255,0.12);
 }

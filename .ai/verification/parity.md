@@ -6,13 +6,61 @@ Baseline reviewed 2026-12-13. Each row summarizes earlier evidence. New requirem
 
 | Target | Evidence | Next proof |
 |---|---|---|
-| [macOS](#t3) | Reference desktop preview | Offline and retry states, contrast, scaling, full VoiceOver journey and reference captures |
+| [macOS](#t3) | Signed local release, playback restart, Arabic captures and offline History | Same-process recovery, live contrast, scaling and VoiceOver |
 | [Android](#t1) | Catalog prototype | [T4](../TECH_PLAN.md#t4--implement-android-v1) compact and expanded playback, TalkBack and lifecycle |
 | [iOS](#t1) | Catalog prototype | [T5](../TECH_PLAN.md#t5--implement-ios-v1) iPhone and iPad playback, VoiceOver and lifecycle |
-| [Windows](#t6) | Desktop journey and development install | Clean signed MSIX install, live Narrator and contrast checks |
-| [Linux](#t7) | Installed Flatpak on emulated GNOME Wayland and X11 | Recheck live Orca on the candidate build and physical sleep/wake |
+| [Windows](#t6) | Clean MSIX, bilingual History and offline recovery | Full installed journey, live Narrator and contrast checks |
+| [Linux](#t7) | GNOME 51 Flatpak, isolated Wayland and X11, simulated sleep | Recheck live Orca and physical sleep/wake |
 
 All targets still need [release validation](release-checklist.md). Desktop feature parity describes the established preview experience. Older passes do not cover the changes below.
+
+## Desktop listening checks
+
+2026-12-13, working tree based on `ce17958`. The three native shared test runs each passed 59 tests. New cases cover a completed track replayed halfway across store instances, near-end offsets, changed revisions, Arabic and Latin matching, mixed digits, combined filters and repeatable queue permutations. All three interop smoke runs passed. Bundled content and localization checks passed.
+
+| Target | Scope and result |
+|---|---|
+| macOS ARM64 | The English accessibility tree showed Mujawwad · 114 surahs after filtering and opening Abdul Basit. Back retained 8 of 245 results. Clear restored 245 and Murattal opened by default. History exposed elapsed time and duration. The local release bundle passed ad hoc signing and strict signature verification. Token checks cover secondary text against solid content, card and player backgrounds in both themes. The lowest ratio was 5.29 to 1. |
+| Windows x64 | The native suite passed 46 assertions. UI Automation showed Mujawwad · 114 surahs and saved time pairs in History. No unnamed buttons, sliders, checkboxes or edits were found in the sampled English views. Desktop capture intermittently returned black frames. Reviewed a successful Home capture and a temporary in-app rendering of History. Removed the capture code and rebuilt. The development-signed Release MSIX (0.1.0.5) installed in a fresh Windows Sandbox with no prior Tilawa package and launched a window titled Tilawa. The UI Automation checks were on the unpackaged build. |
+| Ubuntu x64 | The native suite passed 25 assertions. AT-SPI showed the matching Mujawwad recording and no unnamed controls among sampled buttons and sliders. After correcting the History row name, AT-SPI included both position and duration. Reviewed Home and History captures. The Flatpak built with GNOME SDK 51, installed with org.gnome.Platform/x86_64/51 and passed the headless MPRIS checks for playback status, volume, Raise and Quit. The GNOME 51 smoke run logged no libadwaita theme warnings after switching to one generated stylesheet. An isolated Adw.Application loaded the compiled resources and verified tile colors and sync tag borders in light and dark modes, each with high contrast on and off. |
+
+Reviewed the restored History bars beneath the saved position and duration on macOS and Ubuntu, and in a Windows in-app capture. The Windows rebuild without capture code passed all 46 assertions, although desktop capture returned a black frame again.
+
+These checks do not establish the full spoken VoiceOver, Narrator or Orca journeys, large text and increased contrast over live materials, physical sleep and resume, real outage recovery, or end-to-end replay after process restart on every desktop. Recheck Arabic layouts and the filtered context-menu playback actions on release candidates.
+
+## Isolated desktop checks
+
+2026-12-13, working tree based on `ce17958`. This pass supersedes earlier results for the scenarios below. Use temporary state directories and a disposable Windows Sandbox. Keep test volume changes inside Tilawa. No system sleep or live screen readers were used.
+
+### Repeatable checks
+
+The [Swift smoke runner](../../Tilawa/macosApp/Sources/InteropSmoke/Smoke.swift) and [.NET smoke runner](../../Tilawa/interopSmoke/Program.cs) now start writer and reader processes with a private library. The writer verifies a unique marker before writing. It completes a track, seeks near the end, returns halfway and saves a collection item. After restart the reader expects one session, a 30-second resume offset, a zero offset for a changed revision and the same collection item. The existing desktop CI jobs invoke these runners. All three passed locally on their native hosts. Hosted CI results are pending.
+
+### Installed applications and native playback
+
+| Target | Observations |
+|---|---|
+| macOS 27.2.1 ARM64 | Packaged 0.1.0, ad hoc signed and verified. AX actions in an isolated home resumed Al-Fatihah at 0:17. Pause saved 0:21. A fresh process showed ayah 3 of 7 with 0:30 left. Denying the app network access left the two saved sessions readable with Try Again. Reviewed Arabic Home, Reciters, recording, Favorites, History and queue layouts, including the full-width History row. |
+| Windows x64, host build 26300.10251 | Native build passed 77 assertions. Clean development MSIX 0.1.0.5 in Windows Sandbox. Reviewed English and Arabic History with UI Automation and captures. A program-specific outbound block left two sessions readable but initially required returning Home for retry. Added a warning and Try Again to History and collection headers. After unblocking the installed app, Try Again in History restored the 0:17 Continue card and the earlier row without relaunching. In a second clean install, app volume was set to zero and playback advanced to 0:24. A seek to 0:08 followed by playback and pause saved 11,291 ms. After process termination and restart, History showed ayah 2 with 0:40 remaining. |
+| Ubuntu 26.04.1 x64 | Native suite passed 35 assertions. AT-SPI and MPRIS in a private X11 session resumed at 0:17, paused and sought back to 0:08. After Quit and reopen, 0:43 remained. Synthetic logind PrepareForSleep signals paused playback, wake kept the same position and explicit Play advanced it. The installed GNOME 51 Flatpak passed MPRIS checks under Xvfb and headless GNOME Wayland. With networking disabled for the Flatpak, both saved sessions remained readable after Retry. In the native app, restoring access after an isolated hostname failure required a second Retry after 66 seconds. The 0:17 Continue card returned without relaunching. Immediate recovery is unproven. |
+
+Arabic high contrast at 1.3× text scale on Linux exposed an unnamed play button. Recycled rows now refresh their accessible names when the surah changes even if the icon stays the same. AT-SPI found zero unnamed controls in the sampled History (28), Favorites (15) and Reciters (64) controls after the fix. Reviewed the three captures. Desktop resources agree on Verse Sync, Full Audio, History and Resume in Arabic.
+
+### Remaining release checks
+
+Complete the [installed-app checklist](release-checklist.md) on the release candidates. Recheck immediate Linux recovery and a network outage followed by successful Retry in the same macOS process. The samples above do not cover every screen, keyboard path, filtered context action, live material contrast combination, update or consent flow. Physical sleep, real media keys and spoken VoiceOver, Narrator and Orca journeys still need dedicated testing. Keep these distinct from accessibility-tree and simulated interruption checks.
+
+## Desktop performance checks
+
+2026-12-13, working tree based on `ce17958`, Debug builds on each native host. Accessibility drivers repeated Home, Reciters and History switches (40 idle and 30 playing cycles), opened Al-Husary and Al-Minshawi, scrolled 114 surahs, used Favorites, the queue and every Settings option. Times are medians. User data was backed up and restored on each machine.
+
+| Target | Result |
+|---|---|
+| macOS 27.2 ARM64 | Switching to History fell from 1,178 ms to 141 ms, Reciters from 135 to 101 ms and Home from 147 to 78 ms. Destinations stay alive out of sight. They keep the appearance and accent they were last shown in and catch up when shown. Reviewed History and Reciters captures after switching to Light and Gold while they were hidden. Accent changes take 85 ms, previously 151 ms. Appearance takes 324 ms, previously 303 ms. One sample of opening Al-Husary took 223 ms, previously 194 ms. Without the kept destinations it took 170 ms, so the remaining push cost needs one navigation stack per destination. |
+| Windows x64 | Switching took 23 to 35 ms with up to 262 ms on the slowest switch. Hidden page stacks keep their theme through theme and accent changes and catch up in 14 to 36 ms when next shown. Accent changes fell from 173 ms to about 80 ms and theme changes from about 100 ms to 45 ms. Reviewed Favorites and Home captures after a hidden change from Green to Gold. The native suite passed 77 assertions. |
+| Ubuntu 26.04 x64 | Switching to Reciters took 10 ms. Opening Al-Husary took 180 ms after the 250 ms GTK adds to accessibility activation, and 127 ms by in-app frame timing. A reciter, Favorites or collection fills one screen of rows before layout and the rest once sized. Gir.Core 0.8.1 kept every old playbin through its floating reference and bus messages, with its HTTP session and buffers. After the fix, souphttpsrc threads stay at one during playback and none after Stop, previously six. Trimming malloc arenas after teardown keeps a session flat. Resident memory ended the suite at 618 MB, previously 833 MB, and repeated navigation levels off near 470 MB. No GTK criticals. The native suite passed 45 assertions. |
+
+All three interop smoke runs passed. These are development-build timings through accessibility drivers. Recheck on release candidates.
 
 ## Mobile first journey
 
@@ -20,7 +68,7 @@ On both phones choose a reciter and recording, start a surah, navigate away, loc
 
 ## Regression scenarios
 
-The following are required outcomes. The gaps came from source review on 2026-12-13 and await runtime verification.
+These are required outcomes. See [desktop listening checks](#desktop-listening-checks) and [isolated checks](#isolated-desktop-checks) for the tested subset.
 
 | Scenario | Expected result |
 |---|---|
@@ -33,7 +81,7 @@ The following are required outcomes. The gaps came from source review on 2026-12
 | Open a reciter without curated metadata | Hide country and dates. Check Al-Husary and Al-Minshawi specifically. |
 | Relaunch on a shared display | Home shows curated discovery. Prior listening details appear in History. |
 
-Source review found that [the store](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/LibraryStore.kt) keeps the furthest progress. Desktop Continue cards use a 98% threshold while [the shared seek rule](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/domain/model/LibraryModels.kt) checks the last two seconds and revision. The [macOS grid](../../Tilawa/macosApp/Sources/TilawaMac/Features/Reciters/ReciterGridView.swift) passes a reciter without the matching edition.
+Before the 2026-12-13 fixes, source review found that [the store](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/LibraryStore.kt) keeps the furthest progress. Desktop Continue cards used a 98% threshold while [the shared seek rule](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/domain/model/LibraryModels.kt) checks the last two seconds and revision. The [macOS grid](../../Tilawa/macosApp/Sources/TilawaMac/Features/Reciters/ReciterGridView.swift) passed a reciter without the matching edition.
 
 ## Historical evidence
 

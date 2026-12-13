@@ -159,6 +159,7 @@ Phones use a compact bar that expands into the primary playback surface.
 - The far-right toolbar button opens and closes the queue sidebar on macOS. It starts with Now Playing, followed by upcoming surahs in playback order. Each row shows the surah number and length.
 - The surah menu offers Play Next and Add to Queue. Play Next inserts immediately after the current surah, and Add to Queue appends to the end. Starting playback from an edition or collection loads that source's queue.
 - Upcoming surahs can be reordered by dragging or with Move Up and Move Down. A dragged row is selected and lifts above the list, and its slot is outlined where it will land. Their menu offers Remove from Queue. Clear empties the upcoming list while the current surah continues.
+- Play All follows muṣḥaf order for a recording or manual order for a collection. Shuffle creates a fresh random permutation of available entries. Each slot plays once, including deliberately repeated tracks. Neither action changes the saved order.
 - Queue edits apply to the current listening session. Playback follows the edited order and stops when the queue ends. Editions play as separate surah tracks.
 
 ### Closing the window
@@ -257,10 +258,10 @@ Content:
 - A "Continue listening" card for the surah in the player, playing or paused; with nothing loaded, as after a relaunch, the newest unfinished session. It shows the surah, reciter, style, riwayah, the live ayah or time position and the remaining time, with Resume, or Pause while it plays. It has no progress bar.
 - The surah in the card is still being listened to, so the history list leaves it out until another surah replaces it.
 - A history list with a session count, grouped by day: today, yesterday, then earlier periods.
-- Each row shows surah number and name, reciter, recording style, riwayah, last position and duration, and timestamp. The number becomes play/pause on hover. Use the same position information for assistive technology.
+- Each row shows surah number and name, reciter, recording style, riwayah, last position and duration, and timestamp. A thin progress bar beneath the time pair shows the latest saved position divided by duration, left to right in both languages. Seeking back or replaying moves it back. The number becomes play/pause on hover. Use the same position information for assistive technology.
 - A per-row remove action.
 
-History is one flat list, newest first. It has no completion filters.
+History keeps one local entry per provider, edition and surah. Replaying updates the same entry. Entries have no age or count limit and remain until the listener removes them or clears History. The list is newest first and has no completion filters.
 
 ### 5. Collections
 
@@ -347,8 +348,8 @@ Each platform maps this to its own material system. Translucency is never allowe
 | Quran surface | `#FDFBF7` |
 | Quran text | `#1A1613` |
 | Primary label | `#000000` |
-| Secondary label | `#8A8A8E` |
-| Tertiary label | `rgba(0,0,0,0.35)` |
+| Secondary label | `#606065` |
+| Tertiary label | `rgba(0,0,0,0.58)` |
 | Hairline | `rgba(0,0,0,0.12)` |
 | Interaction accent | `#007AFF` |
 | Accent fill | `rgba(0,122,255,0.12)` |
@@ -526,7 +527,7 @@ The existing text's JSON and compiled verses match exactly. The product owner co
 | Storage budget | حد التخزين |
 | No results | لا نتائج |
 
-Confirm the proposed Arabic terms from History onward in P0 for v1 features. Confirm deferred terms when their features return.
+Use the v1 terms above on all platforms. Review deferred terms when their features return.
 
 A successful empty list is an empty state, not a connection failure. A failed request presents the shared safe message and retry eligibility. Untimed recordings play in full with no ayah position. Compact layouts use native stacked destinations and a compact player bar that expands into the primary playback surface; expanded and desktop layouts use the native sidebar and the persistent player bar as defined above. The download and bookmark terms in the table wait for their later features.
 

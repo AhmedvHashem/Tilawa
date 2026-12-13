@@ -14,6 +14,6 @@ Start with [agent instructions](../AGENTS.md) and the [setup runners](../setup/S
 
 ## Platform status
 
-As of 2026-12-13 the three desktop previews share the established macOS feature set. The new resume and selection requirements remain open. Android and iOS have catalog prototypes. See the [platform matrix](verification/parity.md#platform-matrix) for the remaining checks.
+As of 2026-12-13 the three desktop previews share the established macOS feature set. See [desktop listening checks](verification/parity.md#desktop-listening-checks) and [isolated desktop checks](verification/parity.md#isolated-desktop-checks) for restart, offline, accessibility and packaging results. Android and iOS have catalog prototypes. See the [platform matrix](verification/parity.md#platform-matrix) for the remaining checks.
 
 Keep phase IDs stable. Update the specifications when behavior or ownership changes, the plans when tasks change, and the evidence log after testing. A roadmap proposal alone never expands v1.
