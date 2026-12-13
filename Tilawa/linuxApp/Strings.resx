@@ -51,7 +51,6 @@
   <data name="Don’t Share" xml:space="preserve"><value>Don’t Share</value></data>
   <data name="Download" xml:space="preserve"><value>Download</value></data>
   <data name="Drag to reorder" xml:space="preserve"><value>Drag to reorder</value></data>
-  <data name="Egypt · {0}–{1}" xml:space="preserve"><value>Egypt · {0}–{1}</value></data>
   <data name="Enter" xml:space="preserve"><value>Enter</value></data>
   <data name="Favorites" xml:space="preserve"><value>Favorites</value></data>
   <data name="Featured Reciters" xml:space="preserve"><value>Featured Reciters</value></data>
@@ -100,7 +99,6 @@
   <data name="Now Playing" xml:space="preserve"><value>Now Playing</value></data>
   <data name="Offline" xml:space="preserve"><value>Offline</value></data>
   <data name="Offline · The catalog could not be reached" xml:space="preserve"><value>Offline · The catalog could not be reached</value></data>
-  <data name="Only reciters with verified ayah timing" xml:space="preserve"><value>Only reciters with verified ayah timing</value></data>
   <data name="Open Reciter" xml:space="preserve"><value>Open Reciter</value></data>
   <data name="Pause" xml:space="preserve"><value>Pause</value></data>
   <data name="Pause {0}" xml:space="preserve"><value>Pause {0}</value></data>
@@ -108,6 +106,7 @@
   <data name="Play" xml:space="preserve"><value>Play</value></data>
   <data name="Play a surah or add one from its menu." xml:space="preserve"><value>Play a surah or add one from its menu.</value></data>
   <data name="Play All" xml:space="preserve"><value>Play All</value></data>
+  <data name="Play available surahs" xml:space="preserve"><value>Play available surahs</value></data>
   <data name="Play Complete Muṣḥaf" xml:space="preserve"><value>Play Complete Muṣḥaf</value></data>
   <data name="Play Next" xml:space="preserve"><value>Play Next</value></data>
   <data name="Play or Pause" xml:space="preserve"><value>Play or Pause</value></data>
@@ -131,6 +130,7 @@
   <data name="Recitations" xml:space="preserve"><value>Recitations</value></data>
   <data name="Reciter catalog loaded." xml:space="preserve"><value>Reciter catalog loaded.</value></data>
   <data name="Reciters" xml:space="preserve"><value>Reciters</value></data>
+  <data name="Reciters with ayah timing on at least one recording" xml:space="preserve"><value>Reciters with ayah timing on at least one recording</value></data>
   <data name="Recording Unavailable" xml:space="preserve"><value>Recording Unavailable</value></data>
   <data name="Recordings" xml:space="preserve"><value>Recordings</value></data>
   <data name="Remove from Collection" xml:space="preserve"><value>Remove from Collection</value></data>
@@ -196,7 +196,6 @@
   <data name="Waiting for catalog" xml:space="preserve"><value>Waiting for catalog</value></data>
   <data name="Yesterday" xml:space="preserve"><value>Yesterday</value></data>
   <data name="{0:N0} of {1:N0}" xml:space="preserve"><value>{0:N0} of {1:N0}</value></data>
-  <data name="{0:P0} heard" xml:space="preserve"><value>{0:P0} heard</value></data>
   <data name="{0} of 114 surahs" xml:space="preserve"><value>{0} of 114 surahs</value></data>
   <data name="{0} of {1}" xml:space="preserve"><value>{0} of {1}</value></data>
   <data name="{0} recitations|one" xml:space="preserve"><value>{0} recitation</value></data>

@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace TilawaWindows.Core;
 
@@ -25,6 +27,8 @@ public sealed class Preferences
         bool AutoCheckUpdates = true,
         string? Language = null);
 
+    private readonly object _saveGate = new();
+    private Task _pendingSave = Task.CompletedTask;
     private AppearanceChoice _appearance;
     private AccentChoice _accent;
     private bool? _shareDiagnostics;
@@ -80,7 +84,7 @@ public sealed class Preferences
     public bool AutoCheckUpdates
     {
         get => _autoCheckUpdates;
-        set { if (_autoCheckUpdates != value) { _autoCheckUpdates = value; Save(); Changed?.Invoke(); } }
+        set { if (_autoCheckUpdates != value) { _autoCheckUpdates = value; Save(); } }
     }
 
     /// <summary>"en" or "ar", or null to follow Windows. Applies when Tilawa next opens.</summary>
@@ -93,18 +97,35 @@ public sealed class Preferences
     /// <summary>Appearance or accent changed.</summary>
     public event Action? Changed;
 
+    public void Flush(int timeoutMs = 2000)
+    {
+        Task pending;
+        lock (_saveGate) pending = _pendingSave;
+        try { pending.Wait(timeoutMs); } catch (Exception) { }
+    }
+
     private void Save()
     {
-        try
+        var snapshot = new Stored(_appearance, _accent, _shareDiagnostics, _autoCheckUpdates, _language);
+        lock (_saveGate)
         {
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
-            var temporary = FilePath + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(new Stored(_appearance, _accent, _shareDiagnostics, _autoCheckUpdates, _language), PreferencesJson.Default.Stored));
-            File.Move(temporary, FilePath, overwrite: true);
-        }
-        catch (Exception)
-        {
-            // A preference that can't be written applies for this session only.
+            _pendingSave = _pendingSave.ContinueWith(_ =>
+            {
+                lock (_saveGate)
+                {
+                    try
+                    {
+                        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(FilePath)!);
+                        var temporary = FilePath + ".tmp";
+                        File.WriteAllText(temporary, JsonSerializer.Serialize(snapshot, PreferencesJson.Default.Stored));
+                        File.Move(temporary, FilePath, overwrite: true);
+                    }
+                    catch (Exception)
+                    {
+                        // A preference that can't be written applies for this session only.
+                    }
+                }
+            }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
     }
 }

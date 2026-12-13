@@ -370,22 +370,6 @@
         }
       }
     },
-    "%lld percent heard, %@" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تم سماع %lld بالمئة، %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld percent heard, %2$@"
-          }
-        }
-      }
-    },
     "%lld recitations" : {
       "localizations" : {
         "ar" : {
@@ -1097,16 +1081,6 @@
         }
       }
     },
-    "%lld%% heard" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تم سماع %lld٪"
-          }
-        }
-      }
-    },
     "Accent color" : {
       "localizations" : {
         "ar" : {
@@ -1525,26 +1499,6 @@
         }
       }
     },
-    "Egypt · 1917–1980" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مصر · ١٩١٧–١٩٨٠"
-          }
-        }
-      }
-    },
-    "Egypt · 1920–1969" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مصر · ١٩٢٠–١٩٦٩"
-          }
-        }
-      }
-    },
     "Every resume point on this Mac is removed." : {
       "localizations" : {
         "ar" : {
@@ -1876,6 +1830,16 @@
         }
       }
     },
+    "No reciters available" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد قرّاء متاحون"
+          }
+        }
+      }
+    },
     "No reciters match" : {
       "localizations" : {
         "ar" : {
@@ -1956,12 +1920,12 @@
         }
       }
     },
-    "Only reciters with verified ayah timing" : {
+    "Reciters with ayah timing on at least one recording" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "القرّاء الذين لهم توقيت آيات موثّق فقط"
+            "value" : "القرّاء الذين يتوفر توقيت الآيات لتسجيل واحد لهم على الأقل"
           }
         }
       }
@@ -2052,6 +2016,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "شغّل سورة أو أضفها من قائمتها."
+          }
+        }
+      }
+    },
+    "Play available surahs" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل السور المتاحة"
           }
         }
       }

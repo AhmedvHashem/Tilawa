@@ -6,6 +6,10 @@ namespace Tilawa.Linux;
 /// <summary>A clock-local sliding timing rule. No animation source runs while paused.</summary>
 internal sealed class AyahLens
 {
+    private static readonly Pango.FontDescription LabelFont = Pango.FontDescription.FromString("sans 8px");
+    private static readonly Pango.FontDescription ActiveLabelFont = Pango.FontDescription.FromString("sans bold 8px");
+    private static readonly (double X, double Y)[] OctagonVertices = CreateOctagonVertices();
+
     private readonly Playback playback;
     private bool dragging;
     private double origin;
@@ -13,6 +17,7 @@ internal sealed class AyahLens
     private double pointerY;
     private double? preview;
     private double? hover;
+    private int lastHoverIdx = -1;
     private Guid? identity;
     private int? spokenAyah;
     private int lastTimingCount = -1;
@@ -26,6 +31,19 @@ internal sealed class AyahLens
     private bool updatingAccessible;
     public Gtk.Overlay View { get; } = Gtk.Overlay.New();
     public Gtk.DrawingArea Widget { get; } = Gtk.DrawingArea.New();
+    public Gtk.Widget AccentProbe => accentProbe;
+
+    private static (double X, double Y)[] CreateOctagonVertices()
+    {
+        var vertices = new (double X, double Y)[16];
+        for (var i = 0; i < 16; i++)
+        {
+            var a = (i * 22.5 - 90) * Math.PI / 180;
+            var r = i % 2 == 0 ? 11.35 : 8.69;
+            vertices[i] = (Math.Cos(a) * r, Math.Sin(a) * r);
+        }
+        return vertices;
+    }
 
     public AyahLens(Playback playback)
     {
@@ -75,6 +93,7 @@ internal sealed class AyahLens
             // Keep the bottom toolbar from turning a lens drag into a window move.
             drag.SetState(Gtk.EventSequenceState.Claimed);
             dragging = true;
+            lastHoverIdx = -1;
             origin = playback.Position;
             pointerX = args.StartX;
             pointerY = args.StartY;
@@ -100,8 +119,28 @@ internal sealed class AyahLens
         };
         Widget.AddController(drag);
         var motion = Gtk.EventControllerMotion.New();
-        motion.OnMotion += (_, args) => { hover = playback.Position + (args.X - Widget.GetWidth() / 2.0) / Scale() * 1000; Widget.QueueDraw(); };
-        motion.OnLeave += (_, _) => { hover = null; Widget.QueueDraw(); };
+        motion.OnMotion += (_, args) =>
+        {
+            var h = playback.Position + (args.X - Widget.GetWidth() / 2.0) / Scale() * 1000;
+            hover = h;
+            var timing = playback.Timing;
+            var idx = !dragging ? SpanIndex(timing, h) : -1;
+            var validIdx = idx >= 0 && h < timing[idx].EndMs && timing[idx].Verse > 0 ? idx : -1;
+            if (validIdx != lastHoverIdx)
+            {
+                lastHoverIdx = validIdx;
+                Widget.QueueDraw();
+            }
+        };
+        motion.OnLeave += (_, _) =>
+        {
+            hover = null;
+            if (lastHoverIdx != -1)
+            {
+                lastHoverIdx = -1;
+                Widget.QueueDraw();
+            }
+        };
         Widget.AddController(motion);
         var keys = Gtk.EventControllerKey.New();
         keys.OnKeyPressed += (_, args) =>
@@ -198,6 +237,8 @@ internal sealed class AyahLens
         }
     }
 
+    public void ForceRedraw() => Widget.QueueDraw();
+
     private void Draw(Gtk.DrawingArea widget, Cairo.Context cr, int width, int height)
     {
         var ctx = cr.Handle.DangerousGetHandle();
@@ -262,6 +303,7 @@ internal sealed class AyahLens
 
         var reachMs = (mid / scale + 1) * 1000;
         var startIdx = Math.Max(0, SpanIndex(timing, time - reachMs));
+        using var layout = widget.CreatePangoLayout("");
         for (var i = startIdx; i < timing.Count && timing[i].StartMs <= time + reachMs; i++)
         {
             var span = timing[i];
@@ -274,7 +316,7 @@ internal sealed class AyahLens
             {
                 var fade = Math.Clamp(Math.Min(x, width - x) / 28, 0, 1);
                 var labelColor = isRead ? accent : ink;
-                Text(widget, ctx, L.Number(span.Verse), x, y - 14, 8, labelColor, fade);
+                Text(layout, ctx, L.Number(span.Verse), x, y - 14, labelColor, fade);
             }
         }
 
@@ -289,12 +331,11 @@ internal sealed class AyahLens
 
         Accent(0.95);
         cairo_set_line_width(ctx, 1.2);
-        for (var i = 0; i < 16; i++)
+        for (var i = 0; i < OctagonVertices.Length; i++)
         {
-            var a = (i * 22.5 - 90) * Math.PI / 180;
-            var r = i % 2 == 0 ? 11.35 : 8.69;
-            if (i == 0) cairo_move_to(ctx, mid + Math.Cos(a) * r, y + Math.Sin(a) * r);
-            else cairo_line_to(ctx, mid + Math.Cos(a) * r, y + Math.Sin(a) * r);
+            var (vx, vy) = OctagonVertices[i];
+            if (i == 0) cairo_move_to(ctx, mid + vx, y + vy);
+            else cairo_line_to(ctx, mid + vx, y + vy);
         }
         cairo_close_path(ctx);
         cairo_stroke(ctx);
@@ -305,14 +346,13 @@ internal sealed class AyahLens
         cairo_stroke(ctx);
 
         var active = activeIdx >= 0 && time < timing[activeIdx].EndMs && timing[activeIdx].Verse > 0 ? timing[activeIdx] : default;
-        if (active.Verse > 0) Text(widget, ctx, L.Number(active.Verse), mid, y - 5, 8, accent, 1, bold: true);
+        if (active.Verse > 0) Text(layout, ctx, L.Number(active.Verse), mid, y - 5, accent, 1, bold: true);
     }
 
-    private static void Text(Gtk.Widget widget, nint cr, string text, double x, double y, int size, SurahArtwork.GdkRgba color, double alpha, bool bold = false)
+    private static void Text(Pango.Layout layout, nint cr, string text, double x, double y, SurahArtwork.GdkRgba color, double alpha, bool bold = false)
     {
-        using var layout = widget.CreatePangoLayout(text);
-        using var font = Pango.FontDescription.FromString(bold ? $"sans bold {size}px" : $"sans {size}px");
-        layout.SetFontDescription(font);
+        layout.SetFontDescription(bold ? ActiveLabelFont : LabelFont);
+        layout.SetText(text, -1);
         layout.GetPixelSize(out var w, out _);
         color.Alpha = (float)alpha;
         SurahArtwork.ShowLayout(cr, layout.Handle.DangerousGetHandle(), x - w / 2.0, y, in color);

@@ -55,6 +55,12 @@ def verify_against_macos(tokens: dict) -> None:
         assert brand["surfaces"][key]["light"].upper() == sl, f"{key}.light mismatch vs Theme.swift"
         assert brand["surfaces"][key]["dark"].upper() == sd, f"{key}.dark mismatch vs Theme.swift"
 
+    for mode, foreground in zip(("light", "dark"), swift_pair("labelSecondary")):
+        palette = tokens["platforms"]["macos"][mode]
+        assert foreground == palette["labelSecondary"], f"Secondary label mismatch in {mode}"
+        for background in ("content", "cardFallback", "playerFallback"):
+            assert contrast_ratio(foreground, palette[background]) >= 4.5, f"Low contrast on {mode} {background}"
+
     for name, swift_name in [("green", "greenColor"), ("gold", "goldColor")]:
         sl, sd = swift_pair(swift_name)
         assert brand["accents"][name]["light"].upper() == sl, f"{name}.light mismatch vs Theme.swift"
@@ -244,8 +250,8 @@ def gtk_vars(b: dict, mode: str, indent: str = "  ") -> list[str]:
 GTK_HEADER = "/* Generated from design/tokens.json by Tilawa/scripts/generate_tokens.py — do not hand-edit. */"
 
 
-def generate_gtk_css(tokens: dict) -> dict[str, str]:
-    """Return libadwaita's style.css, style-dark.css and style-hc.css keyed by file name."""
+def generate_gtk_css(tokens: dict) -> str:
+    """Generate the application stylesheet for GTK 4.20 and later."""
     b = tokens["brand"]
     player_h = tokens["platforms"]["linux"]["metrics"]["playerBarHeight"]
     base = [
@@ -313,40 +319,36 @@ def generate_gtk_css(tokens: dict) -> dict[str, str]:
         "  color: #E2C88E;",
         "  border: 1px solid alpha(var(--accent-bg-color), 0.28);",
         "}",
-    ]
-    dark = [
-        GTK_HEADER,
-        "/* Loaded on top of style.css while Adw.StyleManager:dark is true (system or in-app Appearance). */",
         "",
-        ":root {",
-        *gtk_vars(b, "dark"),
+        "@media (prefers-color-scheme: dark) {",
+        "  :root {",
+        *gtk_vars(b, "dark", indent="    "),
+        "  }",
         "}",
-    ]
-    hc = [
-        GTK_HEADER,
-        "/* Loaded on top of style.css (and style-dark.css) while the system high-contrast setting is on. */",
         "",
-        ".tilawa-reciter-tile {",
-        "  background-color: var(--window-bg-color);",
-        "  background-image: none;",
-        "  color: var(--window-fg-color);",
-        "  border: 1px solid currentColor;",
-        "}",
-        ".tilawa-mushaf-tile, .tilawa-ornament-tile {",
-        "  border: 1px solid currentColor;",
-        "}",
-        ".tilawa-ayah-pill, .tilawa-sync-tag {",
-        "  background-color: transparent;",
-        "  border: 1px solid currentColor;",
-        "}",
-        "row.tilawa-now-playing {",
-        "  box-shadow: inset 3px 0 var(--accent-color);",
+        "@media (prefers-contrast: more) {",
+        "  .tilawa-reciter-tile {",
+        "    background-color: var(--window-bg-color);",
+        "    background-image: none;",
+        "    color: var(--window-fg-color);",
+        "    border: 1px solid currentColor;",
+        "  }",
+        "  .tilawa-mushaf-tile, .tilawa-ornament-tile {",
+        "    border: 1px solid currentColor;",
+        "  }",
+        "  .tilawa-ayah-pill, .tilawa-sync-tag {",
+        "    background-color: transparent;",
+        "    border: 1px solid currentColor;",
+        "  }",
+        "  row.tilawa-now-playing {",
+        "    box-shadow: inset 3px 0 var(--accent-color);",
+        "  }",
         "}",
     ]
-    return {name: "\n".join(lines) + "\n" for name, lines in [("style.css", base), ("style-dark.css", dark), ("style-hc.css", hc)]}
+    return "\n".join(base) + "\n"
 
 
-def self_check(css_text: str, xaml_text: str, gtk: dict[str, str]) -> None:
+def self_check(css_text: str, xaml_text: str, gtk: str) -> None:
     root_el = ET.fromstring(xaml_text)
     key_attr = "{http://schemas.microsoft.com/winfx/2006/xaml}Key"
     themes = {
@@ -358,9 +360,10 @@ def self_check(css_text: str, xaml_text: str, gtk: dict[str, str]) -> None:
     assert themes["Light"] == themes["Dark"] == themes["HighContrast"], (
         f"ThemeDictionaries define different keys: {themes['Light'] ^ themes['HighContrast'] or themes['Light'] ^ themes['Dark']}"
     )
-    for name, txt in [("tokens.css", css_text), *gtk.items()]:
+    for name, txt in [("tokens.css", css_text), ("style.css", gtk)]:
         assert txt.count("{") == txt.count("}"), f"Unbalanced braces in {name}"
-    assert "@media" not in "".join(gtk.values()), "GTK sheets rely on AdwApplication's style-*.css loading, not media queries"
+    assert "@media (prefers-color-scheme: dark)" in gtk
+    assert "@media (prefers-contrast: more)" in gtk
 
 
 def write(path: Path, text: str) -> None:
@@ -379,9 +382,8 @@ def main() -> None:
 
     write(OUT_CSS, css_text)
     write(OUT_XAML, xaml_text)
-    for name, text in gtk.items():
-        write(OUT_GTK_DIR / name, text)
-    outputs = [OUT_CSS, OUT_XAML, *(OUT_GTK_DIR / n for n in gtk)]
+    write(OUT_GTK_DIR / "style.css", gtk)
+    outputs = [OUT_CSS, OUT_XAML, OUT_GTK_DIR / "style.css"]
     print("Tokens validated against macOS Theme.swift/Home.dc.html and generated: " + ", ".join(str(p.relative_to(ROOT).as_posix()) for p in outputs) + ".")
 
 

@@ -26,7 +26,10 @@ extension QueueItem {
 /// library destinations resolve reciters, editions and surahs through it.
 @MainActor
 final class Catalog: ObservableObject {
+    nonisolated static let rules = ListeningRules()
+
     @Published private(set) var reciters: [Reciter] = []
+    @Published private(set) var featuredReciters: [Reciter] = []
     @Published private(set) var chapters: [Chapter] = []
     @Published private(set) var isLoading = false
     @Published private(set) var failure: String?
@@ -44,13 +47,17 @@ final class Catalog: ObservableObject {
     private var hasSyncByReciter: [CatalogKey: Bool] = [:]
     private var preferredEditionByReciter: [CatalogKey: RecitationEdition] = [:]
     private var queueByEdition: [CatalogKey: [QueueItem]] = [:]
+    private var reciterSearchKeys: [CatalogKey: (name: String, arabic: String)] = [:]
+    private var chapterSearchKeys: [Int32: (name: String, translated: String, arabic: String)] = [:]
+    private var editionSearchKeys: [CatalogKey: (arabicStyle: String, arabicRiwayah: String)] = [:]
+    private var snapshotKeyCache: [String: String] = [:]
     private let library: QuranLibrary
 
     private static let styleOrder = ["Murattal", "Mujawwad", "Muʿallim", "مرتل", "مجود", "معلم"]
 
     init(library: QuranLibrary) { self.library = library }
 
-    var isLoaded: Bool { !reciters.isEmpty }
+    @Published private(set) var isLoaded = false
 
     func load() async {
         guard !isLoaded, !isLoading else { return }
@@ -64,6 +71,18 @@ final class Catalog: ObservableObject {
 
             let (resolvedChapters, reciters, editions) = try await (loadedChapters, recitersResult, editionsResult)
             if chapters.isEmpty { chapters = resolvedChapters }
+            if chapterSearchKeys.isEmpty {
+                var chKeys: [Int32: (name: String, translated: String, arabic: String)] = [:]
+                chKeys.reserveCapacity(chapters.count)
+                for chapter in chapters {
+                    chKeys[chapter.id] = (
+                        name: Self.rules.searchKey(value: chapter.name),
+                        translated: Self.rules.searchKey(value: chapter.translatedName),
+                        arabic: Self.rules.searchKey(value: chapter.arabicName)
+                    )
+                }
+                chapterSearchKeys = chKeys
+            }
             if let failure = reciters.failure { return fail(failure) }
             if let failure = editions.failure { return fail(failure) }
 
@@ -77,6 +96,26 @@ final class Catalog: ObservableObject {
                 reciters.reciters.map { (CatalogKey(provider: $0.provider, id: $0.id), $0) },
                 uniquingKeysWith: { first, _ in first }
             )
+            var rKeys: [CatalogKey: (name: String, arabic: String)] = [:]
+            rKeys.reserveCapacity(reciters.reciters.count)
+            for reciter in reciters.reciters {
+                rKeys[CatalogKey(provider: reciter.provider, id: reciter.id)] = (
+                    name: Self.rules.searchKey(value: reciter.name),
+                    arabic: Self.rules.searchKey(value: reciter.arabicName)
+                )
+            }
+            reciterSearchKeys = rKeys
+
+            var eKeys: [CatalogKey: (arabicStyle: String, arabicRiwayah: String)] = [:]
+            eKeys.reserveCapacity(editions.editions.count)
+            for edition in editions.editions {
+                eKeys[CatalogKey(provider: edition.provider, id: edition.id)] = (
+                    arabicStyle: Self.rules.searchKey(value: edition.arabicStyle),
+                    arabicRiwayah: Self.rules.searchKey(value: edition.riwayah.arabicName)
+                )
+            }
+            editionSearchKeys = eKeys
+
             queueByEdition = [:]
             rebuildDerivedCaches(from: grouped)
             // The shared core picks the choices, so every app offers the same ones.
@@ -91,7 +130,11 @@ final class Catalog: ObservableObject {
             }
             styleOptions = editions.filterStyles.map(styleName)
             moreStyleOptions = editions.moreStyles.map(styleName)
+            featuredReciters = reciters.reciters.filter { reciter in
+                editionsByReciter[CatalogKey(provider: reciter.provider, id: reciter.id)]?.contains(where: \.isFeatured) == true
+            }
             self.reciters = reciters.reciters
+            isLoaded = true
         } catch {
             Diagnostics.log.error("Catalog failed to load: \(error.localizedDescription)")
             failure = error.localizedDescription
@@ -189,6 +232,93 @@ final class Catalog: ObservableObject {
         let items = chapters(in: edition).map { QueueItem(reciter: reciter, edition: edition, chapter: $0) }
         queueByEdition[key] = items
         return items
+    }
+
+    func searchKey(for query: String) -> String {
+        Self.rules.searchKey(value: query)
+    }
+
+    private func cachedSearchKey(_ value: String) -> String {
+        if let cached = snapshotKeyCache[value] { return cached }
+        let key = Self.rules.searchKey(value: value)
+        if snapshotKeyCache.count < 1024 { snapshotKeyCache[value] = key }
+        return key
+    }
+
+    func matches(_ reciter: Reciter, queryKey: String) -> Bool {
+        if queryKey.isEmpty { return true }
+        if let keys = reciterSearchKeys[CatalogKey(provider: reciter.provider, id: reciter.id)] {
+            return keys.name.contains(queryKey) || keys.arabic.contains(queryKey)
+        }
+        return cachedSearchKey(reciter.name).contains(queryKey) || cachedSearchKey(reciter.arabicName).contains(queryKey)
+    }
+
+    func matches(_ favorite: FavoriteReciter, queryKey: String) -> Bool {
+        if queryKey.isEmpty { return true }
+        if let reciter = reciter(of: favorite) {
+            return matches(reciter, queryKey: queryKey)
+        }
+        return cachedSearchKey(favorite.name).contains(queryKey) ||
+            (favorite.arabicName.map { cachedSearchKey($0).contains(queryKey) } ?? false)
+    }
+
+    func matches(_ chapter: Chapter, queryKey: String, queryNumber: Int32?) -> Bool {
+        if queryKey.isEmpty { return true }
+        if let queryNumber, queryNumber == chapter.id { return true }
+        if let keys = chapterSearchKeys[chapter.id] {
+            return keys.name.contains(queryKey) || keys.translated.contains(queryKey) || keys.arabic.contains(queryKey)
+        }
+        return cachedSearchKey(chapter.name).contains(queryKey) ||
+            cachedSearchKey(chapter.translatedName).contains(queryKey) ||
+            cachedSearchKey(chapter.arabicName).contains(queryKey)
+    }
+
+    func matches(_ recording: SurahRecording, queryKey: String, queryNumber: Int32?) -> Bool {
+        if queryKey.isEmpty { return true }
+        if let chapter = chapter(recording.chapterId), matches(chapter, queryKey: queryKey, queryNumber: queryNumber) {
+            return true
+        }
+        let reciter = reciter(of: recording)
+        if let reciter, matches(reciter, queryKey: queryKey) {
+            return true
+        }
+        let edition = edition(of: recording)
+        if let edition, let edKeys = editionSearchKeys[CatalogKey(provider: edition.provider, id: edition.id)] {
+            if edKeys.arabicStyle.contains(queryKey) || edKeys.arabicRiwayah.contains(queryKey) {
+                return true
+            }
+        }
+        if reciter?.name != recording.reciterName, cachedSearchKey(recording.reciterName).contains(queryKey) {
+            return true
+        }
+        if let reciterArabic = recording.reciterArabicName,
+           reciter?.arabicName != reciterArabic,
+           cachedSearchKey(reciterArabic).contains(queryKey) {
+            return true
+        }
+        if cachedSearchKey(recording.style).contains(queryKey) {
+            return true
+        }
+        if let arabicStyle = recording.arabicStyle,
+           edition?.arabicStyle != arabicStyle,
+           cachedSearchKey(arabicStyle).contains(queryKey) {
+            return true
+        }
+        if cachedSearchKey(recording.riwayah).contains(queryKey) {
+            return true
+        }
+        if let arabicRiwayah = recording.arabicRiwayah,
+           edition?.riwayah.arabicName != arabicRiwayah,
+           cachedSearchKey(arabicRiwayah).contains(queryKey) {
+            return true
+        }
+        return false
+    }
+
+    func matches(_ recording: SurahRecording, query: String) -> Bool {
+        if query.isEmpty { return true }
+        let queryKey = searchKey(for: query)
+        return matches(recording, queryKey: queryKey, queryNumber: Int32(queryKey))
     }
 
     /// A saved recording, or nil when it has left the catalog.

@@ -55,10 +55,15 @@ final class NowPlaying: ObservableObject {
 
     private let library: QuranLibrary
     private let history: ListeningHistory
+    private let currentRecordingSubject = CurrentValueSubject<SurahRecording?, Never>(nil)
     private var subscriptions: Set<AnyCancellable> = []
     private var loadGeneration = 0
     private var autoplayOnLoad = true
     private var lastSaved = Date.distantPast
+
+    var currentRecordingPublisher: AnyPublisher<SurahRecording?, Never> {
+        currentRecordingSubject.eraseToAnyPublisher()
+    }
 
     init(library: QuranLibrary, player: PlaybackController, history: ListeningHistory) {
         self.library = library
@@ -75,7 +80,10 @@ final class NowPlaying: ObservableObject {
             .store(in: &subscriptions)
         NotificationCenter.default
             .publisher(for: NSApplication.willTerminateNotification)
-            .sink { [weak self] _ in self?.saveSession() }
+            .sink { [weak self] _ in
+                self?.saveSession()
+                LibraryWriteQueue.flush()
+            }
             .store(in: &subscriptions)
 
         let workspace = NSWorkspace.shared
@@ -135,8 +143,8 @@ final class NowPlaying: ObservableObject {
     }
 
     func shuffle(_ items: [QueueItem]) {
-        // ponytail: system shuffle; P0 still has to define the shuffle rule.
-        play(items.shuffled())
+        let order = Catalog.rules.shuffleOrder(size: Int32(items.count), seed: .random(in: .min ... .max))
+        play(order.map { items[$0.intValue] })
     }
 
     func retry() {
@@ -180,6 +188,7 @@ final class NowPlaying: ObservableObject {
         player.clear()
         if let items { queue = items }
         index = newIndex
+        syncCurrentRecording()
         setTiming(nil)
         player.clock.ayah = nil
         errorMessage = nil
@@ -285,17 +294,15 @@ final class NowPlaying: ObservableObject {
 
     // MARK: - History
 
-    private func elapsedChanged(_ elapsed: Double) {
-        var number: Int32?
-        if hasTiming, let item = current,
-           let verse = library.ayahAt(
-               editionId: item.edition.id,
-               chapterId: item.chapter.id,
-               positionMs: Int64(elapsed * 1000)
-           )?.int32Value,
-           verse > 0 {
-            number = verse
+    private func syncCurrentRecording() {
+        let next = current?.recording
+        if currentRecordingSubject.value != next {
+            currentRecordingSubject.send(next)
         }
+    }
+
+    private func elapsedChanged(_ elapsed: Double) {
+        let number = hasTiming ? spans.ayah(at: elapsed) : nil
         if player.clock.ayah != number { player.clock.ayah = number }
         if player.isPlaying, Date().timeIntervalSince(lastSaved) > 10 { saveSession() }
     }
@@ -320,5 +327,51 @@ extension QuranFailure {
         case .editionNotFound: String(localized: "This recording is no longer available.")
         case .surahUnavailable: String(localized: "This surah is unavailable in the selected recording.")
         }
+    }
+}
+
+/// Non-observing playback actions injected via environment so rows and cards
+/// can start or enqueue playback without subscribing to `NowPlaying` updates.
+struct PlaybackActions {
+    private weak var nowPlaying: NowPlaying?
+    let player: PlaybackController?
+
+    nonisolated init() {
+        self.nowPlaying = nil
+        self.player = nil
+    }
+
+    @MainActor init(_ nowPlaying: NowPlaying) {
+        self.nowPlaying = nowPlaying
+        self.player = nowPlaying.player
+    }
+
+    @MainActor func togglePlay() { nowPlaying?.togglePlay() }
+
+    @MainActor func play(_ items: [QueueItem], startingAt start: Int = 0, positionMs: Int64 = 0) {
+        nowPlaying?.play(items, startingAt: start, positionMs: positionMs)
+    }
+
+    @MainActor func shuffle(_ items: [QueueItem]) { nowPlaying?.shuffle(items) }
+
+    @MainActor func enqueue(_ item: QueueItem, next: Bool = false) {
+        nowPlaying?.enqueue(item, next: next)
+    }
+
+    @MainActor var currentRecordingValue: SurahRecording? { nowPlaying?.current?.recording }
+
+    @MainActor var currentRecordingPublisher: AnyPublisher<SurahRecording?, Never> {
+        nowPlaying?.currentRecordingPublisher ?? Empty().eraseToAnyPublisher()
+    }
+}
+
+private struct PlaybackActionsKey: EnvironmentKey {
+    static let defaultValue = PlaybackActions()
+}
+
+extension EnvironmentValues {
+    var playbackActions: PlaybackActions {
+        get { self[PlaybackActionsKey.self] }
+        set { self[PlaybackActionsKey.self] = newValue }
     }
 }

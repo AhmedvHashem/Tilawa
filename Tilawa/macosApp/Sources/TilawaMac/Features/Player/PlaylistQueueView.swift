@@ -103,7 +103,7 @@ struct PlaylistQueueView: View {
     private func track<Control: View, Actions: View>(
         _ item: QueueItem, isCurrent: Bool, isSelected: Bool = false, showsDragHandle: Bool = false,
         select: @escaping () -> Void, play: @escaping () -> Void,
-        @ViewBuilder control: () -> Control, @ViewBuilder actions: () -> Actions
+        @ViewBuilder control: () -> Control, @ViewBuilder actions: @escaping () -> Actions
     ) -> some View {
         SurahRow(
             recording: item.recording,

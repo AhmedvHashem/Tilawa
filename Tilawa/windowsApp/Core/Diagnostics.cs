@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
 using Sentry;
 using Sentry.Protocol;
@@ -25,6 +27,7 @@ public static class Diagnostics
     private static readonly string LogPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Tilawa", "windows.log");
     private static readonly object Gate = new();
+    private static Task _pendingLog = Task.CompletedTask;
     private static IDisposable? _sentry;
 
     public static string? Dsn { get; } = new[]
@@ -87,6 +90,23 @@ public static class Diagnostics
 
     public static void Log(string message)
     {
+        var line = $"{DateTime.Now:O} {message}{Environment.NewLine}";
+        lock (Gate)
+        {
+            _pendingLog = _pendingLog.ContinueWith(_ => WriteLineLocked(line),
+                CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        }
+    }
+
+    public static void Flush(int timeoutMs = 2000)
+    {
+        Task pending;
+        lock (Gate) pending = _pendingLog;
+        try { pending.Wait(timeoutMs); } catch (Exception) { }
+    }
+
+    private static void WriteLineLocked(string line)
+    {
         try
         {
             lock (Gate)
@@ -95,7 +115,7 @@ public static class Diagnostics
                 // ponytail: one rollover keeps about 2 MB, plenty to read back a field failure.
                 if (new FileInfo(LogPath) is { Exists: true, Length: > 1_000_000 })
                     File.Move(LogPath, LogPath + ".old", overwrite: true);
-                File.AppendAllText(LogPath, $"{DateTime.Now:O} {message}{Environment.NewLine}");
+                File.AppendAllText(LogPath, line);
             }
         }
         catch (Exception)
@@ -110,7 +130,8 @@ public static class Diagnostics
     /// </summary>
     public static void Crash(Exception error, string source)
     {
-        Log($"{source}: {error}");
+        Flush(1000);
+        WriteLineLocked($"{DateTime.Now:O} {source}: {error}{Environment.NewLine}");
         if (_sentry == null) return;
         error.Data[Mechanism.HandledKey] = false;
         error.Data[Mechanism.MechanismKey] = source;

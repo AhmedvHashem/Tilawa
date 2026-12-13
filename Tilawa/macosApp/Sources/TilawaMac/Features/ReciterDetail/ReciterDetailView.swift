@@ -6,7 +6,7 @@ struct ReciterDetailView: View {
     let reciter: Reciter
 
     @EnvironmentObject private var catalog: Catalog
-    @EnvironmentObject private var nowPlaying: NowPlaying
+    @Environment(\.playbackActions) private var playback
     @EnvironmentObject private var router: AppRouter
     @State private var editionId: Int32?
     @State private var query = ""
@@ -15,17 +15,18 @@ struct ReciterDetailView: View {
     var body: some View {
         let editions = catalog.editions(of: reciter)
         let open = editions.first { $0.id == editionId } ?? editions.first
+        let queue = open.map { catalog.queue($0) } ?? []
         let tabs = RecordingTab.tabs(editions)
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    hero(open)
+                    hero(open, firstTrack: queue.first, queue: queue)
                     if let open {
                         RecordingTabBar(tabs: tabs, open: open) { edition in
                             editionId = edition.id
                             selectedChapter = nil
                         }
-                        panel(open, isDefault: open.id == editions.first?.id, tab: tabs.first { $0.editions.contains(open) })
+                        panel(open, queue: queue, isDefault: open.id == editions.first?.id, tab: tabs.first { $0.editions.contains(open) })
                     }
                 }
                 .padding(.horizontal, 32)
@@ -60,7 +61,8 @@ struct ReciterDetailView: View {
         selectedChapter = nil
         if let chapterId = link.chapterId, edition.hasSurah(chapterId), let chapter = catalog.chapter(chapterId) {
             selectedChapter = chapterId
-            if !chapter.matches(query.trimmingCharacters(in: .whitespaces)) { query = "" }
+            let queryKey = catalog.searchKey(for: query)
+            if !catalog.matches(chapter, queryKey: queryKey, queryNumber: Int32(queryKey)) { query = "" }
             // The tab's rows exist only after the next layout.
             await Task.yield()
             guard !Task.isCancelled else { return }
@@ -69,7 +71,7 @@ struct ReciterDetailView: View {
         router.recordingLink = nil
     }
 
-    private func hero(_ open: RecitationEdition?) -> some View {
+    private func hero(_ open: RecitationEdition?, firstTrack: QueueItem?, queue: [QueueItem]) -> some View {
         VStack(spacing: 0) {
             ReciterTile(artworkName: reciter.artworkName, fontSize: 104, radius: 16)
                 .frame(maxWidth: .infinity)
@@ -81,22 +83,17 @@ struct ReciterDetailView: View {
                 Text(reciter.displayName)
                     .font(.system(size: 30, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
-                if let byline = ReciterProfile.byline(reciter) {
-                    Text(byline)
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.labelSecondary)
-                        .padding(.top, 2)
-                }
+
             }
             .multilineTextAlignment(.center)
             .padding(.top, 22)
 
             HStack(spacing: 10) {
-                if let open, let first = catalog.queue(open).first {
+                if open != nil, let first = firstTrack {
                     PillButton(title: "Play \(first.chapter.displayName)", symbol: "play.fill", isPrimary: true) {
-                        nowPlaying.play(catalog.queue(open))
+                        playback.play(queue)
                     }
-                    PillButton(title: "Shuffle", symbol: "shuffle") { nowPlaying.shuffle(catalog.queue(open)) }
+                    PillButton(title: "Shuffle", symbol: "shuffle") { playback.shuffle(queue) }
                 }
                 ReciterFavoriteButton(reciter: reciter)
             }
@@ -106,10 +103,12 @@ struct ReciterDetailView: View {
         .padding(.bottom, 26)
     }
 
-    private func panel(_ open: RecitationEdition, isDefault: Bool, tab: RecordingTab?) -> some View {
-        let queue = catalog.queue(open)
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
-        let shown = trimmed.isEmpty ? Array(queue.indices) : queue.indices.filter { queue[$0].chapter.matches(trimmed) }
+    private func panel(_ open: RecitationEdition, queue: [QueueItem], isDefault: Bool, tab: RecordingTab?) -> some View {
+        let queryKey = catalog.searchKey(for: query)
+        let queryNumber = Int32(queryKey)
+        let shown = queryKey.isEmpty ? Array(queue.indices) : queue.indices.filter {
+            catalog.matches(queue[$0].chapter, queryKey: queryKey, queryNumber: queryNumber)
+        }
         return VStack(alignment: .leading, spacing: 14) {
             if let tab, tab.editions.count > 1 {
                 let names = RecordingTab.names(tab.editions)
@@ -350,25 +349,6 @@ enum RecordingOrder {
     }
 }
 
-// ponytail: placeholder until curated profile metadata exists; without it the line is hidden.
-private enum ReciterProfile {
-    static func byline(_ reciter: Reciter) -> String? {
-        switch reciter.id {
-        case 118: String(localized: "Egypt · 1917–1980")
-        case 112: String(localized: "Egypt · 1920–1969")
-        default: nil
-        }
-    }
-}
-
-extension Chapter {
-    /// A surah search: its number or any of its names.
-    func matches(_ trimmed: String) -> Bool {
-        trimmed.asciiDigits == "\(id)" ||
-            name.matches(trimmed) || translatedName.matches(trimmed) || arabicName.matches(trimmed)
-    }
-}
-
 /// The open recording's surahs as a list card, in muṣḥaf order.
 private struct RecordingSurahList: View {
     let queue: [QueueItem]
@@ -376,9 +356,11 @@ private struct RecordingSurahList: View {
     let query: String
     @Binding var selectedChapter: Int32?
 
-    @EnvironmentObject private var nowPlaying: NowPlaying
+    @Environment(\.playbackActions) private var playback
+    @State private var currentRecording: SurahRecording?
 
     var body: some View {
+        let activeCurrent = currentRecording ?? playback.currentRecordingValue
         VStack(spacing: 0) {
             if shown.isEmpty {
                 Text("No surah matches “\(query)”")
@@ -387,13 +369,14 @@ private struct RecordingSurahList: View {
                     .frame(maxWidth: .infinity, minHeight: 88)
             }
             LazyVStack(spacing: 0) {
+                let lastShown = shown.last
                 ForEach(shown, id: \.self) { index in
                     let item = queue[index]
-                    let play = { nowPlaying.play(queue, startingAt: index) }
+                    let play = { playback.play(queue, startingAt: index) }
                     SurahRow(
                         recording: item.recording,
                         chapter: item.chapter,
-                        isCurrent: nowPlaying.isCurrent(item.recording),
+                        isCurrent: activeCurrent.map { $0.sameTrack(other: item.recording) } ?? false,
                         isSelected: selectedChapter == item.chapter.id,
                         audio: item.audioURL,
                         select: { selectedChapter = item.chapter.id },
@@ -402,10 +385,12 @@ private struct RecordingSurahList: View {
                         RecordingActions(recording: item.recording, play: play)
                     }
                     .id(item.chapter.id)
-                    .rowDivider(index != shown.last)
+                    .rowDivider(index != lastShown)
                 }
             }
         }
         .card()
+        .onAppear { currentRecording = playback.currentRecordingValue }
+        .onReceive(playback.currentRecordingPublisher) { currentRecording = $0 }
     }
 }

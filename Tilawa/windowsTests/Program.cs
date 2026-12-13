@@ -7,6 +7,9 @@ using System.Runtime.InteropServices;
 using Windows.UI;
 using CoreCollection = Tilawa.Core.Domain.Model.RecitationCollection;
 using CoreQuranLibrary = Tilawa.Core.Api.QuranLibrary;
+using CoreRecitationEdition = Tilawa.Core.Domain.Model.RecitationEdition;
+using CoreRiwayah = Tilawa.Core.Domain.Model.Riwayah;
+using CoreVerseTiming = Tilawa.Core.Domain.Model.VerseTiming;
 using TilawaWindows;
 using TilawaWindows.Core;
 using TilawaWindows.Playback;
@@ -67,6 +70,7 @@ public static partial class Program
             TestCollectionOrder();
             TestThemeContrast();
             TestAyahLensLookup();
+            TestManagedEditionModel();
             TestSeekClock();
             TestTextAndLocalization();
             TestLocalCollectionsStore(tempDir);
@@ -117,6 +121,19 @@ public static partial class Program
         var greenDark1 = Color.FromArgb(0xFF, 0x1B, 0x7A, 0x5A);
         var kept = ThemeService.EnsureContrast(greenDark1, lightSurface, lighten: false);
         Assert(kept == greenDark1, "Accessible accent stays unmodified");
+
+        Color[] rampA = [Color.FromArgb(0xFF, 1, 2, 3), Color.FromArgb(0xFF, 4, 5, 6)];
+        Color[] rampASame = [Color.FromArgb(0xFF, 1, 2, 3), Color.FromArgb(0xFF, 4, 5, 6)];
+        Color[] rampB = [Color.FromArgb(0xFF, 1, 2, 3), Color.FromArgb(0xFF, 7, 8, 9)];
+        Assert(ThemeService.RampsEqual(rampA, rampASame), "Equal accent ramps compare equal");
+        Assert(!ThemeService.RampsEqual(null, rampA) && !ThemeService.RampsEqual(rampA, rampB), "Null or different accent ramps differ");
+        Assert(!ThemeService.ShouldDoubleFlipTheme(false, null, rampA), "Initial apply skips RequestedTheme double-flip");
+        Assert(!ThemeService.ShouldDoubleFlipTheme(true, rampA, rampASame), "Unchanged accent ramp skips double-flip");
+        Assert(ThemeService.ShouldDoubleFlipTheme(true, rampA, rampB), "Changed accent ramp requests theme double-flip");
+        Assert(ThemeService.ShouldNotifyAccent(false, 0x3FBF8Fu, 0x3FBF8Fu, false), "Initial apply notifies AccentChanged");
+        Assert(!ThemeService.ShouldNotifyAccent(true, 0x3FBF8Fu, 0x3FBF8Fu, false), "Unchanged accent skips AccentChanged");
+        Assert(ThemeService.ShouldNotifyAccent(true, 0x3FBF8Fu, 0xD8B463u, false), "Changed accent RGB notifies AccentChanged");
+        Assert(ThemeService.ShouldNotifyAccent(true, 0x3FBF8Fu, 0x3FBF8Fu, true), "Changed accent ramp notifies AccentChanged");
     }
 
     private static void TestAyahLensLookup()
@@ -134,6 +151,31 @@ public static partial class Program
         Assert(AyahLens.SpanAt(spans, 8.0).Ayah == 2, "Second ayah span matches at start");
         Assert(AyahLens.SpanAt(spans, 16.0).Ayah == 0, "Past end returns empty span");
 
+        AyahSpan[] gapped = [new(0, 0, 2.0), new(1, 2.0, 5.0), new(2, 7.0, 10.0)];
+        Assert(AyahLens.SpanAt(gapped, 1.5).Ayah == 0, "Intro region resolves to ayah 0");
+        Assert(AyahLens.SpanAt(gapped, 2.0).Ayah == 1, "Exact start resolves to ayah 1");
+        Assert(AyahLens.SpanAt(gapped, 5.0).Ayah == 0, "Exact end returns empty span");
+        Assert(AyahLens.SpanAt(gapped, 6.0).Ayah == 0, "Gap between spans returns empty span");
+        Assert(AyahLens.SpanAt(gapped, 8.5).Ayah == 2, "Span after gap resolves to ayah 2");
+
+        using var library = new CoreQuranLibrary();
+        var nativeTiming = new CoreVerseTiming[] { new(0, 0, 2000), new(1, 2000, 5000), new(2, 7000, 10000) };
+        try
+        {
+            foreach (var seconds in new[] { 0.0, 1.5, 2.0, 4.9, 5.0, 6.0, 7.0, 9.9, 10.0 })
+            {
+                var hit = AyahLens.SpanAt(gapped, seconds);
+                int? local = hit.Ayah > 0 ? hit.Ayah : null;
+                var core = library.VerseAt((long)(seconds * 1000), nativeTiming);
+                int? coreNormalized = core is int v && v > 0 ? v : null;
+                Assert(local == coreNormalized, $"Local SpanAt matches core VerseAt at {seconds}s");
+            }
+        }
+        finally
+        {
+            foreach (var t in nativeTiming) t.Dispose();
+        }
+
         AyahSpan[] repeated = [new(1, 2, 5), new(1, 5, 10), new(2, 12, 19)];
         Assert(AyahLens.AccessibleTarget(repeated, 0) == 0, "Lead-in remains reachable");
         Assert(AyahLens.AccessibleTarget(repeated, 1) == 2, "First occurrence starts after the lead-in");
@@ -141,6 +183,47 @@ public static partial class Program
         Assert(AyahLens.AccessibleTarget(repeated, 3) == 12, "Adjustment skips the timing gap");
         Assert(AyahLens.AccessibleTarget(repeated, 4) == null && AyahLens.AccessibleTarget([], 0) == null,
             "Missing and out-of-range timing cannot seek");
+    }
+
+    private static void TestManagedEditionModel()
+    {
+        L.Start("en");
+        using var riwayah = new CoreRiwayah(1, "Ḥafṣ ʿan ʿĀṣim", "حفص عن عاصم");
+        using var nativeEdition = new CoreRecitationEdition(
+            id: 123,
+            reciterId: 123,
+            riwayah: riwayah,
+            style: "Murattal",
+            serverBaseUrl: "https://server8.mp3quran.net/afs/",
+            availableSurahs: new HashSet<int> { 1, 2, 114 },
+            hasTiming: true,
+            isFeatured: true,
+            provider: "mp3quran.net",
+            revision: "mp3quran.net:123:https://server8.mp3quran.net/afs",
+            arabicStyle: "مرتل");
+        var edition = new EditionItem(nativeEdition);
+        foreach (var ch in new[] { 1, 12, 114 })
+        {
+            Assert(edition.AudioUrl(ch) == nativeEdition.AudioUrl(ch), $"Pure C# AudioUrl matches core for surah {ch}");
+            Assert(EditionItem.FormatAudioUrl("https://server8.mp3quran.net/afs", ch) == nativeEdition.AudioUrl(ch),
+                $"Normalized base URL formats surah {ch} identically");
+        }
+        var reciter = new ReciterItem
+        {
+            Id = 123,
+            Name = "Mishary Rashid Alafasy",
+            ArabicName = "مشاري راشد العفاسي",
+            Provider = "mp3quran.net",
+            ArtworkName = "العفاسي",
+        };
+        using var nativeRec = nativeEdition.Recording(1, reciter.Name, reciter.ArabicName);
+        var expected = Recording.From(nativeRec);
+        var actual = edition.Recording(1, reciter);
+        Assert(actual == expected, "Pure C# EditionItem.Recording matches core snapshot");
+
+        L.Start("ar");
+        Assert(edition.AudioUrl(1) == nativeEdition.AudioUrl(1), "AudioUrl keeps ASCII digits under Arabic locale");
+        L.Start("en");
     }
 
     private static void TestSeekClock()
@@ -171,6 +254,12 @@ public static partial class Program
         Assert(Text.ShortRiwayah("Ḥafṣ ʿan ʿĀṣim") == "Ḥafṣ", "Short Riwayah extracts narrator");
         Assert("Ḥafṣ".Matches("haf"), "Diacritic-insensitive matching works");
 
+        var rules = Text.Rules;
+        Assert(rules.Matches("الْإِخْلَاص", "الاخلاص"), "Arabic marks and hamza");
+        Assert(rules.SearchKey("١۱٤") == "114", "Mixed Arabic and Persian digits");
+        Assert(rules.MatchesEdition("1", "Mujawwad", true, null, "Mujawwad", true), "Match a filtered recording");
+        Assert(!rules.MatchesEdition("1", "Murattal", true, null, "Mujawwad", true), "Reject a conflicting style");
+        Assert(rules.ShuffleOrder(114, 9).Order().SequenceEqual(Enumerable.Range(0, 114)), "Every playable slot once");
         var today = Text.Added(Text.NowMs);
         Assert(today == "Today", $"Today label expected, got {today}");
 

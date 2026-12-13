@@ -29,6 +29,14 @@ public static class ThemeService
     private static readonly AccessibilitySettings Accessibility = new();
     private static DispatcherQueue? _dispatcher;
     private static bool _watching;
+    private static bool _hasApplied;
+    private static Color[]? _resourceRamp;
+    private static Color[]? _appliedRamp;
+    private static ElementTheme _appliedTheme;
+    private static uint _appliedAccentRgb;
+
+    /// <summary>Counts accent changes applied to a running window, so pages kept out of sight can tell theirs is stale.</summary>
+    public static int RampVersion { get; private set; }
 
     /// <summary>Raised on the UI thread when Windows' accent color or high-contrast mode changes.</summary>
     public static event Action? SystemColorsChanged;
@@ -69,41 +77,82 @@ public static class ThemeService
     private static void OnSystemColorsChanged(UISettings sender, object args) =>
         _dispatcher?.Enqueue(() => SystemColorsChanged?.Invoke());
 
-    /// <summary>Sets the accent ramp before any view exists, so every brush starts in it.</summary>
-    public static void ApplyAccent()
+    private static Color[] ResolveRamp() => Services.Preferences.Accent switch
     {
-        var ramp = Services.Preferences.Accent switch
-        {
-            AccentChoice.Green => Green,
-            AccentChoice.Gold => Gold,
-            _ => SystemRamp(),
-        };
+        AccentChoice.Green => Green,
+        AccentChoice.Gold => Gold,
+        _ => SystemRamp(),
+    };
+
+    internal static bool RampsEqual(Color[]? a, Color[] b)
+    {
+        if (a == null || a.Length != b.Length) return false;
+        for (var i = 0; i < b.Length; i++)
+            if (a[i] != b[i]) return false;
+        return true;
+    }
+
+    internal static bool ShouldDoubleFlipTheme(bool hasApplied, Color[]? previousRamp, Color[] nextRamp) =>
+        hasApplied && !RampsEqual(previousRamp, nextRamp);
+
+    internal static bool ShouldNotifyAccent(bool hasApplied, uint previousRgb, uint nextRgb, bool rampChanged) =>
+        !hasApplied || previousRgb != nextRgb || rampChanged;
+
+    private static void WriteRampResources(Color[] ramp)
+    {
+        if (RampsEqual(_resourceRamp, ramp)) return;
         var resources = Application.Current.Resources;
         for (var i = 0; i < Keys.Length; i++) resources[Keys[i]] = ramp[i];
+        _resourceRamp = ramp;
     }
+
+    /// <summary>Sets the accent ramp before any view exists, so every brush starts in it.</summary>
+    public static void ApplyAccent() => WriteRampResources(ResolveRamp());
 
     /// <summary>Applies the theme and accent to a running window.</summary>
     public static void Apply(Window window, FrameworkElement root)
     {
-        ApplyAccent();
+        var ramp = ResolveRamp();
+        var rampChanged = !RampsEqual(_appliedRamp, ramp);
+        WriteRampResources(ramp);
+
         var theme = Services.Preferences.Appearance switch
         {
             AppearanceChoice.Light => ElementTheme.Light,
             AppearanceChoice.Dark => ElementTheme.Dark,
             _ => ElementTheme.Default,
         };
-        // Switching away and back makes every ThemeResource re-resolve, so an accent
-        // changed at run time reaches brushes that already exist.
-        root.RequestedTheme = root.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
-        root.RequestedTheme = theme;
-        window.AppWindow.TitleBar.PreferredTheme = theme switch
+        var accentRgb = CurrentAccentRgb();
+        if (ShouldDoubleFlipTheme(_hasApplied, _appliedRamp, ramp))
         {
-            ElementTheme.Light => Microsoft.UI.Windowing.TitleBarTheme.Light,
-            ElementTheme.Dark => Microsoft.UI.Windowing.TitleBarTheme.Dark,
-            _ => Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode,
-        };
+            // Switching away and back makes every ThemeResource re-resolve, so an accent
+            // changed at run time reaches brushes that already exist.
+            root.RequestedTheme = root.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+            root.RequestedTheme = theme;
+            RampVersion++;
+        }
+        else if (root.RequestedTheme != theme)
+        {
+            root.RequestedTheme = theme;
+        }
+
+        if (!_hasApplied || _appliedTheme != theme)
+        {
+            window.AppWindow.TitleBar.PreferredTheme = theme switch
+            {
+                ElementTheme.Light => Microsoft.UI.Windowing.TitleBarTheme.Light,
+                ElementTheme.Dark => Microsoft.UI.Windowing.TitleBarTheme.Dark,
+                _ => Microsoft.UI.Windowing.TitleBarTheme.UseDefaultAppMode,
+            };
+        }
         ColorCaptions(window, root.ActualTheme);
-        AccentChanged?.Invoke();
+
+        var notifyAccent = ShouldNotifyAccent(_hasApplied, _appliedAccentRgb, accentRgb, rampChanged);
+        _hasApplied = true;
+        _appliedRamp = ramp;
+        _appliedTheme = theme;
+        _appliedAccentRgb = accentRgb;
+        if (notifyAccent) AccentChanged?.Invoke();
     }
 
     /// <summary>

@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Tilawa.Core.Api;
 using TilawaWindows.Core;
+using TilawaWindows.Shell;
 
 namespace TilawaWindows.Playback;
 
@@ -97,10 +98,8 @@ public sealed class NowPlaying : IDisposable
 
     public void Shuffle(IReadOnlyList<QueueItem> items)
     {
-        // shortcut: system shuffle; P0 still has to define the shuffle rule.
-        var shuffled = items.ToArray();
-        Random.Shared.Shuffle(shuffled);
-        Play(shuffled);
+        var order = Text.Rules.ShuffleOrder(items.Count, Random.Shared.Next());
+        Play(order.Select(index => items[index]).ToArray());
     }
 
     public void Retry()
@@ -203,43 +202,62 @@ public sealed class NowPlaying : IDisposable
             var library = _library ??= await _getLibrary(cancellation);
             using var result = await library.SurahStreamAsync(item.Chapter.Id, item.Edition.Id, cancellation);
             if (_disposed || generation != _loadGeneration || cancellation.IsCancellationRequested) return;
-            IsLoading = false;
             using var failure = result.Failure;
             using var track = result.Track;
             if (track == null || !Uri.TryCreate(track.TrackUrl, UriKind.Absolute, out var url))
             {
                 Diagnostics.Log($"Surah unavailable: {failure?.Code.ToString() ?? "no track"}");
+                IsLoading = false;
                 IsTimingLoading = false;
                 ErrorMessage = failure != null ? Text.Failure(failure.Code) : L.T("This surah can't be played right now.");
-
                 Changed?.Invoke();
                 return;
             }
-            SetTiming(track.Timing);
+
+            var trackTiming = track.Timing;
+            AyahSpan[] initialSpans;
+            if (trackTiming is { Count: > 0 })
+            {
+                initialSpans = await Task.Run(() => ConvertTiming(trackTiming));
+                if (_disposed || generation != _loadGeneration || cancellation.IsCancellationRequested) return;
+            }
+            else
+            {
+                initialSpans = [];
+            }
+
+            Spans = initialSpans;
+            IsLoading = false;
             Player.Load(url,
                 new PlaybackMetadata(item.Chapter.Id, item.Chapter.DisplayName, item.Reciter.DisplayName, $"{item.Edition.RiwayahDisplayName} · {item.Edition.RecordingName}"),
                 positionMs / 1000.0, autoplay: _autoplayOnLoad);
             IsTimingLoading = !HasTiming && item.Edition.HasTiming;
+            if (HasTiming) ElapsedChanged();
             Changed?.Invoke();
 
             if (!HasTiming && item.Edition.HasTiming)
             {
                 // Timing comes after the audio has started, so it never delays playback.
-                IReadOnlyList<VerseTiming> fetched;
-                try { fetched = await library.SurahTimingAsync(item.Chapter.Id, item.Edition.Id, cancellation); }
+                AyahSpan[] fetchedSpans = [];
+                try
+                {
+                    fetchedSpans = await Task.Run(async () =>
+                    {
+                        var fetched = await library.SurahTimingAsync(item.Chapter.Id, item.Edition.Id, cancellation).ConfigureAwait(false);
+                        return ConvertTiming(fetched);
+                    });
+                }
                 catch (Exception)
                 {
-                    if (!_disposed && generation == _loadGeneration) { IsTimingLoading = false; Changed?.Invoke(); }
-                    return;
-                } // Untimed playback is the fallback.
-                if (!_disposed && generation == _loadGeneration) { IsTimingLoading = false; Changed?.Invoke(); }
-                if (_disposed || generation != _loadGeneration || cancellation.IsCancellationRequested || fetched.Count == 0)
-                {
-                    foreach (var timing in fetched) timing.Dispose();
-                    return;
+                    // Untimed playback is the fallback.
                 }
-                SetTiming(fetched);
-                ElapsedChanged();
+                if (_disposed || generation != _loadGeneration || cancellation.IsCancellationRequested) return;
+                IsTimingLoading = false;
+                if (fetchedSpans.Length > 0)
+                {
+                    Spans = fetchedSpans;
+                    ElapsedChanged();
+                }
                 Changed?.Invoke();
             }
         }
@@ -258,22 +276,23 @@ public sealed class NowPlaying : IDisposable
     }
 
     /// <summary>Copies the timing into immutable spans, then disposes the native handles at once.</summary>
-    private void SetTiming(IReadOnlyList<VerseTiming>? timing)
+    private static AyahSpan[] ConvertTiming(IReadOnlyList<VerseTiming>? timing)
     {
-        var spans = new AyahSpan[timing?.Count ?? 0];
+        if (timing == null || timing.Count == 0) return [];
+        var spans = new AyahSpan[timing.Count];
         try
         {
             for (var i = 0; i < spans.Length; i++)
             {
-                var segment = timing![i];
+                var segment = timing[i];
                 spans[i] = new AyahSpan(segment.VerseNumber, segment.StartMs / 1000.0, segment.EndMs / 1000.0);
             }
         }
         finally
         {
-            if (timing != null) foreach (var handle in timing) handle.Dispose();
+            foreach (var handle in timing) handle.Dispose();
         }
-        Spans = spans.Where(s => double.IsFinite(s.Start) && double.IsFinite(s.End) && s.Start >= 0 && s.End > s.Start).OrderBy(s => s.Start).ToArray();
+        return spans.Where(s => double.IsFinite(s.Start) && double.IsFinite(s.End) && s.Start >= 0 && s.End > s.Start).OrderBy(s => s.Start).ToArray();
     }
 
     /// <summary>The last span to have started by <paramref name="time"/>. The 50 ms margin keeps a seek to a span's start inside that span.</summary>
@@ -339,10 +358,10 @@ public sealed class NowPlaying : IDisposable
     {
         if (_disposed) return;
         int? number = null;
-        if (HasTiming && Current is { } item && _library is { } library &&
-            library.AyahAt(item.Edition.Id, item.Chapter.Id, (long)(Player.Elapsed * 1000)) is int verse && verse > 0)
+        if (HasTiming)
         {
-            number = verse;
+            var hit = AyahLens.SpanAt(Spans, Player.Elapsed);
+            if (hit.Ayah > 0) number = hit.Ayah;
         }
         Player.Clock.Ayah = number;
         if (Player.IsPlaying && DateTime.Now - _lastSaved > TimeSpan.FromSeconds(10)) SaveSession();

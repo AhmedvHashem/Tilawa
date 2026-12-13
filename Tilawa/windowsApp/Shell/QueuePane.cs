@@ -25,7 +25,7 @@ namespace TilawaWindows.Shell;
 public sealed partial class QueuePane : UserControl, IDisposable
 {
     private readonly ContentControl _now = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
-    private readonly ObservableCollection<QueueEntry> _upcoming = [];
+    private ObservableCollection<QueueEntry> _upcoming = [];
     private readonly TextBlock _empty = new() { Style = V.Style("SecondaryText"), FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly Button _clear;
     private readonly TextBlock _upNextCount = V.Secondary("", 11);
@@ -47,6 +47,8 @@ public sealed partial class QueuePane : UserControl, IDisposable
     private bool _dirty = true;
     private NumberPlayButton? _currentPlay;
     private FontIcon? _currentPlayIcon;
+    private TextBlock? _currentLength;
+    private bool _currentLengthResolved;
 
     public QueuePane()
     {
@@ -151,8 +153,18 @@ public sealed partial class QueuePane : UserControl, IDisposable
                 _openCts.Dispose();
                 _openCts = new CancellationTokenSource();
             }
-            if (_dirty) Update();
-            else RefreshCurrent();
+            if (_dirty)
+            {
+                Update();
+            }
+            else
+            {
+                RefreshCurrent();
+                if (_shownCurrent != null && _currentLength != null && !_currentLengthResolved)
+                    LoadCurrentLength(_shownCurrent, _currentLength, _openCts.Token);
+                foreach (var row in _list.RealizedRows)
+                    if (row is QueueRow queueRow) queueRow.EnsureLength(_openCts.Token);
+            }
         }
         else
         {
@@ -191,6 +203,8 @@ public sealed partial class QueuePane : UserControl, IDisposable
             _built = true;
             _shownCurrent = current;
             _currentPlay = null;
+            _currentLength = null;
+            _currentLengthResolved = false;
             if (current == null)
             {
                 _currentPlayIcon = null;
@@ -200,7 +214,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
             else
             {
                 _currentPlayIcon = V.Icon(Glyph.Play, 11, "AccentIcon");
-                var track = BuildCurrentTrack(current, _currentPlayIcon, _openCts.Token, out _currentPlay, out var menu);
+                var track = BuildCurrentTrack(current, _currentPlayIcon, out _currentPlay, out _currentLength, out var menu);
                 _now.Content = new Border
                 {
                     Style = V.Style("CurrentRowBorder"),
@@ -209,6 +223,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
                     ContextFlyout = menu,
                     Child = track,
                 };
+                LoadCurrentLength(current, _currentLength, _openCts.Token);
             }
         }
         RefreshCurrent();
@@ -224,8 +239,23 @@ public sealed partial class QueuePane : UserControl, IDisposable
         }
         if (!sameOrder)
         {
-            _upcoming.Clear();
-            foreach (var entry in upcoming) _upcoming.Add(entry);
+            var singleAdvance = _upcoming.Count > 0 && upcoming.Count == _upcoming.Count - 1;
+            if (singleAdvance)
+            {
+                for (var i = 0; i < upcoming.Count; i++)
+                {
+                    if (_upcoming[i + 1].Id != upcoming[i].Id) { singleAdvance = false; break; }
+                }
+            }
+            if (singleAdvance)
+            {
+                _upcoming.RemoveAt(0);
+            }
+            else
+            {
+                _upcoming = new ObservableCollection<QueueEntry>(upcoming);
+                _list.ItemsSource = _upcoming;
+            }
             _list.RefreshDividers();
         }
         _clear.Visibility = upcoming.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -242,7 +272,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
         _currentPlay.Tip(canPause ? L.T("Pause") : L.T("Play"));
     }
 
-    private static Grid BuildCurrentTrack(QueueItem item, FontIcon icon, CancellationToken token, out NumberPlayButton playButton, out MenuFlyout menu)
+    private static Grid BuildCurrentTrack(QueueItem item, FontIcon icon, out NumberPlayButton playButton, out TextBlock length, out MenuFlyout menu)
     {
         var names = V.SurahTitle(item.Chapter.DisplayName, item.Chapter.SecondaryName, out var english, 13, 13);
         english.FontWeight = FontWeights.SemiBold;
@@ -251,9 +281,8 @@ public sealed partial class QueuePane : UserControl, IDisposable
             V.Link(names, () => Services.Router.OpenRecording(item.Edition, item.Chapter.Id), item.Chapter.DisplayName),
             V.Byline(item.Recording, size: 11));
         text.VerticalAlignment = VerticalAlignment.Center;
-        var length = V.Secondary("", 11.5);
+        length = V.Secondary("", 11.5);
         length.VerticalAlignment = VerticalAlignment.Center;
-        LoadStaticLength(length, item.AudioUrl, token);
 
         menu = V.Menu(items => Menus.Recording(items, item.Recording, Services.Player.Play, queueInsertion: false));
         var more = V.MoreButton(menu, L.F("More actions for {0}", item.Chapter.DisplayName));
@@ -269,17 +298,22 @@ public sealed partial class QueuePane : UserControl, IDisposable
         return grid;
     }
 
-    private static async void LoadStaticLength(TextBlock target, string url, CancellationToken token)
+    private async void LoadCurrentLength(QueueItem item, TextBlock target, CancellationToken token)
     {
+        var url = item.AudioUrl;
         if (SurahLengths.TryGetSeconds(url, out var cached))
         {
             target.Text = Text.ClockTime(cached);
+            _currentLengthResolved = true;
             return;
         }
         try
         {
             var seconds = await SurahLengths.SecondsAsync(url, token);
-            if (!token.IsCancellationRequested) target.Text = seconds is double value ? Text.ClockTime(value) : "";
+            if (token.IsCancellationRequested || !ReferenceEquals(_shownCurrent, item) || !ReferenceEquals(_currentLength, target))
+                return;
+            _currentLengthResolved = true;
+            target.Text = seconds is double value ? Text.ClockTime(value) : "";
         }
         catch (Exception) { }
     }
@@ -296,13 +330,14 @@ public sealed partial class QueueRow : Grid, IVirtualRow
     private readonly TextBlock _arabic = V.Arabic("", 13);
     private readonly WholePairPanel _names;
     private readonly LinkButton _link;
-    private readonly ContentControl _bylineHost = new() { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Left };
+    private readonly BylineView _byline = new(11);
     private readonly TextBlock _length = V.Secondary("", 11.5);
     private readonly Button _more;
     private QueueEntry? _entry;
     private CancellationTokenSource? _lengthCts;
     private int _lengthGeneration;
     private bool _showsDivider = true;
+    private bool _lengthResolved;
 
     public QueueRow()
     {
@@ -322,7 +357,7 @@ public sealed partial class QueueRow : Grid, IVirtualRow
         {
             if (_entry is { } e) Services.Router.OpenRecording(e.Item.Edition, e.Item.Chapter.Id);
         }, "");
-        var text = V.VStack(2, _link, _bylineHost);
+        var text = V.VStack(2, _link, _byline);
         text.VerticalAlignment = VerticalAlignment.Center;
         _length.VerticalAlignment = VerticalAlignment.Center;
 
@@ -376,7 +411,7 @@ public sealed partial class QueueRow : Grid, IVirtualRow
         _arabic.Visibility = item.Chapter.SecondaryName == null ? Visibility.Collapsed : Visibility.Visible;
         _names.InvalidateMeasure();
         AutomationProperties.SetName(_link, item.Chapter.DisplayName);
-        _bylineHost.Content = V.Byline(item.Recording, size: 11);
+        _byline.Bind(item.Recording);
         AutomationProperties.SetName(_more, L.F("Queue actions for {0}", item.Chapter.DisplayName));
         AutomationProperties.SetName(container, item.Chapter.SecondaryName == null ? item.Chapter.DisplayName : $"{item.Chapter.DisplayName}, {item.Chapter.SecondaryName}");
 
@@ -384,10 +419,27 @@ public sealed partial class QueueRow : Grid, IVirtualRow
         if (SurahLengths.TryGetSeconds(url, out var cached))
         {
             _length.Text = Text.ClockTime(cached);
+            _lengthResolved = true;
         }
         else
         {
             _length.Text = "";
+            _lengthResolved = false;
+            LoadLength(url, ++_lengthGeneration, paneToken);
+        }
+    }
+
+    public void EnsureLength(CancellationToken paneToken)
+    {
+        if (_entry is not { } entry || _lengthResolved || _lengthCts != null) return;
+        var url = entry.Item.AudioUrl;
+        if (SurahLengths.TryGetSeconds(url, out var cached))
+        {
+            _length.Text = Text.ClockTime(cached);
+            _lengthResolved = true;
+        }
+        else
+        {
             LoadLength(url, ++_lengthGeneration, paneToken);
         }
     }
@@ -395,7 +447,9 @@ public sealed partial class QueueRow : Grid, IVirtualRow
     public void Unbind()
     {
         CancelLength();
+        _byline.Unbind();
         _entry = null;
+        _lengthResolved = false;
     }
 
     public void Activate(ListViewItem container)
@@ -406,13 +460,10 @@ public sealed partial class QueueRow : Grid, IVirtualRow
     private void CancelLength()
     {
         _lengthGeneration++;
-        if (_lengthCts == null) return;
-        try { _lengthCts.Cancel(); }
-        finally
-        {
-            _lengthCts.Dispose();
-            _lengthCts = null;
-        }
+        if (_lengthCts is not { } cts) return;
+        _lengthCts = null;
+        try { cts.Cancel(); }
+        finally { cts.Dispose(); }
     }
 
     private async void LoadLength(string url, int generation, CancellationToken paneToken)
@@ -421,9 +472,18 @@ public sealed partial class QueueRow : Grid, IVirtualRow
         try
         {
             var seconds = await SurahLengths.SecondsAsync(url, cts.Token);
-            if (generation != _lengthGeneration || _entry?.Item.AudioUrl != url) return;
+            if (generation != _lengthGeneration || _entry?.Item.AudioUrl != url || cts.IsCancellationRequested) return;
+            _lengthResolved = true;
             _length.Text = seconds is double value ? Text.ClockTime(value) : "";
         }
         catch (Exception) { }
+        finally
+        {
+            if (ReferenceEquals(_lengthCts, cts))
+            {
+                _lengthCts = null;
+                cts.Dispose();
+            }
+        }
     }
 }

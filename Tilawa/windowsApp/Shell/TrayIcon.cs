@@ -21,6 +21,7 @@ internal static unsafe class TrayIcon
     private static IntPtr _window, _icon;
     private static Action? _open, _quit;
     private static bool _shown;
+    private static bool _subclassed;
 
     public static void Add(IntPtr window, string iconPath, Action open, Action quit)
     {
@@ -29,7 +30,7 @@ internal static unsafe class TrayIcon
         _quit = quit;
         // IMAGE_ICON at the small-icon size (SM_CXSMICON, SM_CYSMICON), LR_LOADFROMFILE.
         _icon = LoadImageW(IntPtr.Zero, iconPath, 1, GetSystemMetrics(49), GetSystemMetrics(50), 0x10);
-        SetWindowSubclass(window, &WindowProc, 1, 0);
+        _subclassed = SetWindowSubclass(window, &WindowProc, 1, 0);
         Show();
     }
 
@@ -43,6 +44,25 @@ internal static unsafe class TrayIcon
         var data = Data();
         Shell_NotifyIconW(NIM_DELETE, ref data);
         _shown = false;
+    }
+
+    /// <summary>Removes the tray icon, detaches the window subclass, and frees the icon handle on final UI teardown.</summary>
+    public static void Dispose()
+    {
+        Remove();
+        if (_subclassed && _window != IntPtr.Zero)
+        {
+            RemoveWindowSubclass(_window, &WindowProc, 1);
+            _subclassed = false;
+        }
+        if (_icon != IntPtr.Zero)
+        {
+            DestroyIcon(_icon);
+            _icon = IntPtr.Zero;
+        }
+        _window = IntPtr.Zero;
+        _open = null;
+        _quit = null;
     }
 
     /// <summary>Adds the icon, again after a restart fails or Explorer restarts.</summary>
@@ -140,7 +160,13 @@ internal static unsafe class TrayIcon
     private static extern bool SetWindowSubclass(IntPtr window, delegate* unmanaged[Stdcall]<IntPtr, uint, nint, nint, nuint, nuint, nint> proc, nuint id, nuint refData);
 
     [DllImport("comctl32.dll")]
+    private static extern bool RemoveWindowSubclass(IntPtr window, delegate* unmanaged[Stdcall]<IntPtr, uint, nint, nint, nuint, nuint, nint> proc, nuint id);
+
+    [DllImport("comctl32.dll")]
     private static extern nint DefSubclassProc(IntPtr window, uint message, nint wParam, nint lParam);
+
+    [DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr icon);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern uint RegisterWindowMessageW(string name);

@@ -58,7 +58,6 @@
   <data name="Downloading…" xml:space="preserve"><value>Downloading…</value></data>
   <data name="Drag to reorder" xml:space="preserve"><value>Drag to reorder</value></data>
   <data name="Earlier this week" xml:space="preserve"><value>Earlier this week</value></data>
-  <data name="Egypt · {0}–{1}" xml:space="preserve"><value>Egypt · {0}–{1}</value></data>
   <data name="Every resume point on this PC is removed." xml:space="preserve"><value>Every resume point on this PC is removed.</value></data>
   <data name="Favorites" xml:space="preserve"><value>Favorites</value></data>
   <data name="Featured reciters" xml:space="preserve"><value>Featured reciters</value></data>
@@ -106,7 +105,6 @@
   <data name="Not Playing" xml:space="preserve"><value>Not Playing</value></data>
   <data name="Nothing played yet" xml:space="preserve"><value>Nothing played yet</value></data>
   <data name="Now Playing" xml:space="preserve"><value>Now Playing</value></data>
-  <data name="Only reciters with verified ayah timing" xml:space="preserve"><value>Only reciters with verified ayah timing</value></data>
   <data name="Open Tilawa" xml:space="preserve"><value>Open Tilawa</value></data>
   <data name="Pause" xml:space="preserve"><value>Pause</value></data>
   <data name="Pause (Space)" xml:space="preserve"><value>Pause (Space)</value></data>
@@ -116,6 +114,7 @@
   <data name="Play (Space)" xml:space="preserve"><value>Play (Space)</value></data>
   <data name="Play a surah or add one from its menu." xml:space="preserve"><value>Play a surah or add one from its menu.</value></data>
   <data name="Play All" xml:space="preserve"><value>Play All</value></data>
+  <data name="Play available surahs" xml:space="preserve"><value>Play available surahs</value></data>
   <data name="Play Complete Muṣḥaf" xml:space="preserve"><value>Play Complete Muṣḥaf</value></data>
   <data name="Play Next" xml:space="preserve"><value>Play Next</value></data>
   <data name="Play {0}" xml:space="preserve"><value>Play {0}</value></data>
@@ -132,6 +131,7 @@
   <data name="Recitation style" xml:space="preserve"><value>Recitation style</value></data>
   <data name="Recitations" xml:space="preserve"><value>Recitations</value></data>
   <data name="Reciters" xml:space="preserve"><value>Reciters</value></data>
+  <data name="Reciters with ayah timing on at least one recording" xml:space="preserve"><value>Reciters with ayah timing on at least one recording</value></data>
   <data name="Recordings" xml:space="preserve"><value>Recordings</value></data>
   <data name="Remove from Collection" xml:space="preserve"><value>Remove from Collection</value></data>
   <data name="Remove from Favorites" xml:space="preserve"><value>Remove from Favorites</value></data>
@@ -229,7 +229,6 @@
   <data name="{0} years ago|other" xml:space="preserve"><value>{0} years ago</value></data>
   <data name="{0} āyāt|one" xml:space="preserve"><value>{0} āyah</value></data>
   <data name="{0} āyāt|other" xml:space="preserve"><value>{0} āyāt</value></data>
-  <data name="{0}% heard" xml:space="preserve"><value>{0}% heard</value></data>
   <data name="{0}, unavailable" xml:space="preserve"><value>{0}, unavailable</value></data>
   <data name="{0}, Verse Sync. Shows riwayat and recording styles" xml:space="preserve"><value>{0}, Verse Sync. Shows riwayat and recording styles</value></data>
   <data name="{0}. Shows riwayat and recording styles" xml:space="preserve"><value>{0}. Shows riwayat and recording styles</value></data>

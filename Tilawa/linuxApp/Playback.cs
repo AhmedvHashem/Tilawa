@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace Tilawa.Linux;
 
@@ -24,6 +25,7 @@ internal sealed class Playback : IDisposable
     private bool disposed;
 
     private const long NanosecondsPerMillisecond = 1_000_000;
+    private static readonly int MessageSrcOffset = (int)Marshal.OffsetOf<Gst.Internal.MessageData>("Src");
     private Gst.Element? pipeline;
     private Gst.Bus? bus;
     private uint busWatch;
@@ -94,9 +96,9 @@ internal sealed class Playback : IDisposable
 
     public void Shuffle(IEnumerable<Track> tracks)
     {
-        var shuffled = tracks.ToArray();
-        Random.Shared.Shuffle(shuffled);
-        PlayTracks(shuffled);
+        var items = tracks.ToArray();
+        var order = Names.Rules.ShuffleOrder(items.Length, Random.Shared.Next());
+        PlayTracks(order.Select(index => items[index]));
     }
 
     public void Enqueue(Track track, bool next)
@@ -311,6 +313,12 @@ internal sealed class Playback : IDisposable
                 Fail(L.T("The GStreamer playback plugin is unavailable."), false);
                 return;
             }
+            // Gir.Core 0.8.1 adds its own reference to the floating playbin without sinking the floating one,
+            // which then outlived Dispose and kept every old pipeline, its HTTP session and buffers alive.
+            // Sinking and dropping it is a no-op once Gir.Core sinks the reference itself.
+            var handle = pipeline.Handle.DangerousGetHandle();
+            GObjectRefSink(handle);
+            GObjectUnref(handle);
             using var uri = new GObject.Value(result.Url);
             pipeline.SetProperty("uri", uri);
             ApplyVolume();
@@ -337,7 +345,14 @@ internal sealed class Playback : IDisposable
         await LoadTiming(track, token);
     }
 
+    // Gir.Core takes a reference for each message it wraps, and only a finalizer would drop it. A message
+    // held that way keeps its source element alive, and with it the old pipeline and its HTTP session.
     private bool OnBus(Gst.Bus _, Gst.Message message)
+    {
+        using (message) return HandleBus(message);
+    }
+
+    private bool HandleBus(Gst.Message message)
     {
         // The callback owns the pipeline at entry. Starting another track can replace it.
         var activePipeline = pipeline;
@@ -382,7 +397,8 @@ internal sealed class Playback : IDisposable
                 PublishObservedState();
                 break;
             case Gst.MessageType.StateChanged:
-                PublishObservedState();
+                if (activePipeline != null && MessageSource(message) == activePipeline.Handle.DangerousGetHandle())
+                    PublishObservedState();
                 break;
             case Gst.MessageType.ClockLost when pipeline != null && prepared && playRequested && !buffering:
                 // GStreamer selects a new clock on the next transition to Playing.
@@ -602,13 +618,26 @@ internal sealed class Playback : IDisposable
         request = null;
     }
 
-    private void ResetPipeline()
+    private static IntPtr MessageSource(Gst.Message message) =>
+        Marshal.ReadIntPtr(message.Handle.DangerousGetHandle(), MessageSrcOffset);
+
+    [DllImport("libgobject-2.0.so.0", EntryPoint = "g_object_ref_sink")]
+    private static extern IntPtr GObjectRefSink(IntPtr instance);
+
+    [DllImport("libgobject-2.0.so.0", EntryPoint = "g_object_unref")]
+    private static extern void GObjectUnref(IntPtr instance);
+
+    [DllImport("libc.so.6", EntryPoint = "malloc_trim")]
+    private static extern int MallocTrim(nuint pad);
+
+    private void ResetPipeline(bool sync = false)
     {
         pendingSeek = null;
         TimingLoading = false;
         if (busWatch != 0) GLib.Source.Remove(busWatch);
         busWatch = 0;
-        pipeline?.SetState(Gst.State.Null);
+        var oldPipeline = pipeline;
+        var oldBus = bus;
         bus = null;
         pipeline = null;
         buffering = interrupted = false;
@@ -618,6 +647,30 @@ internal sealed class Playback : IDisposable
         TimingStarts = [];
         timingSegments = [];
         Ayah = null;
+        if (oldPipeline == null && oldBus == null) return;
+        if (sync)
+        {
+            oldPipeline?.SetState(Gst.State.Null);
+            oldBus?.Dispose();
+            oldPipeline?.Dispose();
+            return;
+        }
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                oldPipeline?.SetState(Gst.State.Null);
+                oldBus?.Dispose();
+                oldPipeline?.Dispose();
+                // The streaming threads free their buffers into their own malloc arenas, which glibc keeps
+                // resident after the threads finish, adding over 100 MB across a listening session.
+                MallocTrim(0);
+            }
+            catch (Exception error)
+            {
+                Diagnostics.Log($"Pipeline teardown error: {error.Message}");
+            }
+        });
     }
 
     public void Dispose()
@@ -633,6 +686,6 @@ internal sealed class Playback : IDisposable
         Save();
         StopClockTimer();
         CancelLoad();
-        ResetPipeline();
+        ResetPipeline(sync: true);
     }
 }

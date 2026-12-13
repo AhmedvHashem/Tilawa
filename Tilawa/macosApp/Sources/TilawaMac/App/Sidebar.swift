@@ -65,6 +65,7 @@ struct Sidebar: View {
             Button("Delete Collection", role: .destructive) {
                 if router.destination == .collection(collection.id) { router.destination = .home }
                 userLibrary.delete(collection.id)
+                router.clearPath(for: .collection(collection.id))
             }
         } message: { _ in
             Text("The collection is removed. The recitations in it stay in the catalog.")

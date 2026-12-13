@@ -93,4 +93,75 @@ final class AppRouter: ObservableObject {
     func rename(_ collection: RecitationCollection) {
         naming = Naming(collectionId: collection.id, name: collection.name)
     }
+
+    func clearPath(for destination: Destination) {
+        paths.removeValue(forKey: destination)
+    }
+}
+
+/// Imperative navigation wrapper injected via environment so rows and player links
+/// can trigger routes without subscribing to `AppRouter.objectWillChange`.
+struct Navigator {
+    private weak var router: AppRouter?
+
+    nonisolated init(_ router: AppRouter? = nil) {
+        self.router = router
+    }
+
+    @MainActor func open(_ route: AppRouter.Route) {
+        router?.open(route)
+    }
+
+    @MainActor func openRecording(_ edition: RecitationEdition, of reciter: Reciter, chapterId: Int32? = nil) {
+        router?.openRecording(edition, of: reciter, chapterId: chapterId)
+    }
+
+    @MainActor func newCollection(adding recording: SurahRecording? = nil) {
+        router?.newCollection(adding: recording)
+    }
+
+    @MainActor func rename(_ collection: RecitationCollection) {
+        router?.rename(collection)
+    }
+
+    @MainActor func showHome() {
+        router?.destination = .home
+    }
+}
+
+private struct NavigatorKey: EnvironmentKey {
+    static let defaultValue = Navigator()
+}
+
+extension EnvironmentValues {
+    var navigator: Navigator {
+        get { self[NavigatorKey.self] }
+        set { self[NavigatorKey.self] = newValue }
+    }
+}
+
+/// Preserves each sidebar destination's search text while a single hoisted
+/// toolbar search field switches between destinations.
+@MainActor
+final class DestinationSearchStore: ObservableObject {
+    @Published private var queries: [AppRouter.Destination: String] = [:]
+
+    func query(for destination: AppRouter.Destination) -> String {
+        queries[destination] ?? ""
+    }
+
+    func binding(for destination: AppRouter.Destination) -> Binding<String> {
+        Binding(
+            get: { self.queries[destination] ?? "" },
+            set: { value in
+                let current = self.queries[destination] ?? ""
+                guard current != value else { return }
+                self.queries[destination] = value.isEmpty ? nil : value
+            }
+        )
+    }
+
+    func clear(_ destination: AppRouter.Destination) {
+        queries.removeValue(forKey: destination)
+    }
 }

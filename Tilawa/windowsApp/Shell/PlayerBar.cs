@@ -32,6 +32,10 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private readonly AyahLens _lens = new();
     private readonly StackPanel _body;
     private QueueItem? _shownItem;
+    private int? _shownPreviousChapterId;
+    private int? _shownNextChapterId;
+    private string _shownPreviousStatus = "";
+    private string _shownNextStatus = "";
     private FrameworkElement? _byline;
     private string? _announcedError;
     private bool _scrubbing;
@@ -126,7 +130,13 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private void UpdateVolumeGlyph(double volume) =>
         _volumeIcon.Glyph = volume <= 0 ? "\uE74F" : volume < 0.34 ? "\uE993" : volume < 0.67 ? "\uE994" : Glyph.Volume;
 
-    private void OnCatalogChanged() { _shownItem = null; Update(); }
+    private void OnCatalogChanged()
+    {
+        _shownItem = null;
+        _shownPreviousChapterId = -1;
+        _shownNextChapterId = -1;
+        Update();
+    }
 
     public void Dispose()
     {
@@ -187,10 +197,33 @@ public sealed partial class PlayerBar : UserControl, IDisposable
                 _title.Content = V.VStack(1, calligraphy, byline, _error);
             }
         }
-        _previousName.Content = now.PreviousItem is { } previous ? Calligraphy(previous.Chapter.Id, 15, 62) : null;
-        _nextName.Content = now.NextItem is { } next ? Calligraphy(next.Chapter.Id, 15, 62) : null;
-        AutomationProperties.SetItemStatus(_previous, now.PreviousItem?.Chapter.DisplayName ?? "");
-        AutomationProperties.SetItemStatus(_next, now.NextItem?.Chapter.DisplayName ?? "");
+        var previousItem = now.PreviousItem;
+        var previousId = previousItem?.Chapter.Id;
+        if (previousId != _shownPreviousChapterId)
+        {
+            _shownPreviousChapterId = previousId;
+            _previousName.Content = previousId is int id ? Calligraphy(id, 15, 62) : null;
+        }
+        var prevStatus = previousItem?.Chapter.DisplayName ?? "";
+        if (prevStatus != _shownPreviousStatus)
+        {
+            _shownPreviousStatus = prevStatus;
+            AutomationProperties.SetItemStatus(_previous, prevStatus);
+        }
+
+        var nextItem = now.NextItem;
+        var nextId = nextItem?.Chapter.Id;
+        if (nextId != _shownNextChapterId)
+        {
+            _shownNextChapterId = nextId;
+            _nextName.Content = nextId is int id ? Calligraphy(id, 15, 62) : null;
+        }
+        var nextStatus = nextItem?.Chapter.DisplayName ?? "";
+        if (nextStatus != _shownNextStatus)
+        {
+            _shownNextStatus = nextStatus;
+            AutomationProperties.SetItemStatus(_next, nextStatus);
+        }
         _previous.IsEnabled = item != null;
         _next.IsEnabled = now.NextItem != null;
         _play.IsEnabled = now.CanPlay;

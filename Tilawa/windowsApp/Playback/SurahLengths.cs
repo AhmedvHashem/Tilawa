@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using TilawaWindows.Core;
@@ -10,7 +11,8 @@ namespace TilawaWindows.Playback;
 /// <summary>
 /// Surah lengths read from the audio files, since the provider lists none. Media Foundation
 /// reads the same length the player shows; nothing is estimated here. Probes are capped at
-/// two concurrent requests and support cancellation so navigating away cancels queued work.
+/// two concurrent requests, deduplicated per URL, and support caller cancellation so
+/// navigating away cancels waiting without aborting shared probes.
 /// </summary>
 public static class SurahLengths
 {
@@ -20,6 +22,7 @@ public static class SurahLengths
     // shortcut: kept for the session only; persist it if re-reading on launch shows up.
     private static readonly ConcurrentDictionary<string, double> Known = new();
     private static readonly ConcurrentDictionary<string, DateTime> FailedUntil = new();
+    private static readonly ConcurrentDictionary<string, Task<double?>> InFlight = new();
     private static readonly SemaphoreSlim Readers = new(2);
 
     /// <summary>Synchronous cache lookup so already-known rows skip async state machines.</summary>
@@ -35,22 +38,61 @@ public static class SurahLengths
         }
         if (cancellation.IsCancellationRequested || Services.ShutdownToken.IsCancellationRequested)
             return Task.FromResult<double?>(null);
-        return ReadAsync(url, cancellation);
+
+        if (!InFlight.TryGetValue(url, out var probe))
+        {
+            var tcs = new TaskCompletionSource<double?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            probe = InFlight.GetOrAdd(url, tcs.Task);
+            if (ReferenceEquals(probe, tcs.Task))
+                _ = CompleteProbeAsync(url, tcs);
+        }
+
+        return cancellation.CanBeCanceled ? WaitWithCancellationAsync(probe, cancellation) : probe;
     }
 
-    private static async Task<double?> ReadAsync(string url, CancellationToken cancellation)
+    private static async Task CompleteProbeAsync(string url, TaskCompletionSource<double?> tcs)
+    {
+        try
+        {
+            var result = await ReadAsync(url).ConfigureAwait(false);
+            tcs.TrySetResult(result);
+        }
+        catch (Exception)
+        {
+            tcs.TrySetResult(null);
+        }
+        finally
+        {
+            InFlight.TryRemove(new KeyValuePair<string, Task<double?>>(url, tcs.Task));
+        }
+    }
+
+    private static async Task<double?> WaitWithCancellationAsync(Task<double?> probe, CancellationToken cancellation)
+    {
+        try
+        {
+            return await probe.WaitAsync(cancellation).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested && !Services.ShutdownToken.IsCancellationRequested)
+        {
+            // Caller scrolled away or left the page: return null without poisoning the shared probe.
+            return null;
+        }
+    }
+
+    private static async Task<double?> ReadAsync(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
         var acquired = false;
+        var shutdown = Services.ShutdownToken;
         try
         {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, Services.ShutdownToken);
-            await Readers.WaitAsync(linked.Token).ConfigureAwait(false);
+            await Readers.WaitAsync(shutdown).ConfigureAwait(false);
             acquired = true;
             if (Known.TryGetValue(url, out var cached)) return cached;
 
             using var timeout = new CancellationTokenSource(OpenTimeout);
-            using var openCts = CancellationTokenSource.CreateLinkedTokenSource(linked.Token, timeout.Token);
+            using var openCts = CancellationTokenSource.CreateLinkedTokenSource(shutdown, timeout.Token);
             using var source = MediaSource.CreateFromUri(uri);
             await source.OpenAsync().AsTask(openCts.Token).ConfigureAwait(false);
             var seconds = source.Duration?.TotalSeconds;
@@ -62,9 +104,8 @@ public static class SurahLengths
             FailedUntil[url] = DateTime.UtcNow + FailureCooldown;
             return null;
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested && !Services.ShutdownToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (shutdown.IsCancellationRequested)
         {
-            // Caller scrolled away or left the page: don't poison the failure cooldown.
             return null;
         }
         catch (Exception)

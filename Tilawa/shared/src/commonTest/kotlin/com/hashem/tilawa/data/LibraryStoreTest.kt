@@ -39,6 +39,18 @@ class LibraryStoreTest {
     private fun store() = LibraryStore(sessions, collections)
 
     @Test
+    fun partialReplayAfterCompletionUsesLatestSafePosition() {
+        val track = recording(1, revision = "a")
+        val writer = store()
+        for (position in listOf(60_000L, 59_000L, 30_000L)) {
+            writer.recordSession(track, position, 60_000L, null, 1L)
+            val saved = store().sessions().single()
+            assertEquals(if (position == 30_000L) position else 0L, saved.resumePositionMs("a"))
+            assertEquals(0L, saved.resumePositionMs("b"))
+        }
+    }
+
+    @Test
     fun `a replayed surah updates one session newest first across instances`() {
         store().apply {
             recordSession(recording(1), positionMs = 30_000, durationMs = 60_000, ayah = 3, playedAtMs = 1)

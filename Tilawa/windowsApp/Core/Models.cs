@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Numerics;
 
@@ -57,11 +58,17 @@ public sealed class SurahBitSet(ulong low, ulong high) : IReadOnlySet<int>
 /// <summary>One reciter in the catalog.</summary>
 public sealed class ReciterItem
 {
+    private string? _nameKey;
+    private string? _arabicKey;
+
     public required int Id { get; init; }
     public required string Name { get; init; }
     public required string ArabicName { get; init; }
     public required string Provider { get; init; }
     public required string ArtworkName { get; init; }
+
+    public string NameKey { get => _nameKey ??= Text.SearchKey(Name); init => _nameKey = value; }
+    public string ArabicKey { get => _arabicKey ??= Text.SearchKey(ArabicName); init => _arabicKey = value; }
 
     /// <summary>The name in the interface language.</summary>
     public string DisplayName => L.IsArabic ? ArabicName : Name;
@@ -69,48 +76,63 @@ public sealed class ReciterItem
     /// <summary>The Arabic name beside the display name; none in the Arabic interface.</summary>
     public string? SecondaryName => null;
 
-    internal static ReciterItem From(Reciter reciter) => new()
+    internal static ReciterItem From(Reciter reciter)
     {
-        Id = reciter.Id,
-        Name = reciter.Name,
-        ArabicName = reciter.ArabicName,
-        Provider = reciter.Provider,
-        ArtworkName = reciter.ArtworkName,
-    };
+        var name = reciter.Name;
+        var arabicName = reciter.ArabicName;
+        return new()
+        {
+            Id = reciter.Id,
+            Name = name,
+            ArabicName = arabicName,
+            Provider = reciter.Provider,
+            ArtworkName = reciter.ArtworkName,
+            NameKey = Text.SearchKey(name),
+            ArabicKey = Text.SearchKey(arabicName),
+        };
+    }
 }
 
 /// <summary>One recording edition: a reciter's riwayah and style.</summary>
-public sealed class EditionItem : IDisposable
+public sealed class EditionItem
 {
-    private readonly RecitationEdition _native;
     private readonly ConcurrentDictionary<int, string> _audioUrls = new();
-    private bool _disposed;
 
     internal EditionItem(RecitationEdition native)
     {
-        _native = native;
         Id = native.Id;
         ReciterId = native.ReciterId;
         using var riwayah = native.Riwayah;
         RiwayahId = riwayah.Id;
+        RiwayahIdKey = RiwayahId?.ToString(CultureInfo.InvariantCulture) ?? "";
         RiwayahName = riwayah.Name;
-        RiwayahDisplayName = L.IsArabic ? riwayah.ArabicName : RiwayahName;
+        ArabicRiwayah = riwayah.ArabicName;
+        RiwayahDisplayName = L.IsArabic ? ArabicRiwayah : RiwayahName;
         RiwayahShortName = Text.ShortRiwayah(RiwayahDisplayName);
         Style = native.Style;
         ArabicStyle = native.ArabicStyle;
         var note = L.IsArabic ? native.ArabicVariant : native.Variant;
         RecordingName = L.Digits(string.IsNullOrWhiteSpace(note) ? DisplayStyle : $"{DisplayStyle} · {note}");
+        ServerBaseUrl = NormalizeServerBaseUrl(native.ServerBaseUrl);
         AvailableSurahs = new SurahBitSet((ulong)native.AvailableSurahsLow, (ulong)native.AvailableSurahsHigh);
         HasTiming = native.HasTiming;
         IsFeatured = native.IsFeatured;
         Provider = native.Provider;
         Revision = native.Revision;
+
+        StyleKey = Text.SearchKey(Style);
+        ArabicStyleKey = Text.SearchKey(ArabicStyle);
+        RiwayahNameKey = Text.SearchKey(RiwayahName);
+        ArabicRiwayahKey = Text.SearchKey(ArabicRiwayah);
+        RiwayahDisplayKey = L.IsArabic ? ArabicRiwayahKey : RiwayahNameKey;
     }
 
     public int Id { get; }
     public int ReciterId { get; }
     public int? RiwayahId { get; }
+    internal string RiwayahIdKey { get; }
     public string RiwayahName { get; }
+    public string ArabicRiwayah { get; }
     public string RiwayahDisplayName { get; }
     public string RiwayahShortName { get; }
     /// <summary>The English style, which filters and sorts; <see cref="DisplayStyle"/> is what shows.</summary>
@@ -118,61 +140,74 @@ public sealed class EditionItem : IDisposable
     public string ArabicStyle { get; }
     public string DisplayStyle => L.IsArabic ? ArabicStyle : Style;
     public string RecordingName { get; }
+    public string ServerBaseUrl { get; }
     public IReadOnlySet<int> AvailableSurahs { get; }
     public bool HasTiming { get; }
     public bool IsFeatured { get; }
     public string Provider { get; }
     public string Revision { get; }
 
-    /// <summary>The surah's continuous audio file, built by the shared core.</summary>
-    public string AudioUrl(int chapterId)
-    {
-        if (!_audioUrls.TryGetValue(chapterId, out var url))
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            url = _native.AudioUrl(chapterId);
-            _audioUrls[chapterId] = url;
-        }
-        return url;
-    }
+    internal string StyleKey { get; }
+    internal string ArabicStyleKey { get; }
+    internal string RiwayahNameKey { get; }
+    internal string ArabicRiwayahKey { get; }
+    internal string RiwayahDisplayKey { get; }
 
-    /// <summary>A provider- and revision-scoped snapshot for history and collections.</summary>
-    public Recording Recording(int chapterId, ReciterItem reciter)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        using var native = _native.Recording(chapterId, reciter.Name, reciter.ArabicName);
-        return Core.Recording.From(native);
-    }
+    internal static string NormalizeServerBaseUrl(string serverBaseUrl) =>
+        serverBaseUrl.EndsWith('/') ? serverBaseUrl : $"{serverBaseUrl}/";
 
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        _native.Dispose();
-    }
+    internal static string FormatAudioUrl(string serverBaseUrl, int chapterId) =>
+        string.Create(CultureInfo.InvariantCulture, $"{NormalizeServerBaseUrl(serverBaseUrl)}{chapterId:D3}.mp3");
+
+    /// <summary>The surah's continuous audio file, formatted identically to the shared core without FFI.</summary>
+    public string AudioUrl(int chapterId) =>
+        _audioUrls.GetOrAdd(chapterId, id => string.Create(CultureInfo.InvariantCulture, $"{ServerBaseUrl}{id:D3}.mp3"));
+
+    /// <summary>A provider- and revision-scoped snapshot for history and collections, built without FFI.</summary>
+    public Recording Recording(int chapterId, ReciterItem reciter) => new(
+        Provider, Id, chapterId, ReciterId,
+        reciter.Name, Style, RiwayahName, Revision,
+        reciter.ArabicName, ArabicStyle, ArabicRiwayah);
 }
 
 public sealed class ChapterItem
 {
+    private string? _nameKey;
+    private string? _translatedKey;
+    private string? _arabicKey;
+
     public required int Id { get; init; }
     public required string Name { get; init; }
     public required string TranslatedName { get; init; }
     public required string ArabicName { get; init; }
     public required int VersesCount { get; init; }
 
+    public string NameKey { get => _nameKey ??= Text.SearchKey(Name); init => _nameKey = value; }
+    public string TranslatedKey { get => _translatedKey ??= Text.SearchKey(TranslatedName); init => _translatedKey = value; }
+    public string ArabicKey { get => _arabicKey ??= Text.SearchKey(ArabicName); init => _arabicKey = value; }
+
     public string DisplayName => L.IsArabic ? ArabicName : Name;
 
     /// <summary>The Arabic name beside the display name; none in the Arabic interface.</summary>
     public string? SecondaryName => L.IsArabic ? null : ArabicName;
 
-    internal static ChapterItem From(Chapter chapter) => new()
+    internal static ChapterItem From(Chapter chapter)
     {
-        Id = chapter.Id,
-        Name = chapter.Name,
-        TranslatedName = chapter.TranslatedName,
-        ArabicName = chapter.ArabicName,
-        VersesCount = chapter.VersesCount,
-    };
+        var name = chapter.Name;
+        var translatedName = chapter.TranslatedName;
+        var arabicName = chapter.ArabicName;
+        return new()
+        {
+            Id = chapter.Id,
+            Name = name,
+            TranslatedName = translatedName,
+            ArabicName = arabicName,
+            VersesCount = chapter.VersesCount,
+            NameKey = Text.SearchKey(name),
+            TranslatedKey = Text.SearchKey(translatedName),
+            ArabicKey = Text.SearchKey(arabicName),
+        };
+    }
 }
 
 /// <summary>A saved surah in one edition: what history and collections keep.</summary>
@@ -266,12 +301,13 @@ public sealed record CollectionInfo(
 public sealed class QueueItem(ReciterItem reciter, EditionItem edition, ChapterItem chapter)
 {
     private Recording? _recording;
+    private string? _audioUrl;
 
     public ReciterItem Reciter { get; } = reciter;
     public EditionItem Edition { get; } = edition;
     public ChapterItem Chapter { get; } = chapter;
     public Recording Recording => _recording ??= Edition.Recording(Chapter.Id, Reciter);
-    public string AudioUrl => Edition.AudioUrl(Chapter.Id);
+    public string AudioUrl => _audioUrl ??= Edition.AudioUrl(Chapter.Id);
 }
 
 /// <summary>One place in the queue. Its id keeps a repeated recording distinct.</summary>

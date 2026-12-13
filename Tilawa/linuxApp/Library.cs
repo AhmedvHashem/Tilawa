@@ -138,7 +138,6 @@ internal sealed class Library : IAsyncDisposable
     private readonly Lock saveQueueLock = new();
     private Task sessionSaveChain = Task.CompletedTask;
     private Session[] sessions = [];
-    private bool sessionsDirty;
     private Dictionary<CatalogKey, ReciterInfo> reciterById = [];
     private Dictionary<CatalogKey, EditionInfo> editionById = [];
     private ILookup<CatalogKey, EditionInfo> editionsByReciter = Array.Empty<EditionInfo>().ToLookup(e => e.Reciter);
@@ -160,15 +159,8 @@ internal sealed class Library : IAsyncDisposable
     public string[] FilterStyles { get; private set; } = [];
     public string[] MoreStyles { get; private set; } = [];
     public Collection[] Collections { get; private set; } = [];
-    public Session[] Sessions
-    {
-        get
-        {
-            if (sessionsDirty) ReadSessions();
-            return sessions;
-        }
-    }
-    public bool HasSessions { get; private set; }
+    public Session[] Sessions => Volatile.Read(ref sessions);
+    public bool HasSessions => Sessions.Length > 0;
     public Collection Favorites => Collections[0];
     public bool Loading { get; private set; }
     public bool Loaded { get; private set; }
@@ -176,11 +168,12 @@ internal sealed class Library : IAsyncDisposable
 
     public event Action? CatalogChanged;
     public event Action? CollectionsChanged;
+    public event Action? SessionsChanged;
 
     public Library()
     {
         ReadCollections();
-        ReadSessions();
+        lock (storeLock) ReadSessionsLocked();
     }
 
     public async Task Load(CancellationToken token)
@@ -395,11 +388,39 @@ internal sealed class Library : IAsyncDisposable
 
     public void SaveSession(Recording recording, long position, long duration, int? ayah)
     {
+        if (duration <= 0) return;
         var playedAt = Now;
-        sessionsDirty = true;
-        HasSessions = true;
+        var clamped = Math.Clamp(position, 0L, duration);
         lock (saveQueueLock)
         {
+            var current = sessions;
+            Session? previous = null;
+            var remaining = new List<Session>(current.Length);
+            foreach (var item in current)
+            {
+                if (previous == null && item.Recording.Key == recording.Key) previous = item;
+                if (item.Recording.Key != recording.Key) remaining.Add(item);
+            }
+            var sameRevision = previous != null && (
+                string.IsNullOrWhiteSpace(previous.Recording.Revision)
+                || string.IsNullOrWhiteSpace(recording.Revision)
+                || previous.Recording.Revision == recording.Revision);
+            var previousHeard = sameRevision ? previous!.Heard : 0.0;
+            var heard = Math.Clamp(Math.Max(previousHeard, (double)clamped / duration), 0.0, 1.0);
+            var mergedRecording = recording.Revision == null && previous?.Recording.Revision != null
+                ? recording with { Revision = previous.Recording.Revision }
+                : recording;
+            var session = new Session(mergedRecording, clamped, duration, ayah, heard, playedAt);
+            if (remaining.Count == 0 || playedAt >= remaining[0].PlayedAt)
+            {
+                remaining.Insert(0, session);
+            }
+            else
+            {
+                remaining.Add(session);
+                remaining.Sort((a, b) => b.PlayedAt.CompareTo(a.PlayedAt));
+            }
+            Volatile.Write(ref sessions, [.. remaining]);
             sessionSaveChain = sessionSaveChain.ContinueWith(_ =>
             {
                 try
@@ -416,34 +437,57 @@ internal sealed class Library : IAsyncDisposable
                 }
             }, TaskScheduler.Default);
         }
+        SessionsChanged?.Invoke();
     }
 
     public void RemoveSession(Recording recording)
     {
-        WaitForPendingSessionSaves();
-        lock (storeLock)
+        bool changed;
+        lock (saveQueueLock)
         {
-            using var native = recording.ToCore();
-            core.RemoveSession(native);
-            ReadSessionsLocked();
+            var current = sessions;
+            var next = current.Where(s => s.Recording.Key != recording.Key).ToArray();
+            changed = next.Length != current.Length;
+            if (!changed) return;
+            Volatile.Write(ref sessions, next);
+            sessionSaveChain = sessionSaveChain.ContinueWith(_ =>
+            {
+                try
+                {
+                    lock (storeLock)
+                    {
+                        using var native = recording.ToCore();
+                        core.RemoveSession(native);
+                    }
+                }
+                catch (Exception error)
+                {
+                    Console.Error.WriteLine(error);
+                }
+            }, TaskScheduler.Default);
         }
+        if (changed) SessionsChanged?.Invoke();
     }
 
     public void ClearHistory()
     {
-        WaitForPendingSessionSaves();
-        lock (storeLock)
+        lock (saveQueueLock)
         {
-            core.ClearHistory();
-            ReadSessionsLocked();
+            if (sessions.Length == 0) return;
+            Volatile.Write(ref sessions, []);
+            sessionSaveChain = sessionSaveChain.ContinueWith(_ =>
+            {
+                try
+                {
+                    lock (storeLock) core.ClearHistory();
+                }
+                catch (Exception error)
+                {
+                    Console.Error.WriteLine(error);
+                }
+            }, TaskScheduler.Default);
         }
-    }
-
-    private void WaitForPendingSessionSaves()
-    {
-        Task pending;
-        lock (saveQueueLock) pending = sessionSaveChain;
-        pending.GetAwaiter().GetResult();
+        SessionsChanged?.Invoke();
     }
 
     public bool IsFavorite(CatalogKey reciter) => favoriteReciters.Contains(reciter);
@@ -543,22 +587,15 @@ internal sealed class Library : IAsyncDisposable
         favoriteTracks = favorites == null ? [] : favorites.Items.Select(i => i.Recording.Key).ToHashSet();
     }
 
-    private void ReadSessions()
-    {
-        WaitForPendingSessionSaves();
-        lock (storeLock) ReadSessionsLocked();
-    }
-
     private void ReadSessionsLocked()
     {
-        sessions = Copy(core.Sessions(), session =>
+        var loaded = Copy(core.Sessions(), session =>
         {
             using var recording = session.Recording;
             return new Session(Recording.Read(recording), session.PositionMs, session.DurationMs, session.Ayah,
                 session.HeardFraction, session.LastPlayedAtMs);
         });
-        sessionsDirty = false;
-        HasSessions = sessions.Length > 0;
+        Volatile.Write(ref sessions, loaded);
     }
 
     private static TOut[] Copy<TIn, TOut>(IReadOnlyList<TIn> values, Func<TIn, TOut> project) where TIn : IDisposable
@@ -584,19 +621,9 @@ internal static class Names
     /// <summary>Written in Arabic script, so drawn in the Arabic face.</summary>
     public static bool IsArabic(string text) => text.Length > 0 && text[0] is >= '\u0600' and <= '\u06FF';
 
-    public static string SearchKey(string value)
-    {
-        if (value.Length == 0) return "";
-        var result = new StringBuilder(value.Length);
-        foreach (var rune in value.Normalize(NormalizationForm.FormKD).EnumerateRunes())
-        {
-            var category = Rune.GetUnicodeCategory(rune);
-            if (category is not (UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark or UnicodeCategory.EnclosingMark)
-                && rune.Value is not ('ـ' or 'ʿ' or 'ʾ'))
-                result.Append(Rune.ToLowerInvariant(rune));
-        }
-        return result.ToString();
-    }
+    internal static readonly ListeningRules Rules = new();
+
+    public static string SearchKey(string value) => Rules.SearchKey(value);
 
     public static bool Matches(string query, params string[] fields) =>
         query.Length == 0 || fields.Any(field => SearchKey(field).Contains(query, StringComparison.Ordinal));

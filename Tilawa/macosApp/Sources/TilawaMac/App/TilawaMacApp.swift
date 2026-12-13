@@ -12,12 +12,14 @@ struct TilawaMacApp: App {
     @State private var history: ListeningHistory
     @State private var nowPlaying: NowPlaying
     @State private var updater = AppUpdater()
+    @State private var keyMonitor: KeyMonitor
     @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.system
 
     init() {
         Theme.registerBundledFonts()
         // First, so a crash while the library loads is reported too.
         Diagnostics.apply(sharing: UserDefaults.standard.bool(forKey: Diagnostics.consentKey))
+        LibraryWriteQueue.install()
         // One shared-core instance for the whole app; features never build their own.
         let library = QuranLibrary()
         let userLibrary = UserLibrary(library: library)
@@ -30,24 +32,27 @@ struct TilawaMacApp: App {
 
         // Space plays and pauses, except while typing. A bare-Space menu
         // shortcut would take the space out of every search and name field.
-        _ = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        _keyMonitor = State(initialValue: KeyMonitor { event in
             guard event.keyCode == 49,
                   event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
                   !(NSApp.keyWindow?.firstResponder is NSText),
                   NSApp.keyWindow?.attachedSheet == nil else { return event }
             MainActor.assumeIsolated { nowPlaying.togglePlay() }
             return nil
-        }
+        })
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(catalog: catalog, userLibrary: userLibrary, nowPlaying: nowPlaying)
+            RootView(catalog: catalog, userLibrary: userLibrary, history: history, nowPlaying: nowPlaying)
                 .environmentObject(router)
                 .environmentObject(catalog)
                 .environmentObject(userLibrary)
                 .environmentObject(history)
                 .environmentObject(nowPlaying)
+                .environment(\.navigator, Navigator(router))
+                .environment(\.playbackActions, PlaybackActions(nowPlaying))
+                .environment(\.listeningHistory, history)
                 // A constant minimum: one that grew with the queue open made the
                 // split view squeeze the queue and overflow the toolbar while the
                 // sidebar animated open.
@@ -128,6 +133,7 @@ private struct RootView: View {
     // re-renders only for navigation.
     let catalog: Catalog
     let userLibrary: UserLibrary
+    let history: ListeningHistory
     let nowPlaying: NowPlaying
     @EnvironmentObject private var router: AppRouter
     @Environment(\.layoutDirection) private var layoutDirection
@@ -137,8 +143,11 @@ private struct RootView: View {
     /// Follows the bar, which grows by the āyah lens for a timed recording.
     @State private var barHeight = PlayerBar.height(showsLens: false)
 
+    @State private var columns: NavigationSplitViewVisibility = .all
+    @State private var restoreSidebar = false
+
     var body: some View {
-        shell
+        adaptiveShell
             .alert("Share Crash Reports?", isPresented: asksToShare) {
                 // Neither answer is the default: Return shouldn't share.
                 Button("Share") { answerSharing(true) }
@@ -165,6 +174,37 @@ private struct RootView: View {
             }
     }
 
+    private var adaptiveShell: some View {
+        GeometryReader { proxy in
+            // Measure the window proposal before the split view applies its column minimums.
+            // Sidebar minimum + room for History and its toolbar + queue minimum.
+            let compact = proxy.size.width < 190 + 700 + 270
+            shell
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .onAppear { arrangePanels(compact: compact) }
+                .onChange(of: compact) { arrangePanels(compact: $0) }
+                .onChange(of: router.showsQueue) { _ in arrangePanels(compact: compact) }
+                .onChange(of: columns) { visibility in
+                    if compact, visibility != .detailOnly, router.showsQueue {
+                        restoreSidebar = false
+                        router.showsQueue = false
+                    }
+                }
+        }
+    }
+
+    private func arrangePanels(compact: Bool) {
+        if compact && router.showsQueue {
+            if columns != .detailOnly {
+                restoreSidebar = true
+                columns = .detailOnly
+            }
+        } else if restoreSidebar {
+            restoreSidebar = false
+            columns = .all
+        }
+    }
+
     /// On macOS 26 the player bar floats over the window and content scrolls
     /// under its glass; below that there is no glass, so it sits under the content.
     @ViewBuilder
@@ -172,25 +212,25 @@ private struct RootView: View {
         if #available(macOS 26, *) {
             split
                 .playerBarClearance(barHeight)
-                .background(FloatingPlayerBar(height: barHeight, content: playerBar))
+                .background(FloatingPlayerBar(height: barHeight, makeContent: makePlayerBarHost))
         } else {
             VStack(spacing: 0) {
                 split
-                playerBar
+                makePlayerBarHost()
             }
         }
     }
 
-    /// The bar carries its own environment: as the floating bar it is hosted
-    /// outside this view tree.
-    private var playerBar: some View {
-        PlayerBar(nowPlaying: nowPlaying)
-            .environmentObject(router)
-            .environmentObject(catalog)
-            .environmentObject(userLibrary)
-            .environmentObject(nowPlaying)
-            .tint(accent.color)
-            .environment(\.tilawaAccent, accent.color)
+    /// Constructed once for the floating host so `updateNSView` never reassigns `rootView`.
+    private func makePlayerBarHost() -> PlayerBarHost {
+        PlayerBarHost(
+            catalog: catalog,
+            userLibrary: userLibrary,
+            history: history,
+            nowPlaying: nowPlaying,
+            navigator: Navigator(router),
+            playback: PlaybackActions(nowPlaying)
+        )
     }
 
     @ViewBuilder
@@ -235,36 +275,35 @@ private struct RootView: View {
     }
 
     private var navigationSplit: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             Sidebar()
                 .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 300)
         } detail: {
             NavigationStack(path: router.path) {
-                root(router.current)
-                    .navigationDestination(for: AppRouter.Route.self) { route in
-                        Group {
-                            switch route {
-                            case .reciter(let reciter): ReciterDetailView(reciter: reciter)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        // Resizing the inspector can leave earlier pages visible behind the destination.
-                        .background(Theme.content)
+                DetailRoot(
+                    destination: router.current,
+                    userLibrary: userLibrary,
+                    history: history
+                ) { collectionId in
+                    if router.destination == .collection(collectionId) {
+                        router.destination = .home
                     }
+                    userLibrary.delete(collectionId)
+                    router.clearPath(for: .collection(collectionId))
+                }
+                .navigationDestination(for: AppRouter.Route.self) { route in
+                    Group {
+                        switch route {
+                        case .reciter(let reciter): ReciterDetailView(reciter: reciter)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // Resizing the inspector can leave earlier pages visible behind the destination.
+                    .background(Theme.content)
+                }
             }
-            .id(router.current)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.content)
-        }
-    }
-
-    @ViewBuilder
-    private func root(_ destination: AppRouter.Destination) -> some View {
-        switch destination {
-        case .home: HomeView()
-        case .reciters: ReciterGridView()
-        case .recentlyPlayed: RecentlyPlayedView()
-        case .collection(let id): CollectionView(collectionId: id)
         }
     }
 
@@ -305,6 +344,240 @@ private struct RootView: View {
     }
 }
 
+/// Hosts the player bar with its own environment and accent storage so the
+/// floating `NSHostingView` is created once without `rootView` churn.
+private struct PlayerBarHost: View {
+    let catalog: Catalog
+    let userLibrary: UserLibrary
+    let history: ListeningHistory
+    let nowPlaying: NowPlaying
+    let navigator: Navigator
+    let playback: PlaybackActions
+
+    @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
+
+    var body: some View {
+        PlayerBar(nowPlaying: nowPlaying)
+            .environmentObject(catalog)
+            .environmentObject(userLibrary)
+            .environmentObject(history)
+            .environmentObject(nowPlaying)
+            .environment(\.navigator, navigator)
+            .environment(\.playbackActions, playback)
+            .environment(\.listeningHistory, history)
+            .tint(accent.color)
+            .environment(\.tilawaAccent, accent.color)
+    }
+}
+
+/// Persistent detail root inside `NavigationStack`: keeps Home, Reciters, and History
+/// alive across sidebar switches while hoisting the single toolbar and navigation title.
+private struct DetailRoot: View {
+    let destination: AppRouter.Destination
+    let userLibrary: UserLibrary
+    let history: ListeningHistory
+    let onDeleteCollection: (String) -> Void
+
+    @Environment(\.navigator) private var navigator
+    @State private var visited: Set<AppRouter.Destination> = [.home]
+    @StateObject private var searchStore = DestinationSearchStore()
+    @State private var activeCollection: RecitationCollection?
+    @State private var isHistoryEmpty = true
+    @State private var isConfirmingClearHistory = false
+    @State private var confirmingDeleteCollection: RecitationCollection?
+
+    var body: some View {
+        let currentCollection: RecitationCollection? = {
+            guard case .collection(let id) = destination else { return nil }
+            if let cached = activeCollection, cached.id == id { return cached }
+            return userLibrary.collection(id)
+        }()
+        let historyEmptyNow = destination == .recentlyPlayed ? history.sessions.isEmpty : isHistoryEmpty
+
+        ZStack {
+            if visited.contains(.home) || destination == .home {
+                HomeView()
+                    .persistentDestination(isActive: destination == .home)
+            }
+            if visited.contains(.reciters) || destination == .reciters {
+                ReciterGridView(
+                    isActive: destination == .reciters,
+                    query: searchStore.query(for: .reciters),
+                    clearQuery: { searchStore.clear(.reciters) }
+                )
+                .persistentDestination(isActive: destination == .reciters)
+            }
+            if visited.contains(.recentlyPlayed) || destination == .recentlyPlayed {
+                RecentlyPlayedView(
+                    isActive: destination == .recentlyPlayed,
+                    query: searchStore.query(for: .recentlyPlayed)
+                )
+                .persistentDestination(isActive: destination == .recentlyPlayed)
+            }
+            if case .collection(let id) = destination {
+                CollectionView(
+                    collectionId: id,
+                    query: searchStore.query(for: .collection(id))
+                )
+                .id(id)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.content)
+                .zIndex(2)
+            }
+        }
+        .navigationTitle(navigationTitle(currentCollection: currentCollection))
+        .toolbar {
+            toolbarContent(currentCollection: currentCollection, historyEmpty: historyEmptyNow)
+        }
+        .confirmationDialog("Clear all listening history?", isPresented: $isConfirmingClearHistory) {
+            Button("Clear History", role: .destructive) { history.clearHistory() }
+        } message: {
+            Text("Every resume point on this Mac is removed.")
+        }
+        .confirmationDialog(
+            "Delete “\(confirmingDeleteCollection?.name ?? "")”?",
+            isPresented: Binding(
+                get: { confirmingDeleteCollection != nil },
+                set: { if !$0 { confirmingDeleteCollection = nil } }
+            ),
+            presenting: confirmingDeleteCollection
+        ) { collection in
+            Button("Delete Collection", role: .destructive) {
+                searchStore.clear(.collection(collection.id))
+                onDeleteCollection(collection.id)
+            }
+        } message: { _ in
+            Text("The collection is removed. The recitations in it stay in the catalog.")
+        }
+        .onAppear {
+            syncForDestination(destination)
+        }
+        .onChange(of: destination) { next in
+            syncForDestination(next)
+        }
+        .onReceive(userLibrary.$collections) { _ in
+            guard case .collection(let id) = destination else { return }
+            let latest = userLibrary.collection(id)
+            if activeCollection?.id != latest?.id ||
+                activeCollection?.name != latest?.name ||
+                activeCollection?.isFavorites != latest?.isFavorites {
+                activeCollection = latest
+            }
+        }
+        .onReceive(history.$sessions) { sessions in
+            guard destination == .recentlyPlayed else { return }
+            let empty = sessions.isEmpty
+            if isHistoryEmpty != empty { isHistoryEmpty = empty }
+        }
+    }
+
+    private func syncForDestination(_ next: AppRouter.Destination) {
+        visited.insert(next)
+        if case .collection(let id) = next {
+            activeCollection = userLibrary.collection(id)
+        } else {
+            activeCollection = nil
+        }
+        if next == .recentlyPlayed {
+            isHistoryEmpty = history.sessions.isEmpty
+        }
+    }
+
+    private func navigationTitle(currentCollection: RecitationCollection?) -> String {
+        switch destination {
+        case .home: String(localized: "Home")
+        case .reciters: String(localized: "Reciters")
+        case .recentlyPlayed: String(localized: "History")
+        case .collection: currentCollection?.title ?? ""
+        }
+    }
+
+    @ToolbarContentBuilder
+    private func toolbarContent(
+        currentCollection: RecitationCollection?,
+        historyEmpty: Bool
+    ) -> some ToolbarContent {
+        if destination == .reciters {
+            ToolbarSearchItem(
+                text: searchStore.binding(for: .reciters),
+                prompt: "Search reciters"
+            )
+        } else if destination == .recentlyPlayed {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Clear History") { isConfirmingClearHistory = true }
+                    .disabled(historyEmpty)
+            }
+            ToolbarSearchItem(
+                text: searchStore.binding(for: .recentlyPlayed),
+                prompt: "Search history",
+                separated: true
+            )
+        } else if case .collection(let id) = destination, let currentCollection {
+            if !currentCollection.isFavorites {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Rename…") { navigator.rename(currentCollection) }
+                        Button("Delete…") { confirmingDeleteCollection = currentCollection }
+                    } label: {
+                        Label("Collection actions", systemImage: "ellipsis")
+                    }
+                    .menuIndicator(.hidden)
+                    .help("Rename or delete this collection")
+                }
+            }
+            ToolbarSearchItem(
+                text: searchStore.binding(for: .collection(id)),
+                prompt: currentCollection.isFavorites ? "Search favorites" : "Filter in collection",
+                separated: !currentCollection.isFavorites
+            )
+        }
+    }
+}
+
+private extension View {
+    func persistentDestination(isActive: Bool) -> some View {
+        modifier(PersistentDestination(isActive: isActive))
+    }
+}
+
+/// A destination kept alive out of sight keeps the appearance and accent it was last shown in,
+/// so changing either re-renders only what is on screen. It catches up when shown again.
+private struct PersistentDestination: ViewModifier {
+    let isActive: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
+    @State private var hiddenLook: (scheme: ColorScheme, accent: AccentChoice)?
+
+    func body(content: Content) -> some View {
+        let look = isActive ? nil : hiddenLook
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.content)
+            .opacity(isActive ? 1 : 0)
+            .allowsHitTesting(isActive)
+            .disabled(!isActive)
+            .accessibilityHidden(!isActive)
+            .tint((look?.accent ?? accent).color)
+            .environment(\.tilawaAccent, (look?.accent ?? accent).color)
+            .environment(\.colorScheme, look?.scheme ?? colorScheme)
+            .zIndex(isActive ? 1 : 0)
+            .onChange(of: isActive) { active in hiddenLook = active ? nil : (colorScheme, accent) }
+    }
+}
+
+/// Retains the AppKit local event monitor token for the lifetime of the app.
+private final class KeyMonitor {
+    private var token: Any?
+
+    init(handler: @escaping (NSEvent) -> NSEvent?) {
+        token = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: handler)
+    }
+
+    deinit {
+        if let token { NSEvent.removeMonitor(token) }
+    }
+}
+
 /// Focuses the visible toolbar search field in the key window on ⌘F.
 @MainActor
 private func focusToolbarSearch() {
@@ -326,21 +599,21 @@ private func focusToolbarSearch() {
 /// the content view, this one is on top for drawing and for clicks alike.
 private struct FloatingPlayerBar<Content: View>: NSViewRepresentable {
     let height: CGFloat
-    let content: Content
+    let makeContent: () -> Content
 
     final class Coordinator {
         var bar: NSHostingView<Content>?
         var heightConstraint: NSLayoutConstraint?
         var height: CGFloat
-        var content: Content
+        let makeContent: () -> Content
 
-        init(height: CGFloat, content: Content) {
+        init(height: CGFloat, makeContent: @escaping () -> Content) {
             self.height = height
-            self.content = content
+            self.makeContent = makeContent
         }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(height: height, content: content) }
+    func makeCoordinator() -> Coordinator { Coordinator(height: height, makeContent: makeContent) }
 
     func makeNSView(context: Context) -> NSView {
         let anchor = WindowAnchor()
@@ -348,7 +621,7 @@ private struct FloatingPlayerBar<Content: View>: NSViewRepresentable {
             guard coordinator.bar == nil,
                   let page = window.contentView,
                   let frame = page.superview else { return }
-            let bar = NSHostingView(rootView: coordinator.content)
+            let bar = NSHostingView(rootView: coordinator.makeContent())
             // The constraints below fix the bar's size. Without this the bar
             // also publishes its SwiftUI min, ideal and max sizes as constraints
             // and re-dirties the window's constraints on every content change,
@@ -370,8 +643,6 @@ private struct FloatingPlayerBar<Content: View>: NSViewRepresentable {
     }
 
     func updateNSView(_ view: NSView, context: Context) {
-        context.coordinator.content = content
-        context.coordinator.bar?.rootView = content
         context.coordinator.height = height
         if context.coordinator.heightConstraint?.constant != height {
             context.coordinator.heightConstraint?.constant = height

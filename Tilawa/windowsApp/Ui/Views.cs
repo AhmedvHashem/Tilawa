@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -224,6 +226,7 @@ public static class V
     public static void ApplyArtworkBackdrop(Border tile, bool withHairlineBorder = false)
     {
         if (withHairlineBorder) tile.Style = Style("SurahTileBorder");
+        var subscribed = false;
         void Refresh()
         {
             if (ThemeService.IsHighContrast)
@@ -241,9 +244,20 @@ public static class V
         tile.Loaded += (_, _) =>
         {
             Refresh();
-            ThemeService.AccentChanged += Refresh;
+            if (!subscribed)
+            {
+                subscribed = true;
+                ThemeService.AccentChanged += Refresh;
+            }
         };
-        tile.Unloaded += (_, _) => ThemeService.AccentChanged -= Refresh;
+        tile.Unloaded += (_, _) =>
+        {
+            if (subscribed)
+            {
+                subscribed = false;
+                ThemeService.AccentChanged -= Refresh;
+            }
+        };
     }
 
     public static Border ReciterTile(string artworkName, double fontSize, double? size = null, double radius = 0)
@@ -298,46 +312,111 @@ public static class V
             return empty;
         }
         if (id is < 1 or > 114) return NumberTile(id, size, size * 0.42, radius);
-        if (SurahArtwork.EnsureCachedFile(id) is { } initialPath)
+
+        var decodePx = (int)Math.Ceiling(size * 2);
+        var tile = new Border
         {
-            var decodePx = (int)Math.Ceiling(size * 2);
-            var tile = new Border
+            Style = Style("SurahTileBorder"),
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(radius),
+            Background = Backdrop(ThemeService.CurrentAccentRgb()),
+        };
+        var generation = 0;
+        uint? requestedAccent = null;
+        var hasBitmap = false;
+        var subscribed = false;
+        var isLoaded = false;
+        ImageBrush? imageBrush = null;
+
+        void UpdateBorder()
+        {
+            if (tile.XamlRoot is { } root && root.RasterizationScale > 0)
+                tile.BorderThickness = new Thickness(ThemeService.IsHighContrast ? 1 : 1 / root.RasterizationScale);
+        }
+
+        void UpdateImage()
+        {
+            UpdateBorder();
+            var accentRgb = ThemeService.CurrentAccentRgb();
+            if (requestedAccent == accentRgb && hasBitmap) return;
+            requestedAccent = accentRgb;
+            hasBitmap = false;
+            var gen = ++generation;
+            var dispatcher = tile.DispatcherQueue;
+            _ = LoadSurahTileAsync(id, accentRgb, dispatcher, path =>
             {
-                Style = Style("SurahTileBorder"),
-                Width = size,
-                Height = size,
-                CornerRadius = new CornerRadius(radius),
-            };
-            void Refresh(string? knownPath = null)
-            {
-                var path = knownPath ?? SurahArtwork.EnsureCachedFile(id);
+                if (gen != generation || !isLoaded)
+                {
+                    if (requestedAccent == accentRgb && !hasBitmap) requestedAccent = null;
+                    return;
+                }
                 if (path != null)
                 {
-                    tile.Background = new ImageBrush
+                    hasBitmap = true;
+                    var source = new BitmapImage(new Uri(path))
                     {
-                        ImageSource = new BitmapImage(new Uri(path))
-                        {
-                            DecodePixelWidth = decodePx,
-                            DecodePixelType = DecodePixelType.Physical,
-                        },
-                        Stretch = Stretch.UniformToFill,
+                        DecodePixelWidth = decodePx,
+                        DecodePixelType = DecodePixelType.Physical,
                     };
+                    if (imageBrush == null)
+                    {
+                        imageBrush = new ImageBrush { ImageSource = source, Stretch = Stretch.UniformToFill };
+                        tile.Background = imageBrush;
+                    }
+                    else
+                    {
+                        imageBrush.ImageSource = source;
+                        if (!ReferenceEquals(tile.Background, imageBrush)) tile.Background = imageBrush;
+                    }
                 }
-                if (tile.XamlRoot is { } root && root.RasterizationScale > 0)
-                    tile.BorderThickness = new Thickness(ThemeService.IsHighContrast ? 1 : 1 / root.RasterizationScale);
-            }
-            void OnAccentChanged() => Refresh();
-            Refresh(initialPath);
-            tile.Loaded += (_, _) =>
-            {
-                Refresh();
-                ThemeService.AccentChanged += OnAccentChanged;
-            };
-            tile.Unloaded += (_, _) => ThemeService.AccentChanged -= OnAccentChanged;
-            AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
-            return tile;
+                else
+                {
+                    requestedAccent = null;
+                    tile.Style = Style("NumberTileBorder");
+                    tile.ClearValue(Border.BackgroundProperty);
+                    tile.Child ??= TileText(new TextBlock { Style = Style("OrnamentInk") }, L.Number(id), size * 0.42);
+                }
+            });
         }
-        return NumberTile(id, size, size * 0.42, radius);
+
+        tile.Loaded += (_, _) =>
+        {
+            isLoaded = true;
+            if (!subscribed)
+            {
+                subscribed = true;
+                ThemeService.AccentChanged += UpdateImage;
+            }
+            UpdateImage();
+        };
+        tile.Unloaded += (_, _) =>
+        {
+            isLoaded = false;
+            generation++;
+            if (!hasBitmap) requestedAccent = null;
+            if (subscribed)
+            {
+                subscribed = false;
+                ThemeService.AccentChanged -= UpdateImage;
+            }
+        };
+        AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
+        return tile;
+    }
+
+    private static async Task LoadSurahTileAsync(int chapterId, uint accentRgb, DispatcherQueue dispatcher, Action<string?> apply)
+    {
+        string? path = null;
+        try
+        {
+            path = await Task.Run(() => SurahArtwork.EnsureCachedFile(chapterId, accentRgb)).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            Diagnostics.Log($"Surah tile load failed for chapter {chapterId}: {error.GetType().Name}");
+        }
+        dispatcher.Enqueue(() => apply(path));
     }
 
     /// <summary>The edition and collection hero tile: a centred glyph over a short rule.</summary>
@@ -580,12 +659,12 @@ public sealed partial class WholePairPanel(double spacing = 8) : Panel
         {
             if (fitsSecondary)
             {
-                secondary.Opacity = 1;
+                if (secondary.Opacity != 1) secondary.Opacity = 1;
                 secondary.Arrange(new Windows.Foundation.Rect(primaryWidth + spacing, Math.Max(0, (finalSize.Height - secondary.DesiredSize.Height) / 2), secondary.DesiredSize.Width, secondary.DesiredSize.Height));
             }
             else
             {
-                secondary.Opacity = 0;
+                if (secondary.Opacity != 0) secondary.Opacity = 0;
                 secondary.Arrange(new Windows.Foundation.Rect(0, 0, 0, 0));
             }
         }
@@ -674,6 +753,7 @@ public sealed partial class LinkButton : Button
         AutomationProperties.SetName(this, name);
         PointerEntered += (_, _) => Underline(true);
         PointerExited += (_, _) => Underline(false);
+        Unloaded += (_, _) => Underline(false);
         Click += (_, _) => open();
     }
 
@@ -688,9 +768,98 @@ public sealed partial class LinkButton : Button
     private void Underline(bool on)
     {
         var decoration = on ? TextDecorations.Underline : TextDecorations.None;
-        if (Content is TextBlock text) text.TextDecorations = decoration;
+        if (Content is TextBlock text)
+        {
+            if (text.TextDecorations != decoration) text.TextDecorations = decoration;
+        }
         else if (Content is Panel panel)
-            foreach (var block in panel.Children.OfType<TextBlock>()) block.TextDecorations = decoration;
+        {
+            foreach (var block in panel.Children.OfType<TextBlock>())
+                if (block.TextDecorations != decoration) block.TextDecorations = decoration;
+        }
+    }
+}
+
+/// <summary>Reusable "Reciter · Recording" row whose links and labels survive container recycling.</summary>
+public sealed partial class BylineView : Grid
+{
+    private readonly TextBlock _reciterLinkText;
+    private readonly LinkButton _reciterLink;
+    private readonly TextBlock _reciterText;
+    private readonly TextBlock _dot;
+    private readonly TextBlock _editionLinkText;
+    private readonly LinkButton _editionLink;
+    private readonly TextBlock _editionText;
+    private ReciterItem? _reciter;
+    private EditionItem? _edition;
+    private int _chapterId;
+
+    public BylineView(double size = 11.5)
+    {
+        HorizontalAlignment = HorizontalAlignment.Left;
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        _reciterLinkText = V.Secondary("", size);
+        _reciterLink = new LinkButton(_reciterLinkText, () => { if (_reciter != null) Services.Router.OpenReciter(_reciter); }, "");
+        _reciterText = V.Secondary("", size);
+
+        _dot = V.Secondary("·", size);
+        _dot.Margin = new Thickness(4, 0, 4, 0);
+
+        _editionLinkText = V.Secondary("", size);
+        _editionLink = new LinkButton(_editionLinkText, () => { if (_edition != null) Services.Router.OpenRecording(_edition, _chapterId); }, "");
+        _editionText = V.Secondary("", size);
+
+        this.Add(_reciterLink.At(0), _reciterText.At(0), _dot.At(1), _editionLink.At(2), _editionText.At(2));
+    }
+
+    public void Bind(Recording recording)
+    {
+        var catalog = Services.Catalog;
+        var reciter = catalog.Reciter(recording);
+        _reciter = reciter;
+        if (reciter != null)
+        {
+            var name = reciter.DisplayName;
+            if (_reciterLinkText.Text != name) _reciterLinkText.Text = name;
+            AutomationProperties.SetName(_reciterLink, name);
+            _reciterLink.Visibility = Visibility.Visible;
+            _reciterText.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            var name = recording.DisplayReciterName;
+            if (_reciterText.Text != name) _reciterText.Text = name;
+            _reciterLink.Visibility = Visibility.Collapsed;
+            _reciterText.Visibility = Visibility.Visible;
+        }
+
+        var edition = catalog.Edition(recording);
+        _edition = edition;
+        _chapterId = recording.ChapterId;
+        if (edition != null)
+        {
+            var style = edition.RecordingName;
+            if (_editionLinkText.Text != style) _editionLinkText.Text = style;
+            AutomationProperties.SetName(_editionLink, style);
+            _editionLink.Visibility = Visibility.Visible;
+            _editionText.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            var style = recording.DisplayStyle;
+            if (_editionText.Text != style) _editionText.Text = style;
+            _editionLink.Visibility = Visibility.Collapsed;
+            _editionText.Visibility = Visibility.Visible;
+        }
+    }
+
+    public void Unbind()
+    {
+        _reciter = null;
+        _edition = null;
     }
 }
 

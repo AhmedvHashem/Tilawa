@@ -1,6 +1,8 @@
 package com.hashem.tilawa.domain.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+import kotlin.concurrent.Volatile
 
 /**
  * One surah in one recording edition: what history and collections hold.
@@ -67,7 +69,14 @@ data class FavoriteReciter(
     /** Null in documents written before the Arabic interface. */
     val arabicName: String? = null,
 ) {
-    val artworkName: String get() = reciterArtworkName(provider, reciterId, arabicName, name)
+    @Transient
+    @Volatile
+    private var cachedArtworkName: String? = null
+
+    val artworkName: String
+        get() = cachedArtworkName ?: reciterArtworkName(provider, reciterId, arabicName, name).also {
+            cachedArtworkName = it
+        }
 }
 
 @Serializable

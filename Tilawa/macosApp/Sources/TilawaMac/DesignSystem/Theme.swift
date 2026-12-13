@@ -8,8 +8,8 @@ enum Theme {
     // Light and dark values from the design's Appearance tweak.
     static let content = Color(light: 0xFFFFFF, dark: 0x141416)
     static let card = Color(light: 0xFFFFFF, dark: 0x232326)
-    static let labelSecondary = Color(light: 0x8A8A8E, dark: 0x98989D)
-    static let labelTertiary = Color(light: .black.withAlphaComponent(0.35), dark: .white.withAlphaComponent(0.4))
+    static let labelSecondary = Color(light: 0x606065, dark: 0x98989D)
+    static let labelTertiary = Color(light: .black.withAlphaComponent(0.58), dark: .white.withAlphaComponent(0.56))
     static let hairline = Color(light: .black.withAlphaComponent(0.12), dark: .white.withAlphaComponent(0.14))
     static let segment = Color(
         light: NSColor(red: 120 / 255, green: 120 / 255, blue: 128 / 255, alpha: 0.14),
@@ -38,10 +38,13 @@ enum Theme {
     /// Bundled QUL calligraphic surah-name face (`U+E001`..`U+E072` for surahs 1..114).
     static let surahNameFont = "surah-name-v4"
 
+    private static let fontLock = NSLock()
     private static var fontsRegistered = false
 
     /// Registers the bundled calligraphy fonts once for this process.
     static func registerBundledFonts() {
+        fontLock.lock()
+        defer { fontLock.unlock() }
         guard !fontsRegistered else { return }
         fontsRegistered = true
         // Packaged .app bundles place resources directly in Contents/Resources; touching
@@ -251,17 +254,6 @@ extension String {
     /// Written in Arabic script, so drawn in the Quran font.
     var isArabic: Bool { unicodeScalars.first.map { (0x0600...0x06FF).contains($0.value) } ?? false }
 
-    /// Arabic-Indic digits as ASCII, so a search for "٢" finds surah 2.
-    var asciiDigits: String {
-        String(String.UnicodeScalarView(unicodeScalars.map { scalar in
-            switch scalar.value {
-            case 0x0660...0x0669: Unicode.Scalar(scalar.value - 0x0660 + 0x30)!
-            case 0x06F0...0x06F9: Unicode.Scalar(scalar.value - 0x06F0 + 0x30)!
-            default: scalar
-            }
-        }))
-    }
-
     /// Localizes ASCII digits embedded in provider labels, without adding separators.
     var arabicIndicDigits: String {
         String(String.UnicodeScalarView(unicodeScalars.map { scalar in
@@ -270,14 +262,10 @@ extension String {
         }))
     }
 
-    /// Case- and mark-insensitive form for matching, never for display: folds
-
-    /// Latin diacritics and Arabic harakat and hamza seats alike.
-    var searchKey: String { folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil) }
+    var searchKey: String { Catalog.rules.searchKey(value: self) }
 
     func matches(_ query: String) -> Bool {
-        let key = query.trimmingCharacters(in: .whitespaces).searchKey
-        return key.isEmpty || searchKey.contains(key)
+        query.isEmpty || Catalog.rules.matches(value: self, query: query)
     }
 }
 
@@ -307,16 +295,20 @@ struct ArtworkBackdrop: View {
 
     var body: some View {
         let centerOpacity: Double = colorScheme == .dark ? 0.16 : 0.22
-        GeometryReader { geo in
-            ZStack {
-                Theme.artworkObsidian
-                RadialGradient(
-                    colors: [accent.opacity(centerOpacity), accent.opacity(0.03)],
-                    center: .center,
+        Canvas { context, size in
+            let rect = CGRect(origin: .zero, size: size)
+            context.fill(Path(rect), with: .color(Theme.artworkObsidian))
+            let gradient = Gradient(colors: [accent.opacity(centerOpacity), accent.opacity(0.03)])
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            context.fill(
+                Path(rect),
+                with: .radialGradient(
+                    gradient,
+                    center: center,
                     startRadius: 0,
-                    endRadius: max(geo.size.width, geo.size.height) * 0.72
+                    endRadius: max(size.width, size.height) * 0.72
                 )
-            }
+            )
         }
     }
 }
@@ -391,7 +383,11 @@ enum SurahCalligraphy {
     private static let lock = NSLock()
     private static var cachedFont: CTFont?
     private static var pathCache: [Int32: (path: CGPath, bounds: CGRect)] = [:]
-    private static var artworkCache: [String: NSImage] = [:]
+    private static let artworkCache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 32
+        return cache
+    }()
 
     private static func fontLocked() -> CTFont? {
         if let cachedFont { return cachedFont }
@@ -426,13 +422,10 @@ enum SurahCalligraphy {
         size: Int = 512
     ) -> NSImage? {
         guard (1...114).contains(chapterId) else { return nil }
-        let cacheKey = "\(chapterId)-\(accent.hex)"
-        lock.lock()
-        if let cached = artworkCache[cacheKey] {
-            lock.unlock()
+        let cacheKey = "\(chapterId)-\(accent.hex)" as NSString
+        if let cached = artworkCache.object(forKey: cacheKey) {
             return cached
         }
-        lock.unlock()
 
         guard let (path, bounds) = glyphPath(for: chapterId) else { return nil }
         let colorSpace = CGColorSpaceCreateDeviceRGB()
@@ -498,9 +491,7 @@ enum SurahCalligraphy {
 
         guard let cgImage = ctx.makeImage() else { return nil }
         let image = NSImage(cgImage: cgImage, size: NSSize(width: size, height: size))
-        lock.lock()
-        artworkCache[cacheKey] = image
-        lock.unlock()
+        artworkCache.setObject(image, forKey: cacheKey)
         return image
     }
 }
@@ -731,16 +722,39 @@ struct ProgressTrack: View {
     let fraction: Double
     var height: CGFloat = 3
     @Environment(\.tilawaAccent) private var accent
+    @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Theme.segment)
-                Capsule().fill(accent).frame(width: geo.size.width * min(max(fraction, 0), 1))
-            }
+        ProgressTrackLayout(fraction: fraction, isRTL: layoutDirection == .rightToLeft) {
+            Capsule().fill(Theme.segment)
+            Capsule().fill(accent)
         }
         .frame(height: height)
         .accessibilityHidden(true)
+    }
+}
+
+private struct ProgressTrackLayout: Layout {
+    let fraction: Double
+    let isRTL: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        subviews[0].place(
+            at: bounds.origin,
+            proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+        )
+        let clamped = min(max(fraction, 0), 1)
+        let fillWidth = bounds.width * clamped
+        let x = isRTL ? bounds.maxX - fillWidth : bounds.minX
+        subviews[1].place(
+            at: CGPoint(x: x, y: bounds.minY),
+            proposal: ProposedViewSize(width: fillWidth, height: bounds.height)
+        )
     }
 }
 

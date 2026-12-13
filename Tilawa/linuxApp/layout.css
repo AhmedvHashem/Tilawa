@@ -18,6 +18,47 @@ listview.tilawa-queue-list > row {
 listview.tilawa-queue-list > row:last-child {
   border-bottom: none;
 }
+listview.tilawa-virtual-page {
+  background: none;
+  padding: 24px 28px;
+}
+listview.tilawa-virtual-page > row {
+  background: none;
+  padding: 0;
+  border: none;
+}
+listview.tilawa-virtual-page > row:hover,
+listview.tilawa-virtual-page > row:selected,
+listview.tilawa-virtual-page > row:focus-visible {
+  background: none;
+  outline: none;
+}
+.tilawa-boxed-row {
+  background-color: var(--card-bg-color);
+  border-left: 1px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  padding: 4px 5px;
+}
+.tilawa-boxed-row.first {
+  border-top: 1px solid var(--border-color);
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+.tilawa-boxed-row.last {
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+listview.tilawa-virtual-page > row:hover .tilawa-boxed-row {
+  background-color: color-mix(in srgb, var(--card-bg-color) 96%, currentColor);
+}
+listview.tilawa-virtual-page > row:selected .tilawa-boxed-row {
+  background-color: color-mix(in srgb, var(--card-bg-color) 92%, var(--accent-bg-color));
+}
+listview.tilawa-virtual-page > row:focus-visible .tilawa-boxed-row {
+  outline: 2px solid alpha(var(--accent-color), 0.6);
+  outline-offset: -2px;
+}
 .tilawa-card {
   padding: 0;
   border-radius: 12px;
@@ -50,7 +91,6 @@ listview.tilawa-queue-list > row:last-child {
   background-color: var(--headerbar-bg-color);
   border-top: 1px solid var(--border-color);
 }
-.tilawa-player-surface .tilawa-player-bar { border-top: none; }
 
 .tilawa-arabic,
 .tilawa-ornament-tile {
@@ -106,6 +146,20 @@ menubutton.tilawa-chip.tilawa-chosen > button:hover {
 .tilawa-now-playing {
   background-color: alpha(var(--accent-bg-color), 0.08);
   border-radius: 8px;
+}
+.tilawa-boxed-row.tilawa-now-playing,
+listview.tilawa-virtual-page > row:hover .tilawa-boxed-row.tilawa-now-playing,
+listview.tilawa-virtual-page > row:selected .tilawa-boxed-row.tilawa-now-playing {
+  background-color: alpha(var(--accent-bg-color), 0.08);
+  border-radius: 0;
+}
+.tilawa-boxed-row.tilawa-now-playing.first {
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+.tilawa-boxed-row.tilawa-now-playing.last {
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
 }
 .tilawa-now-playing .tilawa-row-title {
   color: var(--accent-color);
