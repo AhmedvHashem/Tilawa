@@ -32,11 +32,30 @@ final class AppRouter: ObservableObject {
         var name = ""
     }
 
-    @Published var destination: Destination? = .home
+    @Published var destination: Destination? = .home {
+        didSet {
+            let previous = oldValue ?? .home
+            let next = current
+            guard previous != next else { return }
+            switchGeneration &+= 1
+            let generation = switchGeneration
+            if paths[next]?.isEmpty == false {
+                suppressPopFor = next
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.switchGeneration == generation else { return }
+                    self.suppressPopFor = nil
+                }
+            } else {
+                suppressPopFor = nil
+            }
+        }
+    }
     @Published var showsQueue = false
     @Published private var paths: [Destination: [Route]] = [:]
     @Published var recordingLink: RecordingLink?
     @Published var naming: Naming?
+    private var suppressPopFor: Destination?
+    private var switchGeneration: UInt64 = 0
 
     var current: Destination { destination ?? .home }
 
@@ -46,6 +65,15 @@ final class AppRouter: ObservableObject {
         return Binding(
             get: { self.paths[destination] ?? [] },
             set: { path in
+                // Switching sidebar rows triggers NavigationSplitView's automatic
+                // detail pop-to-root in the same transaction; keep each destination's
+                // saved chain and re-sync the stack if SwiftUI cleared it.
+                if path.isEmpty, self.suppressPopFor == destination,
+                   let saved = self.paths[destination], !saved.isEmpty {
+                    self.suppressPopFor = nil
+                    self.objectWillChange.send()
+                    return
+                }
                 // A stack torn down by switching destinations writes an empty
                 // path on its way out; only the shown stack may change its path.
                 guard self.current == destination, self.paths[destination] ?? [] != path else { return }
@@ -55,6 +83,8 @@ final class AppRouter: ObservableObject {
     }
 
     func open(_ route: Route) {
+        switchGeneration &+= 1
+        suppressPopFor = nil
         recordingLink = nil
         let stack = path.wrappedValue
         if let index = stack.lastIndex(of: route) {
@@ -95,6 +125,10 @@ final class AppRouter: ObservableObject {
     }
 
     func clearPath(for destination: Destination) {
+        if suppressPopFor == destination {
+            switchGeneration &+= 1
+            suppressPopFor = nil
+        }
         paths.removeValue(forKey: destination)
     }
 }
