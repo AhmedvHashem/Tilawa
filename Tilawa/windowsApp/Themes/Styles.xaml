@@ -19,6 +19,7 @@
             <SolidColorBrush x:Key="TilawaObsidianBrush" Color="#FF121214" />
             <!-- DirectWrite COLR palette 0xFFFF requires a SolidColorBrush; the font's own COLR alpha layers provide the ink shading. -->
             <SolidColorBrush x:Key="TilawaGoldLeafBrush" Color="#FFE2C88E" />
+            <SolidColorBrush x:Key="TilawaPlayedMutedBrush" Color="#90000000" />
             <LinearGradientBrush x:Key="TilawaTitleBarFadeBrush" StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Offset="0.5" Color="#FFF3F3F3" />
                 <GradientStop Offset="1" Color="#00F3F3F3" />
@@ -29,6 +30,7 @@
             <SolidColorBrush x:Key="TilawaSurahTileBorderBrush" Color="{ThemeResource SystemAccentColorLight2}" Opacity="0.24" />
             <SolidColorBrush x:Key="TilawaObsidianBrush" Color="#FF121214" />
             <SolidColorBrush x:Key="TilawaGoldLeafBrush" Color="#FFE2C88E" />
+            <SolidColorBrush x:Key="TilawaPlayedMutedBrush" Color="#87FFFFFF" />
             <LinearGradientBrush x:Key="TilawaTitleBarFadeBrush" StartPoint="0,0" EndPoint="0,1">
                 <GradientStop Offset="0.5" Color="#FF202020" />
                 <GradientStop Offset="1" Color="#00202020" />
@@ -39,6 +41,7 @@
             <SolidColorBrush x:Key="TilawaSurahTileBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="TilawaObsidianBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="TilawaGoldLeafBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="TilawaPlayedMutedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="TilawaTitleBarFadeBrush" Color="{ThemeResource SystemColorWindowColor}" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
@@ -72,6 +75,12 @@
     <Style x:Key="ArabicText" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
         <Setter Property="FontFamily" Value="{StaticResource QuranFont}" />
         <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style x:Key="PlayedMutedText" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
+        <Setter Property="Foreground" Value="{ThemeResource TilawaPlayedMutedBrush}" />
+    </Style>
+    <Style x:Key="PlayedArabicText" TargetType="TextBlock" BasedOn="{StaticResource ArabicText}">
+        <Setter Property="Foreground" Value="{ThemeResource TilawaPlayedMutedBrush}" />
     </Style>
     <Style x:Key="KickerText" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
         <Setter Property="FontSize" Value="11" />
