@@ -12,7 +12,8 @@ The setup connects an Apple Silicon Mac to Windows x64 and Ubuntu x64 (26.04+) b
 | `setup-windows.ps1` | Idempotent Windows `x64` bootstrap (Git, JDK 21, .NET 10, Python 3 via `winget`, plus Developer Mode / RDP / OpenSSH checks). |
 | `dev-mac.sh` | Fast macOS build/run loop (`--core`, `--no-test`, `--tokens`, `--smoke`, `--build-only`, `--attach`). |
 | `dev-win.ps1` | Fast Windows unpackaged Debug loop (`-Core`, `-NoTest`, `-Smoke`, `-BuildOnly`, `-Attach`). |
-| `dev-linux.sh` | Fast Ubuntu native + Flatpak loop (`--core`, `--no-test`, `--smoke`, `--flatpak`, `--flatpak-smoke`, `--build-only`, `--attach`). |
+| `dev-linux.sh` | Fast Ubuntu native + Flatpak loop (`--core`, `--no-test`, `--smoke`, `--flatpak`, `--flatpak-smoke`, `--deb`, `--rpm`, `--build-only`, `--attach`). |
+| `remote.sh` | From macOS: flushes Mutagen, then builds and tests on Windows and Ubuntu at once over SSH (`windows`, `linux`, plus `dev-linux.sh` flags). |
 | `screenshots.sh` | From macOS: builds, opens and captures the Windows and Linux apps on their signed-in desktops over SSH (`windows`, `linux`, `--wait`). Runs `screenshot-windows.ps1` and `screenshot-linux.py` on the remotes. |
 
 All setup scripts check each component before installing and are safe to re-run. All `dev-*` runners launch the app **detached** so your terminal returns immediately (pass `--attach` / `-Attach` to keep logs attached to the terminal).
@@ -83,7 +84,7 @@ Run each command from the repository root on the indicated host. For an interact
 
 ### Shared KMP core edit (`Tilawa/shared`)
 
-Append the core flag to the build or smoke command to rebuild the native bridge and run the host’s Kotlin tests. For rapid iteration, `--no-test` or `-NoTest` skips tests. The Windows and Linux runners also refresh the [NuGet cache](#3-platform-notes--gotchas).
+Append the core flag to the build or smoke command to rebuild the native bridge and run the host’s Kotlin tests. For rapid iteration, `--no-test` or `-NoTest` skips tests. Each runner also turns the core flag on by itself when a file under `Tilawa/shared/src`, `shared/build.gradle.kts` or `gradle/libs.versions.toml` is newer than its last core build, so a forgotten flag never runs an old core.
 
 On Ubuntu, run `./setup/dev-linux.sh --flatpak-smoke` for the headless Flatpak and MPRIS check.
 
@@ -96,17 +97,24 @@ python3 Tilawa/scripts/generate_tokens.py
 
 To regenerate and build together, run `./setup/dev-mac.sh --tokens`. Mutagen mirrors the generated XAML and CSS automatically.
 
-### Trigger remote builds & smoke checks from macOS over SSH
+### Build and check Windows and Ubuntu from macOS
 ```bash
-# Windows: compile + verify WinUI build or InteropSmoke
-ssh win-dev "powershell -File C:/Code/Hashem/TilawaBuild/setup/dev-win.ps1 -Core -BuildOnly"
-ssh win-dev "powershell -File C:/Code/Hashem/TilawaBuild/setup/dev-win.ps1 -Smoke"
-
-# Ubuntu: compile, run InteropSmoke, or run full headless Flatpak + MPRIS CI check
-ssh ubuntu-dev "~/Code/Hashem/TilawaBuild/setup/dev-linux.sh --core --build-only"
-ssh ubuntu-dev "~/Code/Hashem/TilawaBuild/setup/dev-linux.sh --smoke"
-ssh ubuntu-dev "~/Code/Hashem/TilawaBuild/setup/dev-linux.sh --core --flatpak-smoke"
+./setup/remote.sh                          # build and test both machines at once
+./setup/remote.sh --core                   # also rebuild the shared core and run its tests
+./setup/remote.sh --smoke                  # InteropSmoke on both
+./setup/remote.sh linux --flatpak-smoke    # one machine; Linux-only flags need the linux target
 ```
+The script flushes Mutagen first and refuses to build if the flush fails, so the machines never build stale sources. Hosts and remote checkouts come from `mutagen.yml`. Output from both machines is prefixed `[windows]` or `[linux]`, the full logs land in gitignored `build/logs/`, and the script fails if either build fails. `--build-only` is implied, since nothing can open a window over SSH.
+
+### Working through T3 Code
+T3 Code links the Windows and Ubuntu machines, and on each it runs inside the signed-in desktop session, not SSH's Session 0. Each machine therefore has two Tilawa trees with separate jobs:
+
+| Tree | Job | Edits |
+|---|---|---|
+| `TilawaBuild` (Mutagen copy) | Check a macOS change on Windows and Ubuntu with `remote.sh` and `screenshots.sh` | Never; Mutagen overwrites it |
+| `Tilawa` (git clone, the machine's T3 project) | A change confined to `windowsApp`/`windowsTests` or `linuxApp`/`linuxTests`, made by a T3 thread on that machine | In a worktree from `origin/main`, landing through a PR |
+
+Shared core, macOS, design token, content and documentation changes start on macOS. Run several port changes at once as T3 threads on their own machines, each in its own worktree, rather than as agents sharing the macOS checkout. A thread on the Windows machine can open, drive and capture the WinUI app directly.
 
 ### Open and capture the remote apps from macOS
 ```bash
@@ -141,8 +149,8 @@ Requirements:
 
 ## 3. Platform notes & gotchas
 
-- **Stale `Tilawa.Core` NuGet cache:** `Tilawa.Core` stays pinned at `0.2.0` during development (`Tilawa/shared/build/nuget`). `dev-win.ps1 -Core` and `dev-linux.sh --core` automatically delete the cached `tilawa.core` directory from the global NuGet cache (`~/.nuget/packages/tilawa.core` or `%USERPROFILE%\.nuget\packages\tilawa.core`) after `:shared:packNuget`. After each manual `:shared:packNuget`, clear that package folder before running `dotnet`. If `NUGET_PACKAGES` is set, use its `tilawa.core` subdirectory.
+- **Stale `Tilawa.Core` NuGet cache:** `Tilawa.Core` stays pinned at `0.2.0` during development (`Tilawa/shared/build/nuget`), and every checkout on a machine shares the global NuGet cache. `dev-win.ps1` and `dev-linux.sh` delete the cached `tilawa.core` directory (`~/.nuget/packages/tilawa.core` or `%USERPROFILE%\.nuget\packages\tilawa.core`, or under `NUGET_PACKAGES` when it is set) before every build, so dotnet always restores the running checkout's package. When you run `dotnet` yourself, clear that folder first.
 - **Ubuntu 26.04 native vs. Flatpak:** Ubuntu 26.04 ships GTK 4.20+ and libadwaita 1.8+, so `dev-linux.sh` runs directly via `dotnet run` for instant UI iteration. Use `--flatpak` or `--flatpak-smoke` before PRs/releases to match CI and the GNOME 49 Flatpak runtime.
-- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `./setup/screenshots.sh windows` opens the build on the signed-in desktop from macOS without an RDP terminal.
+- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `./setup/screenshots.sh windows` opens the build on the signed-in desktop from macOS without an RDP terminal, and a T3 Code thread on the Windows machine already runs in that session.
 - **Mutagen needs `cmd.exe` as the Windows SSH shell:** Mutagen 0.18 cannot install its agent when Windows OpenSSH's default shell is PowerShell. In an elevated PowerShell, run `Set-ItemProperty HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\Windows\System32\cmd.exe`. The `ssh … "powershell -File …"` commands above work under either shell.
 - **Verify sync:** `mutagen sync list` should show `Watching for changes` for both sessions. `mutagen sync flush --all` blocks until both are current. A file created on macOS should appear on Ubuntu and Windows within about 2 seconds.

@@ -45,6 +45,9 @@ done
 if [[ ! -d "$xcf" ]]; then
     echo "Shared.xcframework not found; enabling --core build."
     build_core=true
+elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/shared/build.gradle.kts" "$tilawa_dir/gradle/libs.versions.toml" -newer "$xcf" -print -quit) ]]; then
+    echo "Shared core sources changed since the last core build; enabling --core build."
+    build_core=true
 fi
 
 if [[ "$regen_tokens" == true ]]; then
@@ -57,6 +60,7 @@ if [[ "$build_core" == true ]]; then
         gradle_tasks=(:shared:macosArm64Test "${gradle_tasks[@]}")
     fi
     (cd "$tilawa_dir" && ./gradlew -Ptilawa.macosOnlyXCFramework "${gradle_tasks[@]}")
+    touch "$xcf" # Gradle leaves an up-to-date framework untouched; mark it current for the check above.
 fi
 
 cd "$tilawa_dir/macosApp"

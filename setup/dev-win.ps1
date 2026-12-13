@@ -30,6 +30,13 @@ $hasPkg = (Test-Path $NugetOut) -and (@(Get-ChildItem -Path $NugetOut -Filter 'T
 if (-not $hasPkg) {
     Write-Host 'Tilawa.Core NuGet package not found; enabling -Core build.' -ForegroundColor Yellow
     $Core = $true
+} elseif (-not $Core) {
+    $coreBuilt = (Get-Item $NugetOut).LastWriteTime
+    $coreInputs = 'shared\src', 'shared\build.gradle.kts', 'gradle\libs.versions.toml' | ForEach-Object { Join-Path $TilawaDir $_ }
+    if (Get-ChildItem -Path $coreInputs -Recurse | Where-Object { $_.LastWriteTime -gt $coreBuilt } | Select-Object -First 1) {
+        Write-Host 'Shared core sources changed since the last core build; enabling -Core build.' -ForegroundColor Yellow
+        $Core = $true
+    }
 }
 
 Push-Location $TilawaDir
@@ -41,12 +48,14 @@ try {
         }
         & .\gradlew.bat @tasks
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        # Gradle leaves an up-to-date package untouched; mark it current for the check above.
+        (Get-Item $NugetOut).LastWriteTime = Get-Date
+    }
 
-        # Tilawa.Core stays on a fixed version (0.2.0) during dev, so evict the global NuGet cache
-        # to ensure dotnet picks up the freshly packed DLL and C# bindings.
-        if (Test-Path $NugetCache) {
-            Remove-Item -Recurse -Force $NugetCache
-        }
+    # Tilawa.Core keeps a fixed dev version (0.2.0) in the machine-wide NuGet cache, which every checkout
+    # on this machine shares. Evict it before each build so dotnet restores this checkout's package.
+    if (Test-Path $NugetCache) {
+        Remove-Item -Recurse -Force $NugetCache
     }
 
     if ($Smoke) {
