@@ -238,7 +238,7 @@ private struct RootView: View {
         if #available(macOS 14, *) {
             navigationSplit
                 .inspector(isPresented: $router.showsQueue) {
-                    PlaylistQueueView()
+                    PlaylistQueueView(isPresented: router.showsQueue)
                         .inspectorColumnWidth(min: 270, ideal: 310, max: 420)
                         .toolbar {
                             // Open, the button keeps to the queue's inner edge,

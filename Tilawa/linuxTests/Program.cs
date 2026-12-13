@@ -112,14 +112,40 @@ public static class Program
         Assert(rules.ShuffleOrder(114, 9).Order().SequenceEqual(Enumerable.Range(0, 114)), "Every playable slot once");
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         Assert(Names.RelativeDate(nowMs) == "Today", "RelativeDate formats today");
+        Assert(L.T("Played") == "Played", "English Played heading string");
+        Assert(L.F("{0}, played", "Al-Fatihah, Reciter A") == "Al-Fatihah, Reciter A, played", "English played accessible label");
 
         L.Start("ar");
         Assert(Names.Time(65_000) == "١:٠٥", "Arabic-Indic time formatting");
+        Assert(L.T("Played") == "سبق تشغيلها", "Arabic Played heading string");
+        Assert(L.F("{0}, played", "الفاتحة، القارئ") == "الفاتحة، القارئ، سبق تشغيلها", "Arabic played accessible label");
         L.Start("en");
     }
 
     private static Recording Favorite(int chapter) =>
         new(new("mp3quran", 1), chapter, new("mp3quran", 1), "Reciter A", "Murattal", "Hafs", "r1");
+
+    private static Track TestTrack(int chapterId)
+    {
+        var reciter = new ReciterInfo(new("mp3quran", 1), "Reciter A", "القارئ أ", "القارئ أ");
+        var edition = new EditionInfo(
+            new("mp3quran", 1),
+            reciter.Key,
+            "Ḥafṣ ʿan ʿĀṣim",
+            "Murattal",
+            "r1",
+            new SurahBitSet(0b11111UL, 0UL),
+            Timed: false,
+            Featured: true,
+            Core: null!,
+            RiwayahId: 1,
+            ArabicRiwayah: "حفص عن عاصم",
+            ArabicStyle: "مرتل",
+            Variant: null,
+            ArabicVariant: null);
+        var chapter = new ChapterInfo(chapterId, $"Surah {chapterId}", $"Translation {chapterId}", $"سورة {chapterId}", 7);
+        return new Track(edition, chapter, reciter);
+    }
 
     private static IEnumerable<int> DisplayedFavorites(Library library) =>
         library.Favorites.Items.Reverse().Select(item => item.Recording.ChapterId);
@@ -191,6 +217,98 @@ public static class Program
 
         library.SaveSession(recA, position: 22_000, duration: 60_000, ayah: 3);
         library.SaveSession(recC, position: 40_000, duration: 80_000, ayah: 5);
+
+        TestQueuePlayedList(library);
+    }
+
+    private static void TestQueuePlayedList(Library library)
+    {
+        using var queuePlayback = new Playback(library, loadAudio: false);
+        Assert(!queuePlayback.Played.Any() && queuePlayback.Current == null && !queuePlayback.Upcoming.Any(),
+            "Idle playback has empty Played, Current, and Upcoming");
+        queuePlayback.PlayPlayed(Guid.NewGuid());
+        Assert(queuePlayback.Current == null && !queuePlayback.Played.Any(),
+            "PlayPlayed is a no-op when idle");
+
+        Track[] tracks = [TestTrack(1), TestTrack(2), TestTrack(3), TestTrack(4), TestTrack(5)];
+        queuePlayback.PlayTracks(tracks, start: 0);
+        Assert(!queuePlayback.Played.Any(), "Starting at index 0 leaves Played empty");
+        Assert(queuePlayback.Current?.Track.Chapter.Id == 1, "Starting at index 0 sets Current to surah 1");
+        Assert(queuePlayback.Upcoming.Select(e => e.Track.Chapter.Id).SequenceEqual([2, 3, 4, 5]),
+            "Starting at index 0 puts remaining tracks in Upcoming");
+
+        queuePlayback.PlayTracks(tracks, start: 3);
+        Assert(queuePlayback.Played.Select(e => e.Track.Chapter.Id).SequenceEqual([1, 2, 3]),
+            "Starting mid-queue puts earlier tracks in Played oldest-first");
+        Assert(queuePlayback.Current?.Track.Chapter.Id == 4, "Current matches started track");
+        Assert(queuePlayback.Upcoming.Select(e => e.Track.Chapter.Id).SequenceEqual([5]),
+            "Upcoming holds tracks after Current");
+
+        var playedEntries = queuePlayback.Played.ToArray();
+        var currentEntry = queuePlayback.Current!;
+        var upcomingEntry = queuePlayback.Upcoming.Single();
+
+        // MoveQueued and RemoveQueued must ignore played IDs and current ID.
+        queuePlayback.MoveQueued(playedEntries[0].Id, upcomingEntry.Id);
+        queuePlayback.MoveQueued(upcomingEntry.Id, playedEntries[0].Id);
+        queuePlayback.MoveQueued(playedEntries[0].Id, playedEntries[1].Id);
+        queuePlayback.MoveQueued(currentEntry.Id, upcomingEntry.Id);
+        queuePlayback.RemoveQueued(playedEntries[0].Id);
+        queuePlayback.RemoveQueued(playedEntries[2].Id);
+        queuePlayback.RemoveQueued(currentEntry.Id);
+        Assert(queuePlayback.Played.Select(e => e.Id).SequenceEqual(playedEntries.Select(e => e.Id)),
+            "MoveQueued and RemoveQueued leave Played unchanged");
+        Assert(queuePlayback.Current?.Id == currentEntry.Id,
+            "MoveQueued and RemoveQueued leave Current unchanged");
+        Assert(queuePlayback.Upcoming.Select(e => e.Id).SequenceEqual([upcomingEntry.Id]),
+            "MoveQueued and RemoveQueued with non-upcoming IDs leave Upcoming unchanged");
+
+        // Enqueue (Play Next & Add to Queue) adds copies to Upcoming without removing from Played.
+        queuePlayback.Enqueue(tracks[0], next: true);
+        queuePlayback.Enqueue(tracks[1], next: false);
+        Assert(queuePlayback.Played.Select(e => e.Id).SequenceEqual(playedEntries.Select(e => e.Id)),
+            "Enqueue leaves Played intact");
+        Assert(queuePlayback.Current?.Id == currentEntry.Id, "Enqueue leaves Current intact");
+        var afterEnqueue = queuePlayback.Upcoming.ToArray();
+        Assert(afterEnqueue.Select(e => e.Track.Chapter.Id).SequenceEqual([1, 5, 2]),
+            "Play Next inserts immediately after Current and Add to Queue appends to end");
+        Assert(afterEnqueue[0].Id != playedEntries[0].Id && afterEnqueue[2].Id != playedEntries[1].Id,
+            "Enqueued copies get distinct queue entry IDs");
+
+        // ClearUpcoming clears only Upcoming while preserving Played and Current.
+        queuePlayback.ClearUpcoming();
+        Assert(!queuePlayback.Upcoming.Any(), "ClearUpcoming empties Upcoming");
+        Assert(queuePlayback.Played.Select(e => e.Id).SequenceEqual(playedEntries.Select(e => e.Id)),
+            "ClearUpcoming keeps Played intact");
+        Assert(queuePlayback.Current?.Id == currentEntry.Id, "ClearUpcoming keeps Current intact");
+
+        // Re-populate Upcoming, then PlayPlayed to jump back to an earlier played slot.
+        queuePlayback.Enqueue(tracks[4], next: false);
+        var preservedUpcoming = queuePlayback.Upcoming.Single();
+        queuePlayback.PlayPlayed(currentEntry.Id);
+        queuePlayback.PlayPlayed(preservedUpcoming.Id);
+        queuePlayback.PlayPlayed(Guid.NewGuid());
+        Assert(queuePlayback.Current?.Id == currentEntry.Id,
+            "PlayPlayed ignores current, upcoming, and unknown IDs");
+
+        queuePlayback.PlayPlayed(playedEntries[1].Id);
+        Assert(queuePlayback.Played.Select(e => e.Id).SequenceEqual([playedEntries[0].Id]),
+            "PlayPlayed keeps only slots earlier than target in Played");
+        Assert(queuePlayback.Current?.Id == playedEntries[1].Id,
+            "PlayPlayed moves target entry into Current");
+        Assert(queuePlayback.Upcoming.Select(e => e.Id).SequenceEqual([playedEntries[2].Id, currentEntry.Id, preservedUpcoming.Id]),
+            "PlayPlayed returns intervening played entries and old Current to Upcoming");
+
+        queuePlayback.PlayPlayed(playedEntries[0].Id);
+        Assert(!queuePlayback.Played.Any(), "PlayPlayed to first slot leaves Played empty");
+        Assert(queuePlayback.Current?.Id == playedEntries[0].Id, "PlayPlayed to first slot sets Current");
+        Assert(queuePlayback.Upcoming.Select(e => e.Id).SequenceEqual([playedEntries[1].Id, playedEntries[2].Id, currentEntry.Id, preservedUpcoming.Id]),
+            "PlayPlayed to first slot moves all later entries into Upcoming");
+
+        // Starting a new queue from index 0 clears Played.
+        queuePlayback.PlayTracks(tracks, start: 0);
+        Assert(!queuePlayback.Played.Any() && queuePlayback.Current?.Track.Chapter.Id == 1,
+            "Starting a new queue from surah 1 clears Played");
     }
 
     private static async Task TestMp3DurationProber()

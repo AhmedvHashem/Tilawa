@@ -794,23 +794,23 @@ public sealed partial class BylineView : Grid
     private EditionItem? _edition;
     private int _chapterId;
 
-    public BylineView(double size = 11.5)
+    public BylineView(double size = 11.5, string textStyle = "SecondaryText")
     {
         HorizontalAlignment = HorizontalAlignment.Left;
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        _reciterLinkText = V.Secondary("", size);
+        _reciterLinkText = V.Text("", size, textStyle);
         _reciterLink = new LinkButton(_reciterLinkText, () => { if (_reciter != null) Services.Router.OpenReciter(_reciter); }, "");
-        _reciterText = V.Secondary("", size);
+        _reciterText = V.Text("", size, textStyle);
 
-        _dot = V.Secondary("·", size);
+        _dot = V.Text("·", size, textStyle);
         _dot.Margin = new Thickness(4, 0, 4, 0);
 
-        _editionLinkText = V.Secondary("", size);
+        _editionLinkText = V.Text("", size, textStyle);
         _editionLink = new LinkButton(_editionLinkText, () => { if (_edition != null) Services.Router.OpenRecording(_edition, _chapterId); }, "");
-        _editionText = V.Secondary("", size);
+        _editionText = V.Text("", size, textStyle);
 
         this.Add(_reciterLink.At(0), _reciterText.At(0), _dot.At(1), _editionLink.At(2), _editionText.At(2));
     }

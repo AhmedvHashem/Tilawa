@@ -195,6 +195,16 @@
         }
       }
     },
+    "%@, played" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@، سبق تشغيلها"
+          }
+        }
+      }
+    },
     "%@, unavailable" : {
       "localizations" : {
         "ar" : {
@@ -1920,16 +1930,6 @@
         }
       }
     },
-    "Reciters with ayah timing on at least one recording" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "القرّاء الذين يتوفر توقيت الآيات لتسجيل واحد لهم على الأقل"
-          }
-        }
-      }
-    },
     "Pause" : {
       "localizations" : {
         "ar" : {
@@ -2050,6 +2050,16 @@
         }
       }
     },
+    "Played" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سبق تشغيلها"
+          }
+        }
+      }
+    },
     "Position" : {
       "localizations" : {
         "ar" : {
@@ -2137,6 +2147,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "القرّاء"
+          }
+        }
+      }
+    },
+    "Reciters with ayah timing on at least one recording" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "القرّاء الذين يتوفر توقيت الآيات لتسجيل واحد لهم على الأقل"
           }
         }
       }

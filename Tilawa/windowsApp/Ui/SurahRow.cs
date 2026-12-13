@@ -1320,12 +1320,13 @@ public sealed partial class NumberPlayButton : Button
 {
     private static readonly Microsoft.UI.Xaml.Media.SolidColorBrush TransparentBrush = new(Microsoft.UI.Colors.Transparent);
     private readonly FontIcon _icon;
-    private readonly TextBlock _number = V.Secondary("", 11.5);
+    private readonly TextBlock _number;
     private bool _hovered;
 
-    public NumberPlayButton(FontIcon icon, FrameworkElement row)
+    public NumberPlayButton(FontIcon icon, FrameworkElement row, string numberStyle = "SecondaryText")
     {
         _icon = icon;
+        _number = V.Text("", 11.5, numberStyle);
         Style = V.Style("SubtleButton");
         Width = 28;
         Height = 28;
@@ -1342,6 +1343,11 @@ public sealed partial class NumberPlayButton : Button
         IsEnabledChanged += (_, _) => Refresh();
         GotFocus += (_, _) => Refresh();
         LostFocus += (_, _) => Refresh();
+        Refresh();
+    }
+    public void ResetHover()
+    {
+        _hovered = false;
         Refresh();
     }
     public void SetNumber(int number)
