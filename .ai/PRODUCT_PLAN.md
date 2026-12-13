@@ -237,6 +237,14 @@ Technical dependency: T2, then the relevant platform phase.
 
 Deferred until after P11 and T8. Verify download reconciliation and byte accounting under [P9](ROADMAP.md#p9-offline-listening).
 
+### After P9 — YouTube to MP3 import
+
+Start [YouTube import](ROADMAP.md#youtube-to-mp3-import) once P9 file downloads work offline after restart. Follow the [design proposal](../design/explorations/youtube-import.md) for platform checks and recovery behavior.
+
+- [ ] Save one video as a local MP3 with an editable title, optional reciter and optional collection. Show progress, cancellation and retry without interrupting playback.
+- [ ] Verify duplicate detection, offline resume after relaunch, Favorites and mixed queues. Removing a collection entry or the import tools must leave the MP3 playable.
+- [ ] Measure tool and recording storage separately and verify authorization and packaging for each distribution channel.
+
 ## P10 — Accessibility and failure recovery
 
 Outcome: the whole product remains understandable and operable beyond the happy path.

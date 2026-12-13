@@ -20,6 +20,12 @@ Try **Stop after this surah** in the queue or player menu first. Limit it to the
 
 Move this ahead of extra playback controls if listener feedback shows unreliable connectivity routinely interrupts listening. Start with individual surahs, then recordings and collections. Put Downloads in the library and storage limits in Settings. Prove local playback after restart, interrupted transfer recovery, file identity and checksums, and reconciliation of reported usage against bytes on disk.
 
+### YouTube to MP3 import
+
+Follow P9 file downloads with **Library → Imports**. Paste one YouTube link, convert the audio to MP3 on the device and save it for offline listening. Reuse P9’s file validation, storage accounting and offline playback. Keep personal imports until the listener explicitly deletes them.
+
+Support Favorites, collections, the queue and History with resume. Assess optional installation of the conversion tools to keep the initial app small. See the [design proposal](../design/explorations/youtube-import.md) and [interactive macOS draft](../design/explorations/youtube-import.html).
+
 ### P5 focused listening and reading
 
 Require [recording and timing compatibility](decisions/timing-compatibility.md) before synchronized features. Consider repeat for an āyah or range, with count and pause controls. Offer an optional reader from the expanded player. Opening or dismissing it must preserve playback. Library bookmarks reopen the reader at the saved āyah and playback position. Keep focus mode, independent text size and dark appearance in the reader.
