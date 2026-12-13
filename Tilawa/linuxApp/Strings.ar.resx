@@ -117,6 +117,7 @@
   <data name="Playback interrupted" xml:space="preserve"><value>توقف التشغيل</value></data>
   <data name="Playback Position" xml:space="preserve"><value>موضع التشغيل</value></data>
   <data name="Playback timed out. Check your connection and try again." xml:space="preserve"><value>انتهت مهلة التشغيل. تحقق من اتصالك وحاول مرة أخرى.</value></data>
+  <data name="Played" xml:space="preserve"><value>سبق تشغيلها</value></data>
   <data name="Played surahs and resume positions appear here." xml:space="preserve"><value>تظهر هنا السور التي استمعت إليها ومواضع المتابعة.</value></data>
   <data name="Preferences" xml:space="preserve"><value>التفضيلات</value></data>
   <data name="Preparing…" xml:space="preserve"><value>جارٍ التحضير…</value></data>
@@ -229,6 +230,7 @@
   <data name="{0} āyāt|other" xml:space="preserve"><value>{0} آية</value></data>
   <data name="{0} āyāt|two" xml:space="preserve"><value>آيتان</value></data>
   <data name="{0} āyāt|zero" xml:space="preserve"><value>{0} آية</value></data>
+  <data name="{0}, played" xml:space="preserve"><value>{0}، سبق تشغيلها</value></data>
   <data name="Āyah" xml:space="preserve"><value>الآية</value></data>
   <data name="Āyah {0} of {1}" xml:space="preserve"><value>الآية {0} من {1}</value></data>
 </root>

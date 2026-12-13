@@ -12,6 +12,7 @@ internal sealed record QueueEntry(Guid Id, Track Track)
 internal sealed class Playback : IDisposable
 {
     private readonly Library library;
+    private readonly bool loadAudio;
     private readonly List<QueueEntry> queue = [];
     private uint timer;
     private bool inClockTick;
@@ -37,9 +38,10 @@ internal sealed class Playback : IDisposable
     private TimingSegment[] timingSegments = [];
     private Gio.DBusProxy? login;
 
-    public Playback(Library library)
+    public Playback(Library library, bool loadAudio = true)
     {
         this.library = library;
+        this.loadAudio = loadAudio;
         // The system bus is not needed to start, so it waits for the first idle moment.
         GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_LOW, () => { WatchSleep(); return false; });
     }
@@ -55,6 +57,7 @@ internal sealed class Playback : IDisposable
     public int? Ayah { get; private set; }
     public long[] TimingStarts { get; private set; } = [];
     public QueueEntry? Current => index >= 0 ? queue[index] : null;
+    public IEnumerable<QueueEntry> Played => index > 0 ? queue.Take(index) : [];
     public IEnumerable<QueueEntry> Upcoming => queue.Skip(index + 1);
     public bool CanPlay => Current != null || queue.Count > 0;
     public bool CanSeek => prepared && Duration > 0 && State != PlaybackState.Failed;
@@ -107,6 +110,12 @@ internal sealed class Playback : IDisposable
         Changed?.Invoke();
     }
 
+    public void PlayPlayed(Guid id)
+    {
+        var target = IndexOfPlayed(id);
+        if (target >= 0) Open(target);
+    }
+
     public void PlayQueued(Guid id)
     {
         var target = IndexOfUpcoming(id);
@@ -138,6 +147,7 @@ internal sealed class Playback : IDisposable
         Changed?.Invoke();
     }
 
+    private int IndexOfPlayed(Guid id) => index > 0 ? queue.FindIndex(0, index, entry => entry.Id == id) : -1;
     private int IndexOfUpcoming(Guid id) => queue.FindIndex(index + 1, entry => entry.Id == id);
 
     public void Toggle()
@@ -272,7 +282,7 @@ internal sealed class Playback : IDisposable
         SetState(PlaybackState.Preparing);
         TimingLoading = queue[index].Track.Edition.Timed;
         request = new CancellationTokenSource();
-        _ = Load(queue[index].Track, request.Token);
+        if (loadAudio) _ = Load(queue[index].Track, request.Token);
     }
 
     private void ApplyPlaybackRequest()

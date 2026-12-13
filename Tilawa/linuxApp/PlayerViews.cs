@@ -1,3 +1,4 @@
+using System.Globalization;
 using static Tilawa.Linux.Widgets;
 
 namespace Tilawa.Linux;
@@ -23,9 +24,30 @@ internal sealed partial class MainWindow
     private bool updatingSeek;
     private double displayedSeek = -1;
 
+    private enum QueueItemKind
+    {
+        PlayedHeading,
+        PlayedRow,
+        NowPlayingHeading,
+        CurrentRow,
+        NothingPlaying,
+        UpNextHeading,
+        UpcomingRow,
+        UpNextEmpty,
+    }
+
+    private sealed record QueueListItem(
+        QueueItemKind Kind,
+        QueueEntry? Entry = null,
+        bool IsFirst = false,
+        bool IsLast = false,
+        int ListPosition = 0);
+
     // Persistent virtualized Queue widgets.
     private bool queueViewBuilt;
-    private Gtk.Box? queueCurrentSlot;
+    private Gtk.Label? queuePlayedHeading;
+    private Gtk.Label? queueNowPlayingHeading;
+    private Gtk.Label? queueNothingPlayingLabel;
     private Gtk.Box? queueUpcomingHeader;
     private Gtk.Button? queueClearButton;
     private Gtk.Label? queueEmptyLabel;
@@ -33,15 +55,15 @@ internal sealed partial class MainWindow
     private Gtk.ListView? queueListView;
     private Gtk.StringList? queueModel;
     private Gtk.SingleSelection? queueSelection;
-    private (Guid? Current, Guid[] Upcoming)? queueIdentity;
+    private (Guid[] Played, Guid? Current, Guid[] Upcoming)? queueIdentity;
+    private QueueListItem[] queueItems = [];
     private QueueEntry[] upcomingEntries = [];
+    private int queueUpcomingOffset;
+    private int queueAnchorVersion;
     private readonly Dictionary<Guid, int> queueUpcomingIndex = [];
-    private readonly Dictionary<Guid, QueueEntry> queueUpcomingById = [];
     private readonly Dictionary<nint, QueueRowHolder> realizedQueueRows = [];
+    private readonly Dictionary<Gtk.Widget, Gtk.ListItem> boundQueueStaticItems = [];
     private readonly Stack<QueueRowHolder> queueRowPool = [];
-    private readonly List<(Gtk.ListBoxRow Row, Gtk.Button Play, Recording Recording)> queuePlayers = [];
-
-    private (Gtk.Widget Row, Gtk.Label Label, Track Track)? queueCurrentDuration;
     private readonly Dictionary<(CatalogKey, int, string), long> durations = [];
     private readonly Dictionary<string, (CatalogKey Edition, int ChapterId, string Revision)> pendingProbesByUri = [];
     private readonly HashSet<(CatalogKey Edition, int ChapterId, string Revision)> pendingProbeKeys = [];
@@ -365,7 +387,7 @@ internal sealed partial class MainWindow
         SyncTransportActions();
         if (volumeButton.Value != playback.Volume) volumeButton.Value = playback.Volume;
         if (queuePane.ShowSidebar) RenderQueue();
-        UpdateRowPlayback(queuePlayers);
+        RefreshQueuePlayback();
         reciterProfile?.RefreshPlayback();
         RefreshHistoryPlayback();
         RefreshCollectionPlayback();
@@ -417,11 +439,54 @@ internal sealed partial class MainWindow
         reciterProfile?.ApplyDuration(key, formatted);
         foreach (var row in realizedCollectionRows.Values)
             if (row.Track is { } track && DurationKey(track) == key) UpdateLabel(row.DurationLabel, formatted);
-        if (queueCurrentDuration is { } qCur && DurationKey(qCur.Track) == key)
-            UpdateLabel(qCur.Label, formatted);
         foreach (var row in realizedQueueRows.Values)
             if (row.Entry is { } entry && DurationKey(entry.Track) == key)
                 UpdateLabel(row.DurationLabel, formatted);
+    }
+
+    private static Gtk.Label QueueSectionHeading(string text)
+    {
+        var label = Label(text, "title-3");
+        label.AccessibleRole = Gtk.AccessibleRole.Heading;
+        label.Hexpand = true;
+        return label;
+    }
+
+    private void DetachStaticQueueItem(Gtk.ListItem item)
+    {
+        Gtk.Widget? ownedWidget = null;
+        foreach (var pair in boundQueueStaticItems)
+        {
+            if (!ReferenceEquals(pair.Value, item)) continue;
+            ownedWidget = pair.Key;
+            break;
+        }
+        if (ownedWidget == null) return;
+        boundQueueStaticItems.Remove(ownedWidget);
+        item.Child = null;
+    }
+
+    private void BindStaticQueueWidget(Gtk.ListItem item, Gtk.Widget widget)
+    {
+        item.Activatable = false;
+        item.Selectable = false;
+        item.Focusable = false;
+        var handle = item.Handle.DangerousGetHandle();
+        if (realizedQueueRows.Remove(handle, out var oldHolder))
+        {
+            oldHolder.Unbind();
+            item.Child = null;
+            queueRowPool.Push(oldHolder);
+        }
+        DetachStaticQueueItem(item);
+        if (boundQueueStaticItems.TryGetValue(widget, out var prevOwner) && !ReferenceEquals(prevOwner, item))
+        {
+            prevOwner.Child = null;
+            boundQueueStaticItems.Remove(widget);
+        }
+        boundQueueStaticItems[widget] = item;
+        if (!ReferenceEquals(item.Child, widget)) item.Child = widget;
+        AccessibleListItemName(widget, null);
     }
 
     private void EnsureQueueView()
@@ -429,153 +494,311 @@ internal sealed partial class MainWindow
         if (queueViewBuilt) return;
         queueViewBuilt = true;
 
-        var top = Pad(Vertical(12), 8, 10);
-        top.MarginBottom = 0;
-        queueCurrentSlot = Vertical();
-        top.Append(queueCurrentSlot);
+        queuePlayedHeading = QueueSectionHeading(L.T("Played"));
+        queuePlayedHeading.MarginTop = 4;
+        queuePlayedHeading.MarginBottom = 8;
+        queuePlayedHeading.MarginStart = queuePlayedHeading.MarginEnd = 2;
+
+        queueNowPlayingHeading = QueueSectionHeading(L.T("Now Playing"));
+        queueNowPlayingHeading.MarginTop = 4;
+        queueNowPlayingHeading.MarginBottom = 8;
+        queueNowPlayingHeading.MarginStart = queueNowPlayingHeading.MarginEnd = 2;
+
+        queueNothingPlayingLabel = Label(L.T("Nothing playing"), "dimmed");
+        queueNothingPlayingLabel.MarginStart = queueNothingPlayingLabel.MarginEnd = 2;
+        queueNothingPlayingLabel.MarginBottom = 4;
 
         queueUpcomingHeader = Horizontal(9);
-        var heading = Label(L.T("Up Next"), "title-3");
-        heading.Hexpand = true;
-        queueUpcomingHeader.Append(heading);
+        queueUpcomingHeader.MarginTop = 16;
+        queueUpcomingHeader.MarginBottom = 8;
+        queueUpcomingHeader.MarginStart = queueUpcomingHeader.MarginEnd = 2;
+        var upNextHeading = QueueSectionHeading(L.T("Up Next"));
+        upNextHeading.Valign = Gtk.Align.Center;
+        queueUpcomingHeader.Append(upNextHeading);
         queueClearButton = Button(L.T("Clear"), playback.ClearUpcoming);
+        queueClearButton.Valign = Gtk.Align.Center;
         queueUpcomingHeader.Append(queueClearButton);
-        top.Append(queueUpcomingHeader);
 
         queueEmptyLabel = Label("", "dimmed", wrap: true);
-        top.Append(queueEmptyLabel);
-        queueBody.Append(top);
+        queueEmptyLabel.MarginStart = queueEmptyLabel.MarginEnd = 2;
+        queueEmptyLabel.MarginBottom = 4;
 
         queueModel = Gtk.StringList.New([]);
         var selection = Gtk.SingleSelection.New(queueModel);
         selection.Autoselect = false;
         selection.CanUnselect = true;
         queueSelection = selection;
+        var weakMain = new WeakReference<MainWindow>(this);
         var factory = Gtk.SignalListItemFactory.New();
         factory.OnSetup += (_, args) =>
         {
             if (args.Object is not Gtk.ListItem item) return;
-            item.Activatable = true;
-            item.Selectable = true;
-            item.Focusable = true;
-            var holder = queueRowPool.Count > 0 ? queueRowPool.Pop() : new QueueRowHolder(this);
-            realizedQueueRows[item.Handle.DangerousGetHandle()] = holder;
-            item.Child = holder.Root;
+            item.Activatable = false;
+            item.Selectable = false;
+            item.Focusable = false;
         };
         factory.OnBind += (_, args) =>
         {
-            if (args.Object is not Gtk.ListItem item) return;
-            if (!realizedQueueRows.TryGetValue(item.Handle.DangerousGetHandle(), out var holder)) return;
-            if (item.GetItem() is Gtk.StringObject idObj && Guid.TryParseExact(idObj.GetString(), "N", out var id)
-                && queueUpcomingById.TryGetValue(id, out var entry))
+            if (args.Object is not Gtk.ListItem item || !weakMain.TryGetTarget(out var main)) return;
+            if (item.GetItem() is not Gtk.StringObject indexObj) return;
+            if (!int.TryParse(indexObj.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out var rowIndex)
+                || (uint)rowIndex >= (uint)main.queueItems.Length)
+                return;
+
+            var rowItem = main.queueItems[rowIndex];
+            switch (rowItem.Kind)
             {
-                holder.Bind(entry);
+                case QueueItemKind.PlayedHeading:
+                    if (main.queuePlayedHeading != null) main.BindStaticQueueWidget(item, main.queuePlayedHeading);
+                    return;
+                case QueueItemKind.NowPlayingHeading:
+                    if (main.queueNowPlayingHeading != null) main.BindStaticQueueWidget(item, main.queueNowPlayingHeading);
+                    return;
+                case QueueItemKind.NothingPlaying:
+                    if (main.queueNothingPlayingLabel != null) main.BindStaticQueueWidget(item, main.queueNothingPlayingLabel);
+                    return;
+                case QueueItemKind.UpNextHeading:
+                    if (main.queueUpcomingHeader != null) main.BindStaticQueueWidget(item, main.queueUpcomingHeader);
+                    return;
+                case QueueItemKind.UpNextEmpty:
+                    if (main.queueEmptyLabel != null) main.BindStaticQueueWidget(item, main.queueEmptyLabel);
+                    return;
             }
+
+            main.DetachStaticQueueItem(item);
+            item.Activatable = true;
+            item.Selectable = true;
+            item.Focusable = true;
+            var handle = item.Handle.DangerousGetHandle();
+            if (!main.realizedQueueRows.TryGetValue(handle, out var holder))
+            {
+                holder = main.queueRowPool.Count > 0 ? main.queueRowPool.Pop() : new QueueRowHolder(main);
+                main.realizedQueueRows[handle] = holder;
+            }
+            if (!ReferenceEquals(item.Child, holder.Root)) item.Child = holder.Root;
+            holder.Bind(rowItem);
         };
         factory.OnUnbind += (_, args) =>
         {
-            if (args.Object is not Gtk.ListItem item) return;
-            if (realizedQueueRows.TryGetValue(item.Handle.DangerousGetHandle(), out var holder))
+            if (args.Object is not Gtk.ListItem item || !weakMain.TryGetTarget(out var main)) return;
+            main.DetachStaticQueueItem(item);
+            if (main.realizedQueueRows.TryGetValue(item.Handle.DangerousGetHandle(), out var holder))
                 holder.Unbind();
         };
         factory.OnTeardown += (_, args) =>
         {
-            if (args.Object is not Gtk.ListItem item) return;
-            if (realizedQueueRows.Remove(item.Handle.DangerousGetHandle(), out var holder))
+            if (args.Object is not Gtk.ListItem item || !weakMain.TryGetTarget(out var main)) return;
+            main.DetachStaticQueueItem(item);
+            if (main.realizedQueueRows.Remove(item.Handle.DangerousGetHandle(), out var holder))
+            {
+                holder.Unbind();
+                item.Child = null;
+                main.queueRowPool.Push(holder);
+            }
+            else
             {
                 item.Child = null;
-                queueRowPool.Push(holder);
             }
         };
 
         queueListView = Gtk.ListView.New(selection, factory);
         queueListView.AddCssClass("tilawa-queue-list");
         queueListView.SingleClickActivate = false;
-        queueListView.MarginStart = 6;
-        queueListView.MarginEnd = 6;
-        queueListView.MarginTop = 8;
-        queueListView.MarginBottom = 10;
         queueListView.OnActivate += (_, args) =>
         {
-            if (args.Position < (uint)upcomingEntries.Length)
-                playback.PlayQueued(upcomingEntries[args.Position].Id);
+            if (!weakMain.TryGetTarget(out var main) || args.Position >= (uint)main.queueItems.Length) return;
+            var item = main.queueItems[args.Position];
+            switch (item.Kind)
+            {
+                case QueueItemKind.PlayedRow when item.Entry is { } played:
+                    main.playback.PlayPlayed(played.Id);
+                    break;
+                case QueueItemKind.CurrentRow:
+                    main.playback.Play();
+                    break;
+                case QueueItemKind.UpcomingRow when item.Entry is { } upcoming:
+                    main.playback.PlayQueued(upcoming.Id);
+                    break;
+            }
         };
 
         queueScroll = Scroll(queueListView);
-        queueScroll.Vadjustment!.OnValueChanged += (_, _) => ScheduleDurationProbe();
+        queueScroll.Vadjustment!.OnValueChanged += (_, _) =>
+        {
+            if (weakMain.TryGetTarget(out var main)) main.ScheduleDurationProbe();
+        };
         queueBody.Append(queueScroll);
     }
 
-    private void RenderQueue()
+    private void RenderQueue(bool anchorOnOpen = false)
     {
         EnsureQueueView();
-        var upcoming = playback.Upcoming.ToArray();
+        var played = playback.Played.ToArray();
         var current = playback.Current;
+        var upcoming = playback.Upcoming.ToArray();
+        var playedIds = new Guid[played.Length];
+        for (var i = 0; i < played.Length; i++) playedIds[i] = played[i].Id;
         var upcomingIds = new Guid[upcoming.Length];
         for (var i = 0; i < upcoming.Length; i++) upcomingIds[i] = upcoming[i].Id;
 
-        if (queueIdentity is { } old && old.Current == current?.Id && old.Upcoming.SequenceEqual(upcomingIds))
+        if (queueIdentity is { } old
+            && old.Current == current?.Id
+            && old.Played.SequenceEqual(playedIds)
+            && old.Upcoming.SequenceEqual(upcomingIds))
+        {
+            RefreshQueuePlayback();
+            if (anchorOnOpen)
+                ScheduleQueueOpenAnchor(played.Length, played.Length > 0 ? played[^1].Id : null);
             return;
+        }
 
-        var prevUpcoming = queueIdentity?.Upcoming;
-        var currentChanged = !queueIdentity.HasValue || queueIdentity.Value.Current != current?.Id;
-        queueIdentity = (current?.Id, upcomingIds);
+        var replacedQueue = current != null && queueIdentity is { } prev
+            && prev.Current != current.Id
+            && !prev.Played.Contains(current.Id)
+            && !prev.Upcoming.Contains(current.Id);
+
+        queueIdentity = (playedIds, current?.Id, upcomingIds);
         upcomingEntries = upcoming;
-        queueUpcomingById.Clear();
         queueUpcomingIndex.Clear();
         for (var i = 0; i < upcoming.Length; i++)
-        {
-            queueUpcomingById[upcoming[i].Id] = upcoming[i];
             queueUpcomingIndex[upcoming[i].Id] = i;
-        }
 
-        if (currentChanged && queueCurrentSlot != null)
+        var items = new List<QueueListItem>(played.Length + upcoming.Length + 6);
+        if (played.Length > 0)
         {
-            queuePlayers.Clear();
-            queueCurrentDuration = null;
-            for (var child = queueCurrentSlot.GetFirstChild(); child != null; child = queueCurrentSlot.GetFirstChild())
-                queueCurrentSlot.Remove(child);
-            if (current != null)
-            {
-                var playingList = List(false);
-                playingList.Append(SurahRow(current.Track.Recording, current.Track.Chapter, current.Track.Reciter.DisplayName,
-                    playback.Play, queueRow: true, styleMenu: true, resolvedTrack: current.Track));
-                queueCurrentSlot.Append(playingList);
-            }
-            else queueCurrentSlot.Append(Label(L.T("Nothing playing"), "dimmed"));
+            items.Add(new QueueListItem(QueueItemKind.PlayedHeading, ListPosition: items.Count));
+            for (var i = 0; i < played.Length; i++)
+                items.Add(new QueueListItem(QueueItemKind.PlayedRow, played[i], IsFirst: i == 0, IsLast: i == played.Length - 1, ListPosition: items.Count));
         }
 
+        items.Add(new QueueListItem(QueueItemKind.NowPlayingHeading, ListPosition: items.Count));
+        if (current != null)
+            items.Add(new QueueListItem(QueueItemKind.CurrentRow, current, IsFirst: true, IsLast: true, ListPosition: items.Count));
+        else
+            items.Add(new QueueListItem(QueueItemKind.NothingPlaying, ListPosition: items.Count));
+
+        items.Add(new QueueListItem(QueueItemKind.UpNextHeading, ListPosition: items.Count));
+        queueUpcomingOffset = items.Count;
+        if (upcoming.Length > 0)
+        {
+            for (var i = 0; i < upcoming.Length; i++)
+                items.Add(new QueueListItem(QueueItemKind.UpcomingRow, upcoming[i], IsFirst: i == 0, IsLast: i == upcoming.Length - 1, ListPosition: items.Count));
+        }
+        else
+        {
+            items.Add(new QueueListItem(QueueItemKind.UpNextEmpty, ListPosition: items.Count));
+        }
+
+        if (queueNowPlayingHeading != null) queueNowPlayingHeading.MarginTop = played.Length > 0 ? 16 : 4;
         if (queueClearButton != null) queueClearButton.Visible = upcoming.Length > 0;
         if (queueEmptyLabel != null)
-        {
-            queueEmptyLabel.Visible = upcoming.Length == 0;
-            if (upcoming.Length == 0)
-                queueEmptyLabel.Label_ = current == null ? L.T("Play a surah or add one from its menu.") : L.T("No upcoming surahs.");
-        }
+            queueEmptyLabel.Label_ = current == null ? L.T("Play a surah or add one from its menu.") : L.T("No upcoming surahs.");
 
-        if (queueScroll != null) queueScroll.Visible = upcoming.Length > 0;
-
+        queueItems = [.. items];
         if (queueModel != null)
         {
-            if (prevUpcoming != null && prevUpcoming.Length == upcomingIds.Length + 1
-                && prevUpcoming.AsSpan(1).SequenceEqual(upcomingIds))
-            {
-                queueModel.Remove(0);
-            }
-            else
-            {
-                var idStrings = new string[upcomingIds.Length];
-                for (var i = 0; i < upcomingIds.Length; i++) idStrings[i] = upcomingIds[i].ToString("N");
-                queueModel.Splice(0, queueModel.GetNItems(), idStrings);
-            }
+            var keys = new string[queueItems.Length];
+            for (var i = 0; i < keys.Length; i++) keys[i] = i.ToString(CultureInfo.InvariantCulture);
+            queueModel.Splice(0, queueModel.GetNItems(), keys);
+            queueSelection?.UnselectAll();
         }
 
-        UpdateRowPlayback(queuePlayers);
-        GLib.Functions.IdleAdd(200, () =>
+        if (anchorOnOpen || replacedQueue)
         {
-            ProbeVisibleDurations();
+            ScheduleQueueOpenAnchor(played.Length, played.Length > 0 ? played[^1].Id : null);
+        }
+        else
+        {
+            GLib.Functions.IdleAdd(200, () =>
+            {
+                ProbeVisibleDurations();
+                return false;
+            });
+        }
+    }
+
+    private void ScheduleQueueOpenAnchor(int playedCount, Guid? lastPlayedId)
+    {
+        var version = ++queueAnchorVersion;
+        if (queueListView == null || queueScroll == null) return;
+        var weakMain = new WeakReference<MainWindow>(this);
+        var phase = 0;
+        queueListView.AddTickCallback((_, _) =>
+        {
+            if (!weakMain.TryGetTarget(out var main)
+                || version != main.queueAnchorVersion
+                || !main.queuePane.ShowSidebar
+                || main.lifetime.IsCancellationRequested
+                || main.queueListView is not { } listView
+                || main.queueScroll is not { } scroll)
+                return false;
+
+            if (listView.GetHeight() <= 0 || scroll.Vadjustment is not { } vadj || vadj.PageSize <= 0)
+                return true;
+
+            if (playedCount == 0 || lastPlayedId == null)
+            {
+                vadj.Value = 0;
+                main.ScheduleDurationProbe();
+                return false;
+            }
+
+            // Index 0 is PlayedHeading, so playedCount is the exact position of the last played row.
+            var anchorPos = (uint)playedCount;
+            if (anchorPos >= (uint)main.queueItems.Length) return false;
+            if (phase == 0)
+            {
+                listView.ScrollTo(anchorPos, Gtk.ListScrollFlags.None, null);
+                phase = 1;
+                return true;
+            }
+
+            QueueRowHolder? targetHolder = null;
+            foreach (var holder in main.realizedQueueRows.Values)
+            {
+                if (holder.Kind == QueueItemKind.PlayedRow && holder.Entry?.Id == lastPlayedId)
+                {
+                    targetHolder = holder;
+                    break;
+                }
+            }
+
+            if (targetHolder == null || !targetHolder.Root.GetMapped())
+            {
+                phase++;
+                if (phase < 12)
+                {
+                    listView.ScrollTo(anchorPos, Gtk.ListScrollFlags.None, null);
+                    return true;
+                }
+                main.ScheduleDurationProbe();
+                return false;
+            }
+
+            if (targetHolder.Root.ComputeBounds(scroll, out var bounds))
+            {
+                double y;
+                using (bounds) y = bounds!.GetY();
+                var desiredTop = playedCount == 1 ? 6.0 : 1.0;
+                var maxV = Math.Max(0.0, vadj.Upper - vadj.PageSize);
+                var target = Math.Clamp(vadj.Value + y - desiredTop, 0.0, maxV);
+                if (Math.Abs(target - vadj.Value) > 1.0 && phase < 8)
+                {
+                    vadj.Value = target;
+                    phase++;
+                    return true;
+                }
+            }
+
+            main.ScheduleDurationProbe();
             return false;
         });
+    }
+
+    private void RefreshQueuePlayback()
+    {
+        foreach (var holder in realizedQueueRows.Values)
+            holder.RefreshPlayback();
     }
 
     private sealed class SecondaryNameView
@@ -687,11 +910,16 @@ internal sealed partial class MainWindow
         private sealed class RowState
         {
             public required WeakReference<MainWindow> Owner;
+            public QueueItemKind Kind;
             public QueueEntry? Entry;
         }
 
         private readonly RowState state;
+        private readonly Gtk.Box content;
+        private readonly Gtk.Image grip;
+        private readonly Gtk.Box gripSpacer;
         private readonly Gtk.Label numberTile;
+        private readonly Gtk.Button playButton;
         private readonly LinkOrLabel titleLink;
         private readonly SecondaryNameView secondaryName;
         private readonly LinkOrLabel reciterLink;
@@ -700,31 +928,58 @@ internal sealed partial class MainWindow
 
         public Gtk.Box Root { get; }
         public Gtk.Label DurationLabel { get; }
+        public QueueItemKind Kind => state.Kind;
         public QueueEntry? Entry => state.Entry;
 
         public QueueRowHolder(MainWindow owner)
         {
             state = new RowState { Owner = new WeakReference<MainWindow>(owner) };
             var rowState = state;
-            Root = Pad(Horizontal(3), 4, 7);
+            Root = Vertical(0);
+            Root.AddCssClass("tilawa-boxed-row");
+            Root.AddCssClass("tilawa-profile-surah");
 
-            var grip = Gtk.Image.NewFromIconName("list-drag-handle-symbolic");
+            var line = Pad(Horizontal(3), 5, 7);
+            content = Horizontal(3);
+            content.Hexpand = true;
+            content.AddCssClass("tilawa-queue-row-content");
+
+            grip = Gtk.Image.NewFromIconName("list-drag-handle-symbolic");
             grip.TooltipText = L.T("Drag to reorder");
             grip.AddCssClass("dimmed");
-            Root.Append(grip);
+            grip.SetSizeRequest(16, 16);
+            grip.Valign = Gtk.Align.Center;
+            content.Append(grip);
+
+            gripSpacer = Horizontal(0);
+            gripSpacer.SetSizeRequest(16, 16);
+            gripSpacer.Valign = Gtk.Align.Center;
+            content.Append(gripSpacer);
 
             numberTile = NumberTile(1);
             var transport = Gtk.Overlay.New();
             transport.AddCssClass("tilawa-profile-transport");
+            transport.Valign = Gtk.Align.Center;
             transport.Child = numberTile;
-            var play = Icon("media-playback-start-symbolic", L.T("Play"), () =>
+            playButton = Icon("media-playback-start-symbolic", L.T("Play"), () =>
             {
-                if (rowState.Entry is { } entry && rowState.Owner.TryGetTarget(out var main))
-                    main.playback.PlayQueued(entry.Id);
+                if (rowState.Entry is not { } entry || !rowState.Owner.TryGetTarget(out var main)) return;
+                switch (rowState.Kind)
+                {
+                    case QueueItemKind.PlayedRow:
+                        main.playback.PlayPlayed(entry.Id);
+                        break;
+                    case QueueItemKind.CurrentRow:
+                        main.playback.Toggle();
+                        break;
+                    case QueueItemKind.UpcomingRow:
+                        main.playback.PlayQueued(entry.Id);
+                        break;
+                }
             });
-            transport.AddOverlay(play);
-            Root.AddCssClass("tilawa-profile-surah");
-            Root.Append(transport);
+            playButton.Valign = Gtk.Align.Fill;
+            transport.AddOverlay(playButton);
+            content.Append(transport);
 
             var names = Vertical(1);
             names.Hexpand = true;
@@ -745,19 +1000,35 @@ internal sealed partial class MainWindow
             credits.Append(editionLink.Root);
             names.Append(credits);
 
-            Root.Append(names);
+            content.Append(names);
 
             DurationLabel = Label("", "tilawa-duration");
             DurationLabel.Xalign = 1;
             DurationLabel.Ellipsize = Pango.EllipsizeMode.None;
-            Root.Append(DurationLabel);
+            DurationLabel.Valign = Gtk.Align.Center;
+            content.Append(DurationLabel);
+
+            line.Append(content);
 
             menu = MenuButton(Root, "view-more-symbolic", L.T("More actions"), (model, item) =>
             {
                 if (rowState.Entry is not { } entry || !rowState.Owner.TryGetTarget(out var main)) return;
                 var recording = entry.Track.Recording;
                 var transportMenu = Gio.Menu.New();
-                item(transportMenu, L.T("Play"), () => main.playback.PlayQueued(entry.Id));
+                switch (rowState.Kind)
+                {
+                    case QueueItemKind.PlayedRow:
+                        item(transportMenu, L.T("Play"), () => main.playback.PlayPlayed(entry.Id));
+                        item(transportMenu, L.T("Play Next"), () => main.playback.Enqueue(entry.Track, next: true));
+                        item(transportMenu, L.T("Add to Queue"), () => main.playback.Enqueue(entry.Track, next: false));
+                        break;
+                    case QueueItemKind.CurrentRow:
+                        item(transportMenu, L.T("Play"), main.playback.Play);
+                        break;
+                    case QueueItemKind.UpcomingRow:
+                        item(transportMenu, L.T("Play"), () => main.playback.PlayQueued(entry.Id));
+                        break;
+                }
                 model.AppendSection(null, transportMenu);
 
                 var links = Gio.Menu.New();
@@ -778,39 +1049,68 @@ internal sealed partial class MainWindow
                 libraryMenu.AppendSubmenu(L.T("Add to Collection"), addMenu);
                 model.AppendSection(null, libraryMenu);
 
-                var context = Gio.Menu.New();
-                if (main.queueUpcomingIndex.TryGetValue(entry.Id, out var i))
+                if (rowState.Kind == QueueItemKind.UpcomingRow)
                 {
-                    if (i > 0) item(context, L.T("Move Up"), () => main.playback.MoveQueued(entry.Id, main.upcomingEntries[i - 1].Id));
-                    if (i < main.upcomingEntries.Length - 1) item(context, L.T("Move Down"), () => main.playback.MoveQueued(entry.Id, main.upcomingEntries[i + 1].Id));
+                    var context = Gio.Menu.New();
+                    if (main.queueUpcomingIndex.TryGetValue(entry.Id, out var i))
+                    {
+                        if (i > 0) item(context, L.T("Move Up"), () => main.playback.MoveQueued(entry.Id, main.upcomingEntries[i - 1].Id));
+                        if (i < main.upcomingEntries.Length - 1) item(context, L.T("Move Down"), () => main.playback.MoveQueued(entry.Id, main.upcomingEntries[i + 1].Id));
+                    }
+                    item(context, L.T("Remove from Queue"), () => main.playback.RemoveQueued(entry.Id));
+                    model.AppendSection(null, context);
                 }
-                item(context, L.T("Remove from Queue"), () => main.playback.RemoveQueued(entry.Id));
-                model.AppendSection(null, context);
             });
             AccessibleName(menu, L.T("Queue actions"));
-            Root.Append(menu);
+            line.Append(menu);
             Context(Root, menu);
-            DragItem(Root, "queue", () => rowState.Entry?.Id.ToString("N") ?? "", (source, _) =>
+            Root.Append(line);
+            DragItem(Root, "queue", () => rowState.Kind == QueueItemKind.UpcomingRow ? rowState.Entry?.Id.ToString("N") ?? "" : null, (source, _) =>
             {
-                if (rowState.Entry is { } target && rowState.Owner.TryGetTarget(out var main) && Guid.TryParseExact(source, "N", out var id))
+                if (rowState.Kind == QueueItemKind.UpcomingRow && rowState.Entry is { } target
+                    && rowState.Owner.TryGetTarget(out var main) && Guid.TryParseExact(source, "N", out var id))
                     main.playback.MoveQueued(id, target.Id);
             }, () =>
             {
-                if (rowState.Entry is { } entry && rowState.Owner.TryGetTarget(out var main)
+                if (rowState.Kind == QueueItemKind.UpcomingRow && rowState.Entry is { } entry
+                    && rowState.Owner.TryGetTarget(out var main)
                     && main.queueUpcomingIndex.TryGetValue(entry.Id, out var position))
-                    main.queueSelection?.SetSelected((uint)position);
+                    main.queueSelection?.SetSelected((uint)(main.queueUpcomingOffset + position));
             });
         }
 
-        public void Bind(QueueEntry entry)
+        public void Bind(QueueListItem item)
         {
-            state.Entry = entry;
-            if (!state.Owner.TryGetTarget(out var main)) return;
+            state.Kind = item.Kind;
+            state.Entry = item.Entry;
+            Root.RemoveCssClass("tilawa-drop");
+            Root.RemoveCssClass("tilawa-dragging");
+
+            if (item.IsFirst) Root.AddCssClass("first");
+            else Root.RemoveCssClass("first");
+            if (item.IsLast) Root.AddCssClass("last");
+            else Root.RemoveCssClass("last");
+
+            var isCurrent = item.Kind == QueueItemKind.CurrentRow;
+            var isPlayed = item.Kind == QueueItemKind.PlayedRow;
+            var isUpcoming = item.Kind == QueueItemKind.UpcomingRow;
+            if (isCurrent) Root.AddCssClass("tilawa-now-playing");
+            else Root.RemoveCssClass("tilawa-now-playing");
+            if (isPlayed) Root.AddCssClass("tilawa-queue-played");
+            else Root.RemoveCssClass("tilawa-queue-played");
+
+            if (grip.Visible != isUpcoming) grip.Visible = isUpcoming;
+            if (gripSpacer.Visible == isUpcoming) gripSpacer.Visible = !isUpcoming;
+
+            if (item.Entry is not { } entry || !state.Owner.TryGetTarget(out var main)) return;
             var recording = entry.Track.Recording;
             var chapter = entry.Track.Chapter;
             var name = chapter.DisplayName;
             var reciter = entry.Track.Reciter.DisplayName;
-            AccessibleName(Root, $"{name}, {reciter}");
+            var description = $"{name}, {reciter}";
+            var rowLabel = isPlayed ? L.F("{0}, played", description) : description;
+            AccessibleName(Root, rowLabel);
+            AccessibleListItemName(Root, rowLabel);
             SetTileText(numberTile, L.Number(chapter.Id));
 
             var editionAction = main.library.Edition(recording.Edition) != null
@@ -839,11 +1139,21 @@ internal sealed partial class MainWindow
             var durationText = main.durations.TryGetValue(DurationKey(entry.Track), out var known) && known > 0
                 ? Names.Time(known) : "";
             UpdateLabel(DurationLabel, durationText);
+            RefreshPlayback();
+        }
+
+        public void RefreshPlayback()
+        {
+            if (state.Entry is not { } entry || !state.Owner.TryGetTarget(out var main)) return;
+            SetTransport(playButton, state.Kind == QueueItemKind.CurrentRow && main.playback.WantsPlayback, entry.Track.Chapter.DisplayName);
         }
 
         public void Unbind()
         {
             state.Entry = null;
+            AccessibleListItemName(Root, null);
+            Root.RemoveCssClass("tilawa-drop");
+            Root.RemoveCssClass("tilawa-dragging");
         }
     }
 
@@ -856,228 +1166,6 @@ internal sealed partial class MainWindow
         public Gtk.SizeGroup Ayat { get; } = Gtk.SizeGroup.New(Gtk.SizeGroupMode.Horizontal);
         public Gtk.SizeGroup Time { get; } = Gtk.SizeGroup.New(Gtk.SizeGroupMode.Horizontal);
         public Gtk.SizeGroup? Added { get; } = showsAdded ? Gtk.SizeGroup.New(Gtk.SizeGroupMode.Horizontal) : null;
-    }
-
-    private Gtk.ListBoxRow SurahRow(Recording recording, ChapterInfo? chapter, string metadata, Action? play,
-        bool editionRow = false, bool queueRow = false, bool styleMenu = true, bool reorderable = false,
-        Gtk.Widget? leadingAction = null, Gtk.Widget? trailingAction = null,
-        Action<Gio.Menu, Action<Gio.Menu, string, Action>>? menuItems = null,
-        Track? resolvedTrack = null, Session? session = null,
-        CollectionColumns? collectionColumns = null, string? addedText = null)
-    {
-        var row = Gtk.ListBoxRow.New();
-        // Activation and menu Play use the source queue. Only the inline button toggles.
-        SetRowAction(row, play);
-        var line = Pad(Horizontal(queueRow ? 3 : collectionColumns != null ? 6 : 8), 4, 7);
-        if (leadingAction != null) line.Append(leadingAction);
-        if (reorderable)
-        {
-            var grip = Gtk.Image.NewFromIconName("list-drag-handle-symbolic");
-            grip.TooltipText = L.T("Drag to reorder");
-            grip.AddCssClass("dimmed");
-            line.Append(grip);
-        }
-        else if (queueRow)
-        {
-            var spacer = Gtk.Box.New(Gtk.Orientation.Horizontal, 0);
-            spacer.SetSizeRequest(16, 16);
-            line.Append(spacer);
-        }
-        if (!queueRow)
-        {
-            var isFav = library.IsFavorite(recording);
-            var favorite = Icon(isFav ? "tilawa-heart-filled-symbolic" : "tilawa-heart-symbolic",
-                isFav ? L.T("Remove from Favorites") : L.T("Add to Favorites"),
-                () => ChangeLibrary(() => library.ToggleFavorite(recording)));
-            if (isFav) favorite.AddCssClass("accent");
-            line.Append(favorite);
-        }
-        var number = NumberTile(recording.ChapterId);
-        var playButton = Icon("media-playback-start-symbolic", L.F("Play {0}", ChapterName(recording)), () =>
-        {
-            if (playback.IsCurrent(recording)) playback.Toggle(); else play?.Invoke();
-        });
-        playButton.Sensitive = play != null;
-        var transport = Gtk.Overlay.New();
-        transport.AddCssClass("tilawa-profile-transport");
-        transport.Valign = Gtk.Align.Center;
-        transport.Child = number;
-        playButton.Valign = Gtk.Align.Fill;
-        transport.AddOverlay(playButton);
-        if (play != null) row.AddCssClass("tilawa-profile-surah");
-        line.Append(transport);
-
-        var name = ChapterName(recording);
-        var position = session == null ? null : $"{Names.Time(session.Position)} / {Names.Time(session.Duration)}";
-        var description = metadata.Length == 0 ? name : $"{name}, {metadata}";
-        if (position != null) description = $"{name}, {position}, {metadata}";
-        AccessibleName(row, play == null ? $"{description}, {AvailabilityLabel}" : description);
-        var indicator = queueRow ? null : PlayingBars();
-        Track? track = null;
-        Gtk.Label? lengthLabel = null;
-        if (play != null && (editionRow || queueRow || destination != History || collectionColumns != null))
-        {
-            track = resolvedTrack ?? library.Resolve(recording);
-            if (track != null)
-            {
-                lengthLabel = Label("", "tilawa-duration");
-                lengthLabel.Xalign = 1;
-                lengthLabel.Ellipsize = Pango.EllipsizeMode.None;
-                if (durations.TryGetValue(DurationKey(track), out var known) && known > 0) lengthLabel.Label_ = Names.Time(known);
-                if (queueRow) queueCurrentDuration = (row, lengthLabel, track);
-            }
-        }
-        var names = SurahNames(recording, chapter, editionRow, queueRow,
-            showCredits: collectionColumns == null && !editionRow, indicator: indicator, collectionColumns: collectionColumns);
-        line.Append(names);
-
-        if (collectionColumns != null)
-        {
-            var reciterCell = Horizontal(0);
-            reciterCell.Valign = Gtk.Align.Center;
-            reciterCell.Append(ReciterLink(recording));
-            collectionColumns.Reciter.AddWidget(reciterCell);
-            line.Append(reciterCell);
-
-            var riwayahLabel = Label(library.RiwayahShortName(recording), "dimmed");
-            riwayahLabel.Valign = Gtk.Align.Center;
-            collectionColumns.Riwayah.AddWidget(riwayahLabel);
-            line.Append(riwayahLabel);
-
-            Gtk.Widget recWidget = play == null
-                ? Label(AvailabilityLabel, "dimmed")
-                : EditionLink(recording, RecordingDisplayName(recording), recording.ChapterId);
-            var recCell = Horizontal(0);
-            recCell.Valign = Gtk.Align.Center;
-            recCell.Append(recWidget);
-            collectionColumns.Recording.AddWidget(recCell);
-            line.Append(recCell);
-
-            var ayatLabel = Label(chapter != null ? L.N(chapter.Ayahs, "{0} āyah", "{0} āyāt") : "", "dimmed");
-            ayatLabel.Xalign = 1;
-            ayatLabel.Ellipsize = Pango.EllipsizeMode.None;
-            ayatLabel.Valign = Gtk.Align.Center;
-            collectionColumns.Ayat.AddWidget(ayatLabel);
-            line.Append(ayatLabel);
-
-            var timeCell = lengthLabel ?? Label("", "tilawa-duration");
-            timeCell.Xalign = 1;
-            timeCell.Ellipsize = Pango.EllipsizeMode.None;
-            timeCell.Valign = Gtk.Align.Center;
-            collectionColumns.Time.AddWidget(timeCell);
-            line.Append(timeCell);
-
-            if (collectionColumns.Added is { } addedGroup)
-            {
-                var addedLabel = Label(addedText ?? "", "dimmed");
-                addedLabel.Xalign = 1;
-                addedLabel.Ellipsize = Pango.EllipsizeMode.None;
-                addedLabel.MarginStart = 6;
-                addedLabel.Valign = Gtk.Align.Center;
-                addedGroup.AddWidget(addedLabel);
-                line.Append(addedLabel);
-            }
-        }
-        else if (editionRow)
-        {
-            if (metadata.Length > 0)
-            {
-                var ayat = Label(metadata, "dimmed");
-                ayat.Xalign = 1;
-                ayat.Valign = Gtk.Align.Center;
-                line.Append(ayat);
-            }
-            if (lengthLabel != null) line.Append(lengthLabel);
-        }
-        else if (queueRow)
-        {
-            if (lengthLabel != null) line.Append(lengthLabel);
-        }
-        else
-        {
-            if (session != null && position != null)
-            {
-                var progress = Vertical(3);
-                progress.Valign = Gtk.Align.Center;
-                var time = Label(position);
-                time.SetDirection(Gtk.TextDirection.Ltr);
-                time.Halign = Gtk.Align.Center;
-                progress.Append(time);
-                var bar = Gtk.ProgressBar.New();
-                bar.SetDirection(Gtk.TextDirection.Ltr);
-                bar.Fraction = session.Duration > 0 ? Math.Clamp((double)session.Position / session.Duration, 0, 1) : 0;
-                AccessibleName(bar, $"{name}, {position}");
-                progress.Append(bar);
-                line.Append(progress);
-            }
-            if (play == null || metadata.Length > 0)
-            {
-                var data = Vertical(2);
-                data.Valign = Gtk.Align.Center;
-                if (play == null && position != null) data.Append(Label(AvailabilityLabel, "dimmed"));
-                if (metadata.Length > 0)
-                {
-                    var detail = Label(metadata, "dimmed");
-                    detail.MaxWidthChars = 24;
-                    detail.TooltipText = metadata;
-                    data.Append(detail);
-                }
-                line.Append(data);
-            }
-            if (lengthLabel != null) line.Append(lengthLabel);
-        }
-
-        if (trailingAction != null) line.Append(trailingAction);
-        if (styleMenu)
-        {
-            var menu = MenuButton(row, "view-more-symbolic", L.F("Actions for {0}", name), (model, item) =>
-            {
-                var transport = Gio.Menu.New();
-                if (play != null) item(transport, L.T("Play"), play);
-                if (!queueRow && (track ?? library.Resolve(recording)) is { } playable)
-                {
-                    item(transport, L.T("Play Next"), () => playback.Enqueue(playable, next: true));
-                    item(transport, L.T("Add to Queue"), () => playback.Enqueue(playable, next: false));
-                }
-                model.AppendSection(null, transport);
-
-                var links = Gio.Menu.New();
-                if (library.Reciter(recording.Reciter) != null) item(links, L.T("Go to Reciter"), () => OpenReciter(recording.Reciter));
-                if (library.Edition(recording.Edition) != null) item(links, L.T("Go to Recording"), () => OpenEdition(recording.Edition, recording.ChapterId));
-                model.AppendSection(null, links);
-
-                var libraryMenu = Gio.Menu.New();
-                item(libraryMenu, library.IsFavorite(recording) ? L.T("Remove from Favorites") : L.T("Add to Favorites"),
-                    () => ChangeLibrary(() => library.ToggleFavorite(recording)));
-                var addMenu = Gio.Menu.New();
-                foreach (var collection in library.Collections.Where(c => !c.IsFavorites))
-                    if (collection.Items.Any(i => i.Recording.Key == recording.Key)) addMenu.Append(collection.Name, null);
-                    else item(addMenu, collection.Name, () => ChangeLibrary(() => library.AddToCollection(collection.Id, recording)));
-                item(addMenu, L.T("New Collection…"), () => NameCollection(adding: recording));
-                libraryMenu.AppendSubmenu(L.T("Add to Collection"), addMenu);
-                model.AppendSection(null, libraryMenu);
-
-                if (menuItems != null)
-                {
-                    var context = Gio.Menu.New();
-                    menuItems(context, item);
-                    model.AppendSection(null, context);
-                }
-            });
-            line.Append(menu);
-            Context(row, menu);
-        }
-
-        row.Child = line;
-        if (queueRow && play != null && playButton != null)
-            queuePlayers.Add((row, playButton, recording));
-        if (playback.IsCurrent(recording))
-        {
-            row.AddCssClass("tilawa-now-playing");
-            if (indicator != null) indicator.Visible = true;
-            if (playButton != null) SetTransport(playButton, playback.WantsPlayback, name);
-        }
-        return row;
     }
 
     private string RecordingDisplayName(Recording recording) =>
@@ -1213,18 +1301,6 @@ internal sealed partial class MainWindow
         AccessibleName(button, label);
     }
 
-    private void UpdateRowPlayback(IEnumerable<(Gtk.ListBoxRow Row, Gtk.Button Play, Recording Recording)> players)
-    {
-        foreach (var (row, control, recording) in players)
-        {
-            var current = playback.IsCurrent(recording);
-            var marked = row.HasCssClass("tilawa-now-playing");
-            if (current && !marked) row.AddCssClass("tilawa-now-playing");
-            else if (!current && marked) row.RemoveCssClass("tilawa-now-playing");
-            SetTransport(control, current && playback.WantsPlayback, ChapterName(recording));
-        }
-    }
-
     private static void UpdateHeartButton(Gtk.Button heart, bool isFav)
     {
         var icon = isFav ? "tilawa-heart-filled-symbolic" : "tilawa-heart-symbolic";
@@ -1281,18 +1357,6 @@ internal sealed partial class MainWindow
 
         if (queuePane.ShowSidebar && queueScroll != null)
         {
-            if (queueCurrentDuration is { } cur)
-            {
-                var key = DurationKey(cur.Track);
-                if (durations.TryGetValue(key, out var known))
-                    UpdateLabel(cur.Label, known > 0 ? Names.Time(known) : "");
-                else if (!pendingProbeKeys.Contains(key)
-                    && (!failedProbeUntil.TryGetValue(key, out var retryAt) || Environment.TickCount64 >= retryAt))
-                {
-                    ProbeDuration(cur.Track.Edition.Core.AudioUrl(cur.Track.Chapter.Id), key);
-                    if (pendingProbesByUri.Count >= 2) return;
-                }
-            }
             foreach (var holder in realizedQueueRows.Values)
             {
                 if (holder.Entry is not { } entry) continue;

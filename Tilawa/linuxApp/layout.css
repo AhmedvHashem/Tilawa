@@ -7,16 +7,46 @@ gridview.tilawa-reciter-grid > child {
   padding: 8px;
 }
 listview.tilawa-queue-list {
-  background-color: var(--card-bg-color);
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
+  background: none;
+  padding: 6px 10px 12px 10px;
 }
 listview.tilawa-queue-list > row {
+  background: none;
   padding: 0;
-  border-bottom: 1px solid var(--border-color);
+  border: none;
 }
-listview.tilawa-queue-list > row:last-child {
-  border-bottom: none;
+listview.tilawa-queue-list > row:hover,
+listview.tilawa-queue-list > row:selected,
+listview.tilawa-queue-list > row:focus-visible {
+  background: none;
+  outline: none;
+}
+listview.tilawa-queue-list .tilawa-boxed-row {
+  padding: 0;
+}
+listview.tilawa-queue-list > row:hover .tilawa-boxed-row {
+  background-color: color-mix(in srgb, var(--card-bg-color) 96%, currentColor);
+}
+listview.tilawa-queue-list > row:selected .tilawa-boxed-row {
+  background-color: color-mix(in srgb, var(--card-bg-color) 92%, var(--accent-bg-color));
+}
+listview.tilawa-queue-list > row:focus-visible .tilawa-boxed-row {
+  outline: 2px solid alpha(var(--accent-color), 0.6);
+  outline-offset: -2px;
+}
+.tilawa-queue-played .tilawa-queue-row-content {
+  opacity: 0.55;
+}
+.tilawa-queue-played .tilawa-queue-row-content .dimmed {
+  opacity: 0.8;
+}
+@media (prefers-contrast: more) {
+  .tilawa-queue-played .tilawa-queue-row-content {
+    opacity: 0.8;
+  }
+  .tilawa-queue-played .tilawa-queue-row-content .dimmed {
+    opacity: 0.9;
+  }
 }
 listview.tilawa-virtual-page {
   background: none;
@@ -147,11 +177,15 @@ menubutton.tilawa-chip.tilawa-chosen > button:hover {
   background-color: alpha(var(--accent-bg-color), 0.08);
   border-radius: 8px;
 }
+.tilawa-boxed-row.tilawa-now-playing {
+  border-radius: 0;
+}
 .tilawa-boxed-row.tilawa-now-playing,
 listview.tilawa-virtual-page > row:hover .tilawa-boxed-row.tilawa-now-playing,
-listview.tilawa-virtual-page > row:selected .tilawa-boxed-row.tilawa-now-playing {
+listview.tilawa-virtual-page > row:selected .tilawa-boxed-row.tilawa-now-playing,
+listview.tilawa-queue-list > row:hover .tilawa-boxed-row.tilawa-now-playing,
+listview.tilawa-queue-list > row:selected .tilawa-boxed-row.tilawa-now-playing {
   background-color: alpha(var(--accent-bg-color), 0.08);
-  border-radius: 0;
 }
 .tilawa-boxed-row.tilawa-now-playing.first {
   border-top-left-radius: 12px;
