@@ -23,11 +23,8 @@ while [[ $# -gt 0 ]]; do
 done
 [[ ${#targets[@]} -gt 0 ]] || targets=(windows linux)
 
-# A Mutagen session's remote end, such as hashem-windows:C:/Code/Hashem/TilawaBuild.
-beta() {
-    awk -v session="  $1:" '$0 == session { found = 1 }
-        found && /beta:/ { sub(/.*beta: *"/, ""); sub(/".*/, ""); print; exit }' "$repo_dir/mutagen.yml"
-}
+# shellcheck source=/dev/null
+source "$repo_dir/setup/remote.sh" # beta()
 
 mutagen sync flush --all >/dev/null || echo "Mutagen did not flush; the remote builds may be stale." >&2
 mkdir -p "$out_dir"

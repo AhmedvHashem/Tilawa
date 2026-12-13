@@ -55,6 +55,9 @@ done
 if ! compgen -G "$nuget_out/Tilawa.Core.*.nupkg" >/dev/null; then
     echo "Tilawa.Core NuGet package not found; enabling --core build."
     build_core=true
+elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/shared/build.gradle.kts" "$tilawa_dir/gradle/libs.versions.toml" -newer "$nuget_out" -print -quit) ]]; then
+    echo "Shared core sources changed since the last core build; enabling --core build."
+    build_core=true
 fi
 
 cd "$tilawa_dir"
@@ -65,11 +68,12 @@ if [[ "$build_core" == true ]]; then
         gradle_tasks=(:shared:linuxX64Test "${gradle_tasks[@]}")
     fi
     ./gradlew "${gradle_tasks[@]}"
-
-    # Tilawa.Core stays on a fixed version (0.2.0) during dev, so evict the global NuGet cache
-    # to ensure dotnet picks up the freshly packed .so and C# bindings.
-    rm -rf "$nuget_cache"
+    touch "$nuget_out" # Gradle leaves an up-to-date package untouched; mark it current for the check above.
 fi
+
+# Tilawa.Core keeps a fixed dev version (0.2.0) in the machine-wide NuGet cache, which every checkout
+# on this machine shares. Evict it before each build so dotnet restores this checkout's package.
+rm -rf "$nuget_cache"
 
 if [[ "$deb_mode" == true ]]; then
     "$script_dir/package-linux-deb.sh"

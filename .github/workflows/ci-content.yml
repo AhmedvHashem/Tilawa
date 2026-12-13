@@ -3,6 +3,8 @@ name: Quran content
 on:
   workflow_dispatch:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -28,3 +30,12 @@ jobs:
         run: python3 scripts/check_content.py
       - name: Check Strings.resx lists every Windows and Linux interface string
         run: python3 scripts/sync_strings.py --check
+      - name: Check the generated design tokens match tokens.json
+        run: |
+          python3 scripts/generate_tokens.py
+          if [[ -n "$(git status --porcelain -- ../design)" ]]; then
+            echo "Regenerate the design tokens with python3 Tilawa/scripts/generate_tokens.py and commit the outputs."
+            git status --short -- ../design
+            git diff -- ../design
+            exit 1
+          fi

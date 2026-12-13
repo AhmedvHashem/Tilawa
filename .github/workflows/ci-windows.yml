@@ -3,6 +3,10 @@ name: Windows
 on:
   workflow_dispatch:
   pull_request:
+    paths-ignore: [website/**, docs/**, .ai/**, '**/*.md']
+  push:
+    branches: [main]
+    paths-ignore: [website/**, docs/**, .ai/**, '**/*.md']
 
 permissions:
   contents: read
