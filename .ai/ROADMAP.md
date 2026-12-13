@@ -1,0 +1,44 @@
+# Tilawa roadmap
+
+Updated 2026-12-13. Tilawa helps people find a particular recitation, listen without interruption and return to the right place. [Product](PRODUCT.md) defines v1. The [product](PRODUCT_PLAN.md) and [technical](TECH_PLAN.md) plans track delivery.
+
+## Committed for v1
+
+1. **Correct the listening experience.** Agree on safe resume before copying it to mobile. Preserve explicit recording choices through browsing and playback. Remove unverified biographies, clarify timing claims and finish shared bilingual matching and queue rules alongside their features. Continue desktop fixes, accessibility checks and preview distribution. Pause discretionary desktop additions.
+2. **Make both mobile players dependable.** Start T4 and T5 from the same [listening journey](verification/parity.md#mobile-first-journey). Prove background playback, lock-screen controls, interruptions and relaunch before filling out the catalog and library. Search and shuffle work can proceed independently. Finish the full journey on compact and expanded layouts in English and Arabic.
+3. **Verify the five installed applications.** Close P11 and T8 using the [release checklist](verification/release-checklist.md). Desktop preview availability alone does not establish release readiness.
+
+## Candidates after P11 and T8
+
+The order below guides research and planning. No release date or implementation is promised. Keep speculative controls and infrastructure out of v1.
+
+### Listening controls
+
+Try **Stop after this surah** in the queue or player menu first. Limit it to the current session. Then consider a sleep timer and repeat-current-surah. Define manual skip, queue edits, interruptions and reset behavior before adding controls. Only persist preferences listeners deliberately choose to keep.
+
+### P9 offline listening
+
+Move this ahead of extra playback controls if listener feedback shows unreliable connectivity routinely interrupts listening. Start with individual surahs, then recordings and collections. Put Downloads in the library and storage limits in Settings. Prove local playback after restart, interrupted transfer recovery, file identity and checksums, and reconciliation of reported usage against bytes on disk.
+
+### P5 focused listening and reading
+
+Require [recording and timing compatibility](decisions/timing-compatibility.md) before synchronized features. Consider repeat for an āyah or range, with count and pause controls. Offer an optional reader from the expanded player. Opening or dismissing it must preserve playback. Library bookmarks reopen the reader at the saved āyah and playback position. Keep focus mode, independent text size and dark appearance in the reader.
+
+Use accessible reflowing Unicode text first. Confirm the bundled font and verify Arabic shaping, scaling and license notices. The redesign favored Scheherazade New while the original choice was [Amiri Quran](https://github.com/aliftype/amiri) under [SIL OFL 1.1](https://github.com/aliftype/amiri/blob/main/OFL.txt). Resolve this during P5. Only display compatible text. Reserve the Audio only label for that distinction.
+
+### Questions for listener research
+
+- Can listeners who know the surah first find a recording easily? Try surah-first discovery in search before adding a destination.
+- Do people struggle to return through History? Test a generic Resume shortcut without exposing prior listening details on Home.
+- Would a local library export and restore solve backup needs without an account?
+
+Use voluntary feedback and observed usability sessions. Keep listening activity out of telemetry.
+
+### Unscheduled
+
+- Verify seamless transitions between separate surah files before promising them.
+- Consider Quran text search, copy and share with citations, additional riwayah text packs, translations and tafsir only after the reader proves useful.
+- Exact fixed-page Mushaf rendering would need one verified page set, matching āyah bounds and an accessible Unicode representation.
+- Add providers or a Quran Foundation token broker only for demonstrated coverage gaps. Consider accounts and synchronization only for demonstrated cross-device needs.
+
+Word-level synchronization remains permanently excluded. See [Listening first](decisions/listening-first.md).

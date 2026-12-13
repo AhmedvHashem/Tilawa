@@ -1,0 +1,189 @@
+# Platform parity and verification evidence
+
+## Platform matrix
+
+Baseline reviewed 2026-12-13. Each row summarizes earlier evidence. New requirements remain open until exercised on the target. Record the date, build, OS, package, language, input or assistive technology, scenario, result and remaining gaps for each new run.
+
+| Target | Evidence | Next proof |
+|---|---|---|
+| [macOS](#t3) | Reference desktop preview | Offline and retry states, contrast, scaling, full VoiceOver journey and reference captures |
+| [Android](#t1) | Catalog prototype | [T4](../TECH_PLAN.md#t4--implement-android-v1) compact and expanded playback, TalkBack and lifecycle |
+| [iOS](#t1) | Catalog prototype | [T5](../TECH_PLAN.md#t5--implement-ios-v1) iPhone and iPad playback, VoiceOver and lifecycle |
+| [Windows](#t6) | Desktop journey and development install | Clean signed MSIX install, live Narrator and contrast checks |
+| [Linux](#t7) | Installed Flatpak on emulated GNOME Wayland and X11 | Recheck live Orca on the candidate build and physical sleep/wake |
+
+All targets still need [release validation](release-checklist.md). Desktop feature parity describes the established preview experience. Older passes do not cover the changes below.
+
+## Mobile first journey
+
+On both phones choose a reciter and recording, start a surah, navigate away, lock the device and pause and resume from system controls. Interrupt playback and check actual engine state on return. Stop midway, terminate and reopen the app, then resume the same recording from History. Exercise a second surah, rapid selection and a failed request followed by Retry. Complete the [full journey](../PRODUCT.md#version-1-acceptance-journey) on compact and expanded layouts.
+
+## Regression scenarios
+
+The following are required outcomes. The gaps came from source review on 2026-12-13 and await runtime verification.
+
+| Scenario | Expected result |
+|---|---|
+| Finish, replay halfway, quit and reopen | Continue offers the replay position. One history row survives. |
+| Seek near the end, then back to the middle | Show the last position and duration. Never infer listening coverage from seeking. |
+| End the track or change the audio revision | No stale seek. Keep the history item accessible. |
+| Filter Mujawwad and choose Abdul Basit | Open, Play and Shuffle use edition 51. Back restores filters. Unfiltered uses 53. A saved link targets its own edition. |
+| Combine riwayah, style and Verse Sync | One edition must satisfy every filter. Partial editions offer available surahs only. |
+| Load an advertised edition with invalid surah timing | Audio and plain timeline remain usable. No lens or false ayah position. |
+| Open a reciter without curated metadata | Hide country and dates. Check Al-Husary and Al-Minshawi specifically. |
+| Relaunch on a shared display | Home shows curated discovery. Prior listening details appear in History. |
+
+Source review found that [the store](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/LibraryStore.kt) keeps the furthest progress. Desktop Continue cards use a 98% threshold while [the shared seek rule](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/domain/model/LibraryModels.kt) checks the last two seconds and revision. The [macOS grid](../../Tilawa/macosApp/Sources/TilawaMac/Features/Reciters/ReciterGridView.swift) passes a reciter without the matching edition.
+
+## Historical evidence
+
+These records describe the tested builds, including earlier scope and superseded implementation choices. Follow the current [technical plan](../TECH_PLAN.md) for open work.
+
+### T0
+
+**Historical checkpoint (2026-09-22): T0 is complete. T2 has chosen and proved its store on a macOS host; only its Windows and Linux CI cross-process check is open, so the library increments may start. T1 is complete for the audio scope and reopened for the redesign's library scope. P0 is reopened for the redesign's interaction contract. T3 work may proceed. The exact audio/timing revision binding stays deferred and blocks only future timing and highlighting changes, not core playback.**
+
+Status: complete. [Run 35030465383](https://github.com/AhmedvHashem/Tilawa/actions/runs/35030465383), for commit `93d901d`, passed Apple, Windows and Linux on 2026-09-15 (verified 2026-09-21). Windows now uses Ktor WinHTTP; both C# runtime smoke checks pass native loading, catalog access, cancellation, disposal and structured failures. Apple uses Xcode 26.3. Earlier failures are superseded by this run.
+
+T0 acceptance evidence:
+
+- [x] Green Apple CI with Xcode 26.3, framework generation, Swift smoke and iOS compile.
+- [x] Green Windows x64 runtime smoke: native load, nonempty live catalog, cancellation and deterministic disposal.
+- [x] Green Linux x64 runtime smoke with the same checks.
+- [x] Reciter-call runtime evidence from Android and iOS: Pixel 10 emulator and iPhone 17 / iOS 26.2 both displayed “242 reciters available” on 2026-09-15. Android required the missing `INTERNET` permission to stop an OkHttp dispatcher crash.
+
+Local runtime command: `cd Tilawa/macosApp && swift run InteropSmoke`. C# command on each target OS: `dotnet run --project interopSmoke/InteropSmoke.csproj -r win-x64` or `-r linux-x64` from `Tilawa`. Neither a skipped native test nor a cross-compiled executable closes these gates.
+
+### T1
+
+- [x] Resolve a verified downloaded path before catalog or timing network work.
+- [x] Make persistent settings the production default; retain the in-memory store only for tests.
+- [x] Add failed download state, enumerate persisted records without network access, and require checksum, positive byte count and matching identity for completed metadata.
+- [x] Reconcile missing/corrupt files and mark abandoned transfers failed after the native transfer service confirms they are inactive.
+
+- [x] Local-first playback with the network unavailable.
+
+- [x] Download metadata survives a new shared-store instance and reconciles a missing file.
+
+`LibraryStoreTest` covers the store; `:shared:macosArm64Test` ran 42 tests with no failures on 2026-11-24.
+
+#### T1 contract and validation evidence
+
+- `reciters()`, `editions()` and `surah()` return `RecitersResult`, `EditionsResult` and `SurahResult`. Check `failure` before consuming content; successful empty lists have no failure. Expected failures carry stable code, retry eligibility and safe display text; cancellation and unexpected exceptions still throw.
+- `QuranLibrary.downloads()` exposes persisted metadata before network discovery. Native applications own file inspection and must reconcile records before offering local playback. Metadata checks alone do not verify a file on disk.
+- Call `reconcileDownload` only after the OS transfer service confirms no active transfer for that record. A missing/checksum-mismatched/truncated file loses ready status; an abandoned transfer becomes failed and can be retried.
+- Bundled text remains enabled under the existing owner decision. Custom imported JSON never inherits the bundled text's verified status.
+- MP3Quran timing discovery must match both the edition ID and `folder_url` to the selected audio folder. This prevents mismatched-folder timing; it does not establish immutable audio revision identity. The remaining proof is deferred and must be completed before timing or highlighting behavior changes.
+- `hasTiming` means compatible timing is advertised for the edition; a track may still be untimed when its surah timing is missing or invalid. MP3Quran trailing unmapped segments (`ayah > verseCount` without Mushaf polygon/page) normalize to unlabeled `0` regions; upstream-truncated edition `74` (missing the final ayah on 112/114 surahs, verified by `python3 Tilawa/scripts/audit_mp3quran_timing.py`) is excluded from advertising `hasTiming`.
+- Run `python3 Tilawa/scripts/check_content.py` from the repository root. It checks the pinned JSON SHA-256, chapter metadata, sequential verse numbers, all 114 chapter dispatches, and exact equality of all 6,236 compiled verses.
+- Run `./gradlew :shared:allTests :shared:assembleSharedReleaseXCFramework :shared:packNuget :shared:nugetReportDiagnostics :androidApp:assembleDebug` from `Tilawa`, followed by native consumer builds. Tests now cover timing discovery outage/retry, folder mismatch, invalid surah IDs, cancellation/retry, incompatible riwayah, successful empty catalog caching, incomplete/corrupt metadata and abandoned transfers.
+- Source review: [MP3Quran catalog](https://www.mp3quran.net/api/v3/reciters?language=eng), [timed reads](https://www.mp3quran.net/api/v3/ayat_timing/reads), [runner Xcode inventory](https://github.com/actions/runner-images/blob/main/images/macos/macos-15-arm64-Readme.md). Live catalog checked 2026-09-15; Abdul Basit's Mujawwad edition is 51 (53 is Murattal), matching the product seed.
+
+#### Verified locally on 2026-09-15
+
+| Check | Result |
+|---|---|
+| Shared common tests on macOS ARM64 | 35 passed, zero failures/errors/skips |
+| Shared common tests on iOS ARM64 simulator | 35 passed, zero failures/errors/skips |
+| JSON/compiled Quran content integrity | 114 chapters and all 6,236 verses match the pinned checksum/data |
+| Release XCFramework | iOS device/simulator and macOS, ARM64 only |
+| NuGet generation and API diagnostics | Passed; `win-x64` DLL and `linux-x64` shared object only |
+| macOS Swift application build | Passed against the updated result API |
+| Swift interop runtime | 242 reciters, Al-Fatihah's 7 timing segments, and nonretryable structured unavailable-surah error |
+| Android debug build and launch | Passed; emulator displayed 242 reciters after permission fix |
+| iOS build and launch | Passed; iPhone 17 / iOS 26.2 displayed 242 reciters |
+| C# runtime-smoke and Linux shell compilation | Passed against a fresh generated NuGet, zero compiler warnings/errors |
+| Windows/Linux native runtime | Subsequently passed on their actual CI hosts in run 35030465383 |
+
+T3 audio-player work may proceed. A proved audio/timing revision binding is required only before timing or highlighting behavior changes; the text file remains unchanged.
+
+### T2
+
+#### Candidates and evidence
+
+Checked against Maven Central module metadata on 2026-09-22.
+
+| Candidate | `mingwX64` | `linuxX64` | Verdict |
+|---|---|---|---|
+| SQLDelight `native-driver` → SQLiter 1.3.3 | artifact published | artifact published | **Rejected.** The artifacts exist, but SQLiter links `-lsqlite3` against a system SQLite. The `mingwX64` target then links only on a Windows host, which breaks local and CI cross-compilation from macOS. |
+| `kotlinx-io-core` 0.9.1 | published | published | **Selected.** JetBrains-maintained, covers every target this project builds, needs no system library. |
+
+An earlier comment in `shared/build.gradle.kts` claimed SQLiter publishes no `linuxX64` variant. That was wrong: 1.3.1 and later publish both `linux_x64` and `mingw_x64`. The real constraint is the `-lsqlite3` link, not the missing artifact. The comment is replaced.
+
+SQL was also more machinery than the data needs. See [Persistence and content](../TECH.md#persistence-and-content).
+
+#### What this replaced
+
+`DownloadStore` previously used two mechanisms: Multiplatform Settings on Android, Apple and Windows, and a hand-written POSIX file store on Linux. Both are gone.
+
+- Settings is a preference store. Holding roughly 1,248 download records in `NSUserDefaults` or the Windows registry is the wrong use, and the Windows implementation was `@ExperimentalSettingsImplementation`.
+- Multiplatform Settings has no Linux target, which forced the second mechanism in the first place.
+- `multiplatform-settings` is removed from the build. Preferences become another document.
+
+#### Verified locally on 2026-09-22
+
+| Check | Result |
+|---|---|
+| `:shared:allTests` | 36 passed on `macosArm64` and 36 on `iosSimulatorArm64`; zero failures, errors or skips |
+| `:shared:linuxX64Binaries` | Linked from a macOS host |
+| `:shared:mingwX64Binaries` | Linked from a macOS host |
+| `:shared:packNuget`, `:shared:nugetReportDiagnostics` | Passed |
+| `:shared:assembleSharedReleaseXCFramework` | Written for iOS device, iOS simulator and macOS, ARM64 only |
+| `:androidApp:assembleDebug` | Passed; `TilawaStorageInitializer` merges into the application manifest |
+
+`mingwX64Test` and `linuxX64Test` are skipped on a macOS host because their executables cannot run there. Linking is proved; running stays a CI-host gate, as T0 already requires.
+
+### T3
+
+Status: active. The redesign landed on 2026-11-23.
+
+- `Catalog` loads reciters, every edition and the chapters once for the app. `ListeningHistory` and `UserLibrary` republish the shared history and collections, kept apart because playback saves progress every 10 seconds and only History shows it. `NowPlaying` owns the queue: play all, shuffle, continue to the next surah and resume at a stored position.
+- Queue, Favorites and collection rows reorder with an in-window lift (`RowLift`), not a system drag: macOS draws a system drag image translucent. The lifted row follows the pointer opaque, its slot shows where it will land, and the gesture reads the current order, since it keeps the closures it started with. Each upcoming queue entry has a stable ID so repeated recordings can be moved or removed independently. Favorites shows its stored order reversed, so a new favorite lands on top, and moves look up indexes in the stored order. Other platforms will adopt the corresponding controls in T4–T7.
+- Sessions save on pause, on the end of a surah, before switching surahs, every 10 seconds of playback and on quit.
+- Space toggles playback through a key monitor that ignores text input; a bare-Space menu shortcut would swallow spaces in search and name fields.
+- Surah lengths are read from each audio file by `AVURLAsset` when a row appears (`SurahLength`), because MP3Quran lists none. It is the same length the player bar shows, and matched a full frame count on constant-bitrate files; a file that changes bitrate part-way can read a few seconds off (two uploads of Alafasy's Al-Baqarah read 17s apart). The shared core builds the file URL (`RecitationEdition.audioUrl`). Lengths are cached for the session only. Other platforms read them through their own player engine.
+- Rendering stays local to what changed. `PlaybackClock` holds the 5 Hz position and the current ayah, and only the player bar's time rule and āyah lens observe it. The App and `RootView` own the models without observing them, and the menu commands observe their own. Before this, every position tick rebuilt the whole window (2026-11-24: 60–100% CPU while playing, now ~7%, most of it audio decoding). Environment values must be stable: a `Color` built per render never equals the last one and re-renders every view that reads it. The lens draws between ticks only when a short surah is zoomed past a point a tick (`TimelineView`, up to 30 fps). Each redraw re-renders the bar: smoothing a long surah at 6 fps took playing CPU from 13% to 25% in a debug build (2026-12-09).
+- General settings persists appearance and accent in macOS preferences. The chosen accent updates app controls and the floating player bar in place. macOS paints sidebar selection only in the system accent, so the sidebar switches that drawing off per row (`RowHighlightOff`) and draws its own accent fill, gray in an inactive window. A row's selection `.tag` must be its last modifier; a badge or menu after it breaks selection.
+- Reciter and recording links and single-click selection with double-click playback are implemented on macOS. Other platform shells will adopt the corresponding navigation, playback controls and settings in T4–T7.
+- The Reciter page orders recordings with `RecordingOrder`, and `Catalog` keeps each reciter's recordings in that order, so shortcuts play the recording the page opens on. A recording link (`AppRouter.openRecording`) opens the reciter's page at that recording and surah. The shared core splits a variant note from the style (`RecitationEdition.variant`, `arabicVariant`). Arabic letters and numbers in tiles are centred on their drawn shape (`ArabicGlyph`), since Amiri Quran's tall ascent sits a plainly centred glyph low.
+- The shared core shows formal riwayah transliterations by MP3Quran riwayah id and the editorial English names of the featured seed. Saved history and collection items show the catalog's current reciter name, falling back to their snapshot.
+- Rendered design references: the canvas boards render offline by inlining their theme variables and running headless Chrome; compared screen by screen on 2026-11-23.
+- Checked by hand in the built app on 2026-11-23: browse, filters and no results, edition play, history resume at the stored position after relaunch, row removal, collection creation, the unavailable-item state and the collection filter. Not yet exercised in the app: the row ⋯ and context menus, drag reordering and Space during typing.
+
+### T6
+
+Status: active. The macOS feature set landed unpackaged on 2026-12-05.
+
+- `Core/` holds the only callers of the generated API: `Catalog` loads reciters, every edition and the chapters once; `ListeningHistory` and `UserLibrary` republish sessions and collections and dispose each generated wrapper after reading it. `Playback/` mirrors macOS: `PlaybackController` owns one `MediaPlayer` and reports only its observed state, and `NowPlaying` owns the queue, resume and session saves.
+- The screens follow the Windows boards (`design/windows/*.dc.html`) and `design/windows/TilawaTokens.xaml`. Pages are built in C#; anything that changes with theme or accent is a XAML style in `Themes/Styles.xaml`, so Light, Dark, System and the three accents switch in place. The sidebar's Library header uses its own template (`NavHeader`): the stock header shows text only and disables its content, which disabled the + button.
+- One deliberate departure from the boards, chosen by the product owner on 2026-12-05: the title bar holds the sidebar toggle and then Back (Fluent's `TitleBar` places Back first, so `MainWindow` swaps their columns and their order in the tree, keeping focus order with the visual one; chosen 2026-12-07), and the queue toggle sits in the player bar beside the volume instead of the title bar. Its icon is a play mark leading a list, like Media Player's Play queue, drawn as a `PathIcon` since Segoe Fluent Icons has no such glyph. Closing the sidebar leaves an icon rail, which hides the Library header; Ctrl+N still adds a collection.
+- Keyboard: Ctrl+F search, Ctrl+N new collection, Ctrl+Left and Ctrl+Right move between surahs, and Ctrl+Shift+Left and Ctrl+Shift+Right move between āyāt within the current timed surah. Alt+Left and the mouse back button go back, Ctrl+, opens Settings, and Space toggles playback outside text fields. Transport shortcuts preserve text editing while a text field has focus. Enter and double-click activate a row, and rows expose Invoke to UI Automation.
+- Parity update (2026-12-12, see `build/parity/windows-phases2-7.md`): Windows Phase 1–6 parity changes (`Shell/PlayerBar.cs`, `Shell/AyahLens.cs`, `Shell/QueuePane.cs`, `Pages/LibraryPages.cs`, `MainWindow.xaml.cs`, plus `Tilawa/windowsTests/` with 30 assertions and shared `QuranRepositoryImpl` variant preservation) build cleanly (`0` warnings/errors) and pass `dev-win.ps1 -Smoke` and live UIA sweeps (`unnamed=0` across Home, Reciters, ReciterProfile, Reciter+Timed+Queue, Favorites, History, Settings; `AyahLens` step/collapse and multi-reciter switching verified after fixing shared `_error` parent detachment in `PlayerBar.cs`). Remote DWM desktop captures on `hashem-windows` returned black swapchain frames even on `refs/checkpoints/parity-1`, while in-process `RenderTargetBitmap` returned non-empty frames; live Narrator speech, physical S0ix suspend/wake and real network loss remain unverified.
+- Screen capture of WinUI 3 content was black on the verification host (a blank WinUI template app was too), so screens were checked with a temporary `RenderTargetBitmap` hook, since removed, against headless-Chrome renders of the boards, with `winapp ui` driving the app and a `GlobalSystemMediaTransportControlsSessionManager` query checking SMTC. From the signed-in console session, GDI capture shows WinUI content normally, and `setup/screenshots.sh` uses it (2026-12-09).
+- Checked in the built app on 2026-12-05: Home, Reciters with filters, count and Arabic search, Reciter detail, the edition with surah lengths, playback with seek markers, the āyah position and continuation to the next surah, the queue, History with the continue card, resume at the stored position, Pause and the empty state, Favorites with reciters and the Added column, collections (create, add from the row submenu, rename, delete with Cancel as default), drag reordering of the queue and a collection, the hover heart on reciter cards, Space on a focused row, Settings with live theme and accent, SMTC metadata and remote pause. A UI Automation sweep of Reciters, Reciter detail, the edition, History, Favorites and Settings found no unnamed interactive control.
+- Rows are their own list containers (`RowItem`). A drag reorder re-prepares the moved row as if it held data, which empties it and drops its accessibility peer, so the row restores its content and the list rebinds after the drop. `DragItemsCompleted` reports the row's content, not the row, so the collection page finds the move by comparing orders. A focused row plays and pauses on Space, which the list would otherwise swallow.
+- Packaging: Debug stays unpackaged, since CI builds it, and Release is the MSIX. `winapp package windowsApp/TilawaWindows.csproj --arch x64 --cert <pfx>` builds a trimmed package that carries .NET and depends on the Windows App Runtime 1.8 framework package. To sideload it, trust the certificate, then run `Add-AppxPackage <msix> -DependencyPath Microsoft.WindowsAppRuntime.1.8.msix`; the runtime package ships in the `Microsoft.WindowsAppSDK.Runtime` NuGet under `tools/MSIX/win10-x64`. The publisher `CN=Tilawa Dev` is a development identity, and the PFX stays out of the repository. Trimming disables reflection JSON, so `Preferences` uses a generated `JsonSerializerContext`; without it, settings silently stopped saving.
+- The trimmed Release build, run unpackaged on 2026-12-05, loaded the catalog, played a timed surah with its āyah position, paused, reported to SMTC and saved settings.
+- The catalog failure state was checked on 2026-12-05 by failing the first load with a temporary Debug switch, since removed: Home and Reciters showed "Couldn't reach the catalogue" with Try Again, History and Favorites stayed readable, and Try Again loaded the catalog on both pages without a restart. A real network outage is not yet exercised.
+- The signed MSIX installs and runs on the development machine (2026-12-05). Not yet exercised: the clean MSIX install (Windows Sandbox fails to initialize on the verification host, 0x80070780), a real network outage and a live Narrator pass.
+- Closing the window hides it (`AppWindow.Hide`), and `Shell/TrayIcon` keeps a notification-area icon through `Shell_NotifyIcon`, receiving its messages by subclassing the main window. `Program.Main` makes Tilawa one instance with `AppInstance.FindOrRegisterForKey`, so a second launch shows the hidden window. Every restart ends the process without the normal quit path, so `Services.SaveBeforeExit` removes the icon first and a failed restart restores it (2026-12-09).
+- Contrast: accent text uses the system accent ramp, so a dark system accent in the Dark theme falls to about 2.2:1 (measured with a dark red accent). P10's contrast check must cover it.
+
+### T7
+
+On Ubuntu x64 under Xvfb (2026-12-13), dragging the āyah lens 150 px left moved the window before the fix. After the lens claimed the gesture, MPRIS reported a 50 s advance for the same drag and a 30 s rewind for a 90 px drag right. The window stayed in place and click-to-seek still worked.
+
+Closing the window while audio plays hides it (`close-request`), and GApplication's single instance and MPRIS Raise present it again (2026-12-09).
+
+The installed x64 Flatpak passed the v1 journey in emulated GNOME Wayland and X11 sessions. Verification covered catalog search and combined filters, edition selection, timed and untimed playback, navigation during playback, queue and library actions, native GNOME media controls, and resume at the saved position after restart. Single-click selection and double-click or Enter playback worked. Empty and unavailable library states were exercised with saved-data fixtures. A successful empty catalog was verified with a catalog fixture.
+
+Parity update (2026-12-12, see `build/parity/linux-phases2-7.md`): Linux Phase 1–6 parity changes (`PlayerViews.cs`, `AyahLens.cs`, `SurahArtwork.cs`, `layout.css`, `SavedPages.cs`, `ReciterProfile.cs`, `MainWindow.cs`, `Playback.cs`, plus `Tilawa/linuxTests/` with 19 assertions and shared `QuranRepositoryImpl` variant preservation) build with `0` warnings/errors, pass `:shared:linuxX64Test` (`55/55`), `dev-linux.sh --smoke`, `dev-linux.sh --flatpak-smoke`, live AT-SPI sweeps (`unnamed=0` across all primary views, including `ReciterProfile` after switching hero buttons to `Gtk.Button.New()`), and visual screenshot verification in Dark+Green, Light+Gold and Arabic RTL (`linux-p2-*.png`). Physical hardware sleep/wake and live Orca speech remain unverified.
+
+Orca spoke catalog completion, elapsed and total seek times, menu actions, interruption, end of playback, and failures. Keyboard Retry restored playback after network failure. Stopping and restarting the test desktop audio service recovered the same recording through Retry. GStreamer event tests verified that buffering and interruption freeze the clock, clock loss preserves the selected recording, and playback can restart after end of stream. Rapid selection kept the latest surah playing. F6 and Shift+F6 moved focus between areas in LTR and RTL. The compact edition and retry screens remained operable with high contrast and a larger GTK font.
+
+### Desktop profiles and diagnostics
+
+Status: macOS, Windows and Linux build this page. The country and dates line shows placeholder data for Al-Husary and Al-Minshawi until curated profiles exist. macOS fades overflowing tabs on macOS 15 and later. Windows uses WinUI's scrollable SelectorBar. Linux uses a scrollable Adwaita toggle group.
+
+- Envelopes from the .NET configuration were captured on a local server on 2026-12-05: sessions, the transaction and an unhandled crash arrive, with only the random installation ID.
+- Verified 2026-12-08: a test error from each running app arrived in its project. They were a macOS `NSException`, Windows exceptions from a XAML event, a `DispatcherQueue` callback and an `async void` handler, and a Linux GLib callback exception. A macOS crash symbolicated to file and line after its dSYM upload.

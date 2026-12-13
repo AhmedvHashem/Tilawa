@@ -1,10 +1,10 @@
 # Tilawa product definition and features
 
-Status: authoritative product source of truth. Updated 2026-12-12.
+Status: authoritative product source of truth. Updated 2026-12-13.
 
 This document defines what Tilawa is, how it behaves and how it should feel. Platform implementation is defined in [TECH.md](TECH.md).
 
-See the [implementation plan](PRODUCT_PLAN.md) for tasks and verification.
+These requirements describe the intended v1 experience. See the [plan](PRODUCT_PLAN.md) for open work, [parity evidence](verification/parity.md) for tested behavior and [roadmap](ROADMAP.md) for later proposals.
 
 ## Product definition
 
@@ -20,7 +20,7 @@ A personal library surrounds the player: recently played with resume, and collec
 
 **Scope change, 2026-11-23.** The product owner dropped offline downloads and the read-along reader (the text viewer, with its focus mode) from version 1. Ayah bookmarks went with the reader, since a bookmark opens the reader. All three are listed under Later features. Streaming is the only playback source in version 1.
 
-Version 1 is not a general Islamic platform, social network, tafsir suite or account-based cloud service.
+The [listening-first decision](decisions/listening-first.md) keeps social features, engagement counters, tafsir suites and unrelated utilities outside v1. Listening requires no account.
 
 ### Current focus
 
@@ -35,7 +35,7 @@ Tilawa serves people who want to:
 
 - Listen to trusted Quran reciters without visual clutter.
 - Browse a reciter's available riwayat and styles clearly.
-- Know which ayah is playing when verified timing is available.
+- Know which ayah is playing when the selected surah has valid timing.
 - Continue a surah at the ayah where they stopped.
 - Keep chosen recitations and reciters in favorites, and recitations in personal collections.
 - Find a reciter, edition or surah by name in either language.
@@ -76,7 +76,8 @@ Decided 2026-12-09.
 
 Decided 2026-12-05.
 
-- Nothing leaves the device until the listener agrees. Listening data can reveal religious belief.
+- History, Favorites and collections stay on the device. Keep previous listening details in History and off the Home screen.
+- Only send diagnostics with consent. Catalog, duration, timing, streaming and enabled update requests use the network independently. See [Privacy](decisions/privacy.md).
 - Diagnostics answer whether Tilawa works: crashes, launches per version and time to first audio. They never record how people use it, or what they play or search for.
 - No usage analytics and no engagement metrics. Reach comes from store and Flathub install counts.
 
@@ -85,7 +86,7 @@ Decided 2026-12-05.
 - Missing timing never prevents audio playback.
 - Network failure never prevents access to history and collections.
 - An unavailable surah is shown clearly rather than producing a broken player.
-- Unsupported text/riwayah combinations are labeled audio-only rather than displaying incorrect text.
+- In v1 an incompatible text edition never blocks listening. No Quran text is displayed.
 
 ## Canonical information architecture
 
@@ -108,7 +109,7 @@ The normal first-use flow is:
 
 1. Open Tilawa on Home and its featured reciters, or browse the whole catalog under Reciters.
 2. Choose a reciter.
-3. See the default recording's surahs, already listed, or switch to another riwayah's tab or recording.
+3. See the selected recording’s surahs immediately. Choose another riwayah or recording in place.
 4. Start a surah. The player bar takes over and keeps playing everywhere.
 5. Move freely to History or a collection while audio continues.
 
@@ -190,7 +191,7 @@ Content:
 - An "All reciters" section header with a shown-of-total count.
 - Filter chips: riwayah, recitation style and Verse Sync. A clear control resets them. The chips wrap onto a second row when the window is narrow.
 - The riwayah chips are the four riwayat the most reciters record, and the style chips the three most recorded styles, most first. A More menu after each group lists the rest by full name, and takes the name of the one chosen. The shared core picks them, so every platform offers the same choices (decided 2026-12-11).
-- One card or native list item per reciter: calligraphic artwork, the reciter's name in the interface language, available styles and a Verse Sync badge when verified timing exists.
+- One card or native list item per reciter with artwork, localized name, available styles and a Verse Sync badge if any edition advertises compatible timing.
 - A heart that appears on a card's artwork on hover, and Add to Favorites in the card's context menu, keep the reciter in Favorites. The heart stays filled while the reciter is a favorite.
 - Every reciter, always. Featured reciters keep their editorial order at the top of the catalog but have no separate section here; that section is Home.
 - Loading, empty, no-results, network-error and retry states.
@@ -215,7 +216,15 @@ Content:
 - The open recording's surahs in muṣḥaf order, without a table header: each row shows the surah number (which becomes the play/pause control on hover), the English and Arabic surah names, and the ayah count beside the length at the trailing edge. A row is marked current only in the tab of the recording that plays it.
 - Loading, empty, unavailable and retry states.
 
-Order is Tilawa's, never the provider's. Ḥafṣ ʿan ʿĀṣim · Murattal is the first recording for every reciter and opens by default. A reciter without it opens on their most complete recording. The other riwayat follow in the classical order of the ten readers, and within a riwayah the recordings follow by style: Murattal, Mujawwad, Muʿallim.
+Use Tilawa’s order. Prefer Ḥafṣ ʿan ʿĀṣim · Murattal when available, otherwise the most complete recording. Other riwayat follow the classical order of the ten readers. Within a riwayah order styles as Murattal, Mujawwad, Muʿallim.
+
+Choose the initial recording in this order.
+
+1. Honor a direct link or saved recording. Show an unavailable item rather than silently substituting a different performance.
+2. For filtered results, open the first recording in canonical order satisfying every active filter. Use it for the card’s Play and Shuffle actions. Back restores the query and filters.
+3. For Home and unfiltered browsing, open the preferred default.
+
+Keep the Default label on the preferred recording. For partial recordings use “Play available surahs” and queue only available tracks.
 
 A reciter with one riwayah shows it as a heading in the tab row, followed by the recording chips when there are multiple recordings. With one recording, its summary and surahs follow the heading directly.
 
@@ -223,14 +232,12 @@ A recording is named by its style. Where the provider sets two recordings of one
 
 Country and dates come from curated profile metadata, not the catalog. The line is hidden for a reciter without them, and a missing profile never blocks listening.
 
-Status: macOS, Windows and Linux build this page. The country and dates line shows placeholder data for Al-Husary and Al-Minshawi until curated profiles exist. macOS fades overflowing tabs on macOS 15 and later. Windows uses WinUI's scrollable SelectorBar. Linux uses a scrollable Adwaita toggle group.
-
 The two capability badges are exclusive:
 
 | Badge | Meaning |
 |---|---|
-| Verse Sync | Verified ayah timing exists for this recording revision |
-| Full Audio | Continuous audio plays; no timing map exists |
+| Verse Sync | The edition advertises compatible timing. Individual surahs can still lack usable timing. |
+| Full Audio | Continuous audio is available without an advertised compatible timing map. |
 
 `Audio only` returns with the reader. Without a text viewer every recording is audio only, so the badge would say nothing.
 
@@ -250,7 +257,7 @@ Content:
 - A "Continue listening" card for the surah in the player, playing or paused; with nothing loaded, as after a relaunch, the newest unfinished session. It shows the surah, reciter, style, riwayah, the live ayah or time position and the remaining time, with Resume, or Pause while it plays. It has no progress bar.
 - The surah in the card is still being listened to, so the history list leaves it out until another surah replaces it.
 - A history list with a session count, grouped by day: today, yesterday, then earlier periods.
-- Each row shows the surah number (which becomes the play/pause control on hover), surah name, reciter, recording style, riwayah, a heard percentage and a timestamp.
+- Each row shows surah number and name, reciter, recording style, riwayah, last position and duration, and timestamp. The number becomes play/pause on hover. Use the same position information for assistive technology.
 - A per-row remove action.
 
 History is one flat list, newest first. It has no completion filters.
@@ -279,7 +286,7 @@ All three desktop apps use this column order, headerless rows and manual Favorit
 - Appearance offers System, Light and Dark.
 - Accent offers System, Green and Gold, using the design's Tweaks palette for the custom colors.
 - Both preferences default to System, apply immediately and persist across launches. On macOS, open Settings from the Tilawa menu or press ⌘,.
-- Share crash reports, under Privacy, sends crash reports and anonymous launch counts with the app version and the operating-system version (added 2026-12-05). It is off until the listener agrees, and applies immediately.
+- Share crash reports under Privacy covers crashes, release sessions and time to first audio. Explain that app and OS versions accompany reports. Consent and withdrawal take effect immediately.
 - A build that can send reports asks once, on first launch: "Share Crash Reports?" with Share and Don't Share, neither preselected. Dismissing the question counts as Don't Share. A build without a report destination never asks and shows no setting.
 - Reports never include what the listener plays or searches for, the device or host name, the time zone or the locale.
 - Application updates follow each desktop platform's native update model (updated 2026-12-08). Direct macOS `.app` releases (both notarized and Ed25519-signed preview builds) offer *Check for Updates…* in the Tilawa menu and an *Updates* section in Settings (automatic check toggle + manual check). Windows `Setup.exe` (Velopack) and Microsoft Store builds check on launch when enabled, show a dismissible top `InfoBar` banner when a new version is ready (downloading binary deltas in-app and restarting for Velopack, or installing natively through Microsoft Store), and expose an *Updates* section in Settings. Linux `.deb` and `.rpm` releases register GPG-signed APT and DNF repositories for automatic OS Software Updater upgrades and also show a non-blocking `Adw.Banner` (*Update* opening the system Software Updater, or *Download* as fallback); future Flathub builds rely on the system Software app and Flatpak Update Portal. Development builds without an update channel stay quiet and hide update controls.
@@ -361,22 +368,12 @@ These are semantic brand references, not a requirement to ignore platform colors
 ### Typography
 
 - Use the platform system font for interface labels and controls.
-- Use a bundled Quran font for the Quran surface. Never depend on the user having it installed.
 - Preserve Arabic shaping, marks, bidi controls and line readability.
 - Support native text scaling without clipping or hiding controls.
-- When the reader returns, it provides its own text-size controls, independent of the system size.
-
-Open item: the redesign names Scheherazade New first, with Amiri Quran as the fallback. P0 selected Amiri Quran. Both use the SIL Open Font License 1.1. Confirm the primary face before bundling the binary.
 
 ### Reciter identity
 
 Reciters use an initial-letter avatar over the artwork accent: the first letter of the reciter's name in the interface language. Version 1 ships no reciter photographs and no provider imagery. The reciter page's cover shows the Arabic name in gold calligraphy instead of the avatar (2026-12-09).
-
-### Reading mode decision
-
-Version 1 displays no Quran text. When the reader returns, it uses accessible, reflowing Unicode Quran text with a bundled verified font. This supports responsive layouts, copying, search and assistive technology.
-
-An exact fixed-page Mushaf is a later, separate reading mode. If built, it uses one verified page-image set with matching ayah bounds plus an accessible Unicode representation. Tilawa will not build multiple competing Mushaf rendering systems at the same time.
 
 ### Design source
 
@@ -406,11 +403,9 @@ The macOS implementation is the living behavioral reference. This product docume
 
 ### Quran text
 
-- Quran text and chapter metadata are bundled for fully offline reading.
+- Bundled Quran text and chapter metadata supply ayah counts and timing validation. Reading is deferred to [P5](ROADMAP.md#p5-focused-listening-and-reading).
 - The checksum-pinned bundled Hafs text is approved for use unchanged. On 2026-09-21 the product owner confirmed that its license is free and permits use as-is; this resolves the license decision. No specific license identifier or exact upstream URL has been supplied.
 - The initial text edition must be explicitly identified and verified.
-- Text compatibility with riwayah and recording edition is checked before display.
-- A mismatched recording may remain playable as clearly labeled audio-only content.
 
 ### Gapless-only playback
 
@@ -424,7 +419,7 @@ The macOS implementation is the living behavioral reference. This product docume
 
 - The native player's actual media position drives highlighting.
 - Buffering, pause and interruption do not advance an independent timer.
-- Timing must match the exact recording revision.
+- Check the edition and audio folder, then validate the selected surah’s map. These checks cannot prove immutable revision identity. Require that proof before extending timing behavior. See [Timing compatibility](decisions/timing-compatibility.md).
 - Intervals use deterministic boundary behavior and may include unlabeled intro regions.
 - Intro or basmala time must not incorrectly highlight ayah 1.
 - Missing, partial or invalid timing produces no highlight and a plain scrubber.
@@ -433,10 +428,11 @@ The macOS implementation is the living behavioral reference. This product docume
 ### Library history and resume
 
 - A listening session is keyed by recording edition and surah.
-- A session records the last media position, the derived ayah when timing exists, the heard fraction and the last-played time.
+- Save the latest position, duration, derived ayah when available and last-played time. A seek cannot establish how much was heard.
 - History is one flat list, newest first, grouped by day.
 - Replaying a surah updates the existing session instead of adding a duplicate.
-- Resume restores the recording and seeks to the stored media position.
+- Continue uses the active player first, otherwise the newest resumable session. Use the same safe position for eligibility and seeking. A past completion cannot hide a later partial replay.
+- Exclude completed sessions and unsafe offsets from Continue. If the audio revision has changed, keep the history item and start explicit playback from the beginning. Never silently switch editions.
 - The user can remove one session or clear the whole history. Removal is immediate and local.
 - History is device-local in version 1. There is no account and no synchronization.
 
@@ -498,8 +494,6 @@ Each default edition is the reciter's Ḥafṣ ʿan ʿĀṣim · Murattal record
 | Maher Al Muaiqly | 102 | 102 (Full Audio; no Murattal timing map upstream) |
 | Yasser Al-Dosari | 92 | 92 |
 
-Font: [Amiri Quran upstream](https://github.com/aliftype/amiri), [SIL OFL 1.1 notice](https://github.com/aliftype/amiri/blob/main/OFL.txt). The license family is established. The primary face is an open P0 item, and binary bundling with visual verification is P5 work.
-
 The existing text's JSON and compiled verses match exactly. The product owner confirmed on 2026-09-21 that the license is free and the file may be used as-is. Retain the existing bytes and checksum. Exact upstream URL and license identifier remain unrecorded metadata, not a further approval prerequisite for using this file.
 
 ## Terminology and state contract
@@ -532,7 +526,7 @@ The existing text's JSON and compiled verses match exactly. The product owner co
 | Storage budget | حد التخزين |
 | No results | لا نتائج |
 
-The rows from History down are proposed. The product owner confirms them in P0 before any application ships them.
+Confirm the proposed Arabic terms from History onward in P0 for v1 features. Confirm deferred terms when their features return.
 
 A successful empty list is an empty state, not a connection failure. A failed request presents the shared safe message and retry eligibility. Untimed recordings play in full with no ayah position. Compact layouts use native stacked destinations and a compact player bar that expands into the primary playback surface; expanded and desktop layouts use the native sidebar and the persistent player bar as defined above. The download and bookmark terms in the table wait for their later features.
 
@@ -546,7 +540,7 @@ These boxes track evidence across all five platforms for P11. See the [product p
 - [ ] Show one entry per reciter with their name in the interface language and calligraphic artwork.
 - [ ] Order the curated featured collection first while retaining the full catalog.
 - [ ] Open a reciter page.
-- [ ] Show one tab per riwayah with its recordings in chips, Ḥafṣ ʿan ʿĀṣim · Murattal first and open.
+- [ ] Show riwayah tabs and recording chips. Honor direct links and filtered choices before applying the preferred default.
 - [ ] Show each recording's availability, capability badge and default status.
 - [ ] List every surah of the open recording on the reciter page.
 - [ ] Show per-surah ayah count in that list.
@@ -581,7 +575,7 @@ These boxes track evidence across all five platforms for P11. See the [product p
 
 ### Recently played and resume
 
-- [ ] Record a session per recording edition and surah, with media position, ayah, heard fraction and last-played time.
+- [ ] Store one session per recording edition and surah. Show latest position and duration. Verify safe resume after a partial replay and a revision change.
 - [ ] Show a continue-listening card with the stopped position, the remaining time and a resume action.
 - [ ] List history newest first, grouped by day, with a session count.
 - [ ] Update an existing session on replay instead of creating a duplicate.
@@ -610,22 +604,7 @@ These boxes track evidence across all five platforms for P11. See the [product p
 
 ## Later features
 
-Defer these features and their supporting models, controls and infrastructure until P11 and T8 pass. Exceptions cover v1 correctness and data-loss risks. Word-level timing was permanently ruled out on 2026-12-04.
-
-- Offline downloads with a storage budget and a Downloads destination (dropped from v1 on 2026-11-23).
-- The read-along reader (in a later unnamed version, supporting verse-level sync only), its focus mode and text-size controls, and the `Audio only` badge (dropped from v1 on 2026-11-23).
-- Ayah bookmarks that open the reader and start audio at the stored position (dropped with the reader).
-- Repeat surah, ayah or a selected ayah range.
-- Verified seamless transitions between separate surah files.
-- Quran text search.
-- Copy and share actions that preserve canonical text and citation metadata.
-- Exact fixed-page Mushaf mode with matching ayah bounds and accessible text.
-- Additional riwayat-specific text and Mushaf layout packs.
-- Translations and tafsir.
-- Additional audio and timing providers.
-- A Quran Foundation backend/token broker if provider limitations justify operating it.
-- Cross-device synchronization and accounts only when they solve a demonstrated user need.
-- Dark appearance for the read-along Quran surface.
+See the [prioritized roadmap](ROADMAP.md) for playback controls, offline listening, reading and research questions. Defer their controls, models and infrastructure until P11 and T8 pass. Fix v1 correctness and data-loss risks as needed.
 
 ## Explicitly outside version 1
 
@@ -693,9 +672,9 @@ On every supported platform, a user must be able to:
 | Product element | macOS reference | Android expression | iOS expression | Windows expression | Linux expression |
 |---|---|---|---|---|---|
 | Library navigation | Translucent sidebar with grouped destinations and counts | Adaptive navigation: bar on compact, rail or drawer when wide | `NavigationSplitView` sidebar, tab bar on compact iPhone | `NavigationView` pane with grouped menu items | Adwaita navigation split view |
-| Reciter browsing | Spacious native grid of translucent cards | Adaptive Material grid/list | SwiftUI adaptive grid/list | WinUI adaptive grid | GTK/libadwaita adaptive grid/list |
+| Reciter browsing | Spacious native grid of reciter cards | Adaptive Material grid/list | SwiftUI adaptive grid/list | WinUI adaptive grid | GTK/libadwaita adaptive grid/list |
 | Recording tabs | Riwayah tabs above the surah list, the riwayah's recordings in chips | Scrollable Material 3 tab row | Segmented picker, or a scrolling tab row when it does not fit | WinUI `SelectorBar` | Scrollable Adwaita `ToggleGroup` |
-| Recording surah list | SwiftUI `Table` with sortable columns | `LazyColumn` rows with secondary text | `List` rows, `Table` on iPad | WinUI `ListView` or `DataGrid` | Adwaita list rows or a column view |
+| Recording surah list | Headerless SwiftUI rows | `LazyColumn` rows with secondary text | Adaptive `List` rows | WinUI `ListView` rows | Adwaita list rows |
 | Persistent player | Bottom bar in the window, always visible | Compact bar above the navigation bar, expandable to a full sheet | Compact bar above the tab bar, expandable to a full sheet | Bottom bar in the window frame | Bottom bar in the Adwaita toolbar view |
 | History | Grouped list with a continue-listening card | Grouped `LazyColumn` with a hero card | Sectioned `List` with a hero card | Grouped `ListView` with a hero card | Adwaita preference-style groups |
 | Collections | Sidebar entries plus a collection screen | Sidebar/drawer entries plus a destination | Sidebar or tab entries plus a screen | Menu entries plus a page | Sidebar rows plus a page |
@@ -703,7 +682,7 @@ On every supported platform, a user must be able to:
 | Material and depth | Translucent blurred chrome over a window wall | Material 3 surfaces and tonal elevation | System materials | Mica and acrylic | Adwaita styles; opaque where no equivalent exists |
 | System playback | Apple Now Playing and media keys | Media notification and system session | Control Center and lock screen | Windows media controls | MPRIS desktop controls |
 | Closing the window | Stays in the Dock | Not applicable | Not applicable | Hides to a notification-area icon | Hides while audio plays |
-| Crash-report consent | First-launch alert and a Settings toggle | Not built | Not built | First-launch `ContentDialog` and a Settings `ToggleSwitch` | First-launch `Adw.AlertDialog` and a Preferences `Adw.SwitchRow` |
+| Crash-report consent | First-launch alert and Settings toggle | Native dialog and Settings switch | Native alert and Settings toggle | First-launch `ContentDialog` and Settings switch | `Adw.AlertDialog` and Preferences switch |
 
 This table defines equivalent product roles, not component dimensions or pixel specifications.
 
@@ -712,11 +691,11 @@ This table defines equivalent product roles, not component dimensions or pixel s
 Release is blocked by any of the following:
 
 - Incorrect, unidentified or unlicensed Quran text.
-- Text displayed for an incompatible riwayah or recording without an Audio only label.
+- Displaying Quran text in the listening-only release.
 - False ayah highlighting caused by invalid timing or an independent clock.
 - Playback tied to a disposable screen lifecycle.
 - A player bar missing from any screen, or showing state the engine did not report.
-- History or collections lost on restart.
+- Lost history or collections, an unsafe resume offset or playback of the wrong recording.
 - Missing native media controls or interruption handling.
 - A primary flow that cannot recover from a transient network failure.
 - A supported platform missing a v1 feature without an explicit product-scope change.

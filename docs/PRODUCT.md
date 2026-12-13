@@ -17,7 +17,7 @@ Tilawa is a Quran audio player for listeners who want to find a reciter, choose 
 
 - **Find a recitation.** Browse featured reciters or search the MP3Quran catalog by name. Choose a recording by riwāyah and style, then pick a surah.
 - **Keep listening as you browse.** The player stays visible while you move around the app. You can add surahs to the queue, change their order, or play an entire edition.
-- **Follow the current ayah.** Recordings with verified timing show the current ayah and let you seek to an ayah. Other recordings use a regular seek bar.
+- **Follow the current ayah.** When a surah has valid timing, you can see the current ayah and seek to another one. The regular seek bar is always available.
 - **Pick up where you left off.** Continue listening from the last saved position. Keep reciters and recitations in Favorites and organize recitations into your own collections.
 - **Set your appearance.** Choose Light, Dark, or System and pick an accent color.
 
@@ -27,6 +27,6 @@ Listening history, favorites, and collections are stored on your device. You can
 
 The priorities for version 1 are dependable playback and resume, recovery when a stream fails, accessible controls, and the same core listening features on all five platforms. The iOS and Android apps will use the navigation and media controls familiar to users of each platform.
 
-Later plans include offline downloads, a Quran reader that follows the recitation, ayah bookmarks, repeat controls, Quran text search, and more reading editions.
+After v1, the first candidates are a way to stop after the current surah, a sleep timer and repeat controls. Offline listening could come first if unreliable connections frequently interrupt playback. An optional reader and ayah bookmarks are longer-term possibilities. See the [roadmap](../.ai/ROADMAP.md) for priorities and open questions.
 
 For the full feature definitions and acceptance criteria, see the [product specification](../.ai/PRODUCT.md). To report a problem with the preview, use [GitHub Issues](https://github.com/AhmedvHashem/Tilawa/issues).

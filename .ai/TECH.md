@@ -1,10 +1,10 @@
 # Tilawa application stack
 
-Status: authoritative target architecture. Updated 2026-12-12.
+Status: authoritative target architecture. Updated 2026-12-13.
 
 This document is the only technical architecture source of truth for Tilawa. Product behavior and features are defined in [PRODUCT.md](PRODUCT.md).
 
-See the [implementation plan](TECH_PLAN.md) for tasks and verification.
+See the [implementation plan](TECH_PLAN.md) for open work, [platform evidence](verification/parity.md) for tested builds and [native platforms decision](decisions/native-platforms.md) for rationale.
 
 ## Architecture decision
 
@@ -27,7 +27,7 @@ The governing boundary is:
 ### Current implementation focus
 
 - Build the audio player and its surrounding listening functionality first: fast playback startup decoupled from timing fetches, native playback engines, the persistent player bar, lifecycle, system media controls, queue and continuous surah navigation.
-- Build history and collections on the durable library store with provider- and revision-namespaced identities, proved on all five targets.
+- Build history and collections on the durable library store with provider- and revision-namespaced identities. Verify cross-process persistence on all five targets.
 - Defer downloads, the reader (verse-level sync only in a later unnamed version) and ayah bookmarks (product scope change, 2026-11-23). The shared download store and bundled text stay: the text validates timing and supplies ayah counts.
 - Defer fixed-page Mushaf rendering, translations and tafsir. Word-level timing is permanently discarded (2026-12-04).
 
@@ -69,11 +69,12 @@ The KMP shared module owns logic that must behave identically everywhere:
 - Catalog retrieval and mapping.
 - Recording identity and text/audio/timing compatibility rules.
 - Featured-reciter ordering rules.
+- Canonical recording order and selection. Resolve a supplied recording identity directly, otherwise return the first edition matching all active filters or the unfiltered default. Native navigation and card actions use that same identity.
 - The reciter filter's choices: `allEditions()` returns the chips as `EditionsResult.filterRiwayat` and `filterStyles`, and the rest, for each group's More menu, as `moreRiwayat` and `moreStyles`.
 - Playback-track and queue policy, including play-all and shuffle order, but not the audio engine.
 - Pure position-to-ayah resolution using the native player's reported position.
-- Download metadata, desired state, byte accounting and reconciliation policy, but not OS background execution.
-- Listening sessions: identity, last media position, derived ayah, heard fraction and newest-first ordering.
+- Retained download metadata and reconciliation policy for P9. No v1 transfer workflow.
+- Listening session identity, latest position, duration, derived ayah, ordering and safe resume. Use one eligibility and seek rule. Exclude zero, invalid duration, observed completion, the final two seconds and known revision mismatches. Keep legacy documents readable. A historical maximum never determines resume.
 - Collections: identity, the pinned Favorites rule, manual order, item validity and the reciters Favorites keeps.
 - Ayah bookmarks (later): edition, surah, ayah and media position identity.
 - Storage-budget accounting (later): used bytes, per-reciter totals and the limit-reached decision.
@@ -104,7 +105,7 @@ Use this order for every dependency decision:
 3. A dependency already used by Tilawa.
 4. A maintained, widely adopted library that solves a demonstrated requirement.
 
-Popular KMP libraries may be added when needed and when all required targets are verified. Expected foundations include Kotlin coroutines and Flow, kotlinx.serialization, kotlinx-datetime, Ktor and Multiplatform Settings. Logging is native to each shell (see Monitoring and diagnostics), so the shared core has no logging library. A database, dependency-injection framework, navigation framework or caching framework is not required until a real feature needs it.
+Prefer the existing Kotlin foundations including coroutines, Flow, kotlinx.serialization, kotlinx-datetime, Ktor and kotlinx-io. Each shell owns logging. Add a database or framework only for a demonstrated requirement supported on all affected targets.
 
 Native libraries may be added under the same rule. Check maintenance, license, target support, packaging impact and compatibility first. Do not add two libraries that solve the same bridge or lifecycle problem.
 
@@ -122,7 +123,7 @@ Compiler plugins and interop generators must be version-pinned. Upgrade their co
 | Navigation | Current official Navigation Compose APIs and adaptive navigation components |
 | State/lifecycle | Android lifecycle APIs, ViewModel and lifecycle-aware Flow collection |
 | Media | AndroidX Media3 ExoPlayer with a `MediaSessionService` |
-| Downloads | Media3 `DownloadService` for media; WorkManager only for appropriate deferrable work |
+| Downloads (later) | Media3 `DownloadService` for media; WorkManager only for appropriate deferrable work |
 | Images | Platform-supported loading; Coil only when remote-image caching is actually needed |
 | Distribution | Android App Bundle through Google Play-compatible tooling |
 
@@ -141,7 +142,7 @@ Primary references: [Jetpack Compose](https://developer.android.com/develop/ui/c
 | State/lifecycle | Swift Observation and structured concurrency around the SKIE-exposed API |
 | Media | AVFoundation `AVPlayer`; `AVQueuePlayer` only when a real multi-track queue requires it |
 | System playback | `AVAudioSession`, Now Playing information and remote commands |
-| Downloads | Background `URLSession`, with app-owned file validation and metadata |
+| Downloads (later) | Background `URLSession`, with app-owned file validation and metadata |
 | Distribution | Signed App Store archive |
 
 SKIE is the selected Swift interop layer. It augments the Objective-C-compatible Kotlin framework with a Swift overlay for better Swift-facing types, coroutine APIs and Flow consumption. Kotlin Swift Export is not used alongside it.
@@ -159,8 +160,8 @@ Primary references: [SKIE](https://skie.touchlab.co/intro), [SwiftUI navigation]
 | State/lifecycle | Swift Observation and structured concurrency around the SKIE-exposed API |
 | Media | AVFoundation `AVPlayer` owned at application level |
 | System playback | Now Playing, remote commands, media keys and interruption handling |
-| Downloads | Deferred with the product feature; background `URLSession` and atomic replacement when it returns |
-| Materials | Liquid Glass on macOS 26+: system sidebar, toolbar, search and segmented controls, a full-width glass player bar floating over the content, glass (`.glass`, `.glassProminent`) action buttons, and reciter filters as glass chips (`FilterChips`). Content cards stay opaque. The bar lives in its own `NSHostingView`, added to the window's frame view above the content view (`FloatingPlayerBar`). `NavigationSplitView`'s columns are AppKit views stacked over anything SwiftUI floats on top of them, so a SwiftUI overlay or `safeAreaInset` let clicks through to rows beneath and was covered by pushed pages. Scroll views get the bar's height as bottom `contentMargins` so every page ends above it Below macOS 26 the same views fall back to flat fills through `DesignSystem/Glass.swift` and `PillButton` |
+| Downloads (later) | Deferred with the product feature; background `URLSession` and atomic replacement when it returns |
+| Materials | Liquid Glass on macOS 26+: system sidebar, toolbar, search and segmented controls, a full-width glass player bar floating over the content, glass (`.glass`, `.glassProminent`) action buttons, and reciter filters as glass chips (`FilterChips`). Content cards stay opaque. The bar lives in its own `NSHostingView`, added to the window's frame view above the content view (`FloatingPlayerBar`). `NavigationSplitView`'s columns are AppKit views stacked over anything SwiftUI floats on top of them, so a SwiftUI overlay or `safeAreaInset` let clicks through to rows beneath and was covered by pushed pages. Scroll views get the bar's height as bottom `contentMargins` so every page ends above it. Below macOS 26 the same views fall back to flat fills through `DesignSystem/Glass.swift` and `PillButton` |
 | SDK stamp | `Package.swift` links with `-platform_version macos 13.0 26.0`. SwiftPM's default `swiftbuild` backend otherwise stamps the deployment target (13.0) as the SDK version, and AppKit then runs the app in pre-26 compatibility mode with no Liquid Glass chrome. Check with `otool -l .build/debug/TilawaMac \| grep -A5 LC_BUILD_VERSION` |
 | Lists | Card lists of surah rows, without column headers. One `SurahRow` serves the reciter page, Favorites, collections, History and the queue |
 | Search | `.searchable` with native filter controls |
@@ -181,7 +182,7 @@ Primary references: [macOS design guidance](https://developer.apple.com/design/h
 | State/lifecycle | .NET async/cancellation and WinUI binding patterns |
 | Media | `Windows.Media.Playback.MediaPlayer` and `MediaPlaybackList` when a queue is required |
 | System playback | System Media Transport Controls |
-| Downloads | Windows Background Transfer when work must survive suspension; `HttpClient` otherwise |
+| Downloads (later) | Windows Background Transfer when work must survive suspension; `HttpClient` otherwise |
 | Distribution | Velopack x64 `Setup.exe` installer (in-app delta auto-updates) and Microsoft Store x64 MSIX |
 
 The generated NuGet package is the C# entry point to the shared core. Kotlin suspend functions, Flow/state and disposable Kotlin objects must be consumed through the generator's supported mappings and .NET lifecycle patterns. Generated bindings are checked into or retained as a build artifact for review, and `Interop.cs` is diffed on every generator upgrade.
@@ -200,7 +201,7 @@ Primary references: [kotlin-native-nuget](https://github.com/xxfast/kotlin-nativ
 | State/lifecycle | .NET async/cancellation coordinated with the GLib main context |
 | Media | GStreamer through Gir.Core |
 | System playback | MPRIS over D-Bus/Gio |
-| Downloads | .NET `HttpClient`, resumable requests where supported and atomic file replacement |
+| Downloads (later) | .NET `HttpClient`, resumable requests where supported and atomic file replacement |
 | Distribution | x64 `.deb` (APT repo) and `.rpm` (DNF repo) packages; Flatpak retained for future Flathub submission |
 
 The Linux C# host has two independent dependency paths:
@@ -258,10 +259,10 @@ Examples:
 | Download a surah (later) | Download identity, requested state and metadata rules | Background transfer, file destination, permissions and OS scheduling |
 | Navigate reciter → edition → surahs | Available entities and selection state | Navigation container, transitions, restoration and window/device adaptation |
 | Open the reader from the player bar (later) | Nothing; the reader reads existing playback state | Overlay presentation, focus movement, focus mode and the guarantee that audio is untouched |
-| Resume a surah | Session identity, stored media position and derived ayah | Seeking the engine to that position and restoring the screen |
+| Resume a surah | Eligibility and safe position for the current recording revision | Observe position and end events, seek and restore the screen |
 | Keep a collection | Collection and item identity, manual order and validity | Reorder gesture, rename affordance, drag and drop and list animation |
 | Bookmark an ayah (later) | Edition, surah, ayah and media position | Creation affordance, list presentation and opening the reader at that ayah |
-| Report storage use | Byte totals, per-reciter grouping and the limit decision | Budget control, disk reporting and the platform storage-management entry point |
+| Report storage use (later) | Byte totals, per-reciter grouping and limit | Budget controls and native storage management |
 | Search the library | Normalized matching predicates over shared entities | Search field, debounce, result presentation and the no-results state |
 | Display an error | Stable error meaning and retry eligibility | Native message, alert, inline state and accessibility announcement |
 
@@ -274,18 +275,18 @@ A document is read once into memory, changed there and rewritten whole. Writes g
 | Document | Holds |
 |---|---|
 | `downloads.json` | Download records (no v1 writer since downloads were deferred) |
-| `sessions.json` | Listening sessions with media position, derived ayah and heard fraction (`LibraryStore`) |
+| `sessions.json` | Latest media position, duration, derived ayah, timestamp and historical `heardFraction` for compatibility (`LibraryStore`) |
 | `collections.json` | Favorites first, then user collections with their manual order and items (`LibraryStore`) |
 | `bookmarks.json` | Ayah bookmarks, when they return with the reader |
 | `preferences.json` | Last selected filters, when a preference needs persisting |
 
 This fits the data. The whole library is a few thousand small records on one device. Ordering, day grouping, per-reciter grouping, byte sums and name search are operations on an in-memory list, not queries that need an index. Rewriting one document costs a few hundred kilobytes.
 
-[T2](TECH_PLAN.md#t2--prove-the-durable-library-store-on-all-five-targets) selected this over SQL and recorded the evidence. Quran text search stays a later feature, and it would index the bundled text, not this store.
+See the [T2 storage decision and evidence](verification/parity.md#t2). Future Quran text search would index the bundled text separately.
 
 For future offline playback, store enough durable metadata to reopen downloaded audio after restart. Resolve verified local files before requiring the network. Write downloads to a temporary file, validate completion, then atomically replace the final file. Reconcile missing, partial and corrupt files at startup.
 
-Content packages must record source, edition, riwayah/layout compatibility, revision, checksum, license and notices. Audio timing must identify the exact recording revision it describes.
+Content packages must record source, edition, riwayah/layout compatibility, revision, checksum, license and notices. Apply the [timing compatibility rules](decisions/timing-compatibility.md). Edition discovery and per-surah validation are distinct. Immutable audio binding remains open.
 
 ## Localization
 
@@ -333,12 +334,11 @@ Decided 2026-12-05 for the desktop shells. Local logs always. Sentry crash repor
 
 - Each platform has its own Sentry project: `tilawa-macos`, `tilawa-windows` and `tilawa-linux` in the `ahmed-hashem` organization, EU region (created 2026-12-08). The DSN is set at build time: the `SentryDSN` Info.plist key on macOS, `-p:SentryDsn=` on Windows and Linux. `desktop-release.yml` passes the repository variables `SENTRY_DSN_MACOS`, `SENTRY_DSN_WINDOWS` and `SENTRY_DSN_LINUX` to the packaging scripts as `SENTRY_DSN`. The `SENTRY_DSN` environment variable also serves development. A build without a DSN never asks and shows no setting.
 - Sent: unhandled crashes, sessions under the release `tilawa-<platform>@<version>`, app hangs on macOS, and one `first-audio` transaction per playback start. Automatic performance instrumentation is off.
-- Never sent: breadcrumbs (`maxBreadcrumbs` 0), request URLs or failed-request events, the device or host name, the time zone, the locale, and any reciter, surah or search text. Logged playback failures carry an error domain and code, never the file URL. Envelopes from the .NET configuration were captured on a local server on 2026-12-05: sessions, the transaction and an unhandled crash arrive, with only the random installation ID.
+- Exclude breadcrumbs, request URLs, failed-request events, device and host names, time zone, locale, reciter, surah and search text. Log playback failure domain and code only.
 - Each Sentry project must also turn on Prevent Storing of IP Addresses and keep server-side data scrubbing on. These are project settings, outside the app, and all three have them (2026-12-08). Sentry still derives a country (`user.geo`) from the connection; the address itself is not stored.
 - WinUI's `Application.UnhandledException` and Gir.Core's `GLib.UnhandledException` are captured explicitly. Sentry captures AppDomain and unobserved-task exceptions itself. Gir.Core still exits with code 1 after its handler.
 - WinUI fails fast (stowed exception `0xc000027b`) on an exception in a `DispatcherQueue` callback, without raising `Application.UnhandledException`. Every `TryEnqueue` and timer `Tick` therefore goes through `Diagnostics.Enqueue` or `Diagnostics.Guard`, which report the crash first. Sentry's own WinUI hook is off (`DisableWinUiUnhandledExceptionIntegration`), so each crash is reported once. Exceptions from `async void` handlers already reach `Application.UnhandledException`.
 - The macOS release job uploads the release binary's dSYM with `sentry debug-files upload` when the `SENTRY_AUTH_TOKEN` secret exists. Without it, TilawaMac frames show addresses only. .NET frames carry method names without an upload.
-- Verified 2026-12-08: a test error from each running app arrived in its project. They were a macOS `NSException`, Windows exceptions from a XAML event, a `DispatcherQueue` callback and an `async void` handler, and a Linux GLib callback exception. A macOS crash symbolicated to file and line after its dSYM upload.
 - A native fault inside `Shared.dll` or `libShared.so` ends the .NET process unseen by the managed SDK. Windows Error Reporting and systemd-coredump record it. Capturing it needs sentry-native, which is deferred until such a crash is seen.
 - Gir.Core 0.8.1 cannot parse a GStreamer error message, so the Linux log records the failure without its domain and code.
 - Android and iOS have no diagnostics yet. This is a tracked parity gap.
@@ -363,7 +363,7 @@ Decided 2026-12-07 (updated 2026-12-08 for native installers across all three de
 
 ## Testing and CI
 
-Use native CI hosts and do not treat compilation on one host as five-platform proof.
+Use native CI hosts and record cross-platform results in the [evidence log](verification/parity.md). A build on one host proves only that host.
 
 Hosted CI and desktop prereleases build macOS, Windows, and Linux. The Android and iOS lanes below describe the checks planned for mobile.
 

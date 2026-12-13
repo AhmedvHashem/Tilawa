@@ -4,7 +4,7 @@ Use the [product specification](PRODUCT.md) for current scope and the [technical
 
 ## Delivery policy
 
-- Complete and approve each behavior on macOS first.
+- Establish each shared behavior on macOS first. Continue desktop correctness, accessibility and release work while prioritizing the [mobile first journey](verification/parity.md#mobile-first-journey).
 - Treat macOS as the reference for feature meaning, content and states.
 - Translate that behavior to native platform patterns rather than copying macOS layout.
 - Ship no visible control without working behavior.
@@ -24,11 +24,11 @@ P0 Lock v1 content and interaction contract
                 ├── P6 Library search and filtering
                 ├── P7 Recently played and resume
                 └── P8 Collections and favorites
-                    └── P10 Accessibility and failure recovery
-                        └── P11 Five-platform release parity
+P10 Accessibility and failure recovery across every increment
+P11 Five-platform release parity after all in-scope increments
 ```
 
-P5 (reader) and P9 (downloads) are deferred to Later features since 2026-11-23; their numbers are kept so references stay stable. P6 to P8 depend on the durable library store proved in T2.
+P5 (reader) and P9 (downloads) are deferred to Later features since 2026-11-23; their numbers are kept so references stay stable. P6 to P8 use the T2 store. Cross-process verification remains open.
 
 ## P0 — Lock the v1 product contract
 
@@ -44,15 +44,11 @@ Tasks:
 - [x] Define canonical English and Arabic terminology in the product specification.
 - [x] Define the v1 labels and offline states.
 - [x] Confirm that untimed audio remains fully playable with no highlighted ayah.
-- [x] Confirm that incompatible text editions are clearly audio-only.
-- [x] Confirm reflowing Unicode text as the only v1 Quran renderer.
-- [x] Select a Quran font under the SIL Open Font License 1.1. Amiri Quran was selected here. The redesign names Scheherazade New first, so the open item below decides the primary face.
 - [x] Define compact, expanded and desktop arrangements in the canonical screens and platform expression checklist.
 - [x] Adopt the redesign as the canonical macOS direction and record it under Design source (2026-09-22).
-- [x] Define the three exclusive capability badges: Verse Sync, Full Audio and Audio only.
-- [ ] Confirm the primary Quran font: Scheherazade New, which the redesign names first, or Amiri Quran, which P0 selected. Both are SIL OFL 1.1.
+- [ ] Confirm the two capability labels describe edition availability accurately in both languages.
 - [ ] Define history retention: a session cap, an age cap or neither.
-- [ ] Define what the heard percentage counts, and when a session is complete.
+- [ ] Verify the latest-position resume rule with partial replay, completion and revision changes.
 - [ ] Define the shuffle rule for an edition and for a collection.
 - [ ] Confirm the Arabic terms added to the terminology table.
 
@@ -75,7 +71,7 @@ Tasks:
 
 - [ ] Present featured reciters first without hiding the rest of the catalog.
 - [ ] Show the reciter's name in the interface language with calligraphic artwork.
-- [ ] Show a Verse Sync badge on a reciter with verified timing.
+- [ ] Show a Verse Sync badge on a reciter with an edition advertising compatible timing.
 - [ ] Show the shown-of-total count beside the section header.
 - [ ] Use a native grid where space supports it and a native list or adaptive grid where it does not.
 - [ ] Build the sidebar with its destinations, its Library group of Favorites and collections, and live counts.
@@ -101,9 +97,9 @@ Outcome: a user understands and selects the precise recitation they will hear.
 Tasks:
 
 - [ ] Show the cover with the reciter's gold calligraphy and name in the interface language, and the country and dates when curated.
-- [ ] Show one tab per riwayah and a chip per recording, Ḥafṣ ʿan ʿĀṣim · Murattal first and open, then by riwayah and style.
+- [ ] Show one tab per riwayah and a chip per recording, Ḥafṣ ʿan ʿĀṣim · Murattal first and open for unfiltered visits when available, then by riwayah and style.
 - [ ] Show available-surah count and one exclusive capability badge for the open recording.
-- [ ] State riwayah/text compatibility in plain language on the open recording's line.
+- [ ] Hide placeholder profile metadata until curated facts are available.
 - [ ] Label the default recording "Default".
 - [ ] Offer Play: the open recording from its first available surah.
 - [ ] Show a one-recording reciter with a riwayah heading above the recording summary and surahs.
@@ -113,7 +109,7 @@ Tasks:
 Acceptance:
 
 - Selecting a tab shows its surah list in place.
-- Verse Sync, Full Audio and Audio only editions are visually distinguishable, and never combined.
+- Show only Verse Sync or Full Audio. An invalid surah map suppresses the lens.
 - No selection can generate playback for a surah absent from that edition.
 
 Technical dependency: T1, followed by the relevant platform phase.
@@ -125,11 +121,10 @@ Outcome: a user can see and start any surah of the open recording on the reciter
 Tasks:
 
 - [ ] Show the tabs above the surah list, scrolling with the page, with arrow keys between tabs.
-- [ ] List every surah with index, number, English name, Arabic name and ayah count.
-
+- [ ] Use headerless rows in muṣḥaf order with localized names, number, ayah count and available duration.
 - [ ] Load the remaining surahs of a long edition progressively without blocking the first screen.
 - [ ] Provide play all and shuffle.
-- [ ] Show the verified-timing badge only when timing is verified for that edition.
+- [ ] Distinguish advertised edition timing from a validated surah map.
 - [ ] Provide mushaf-order sorting and surah search inside the edition.
 - [ ] Provide loading, empty, unavailable and retry states.
 
@@ -169,7 +164,7 @@ Technical dependency: T1 and T3, then T4 to T7.
 
 ## P5 — Read-along reader
 
-Status: deferred to Later features on 2026-11-23. Version 1 shows no Quran text.
+Deferred until after P11 and T8. Resolve font selection, text compatibility and rendering under [P5](ROADMAP.md#p5-focused-listening-and-reading).
 
 ## P6 — Library search and filtering
 
@@ -181,6 +176,7 @@ Tasks:
 - [ ] Match English names, Arabic names and transliterations using normalized text.
 - [ ] Keep display text verbatim and never normalize what is shown.
 - [ ] Filter reciters by riwayah, recitation style and Verse Sync, with combining filters.
+- [ ] Preserve a matching edition for Open, Play and Shuffle. Preserve filters on Back and honor direct links.
 - [ ] Clear all filters in one action.
 - [ ] Show a no-results state that is visually distinct from a failure state.
 - [ ] Keep search responsive while a catalog request is still running.
@@ -200,7 +196,7 @@ Outcome: a user returns to what they were listening to.
 Tasks:
 
 - [ ] Record a session per recording edition and surah.
-- [ ] Store media position, derived ayah, heard fraction and last-played time.
+- [ ] Store the latest position, duration, derived ayah and last-played time. Show position and duration instead of a percentage heard.
 - [ ] Update an existing session on replay instead of adding a duplicate.
 - [ ] Show the continue-listening card with the stopped position, remaining time and a resume action.
 - [ ] Group history by day, newest first, with a session count.
@@ -209,7 +205,7 @@ Tasks:
 
 Acceptance:
 
-- Resume restores the same recording and seeks to the stored position.
+- Resume restores the latest safe position. A completed listen followed by a partial replay offers the replay. Changed audio never inherits a stale seek.
 - Stopping mid-surah, quitting and relaunching still offers the correct resume point.
 - Clearing history removes every durable record, not only the visible list.
 
@@ -239,7 +235,7 @@ Technical dependency: T2, then the relevant platform phase.
 
 ## P9 — Offline downloads and storage
 
-Status: deferred to Later features on 2026-11-23. Version 1 streams every surah.
+Deferred until after P11 and T8. Verify download reconciliation and byte accounting under [P9](ROADMAP.md#p9-offline-listening).
 
 ## P10 — Accessibility and failure recovery
 
@@ -249,7 +245,7 @@ Tasks:
 
 - [ ] Provide accessible names, roles, state and value for every interactive control, including the player bar's seek control.
 - [ ] Preserve logical focus order in RTL and LTR interface contexts.
-- [ ] Support native text scaling without clipping player metadata, table columns or controls.
+- [ ] Support native text scaling without clipping player metadata, row content or controls.
 - [ ] Support keyboard operation on desktop and external-keyboard operation where expected on mobile.
 - [ ] Announce loading completion and playback failure.
 - [ ] Verify text contrast over every translucent material in both the light appearance and the platform's increased-contrast setting.
@@ -271,7 +267,7 @@ Technical dependency: included in T3 to T8, not deferred to a post-v1 cleanup ph
 
 Outcome: users receive the same Tilawa v1 product through five native experiences.
 
-Tasks:
+Use the [release checklist](verification/release-checklist.md) and [evidence log](verification/parity.md). Earlier passes cover only the builds tested.
 
 - [ ] Record the macOS reference journey and state screenshots after the in-scope P1–P10 increments pass.
 - [ ] Verify equivalent Android behavior on compact and expanded widths.

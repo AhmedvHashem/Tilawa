@@ -1,24 +1,19 @@
 # Tilawa project memory
 
-Start with [agent instructions](../AGENTS.md) for permissions, build commands and verification. The two specifications define current requirements. Consult the plans for task progress and dated evidence.
+Start with [agent instructions](../AGENTS.md) and the [setup runners](../setup/SETUP.md). For platform readiness see [Platform status](#platform-status).
 
-| Question | Where to read and update |
+| Question | Source of truth |
 |---|---|
-| What should listeners experience? | [Product specification](PRODUCT.md), including [v1 scope](PRODUCT.md#version-1-feature-list), [later features](PRODUCT.md#later-features) and the [acceptance journey](PRODUCT.md#version-1-acceptance-journey) |
-| How should it work across platforms? | [Architecture](TECH.md), including [platform stacks](TECH.md#platform-stacks) and [definition of done](TECH.md#definition-of-done-for-a-feature) |
-| Which tasks and dependencies remain? | [Product increments P0–P11](PRODUCT_PLAN.md) and [technical phases T0–T8](TECH_PLAN.md) |
-| What alternatives were explored? | [Research snapshots](research/) on audio sources and Quran text display. Verify dated provider data before using it. |
+| What should listeners experience? | [Product](PRODUCT.md) · [v1 scope](PRODUCT.md#version-1-feature-list) · [acceptance journey](PRODUCT.md#version-1-acceptance-journey) |
+| Which layer owns a behavior? | [Architecture](TECH.md) · [platform stacks](TECH.md#platform-stacks) · [definition of done](TECH.md#definition-of-done-for-a-feature) |
+| What comes next? | [Roadmap](ROADMAP.md) |
+| What remains to implement? | [Product increments P0–P11](PRODUCT_PLAN.md) · [Technical phases T0–T8](TECH_PLAN.md) |
+| Why these constraints? | [Listening first](decisions/listening-first.md) · [Native platforms](decisions/native-platforms.md) · [Privacy](decisions/privacy.md) · [Timing compatibility](decisions/timing-compatibility.md) |
+| What has been verified? | [Parity and evidence](verification/parity.md) · [Release checklist](verification/release-checklist.md) |
+| What alternatives were explored? | [Research snapshots](research/). Recheck dated provider data before relying on it. |
 
 ## Platform status
 
-As of 2026-12-12, macOS defines the reference experience. Desktop parity is complete across macOS, Windows and Linux. The mobile apps still need their native v1 journeys.
+As of 2026-12-13 the three desktop previews share the established macOS feature set. The new resume and selection requirements remain open. Android and iOS have catalog prototypes. See the [platform matrix](verification/parity.md#platform-matrix) for the remaining checks.
 
-| Target | Evidence and remaining work |
-|---|---|
-| macOS | [T3](TECH_PLAN.md#t3--finish-the-canonical-macos-v1-slice) tracks reference captures, materials, contrast and accessibility. |
-| Windows | [T6](TECH_PLAN.md#t6--implement-windows-v1) tracks clean MSIX installation. |
-| Linux | [T7](TECH_PLAN.md#t7--implement-linux-v1) records the installed Flatpak journey on Wayland and X11. |
-| Android | [T4](TECH_PLAN.md#t4--implement-android-v1) covers Compose, Media3 and compact and expanded layouts. |
-| iOS | [T5](TECH_PLAN.md#t5--implement-ios-v1) covers SwiftUI, Kotlin interop and the iPhone and iPad journeys. |
-
-Keep phase IDs stable. Record a test result with its date, platform and scope. When evidence changes, update the relevant plan and link to it from here if the platform status changes.
+Keep phase IDs stable. Update the specifications when behavior or ownership changes, the plans when tasks change, and the evidence log after testing. A roadmap proposal alone never expands v1.
