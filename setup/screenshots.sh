@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Opens the current Windows and Linux builds on their remote desktops over SSH and captures each:
+# Builds, opens and captures the macOS, Windows and Linux apps on their signed-in desktops:
 # the full screen and the app window. The PNGs land in build/screenshots/ on macOS.
-# Hosts and remote checkouts come from mutagen.yml, which also syncs the helper scripts.
+# Remote hosts and checkouts come from mutagen.yml, which also syncs the helper scripts.
 #
-#   ./setup/screenshots.sh                    # both machines
+#   ./setup/screenshots.sh                    # macOS, Windows and Linux
+#   ./setup/screenshots.sh mac                # macOS only
 #   ./setup/screenshots.sh linux --wait 15    # one machine, longer for the catalog to load
 set -euo pipefail
 
@@ -14,22 +15,41 @@ targets=()
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        windows|linux) targets+=("$1") ;;
-        --wait) wait="$2"; shift ;;
+        mac|windows|linux) targets+=("$1") ;;
+        --wait)
+            [[ $# -ge 2 ]] || { echo "--wait requires a number of seconds." >&2; exit 2; }
+            wait="$2"
+            shift
+            ;;
         -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
     shift
 done
-[[ ${#targets[@]} -gt 0 ]] || targets=(windows linux)
+[[ ${#targets[@]} -gt 0 ]] || targets=(mac windows linux)
 
-# shellcheck source=/dev/null
-source "$repo_dir/setup/remote.sh" # beta()
+has_remote=false
+for target in "${targets[@]}"; do
+    if [[ "$target" != mac ]]; then
+        has_remote=true
+        break
+    fi
+done
 
-mutagen sync flush --all >/dev/null || echo "Mutagen did not flush; the remote builds may be stale." >&2
+if [[ "$has_remote" == true ]]; then
+    # shellcheck source=/dev/null
+    source "$repo_dir/setup/remote.sh" # beta()
+    mutagen sync flush --all >/dev/null || echo "Mutagen did not flush; the remote builds may be stale." >&2
+fi
+
 mkdir -p "$out_dir"
 
 for target in "${targets[@]}"; do
+    if [[ "$target" == mac ]]; then
+        echo "== mac (local)"
+        "$repo_dir/setup/screenshot-mac.sh" "$out_dir" "$wait"
+        continue
+    fi
     session=$([[ "$target" == windows ]] && echo windows || echo ubuntu)
     remote=$(beta "$session")
     [[ -n "$remote" ]] || { echo "mutagen.yml has no $session session." >&2; exit 1; }

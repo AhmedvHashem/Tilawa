@@ -14,7 +14,7 @@
 
 - Use the [setup runners](setup/SETUP.md#2-daily-iteration-workflow) for local and remote checks. From macOS, `./setup/remote.sh` builds and tests Windows and Ubuntu together after flushing Mutagen.
 - The runners rebuild the native bridges when `Tilawa/shared` changed since their last core build; pass the core flag to force it.
-- For visual changes, [capture both remote desktops](setup/SETUP.md#open-and-capture-the-remote-apps-from-macos) and review the Windows and Linux apps.
+- For visual changes, [capture the desktop apps](setup/SETUP.md#open-and-capture-the-apps-from-macos) and review macOS, Windows and Linux.
 
 ## Generated files and content
 
