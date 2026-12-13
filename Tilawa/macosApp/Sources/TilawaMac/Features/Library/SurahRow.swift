@@ -23,6 +23,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
     let chapter: Chapter?
     let isCurrent: Bool
     var isSelected = false
+    var isDimmed = false
     var isAvailable = true
     /// A reorderable list's grip, which says the rows can be dragged.
     var showsDragHandle = false
@@ -58,6 +59,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
 
     var body: some View {
         let title = chapter?.displayName ?? String(localized: "Surah \(recording.chapterId)")
+        let spoken = chapter?.spokenName ?? title
         HStack(spacing: spacing) {
             // Grip, favorite, surah number / hover play-pause, then the columns.
             if showsDragHandle {
@@ -68,7 +70,13 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
             if showsFavorite {
                 FavoriteButton(recording: recording, name: title)
             }
-            RowPlayButton(player: playback.player, isCurrent: isCurrent, name: title, number: recording.chapterId) {
+            RowPlayButton(
+                player: playback.player,
+                isCurrent: isCurrent,
+                isDimmed: isDimmed,
+                name: title,
+                number: recording.chapterId
+            ) {
                 select()
                 isCurrent ? playback.togglePlay() : play()
             }
@@ -83,7 +91,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
                     .frame(width: SurahColumns.ayat, alignment: .trailing)
             }
             if showsTime {
-                SurahLength(url: audio)
+                SurahLength(url: audio, color: isDimmed ? Theme.labelTertiary : Theme.labelSecondary)
                     .frame(width: SurahColumns.time, alignment: .trailing)
             }
             trailing
@@ -98,7 +106,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
         .onHover { isHovered = $0 }
         .contextMenu { actions() }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(chapter?.spokenName ?? title)
+        .accessibilityLabel(isDimmed ? String(localized: "\(spoken), played") : spoken)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction(named: primaryActionLabel) {
             guard isAvailable else { return }
@@ -110,9 +118,14 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
     @ViewBuilder
     private func titleColumn(_ title: String) -> some View {
         let heading = HStack(spacing: 8) {
-            SurahTitle(title: title, arabic: chapter?.secondaryName, recording: linksToRecording ? recording : nil)
-                .font(.system(size: 13, weight: titleWeight))
-                .foregroundStyle(isCurrent ? accent : .primary)
+            SurahTitle(
+                title: title,
+                arabic: chapter?.secondaryName,
+                recording: linksToRecording ? recording : nil,
+                secondaryColor: isDimmed ? Theme.labelTertiary : Theme.labelSecondary
+            )
+            .font(.system(size: 13, weight: titleWeight))
+            .foregroundStyle(isCurrent ? accent : (isDimmed ? Theme.labelSecondary : .primary))
             if isCurrent { PlayingBars() }
         }
         let content = VStack(alignment: .leading, spacing: 2) {
@@ -206,12 +219,13 @@ extension SurahRow where Subtitle == EmptyView, Detail == EmptyView, Trailing ==
 /// A surah's length, shown once its audio file has been read.
 struct SurahLength: View {
     let url: URL?
+    var color: Color = Theme.labelSecondary
     @State private var seconds: Double?
 
     var body: some View {
         Text(seconds?.clockTime ?? "")
             .font(.system(size: 11.5).monospacedDigit())
-            .foregroundStyle(Theme.labelSecondary)
+            .foregroundStyle(color)
             .task(id: url) {
                 guard let url else { return }
                 seconds = await SurahLengths.shared.seconds(for: url)
@@ -361,6 +375,7 @@ actor SurahLengths {
 struct RowPlayButton: View {
     let player: PlaybackController?
     let isCurrent: Bool
+    var isDimmed = false
     let name: String
     let number: Int32
     let action: () -> Void
@@ -387,7 +402,7 @@ struct RowPlayButton: View {
                 } else {
                     Text(number.formatted())
                         .font(.system(size: 11.5, weight: isCurrent ? .semibold : .regular).monospacedDigit())
-                        .foregroundStyle(isCurrent ? accent : Theme.labelSecondary)
+                        .foregroundStyle(isCurrent ? accent : (isDimmed ? Theme.labelTertiary : Theme.labelSecondary))
                         .lineLimit(1)
                 }
             }
@@ -444,6 +459,7 @@ struct SurahTitle: View {
     var arabic: String? = nil
     var recording: SurahRecording? = nil
     var arabicSize: CGFloat = 14
+    var secondaryColor: Color = Theme.labelSecondary
 
     @EnvironmentObject private var catalog: Catalog
     @Environment(\.navigator) private var navigator
@@ -452,12 +468,12 @@ struct SurahTitle: View {
         Group {
             if let recording, let edition = catalog.edition(of: recording), let reciter = catalog.reciter(of: edition) {
                 NameLink(action: { navigator.openRecording(edition, of: reciter, chapterId: recording.chapterId) }) {
-                    NamePair(title: title, arabic: arabic, arabicSize: arabicSize, underlined: $0)
+                    NamePair(title: title, arabic: arabic, arabicSize: arabicSize, secondaryColor: secondaryColor, underlined: $0)
                 }
                 .accessibilityLabel(title)
                 .accessibilityHint("Show this surah in its recording")
             } else {
-                NamePair(title: title, arabic: arabic, arabicSize: arabicSize)
+                NamePair(title: title, arabic: arabic, arabicSize: arabicSize, secondaryColor: secondaryColor)
             }
         }
         .lineLimit(1)
@@ -473,6 +489,7 @@ struct NamePair: View {
     let title: String
     var arabic: String? = nil
     var arabicSize: CGFloat = 14
+    var secondaryColor: Color = Theme.labelSecondary
     var underlined = false
 
     @Environment(\.layoutDirection) private var layoutDirection
@@ -484,7 +501,7 @@ struct NamePair: View {
                     Text(title)
                     Text(arabic)
                         .arabic(arabicSize)
-                        .foregroundStyle(Theme.labelSecondary)
+                        .foregroundStyle(secondaryColor)
                         .fixedSize()
                         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                         .clipShape(CollapseWhenZero())

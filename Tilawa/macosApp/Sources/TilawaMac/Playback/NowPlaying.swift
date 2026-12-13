@@ -109,6 +109,11 @@ final class NowPlaying: ObservableObject {
         return queue[index].item
     }
 
+    var played: ArraySlice<QueueEntry> {
+        guard let index, index > 0 else { return [] }
+        return queue[..<min(index, queue.count)]
+    }
+
     var upcoming: ArraySlice<QueueEntry> { queue.dropFirst((index ?? -1) + 1) }
 
     /// The queued surahs either side of the current one, which the bar names.
@@ -155,6 +160,11 @@ final class NowPlaying: ObservableObject {
     func enqueue(_ item: QueueItem, next: Bool = false) {
         let insertion = next ? upcoming.startIndex : queue.endIndex
         queue.insert(QueueEntry(item: item), at: insertion)
+    }
+
+    func playPlayed(_ id: QueueEntry.ID) {
+        guard let position = played.firstIndex(where: { $0.id == id }) else { return }
+        open(at: position)
     }
 
     func playQueued(_ id: QueueEntry.ID) {
