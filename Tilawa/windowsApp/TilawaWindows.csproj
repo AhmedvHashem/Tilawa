@@ -13,6 +13,10 @@
     <WinUISDKReferences>false</WinUISDKReferences>
     <!-- Debug runs unpackaged; Release is the MSIX (`winapp package TilawaWindows.csproj`). -->
     <WindowsPackageType Condition="'$(Configuration)' == 'Debug'">None</WindowsPackageType>
+    <!-- Unpackaged builds carry the Windows App SDK runtime, as the shipped Velopack build does. A
+         framework-dependent build bootstraps an installed runtime when the assembly loads and, on a
+         machine without one such as CI, waits on an install prompt. -->
+    <WindowsAppSDKSelfContained Condition="'$(WindowsPackageType)' == 'None'">true</WindowsAppSDKSelfContained>
     <EnableMsixTooling>true</EnableMsixTooling>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
