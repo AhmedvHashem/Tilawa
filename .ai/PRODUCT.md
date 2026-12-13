@@ -157,7 +157,7 @@ Phones use a compact bar that expands into the primary playback surface.
 ### Playback queue
 
 - The far-right toolbar button opens and closes the queue sidebar on macOS. The panel omits a top title and shows three uniform sections in playback order: **Played** (hidden when empty), **Now Playing**, and **Up Next**. Each row shows the surah number and length.
-- **Played** lists earlier surahs in the current queue, oldest first. Opening the panel scrolls so the last played surah sits above Now Playing.
+- **Played** lists earlier surahs in the current queue, oldest first, above Now Playing. Opening the panel and starting each new surah put Now Playing at the top, as when nothing has played, so Played is a scroll up. Other queue edits keep the list where it is.
 - Playing a played surah goes back to it and returns subsequent surahs (including the previous current one) to Up Next, the same as pressing Previous that many times.
 - Played rows cannot be dragged; their menu offers Play, Play Next, Add to Queue, Go to Reciter, Go to Recording, Add/Remove Favorites, and Add to Collection.
 - The surah menu offers Play Next and Add to Queue. Play Next inserts immediately after the current surah, and Add to Queue appends to the end. Starting playback from an edition or collection loads that source's queue.

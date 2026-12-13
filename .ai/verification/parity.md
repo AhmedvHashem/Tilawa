@@ -34,6 +34,21 @@ On macOS 27.2.1 with Xcode 27.2, the debug app built and the local release bundl
 
 Reviewed the restored History bars beneath the saved position and duration on macOS and Ubuntu, and in a Windows in-app capture. The Windows rebuild without capture code passed all 46 assertions, although desktop capture returned a black frame again.
 
+2026-12-14, working tree based on `89ae8d8`, Debug builds. The queue panel kept Now Playing at the top, with Played above it, through:
+
+- opening the panel and Next Surah
+- real pointer clicks on the first and a later Up Next row
+- playing a later and an earlier surah from the page
+- Clear, and removing Up Next rows one at a time
+
+Each platform was checked as follows:
+
+- **macOS:** the Now Playing heading's window position was logged on every display refresh.
+- **Ubuntu:** every frame the window drew was recorded through the Mutter screen cast.
+- **Windows:** UI Automation polled the heading's position.
+
+The Windows suite passed 116 assertions and the Ubuntu suite 75.
+
 These checks do not establish the full spoken VoiceOver, Narrator or Orca journeys, large text and increased contrast over live materials, physical sleep and resume, real outage recovery, or end-to-end replay after process restart on every desktop. Recheck Arabic layouts and the filtered context-menu playback actions on release candidates.
 
 ## Isolated desktop checks

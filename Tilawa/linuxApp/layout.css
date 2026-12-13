@@ -8,7 +8,8 @@ gridview.tilawa-reciter-grid > child {
 }
 listview.tilawa-queue-list {
   background: none;
-  padding: 6px 10px 12px 10px;
+  /* No top padding: the headings carry it, so a scroll to Now Playing lands where it sits with nothing played. */
+  padding: 0 10px 12px 10px;
 }
 listview.tilawa-queue-list > row {
   background: none;

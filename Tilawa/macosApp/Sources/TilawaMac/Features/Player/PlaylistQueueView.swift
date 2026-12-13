@@ -8,52 +8,35 @@ struct PlaylistQueueView: View {
     @State private var dragging: QueueEntry.ID?
     @State private var selection: QueueEntry.ID?
     @StateObject private var lift = RowLift()
+    @State private var viewportHeight: CGFloat = 0
 
     var body: some View {
         let playedEntries = Array(nowPlaying.played)
         let upcomingEntries = Array(nowPlaying.upcoming)
 
         // The scroll view is the panel's root so the whole list passes under the toolbar's glass.
-        ScrollViewReader { proxy in
-            ScrollView {
-                queueContent(played: playedEntries, upcoming: upcomingEntries)
-                    .liftedRow(lift) {
-                        if let entry = upcomingEntries.first(where: { $0.id == dragging }) {
-                            queueRow(entry, previous: nil, next: nil)
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 12)
+        ScrollView {
+            // Not lazy: Now Playing's place must be known in the same layout that moves it.
+            VStack(alignment: .leading, spacing: 4) {
+                playedSection(playedEntries)
+                VStack(alignment: .leading, spacing: 4) {
+                    nowPlayingSection(hasPlayed: !playedEntries.isEmpty)
+                    upNextSection(upcomingEntries)
+                }
+                // Room under a short Up Next, so Now Playing still reaches the top.
+                .frame(minHeight: max(0, viewportHeight - 12), alignment: .top)
             }
-            .onAppear {
-                if isPresented { scrollToLastPlayed(proxy) }
+            .liftedRow(lift) {
+                if let entry = upcomingEntries.first(where: { $0.id == dragging }) {
+                    queueRow(entry, previous: nil, next: nil)
+                }
             }
-            .onChange(of: isPresented) { presented in
-                if presented { scrollToLastPlayed(proxy) }
-            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
         }
+        .modifier(VisibleHeight(height: $viewportHeight))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: dragging) { if let id = $0 { selection = id } }
-    }
-
-    private func scrollToLastPlayed(_ proxy: ScrollViewProxy) {
-        guard let target = nowPlaying.played.last?.id else { return }
-        DispatchQueue.main.async {
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                proxy.scrollTo(target, anchor: .top)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func queueContent(played: [QueueEntry], upcoming: [QueueEntry]) -> some View {
-        LazyVStack(alignment: .leading, spacing: 4) {
-            playedSection(played)
-            nowPlayingSection(hasPlayed: !played.isEmpty)
-            upNextSection(upcoming)
-        }
     }
 
     @ViewBuilder
@@ -72,6 +55,8 @@ struct PlaylistQueueView: View {
     private func nowPlayingSection(hasPlayed: Bool) -> some View {
         sectionTitle("Now Playing")
             .padding(.top, hasPlayed ? 10 : 8)
+            // Opening the panel and starting each surah put Now Playing at the top.
+            .background(NowPlayingPin(key: isPresented ? nowPlaying.currentID : nil))
 
         if let current = nowPlaying.current {
             // The grip's and the menu's widths keep it in line with the rows below.
@@ -205,6 +190,91 @@ struct PlaylistQueueView: View {
             }
             .disabled(next == nil)
             Button("Remove from Queue") { nowPlaying.removeQueued(entry.id) }
+        }
+    }
+}
+
+/// The height a scroll view shows its content in, between the toolbar and the player bar.
+private struct VisibleHeight: ViewModifier {
+    @Binding var height: CGFloat
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15, *) {
+            // The container leaves out the insets, which include the player bar's clearance the safe area misses.
+            content.onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, visible in
+                height = visible
+            }
+        } else {
+            content.onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.top } action: { height = $0 }
+        }
+    }
+}
+
+/// Scrolls the panel so the view it backs sits at the top whenever `key` changes to a value.
+/// It moves the clip view in the same layout pass that moves the rows, where `ScrollViewProxy.scrollTo`
+/// lands a frame later and the list would jump for that frame.
+private struct NowPlayingPin: NSViewRepresentable {
+    var key: QueueEntry.ID?
+
+    func makeNSView(context: Context) -> PinView { PinView() }
+
+    func updateNSView(_ view: PinView, context: Context) {
+        guard view.key != key else { return }
+        view.key = key
+        if key != nil { view.pin() }
+    }
+
+    final class PinView: NSView {
+        var key: QueueEntry.ID?
+        /// Layout can take a few passes to settle, and the rows' moves stay pinned until then.
+        private var pinnedUntil = Date.distantPast
+        private var observers: [NSObjectProtocol] = []
+
+        func pin() {
+            pinnedUntil = Date() + 0.4
+            align()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            guard let scrollView = enclosingScrollView else { return }
+            let center = NotificationCenter.default
+            // SwiftUI moves the views that host this one rather than this view, so follow each up to the rows' document.
+            var view: NSView? = superview
+            while let ancestor = view, ancestor !== scrollView {
+                ancestor.postsFrameChangedNotifications = true
+                observers.append(center.addObserver(forName: NSView.frameDidChangeNotification, object: ancestor, queue: nil) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.align() }
+                })
+                view = ancestor.superview
+            }
+            observers.append(center.addObserver(forName: NSScrollView.willStartLiveScrollNotification, object: scrollView, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.pinnedUntil = .distantPast }
+            })
+            align()
+        }
+
+        override func setFrameOrigin(_ newOrigin: NSPoint) {
+            super.setFrameOrigin(newOrigin)
+            align()
+        }
+
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            align()
+        }
+
+        private func align() {
+            guard Date() < pinnedUntil, let scrollView = enclosingScrollView, let document = scrollView.documentView else { return }
+            let clip = scrollView.contentView
+            let rect = convert(bounds, to: document)
+            let top = document.isFlipped ? rect.minY : document.bounds.height - rect.maxY
+            let y = top - scrollView.contentInsets.top
+            guard abs(clip.bounds.origin.y - y) > 0.5 else { return }
+            clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: y))
+            scrollView.reflectScrolledClipView(clip)
         }
     }
 }

@@ -1,4 +1,4 @@
-using System.Globalization;
+using System.Runtime.InteropServices;
 using static Tilawa.Linux.Widgets;
 
 namespace Tilawa.Linux;
@@ -34,14 +34,14 @@ internal sealed partial class MainWindow
         UpNextHeading,
         UpcomingRow,
         UpNextEmpty,
+        Filler,
     }
 
     private sealed record QueueListItem(
         QueueItemKind Kind,
         QueueEntry? Entry = null,
         bool IsFirst = false,
-        bool IsLast = false,
-        int ListPosition = 0);
+        bool IsLast = false);
 
     // Persistent virtualized Queue widgets.
     private bool queueViewBuilt;
@@ -51,14 +51,20 @@ internal sealed partial class MainWindow
     private Gtk.Box? queueUpcomingHeader;
     private Gtk.Button? queueClearButton;
     private Gtk.Label? queueEmptyLabel;
+    // Room under a short Up Next, so Now Playing still reaches the top.
+    private readonly Gtk.Box queueFiller = Vertical();
     private Gtk.ScrolledWindow? queueScroll;
     private Gtk.ListView? queueListView;
     private Gtk.StringList? queueModel;
     private Gtk.SingleSelection? queueSelection;
     private (Guid[] Played, Guid? Current, Guid[] Upcoming)? queueIdentity;
     private QueueListItem[] queueItems = [];
+    // Each row's key names its entry and its first/last styling, so a changed row splices in anew.
+    private string[] queueKeys = [];
+    private readonly Dictionary<string, int> queueKeyIndex = [];
     private QueueEntry[] upcomingEntries = [];
     private int queueUpcomingOffset;
+    private int queueNowPlayingPosition;
     private int queueAnchorVersion;
     private readonly Dictionary<Guid, int> queueUpcomingIndex = [];
     private readonly Dictionary<nint, QueueRowHolder> realizedQueueRows = [];
@@ -495,12 +501,12 @@ internal sealed partial class MainWindow
         queueViewBuilt = true;
 
         queuePlayedHeading = QueueSectionHeading(L.T("Played"));
-        queuePlayedHeading.MarginTop = 4;
+        queuePlayedHeading.MarginTop = 10;
         queuePlayedHeading.MarginBottom = 8;
         queuePlayedHeading.MarginStart = queuePlayedHeading.MarginEnd = 2;
 
         queueNowPlayingHeading = QueueSectionHeading(L.T("Now Playing"));
-        queueNowPlayingHeading.MarginTop = 4;
+        queueNowPlayingHeading.MarginTop = 10;
         queueNowPlayingHeading.MarginBottom = 8;
         queueNowPlayingHeading.MarginStart = queueNowPlayingHeading.MarginEnd = 2;
 
@@ -540,9 +546,8 @@ internal sealed partial class MainWindow
         factory.OnBind += (_, args) =>
         {
             if (args.Object is not Gtk.ListItem item || !weakMain.TryGetTarget(out var main)) return;
-            if (item.GetItem() is not Gtk.StringObject indexObj) return;
-            if (!int.TryParse(indexObj.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out var rowIndex)
-                || (uint)rowIndex >= (uint)main.queueItems.Length)
+            if (item.GetItem() is not Gtk.StringObject keyObj
+                || !main.queueKeyIndex.TryGetValue(keyObj.GetString(), out var rowIndex))
                 return;
 
             var rowItem = main.queueItems[rowIndex];
@@ -562,6 +567,9 @@ internal sealed partial class MainWindow
                     return;
                 case QueueItemKind.UpNextEmpty:
                     if (main.queueEmptyLabel != null) main.BindStaticQueueWidget(item, main.queueEmptyLabel);
+                    return;
+                case QueueItemKind.Filler:
+                    main.BindStaticQueueWidget(item, main.queueFiller);
                     return;
             }
 
@@ -647,16 +655,12 @@ internal sealed partial class MainWindow
             && old.Upcoming.SequenceEqual(upcomingIds))
         {
             RefreshQueuePlayback();
-            if (anchorOnOpen)
-                ScheduleQueueOpenAnchor(played.Length, played.Length > 0 ? played[^1].Id : null);
+            if (anchorOnOpen) ScheduleQueueAnchor();
             return;
         }
 
-        var replacedQueue = current != null && queueIdentity is { } prev
-            && prev.Current != current.Id
-            && !prev.Played.Contains(current.Id)
-            && !prev.Upcoming.Contains(current.Id);
-
+        var newSurah = anchorOnOpen || queueIdentity is not { } prev || prev.Current != current?.Id;
+        var removedRows = queueIdentity is { } before ? before.Upcoming.Length - upcoming.Length : 0;
         queueIdentity = (playedIds, current?.Id, upcomingIds);
         upcomingEntries = upcoming;
         queueUpcomingIndex.Clear();
@@ -664,65 +668,119 @@ internal sealed partial class MainWindow
             queueUpcomingIndex[upcoming[i].Id] = i;
 
         var items = new List<QueueListItem>(played.Length + upcoming.Length + 6);
+        var keys = new List<string>(items.Capacity);
+        void Add(QueueListItem item, string key)
+        {
+            items.Add(item);
+            keys.Add(key);
+        }
+        static string RowKey(char section, QueueEntry entry, bool first, bool last) =>
+            $"{section}{entry.Id:N}{(first ? "f" : "")}{(last ? "l" : "")}";
+
         if (played.Length > 0)
         {
-            items.Add(new QueueListItem(QueueItemKind.PlayedHeading, ListPosition: items.Count));
+            Add(new(QueueItemKind.PlayedHeading), "played");
             for (var i = 0; i < played.Length; i++)
-                items.Add(new QueueListItem(QueueItemKind.PlayedRow, played[i], IsFirst: i == 0, IsLast: i == played.Length - 1, ListPosition: items.Count));
+            {
+                bool first = i == 0, last = i == played.Length - 1;
+                Add(new(QueueItemKind.PlayedRow, played[i], first, last), RowKey('p', played[i], first, last));
+            }
         }
 
-        items.Add(new QueueListItem(QueueItemKind.NowPlayingHeading, ListPosition: items.Count));
+        queueNowPlayingPosition = items.Count;
+        Add(new(QueueItemKind.NowPlayingHeading), "now");
         if (current != null)
-            items.Add(new QueueListItem(QueueItemKind.CurrentRow, current, IsFirst: true, IsLast: true, ListPosition: items.Count));
+            Add(new(QueueItemKind.CurrentRow, current, IsFirst: true, IsLast: true), RowKey('c', current, true, true));
         else
-            items.Add(new QueueListItem(QueueItemKind.NothingPlaying, ListPosition: items.Count));
+            Add(new(QueueItemKind.NothingPlaying), "nothing");
 
-        items.Add(new QueueListItem(QueueItemKind.UpNextHeading, ListPosition: items.Count));
+        Add(new(QueueItemKind.UpNextHeading), "next");
         queueUpcomingOffset = items.Count;
         if (upcoming.Length > 0)
         {
             for (var i = 0; i < upcoming.Length; i++)
-                items.Add(new QueueListItem(QueueItemKind.UpcomingRow, upcoming[i], IsFirst: i == 0, IsLast: i == upcoming.Length - 1, ListPosition: items.Count));
+            {
+                bool first = i == 0, last = i == upcoming.Length - 1;
+                Add(new(QueueItemKind.UpcomingRow, upcoming[i], first, last), RowKey('u', upcoming[i], first, last));
+            }
         }
         else
         {
-            items.Add(new QueueListItem(QueueItemKind.UpNextEmpty, ListPosition: items.Count));
+            Add(new(QueueItemKind.UpNextEmpty), "empty");
         }
+        Add(new(QueueItemKind.Filler), "filler");
 
-        if (queueNowPlayingHeading != null) queueNowPlayingHeading.MarginTop = played.Length > 0 ? 16 : 4;
         if (queueClearButton != null) queueClearButton.Visible = upcoming.Length > 0;
         if (queueEmptyLabel != null)
             queueEmptyLabel.Label_ = current == null ? L.T("Play a surah or add one from its menu.") : L.T("No upcoming surahs.");
 
+        // Rows leaving Up Next would let the list fall short and slide Now Playing down before the
+        // room under it is measured, so the room takes their place at once.
+        if (removedRows > 0 && queueScroll?.Vadjustment is { } vadj)
+        {
+            var rowHeight = 56;
+            foreach (var holder in realizedQueueRows.Values)
+            {
+                if (holder.Kind != QueueItemKind.UpcomingRow || holder.Root.GetHeight() <= 0) continue;
+                rowHeight = holder.Root.GetHeight();
+                break;
+            }
+            var below = vadj.Upper - vadj.Value - vadj.PageSize;
+            // One row spare covers the headings changing with it; any excess is trimmed next frame.
+            var grow = (int)Math.Ceiling((removedRows + 1) * rowHeight - below);
+            if (grow > 0) queueFiller.HeightRequest = Math.Max(0, queueFiller.HeightRequest) + grow;
+        }
+
         queueItems = [.. items];
+        queueKeyIndex.Clear();
+        for (var i = 0; i < keys.Count; i++) queueKeyIndex[keys[i]] = i;
         if (queueModel != null)
         {
-            var keys = new string[queueItems.Length];
-            for (var i = 0; i < keys.Length; i++) keys[i] = i.ToString(CultureInfo.InvariantCulture);
-            queueModel.Splice(0, queueModel.GetNItems(), keys);
+            // Only what changed on either side of Now Playing is replaced, so GTK keeps the list's place.
+            var newKeys = CollectionsMarshal.AsSpan(keys);
+            var oldNow = Array.IndexOf(queueKeys, "now");
+            if (oldNow < 0)
+            {
+                queueModel.Splice(0, queueModel.GetNItems(), [.. keys]);
+            }
+            else
+            {
+                // A row clicked to play it takes focus, and GTK then keeps that row in place as the list
+                // changes. It leaves Up Next, so the list would slip a row for a frame; Now Playing holds instead.
+                if (newSurah && queueNowPlayingHeading?.GetMapped() == true)
+                    queueListView?.ScrollTo((uint)oldNow, Gtk.ListScrollFlags.None, null);
+                SpliceChanged(queueModel, (uint)oldNow + 1, queueKeys.AsSpan(oldNow + 1), newKeys[(queueNowPlayingPosition + 1)..]);
+                SpliceChanged(queueModel, 0, queueKeys.AsSpan(0, oldNow), newKeys[..queueNowPlayingPosition]);
+            }
+            queueKeys = [.. keys];
             queueSelection?.UnselectAll();
         }
 
-        if (anchorOnOpen || replacedQueue)
-        {
-            ScheduleQueueOpenAnchor(played.Length, played.Length > 0 ? played[^1].Id : null);
-        }
-        else
-        {
-            GLib.Functions.IdleAdd(200, () =>
-            {
-                ProbeVisibleDurations();
-                return false;
-            });
-        }
+        ScheduleQueueAnchor(toTop: newSurah);
     }
 
-    private void ScheduleQueueOpenAnchor(int playedCount, Guid? lastPlayedId)
+    /// Replaces the keys between the runs <paramref name="old"/> and <paramref name="new"/> share at either end.
+    private static void SpliceChanged(Gtk.StringList model, uint offset, ReadOnlySpan<string> old, ReadOnlySpan<string> @new)
+    {
+        var prefix = 0;
+        while (prefix < old.Length && prefix < @new.Length && old[prefix] == @new[prefix]) prefix++;
+        var suffix = 0;
+        while (suffix < old.Length - prefix && suffix < @new.Length - prefix
+               && old[old.Length - 1 - suffix] == @new[@new.Length - 1 - suffix])
+            suffix++;
+        var removed = old.Length - prefix - suffix;
+        var added = @new[prefix..(@new.Length - suffix)];
+        if (removed > 0 || added.Length > 0) model.Splice(offset + (uint)prefix, (uint)removed, added.ToArray());
+    }
+
+    /// Sizes the room under Up Next so Now Playing can reach the top, and with <paramref name="toTop"/>
+    /// puts it there, where it sits with nothing played.
+    private void ScheduleQueueAnchor(bool toTop = true)
     {
         var version = ++queueAnchorVersion;
         if (queueListView == null || queueScroll == null) return;
         var weakMain = new WeakReference<MainWindow>(this);
-        var phase = 0;
+        var frames = 0;
         queueListView.AddTickCallback((_, _) =>
         {
             if (!weakMain.TryGetTarget(out var main)
@@ -730,66 +788,61 @@ internal sealed partial class MainWindow
                 || !main.queuePane.ShowSidebar
                 || main.lifetime.IsCancellationRequested
                 || main.queueListView is not { } listView
-                || main.queueScroll is not { } scroll)
+                || main.queueScroll is not { } scroll
+                || main.queueNowPlayingHeading is not { } heading)
                 return false;
 
             if (listView.GetHeight() <= 0 || scroll.Vadjustment is not { } vadj || vadj.PageSize <= 0)
                 return true;
-
-            if (playedCount == 0 || lastPlayedId == null)
+            // The first frame still shows the list before the change; GTK keeps the row it was
+            // anchored on in place through it.
+            if (++frames == 1) return true;
+            if (frames > 12)
             {
-                vadj.Value = 0;
                 main.ScheduleDurationProbe();
                 return false;
             }
 
-            // Index 0 is PlayedHeading, so playedCount is the exact position of the last played row.
-            var anchorPos = (uint)playedCount;
-            if (anchorPos >= (uint)main.queueItems.Length) return false;
-            if (phase == 0)
+            if (!heading.GetMapped() || !heading.ComputeBounds(scroll, out var bounds))
             {
-                listView.ScrollTo(anchorPos, Gtk.ListScrollFlags.None, null);
-                phase = 1;
+                // Scrolled far into Played, the room waits for the next surah.
+                if (!toTop)
+                {
+                    main.ScheduleDurationProbe();
+                    return false;
+                }
+                listView.ScrollTo((uint)main.queueNowPlayingPosition, Gtk.ListScrollFlags.None, null);
+                return true;
+            }
+            // The heading's row at the top, as with nothing played.
+            double target;
+            using (bounds) target = vadj.Value + bounds!.GetY() - heading.MarginTop;
+            // An unrealized filler lies past the end of a long Up Next, which needs no room.
+            var filler = main.queueFiller;
+            var height = Math.Max(0, filler.HeightRequest);
+            var room = filler.GetMapped()
+                ? (int)Math.Ceiling(Math.Max(0, target + vadj.PageSize - (vadj.Upper - height)))
+                : 0;
+            if (Math.Abs(room - height) > 1 || filler.HeightRequest < 0)
+            {
+                filler.HeightRequest = room;
                 return true;
             }
 
-            QueueRowHolder? targetHolder = null;
-            foreach (var holder in main.realizedQueueRows.Values)
+            if (toTop)
             {
-                if (holder.Kind == QueueItemKind.PlayedRow && holder.Entry?.Id == lastPlayedId)
-                {
-                    targetHolder = holder;
-                    break;
-                }
-            }
-
-            if (targetHolder == null || !targetHolder.Root.GetMapped())
-            {
-                phase++;
-                if (phase < 12)
-                {
-                    listView.ScrollTo(anchorPos, Gtk.ListScrollFlags.None, null);
-                    return true;
-                }
-                main.ScheduleDurationProbe();
-                return false;
-            }
-
-            if (targetHolder.Root.ComputeBounds(scroll, out var bounds))
-            {
-                double y;
-                using (bounds) y = bounds!.GetY();
-                var desiredTop = playedCount == 1 ? 6.0 : 1.0;
-                var maxV = Math.Max(0.0, vadj.Upper - vadj.PageSize);
-                var target = Math.Clamp(vadj.Value + y - desiredTop, 0.0, maxV);
-                if (Math.Abs(target - vadj.Value) > 1.0 && phase < 8)
+                target = Math.Clamp(target, 0, Math.Max(0, vadj.Upper - vadj.PageSize));
+                if (Math.Abs(vadj.Value - target) > 1)
                 {
                     vadj.Value = target;
-                    phase++;
                     return true;
                 }
+                // GTK holds the row a scroll lands on in place as rows change around it and the pane
+                // resizes, as when the lens comes and goes. A heading already in view isn't scrolled to,
+                // so the scroll starts a pixel past its top.
+                vadj.Value = target + 1;
+                listView.ScrollTo((uint)main.queueNowPlayingPosition, Gtk.ListScrollFlags.None, null);
             }
-
             main.ScheduleDurationProbe();
             return false;
         });
@@ -1098,6 +1151,8 @@ internal sealed partial class MainWindow
             else Root.RemoveCssClass("tilawa-now-playing");
             if (isPlayed) Root.AddCssClass("tilawa-queue-played");
             else Root.RemoveCssClass("tilawa-queue-played");
+            // The gap above Now Playing belongs to Played, so the heading keeps one position.
+            Root.MarginBottom = isPlayed && item.IsLast ? 6 : 0;
 
             if (grip.Visible != isUpcoming) grip.Visible = isUpcoming;
             if (gripSpacer.Visible == isUpcoming) gripSpacer.Visible = !isUpcoming;

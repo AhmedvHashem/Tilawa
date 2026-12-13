@@ -35,7 +35,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
     private readonly TextBlock _playedCount = V.Secondary("", 11);
     private readonly StackPanel _playedSection;
     private readonly ContentControl _now = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
-    private ObservableCollection<QueueEntry> _upcoming = [];
+    private readonly ObservableCollection<QueueEntry> _upcoming = [];
     private readonly TextBlock _empty = new() { Style = V.Style("SecondaryText"), FontSize = 13, TextWrapping = TextWrapping.Wrap };
     private readonly Button _clear;
     private readonly TextBlock _upNextCount = V.Secondary("", 11);
@@ -52,6 +52,8 @@ public sealed partial class QueuePane : UserControl, IDisposable
         IsHitTestVisible = false,
         Opacity = 0,
     };
+    private readonly TextBlock _nowPlayingTitle = V.Text(L.T("Now Playing"), 13, semibold: true);
+    private readonly Border _filler = new() { Height = 0 };
     private ScrollViewer? _scroller;
     private CancellationTokenSource _openCts = new();
     private QueueItem? _shownCurrent;
@@ -102,9 +104,8 @@ public sealed partial class QueuePane : UserControl, IDisposable
         _playedSection.Margin = new Thickness(0, 0, 0, 12);
         _playedSection.Visibility = Visibility.Collapsed;
 
-        var nowPlayingTitle = V.Text(L.T("Now Playing"), 13, semibold: true);
-        AutomationProperties.SetHeadingLevel(nowPlayingTitle, AutomationHeadingLevel.Level2);
-        nowPlayingTitle.Margin = new Thickness(4, 0, 0, 2);
+        AutomationProperties.SetHeadingLevel(_nowPlayingTitle, AutomationHeadingLevel.Level2);
+        _nowPlayingTitle.Margin = new Thickness(4, 0, 0, 2);
 
         _clear = new Button { Content = V.Text(L.T("Clear"), 12, "AccentText", semibold: true), Style = V.Style("SubtleButton"), Padding = new Thickness(8, 2, 8, 2) };
         _clear.Tip(L.T("Clear upcoming surahs")).Click += (_, _) => Services.NowPlaying.ClearUpcoming();
@@ -119,7 +120,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
         upNext.Margin = new Thickness(4, 4, 0, 0);
         _empty.Margin = new Thickness(4, 6, 4, 0);
 
-        _header = V.VStack(4, _titleBand, _playedSection, nowPlayingTitle, _now, upNext, _empty);
+        _header = V.VStack(4, _titleBand, _playedSection, _nowPlayingTitle, _now, upNext, _empty);
         _header.Padding = new Thickness(12, 0, 12, 4);
 
         _list = new VirtualListView(
@@ -131,6 +132,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
             reorderable: true)
         {
             Header = _header,
+            Footer = _filler,
             ItemsSource = _upcoming,
             Padding = new Thickness(12, 0, 12, 12),
         };
@@ -267,20 +269,20 @@ public sealed partial class QueuePane : UserControl, IDisposable
         _dirty = false;
         var nowPlaying = Services.NowPlaying;
 
-        var hadPlayed = _played.Count > 0;
         var played = nowPlaying.Played;
         SyncPlayed(played);
         _playedSection.Visibility = played.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _playedCount.Text = played.Count > 0 ? L.Number(played.Count) : "";
-        if (hadPlayed && played.Count == 0 && !_pendingAnchor && _scroller != null)
-        {
-            _scroller.ChangeView(null, 0, null, disableAnimation: true);
-            _titleBarFade.Opacity = 0;
-        }
 
         var current = nowPlaying.Current;
         if (!_built || !ReferenceEquals(current, _shownCurrent))
         {
+            // Each new surah brings Now Playing back to the top.
+            if (_built)
+            {
+                _pendingAnchor = true;
+                ScheduleAnchor();
+            }
             _built = true;
             _shownCurrent = current;
             _currentPlay = null;
@@ -320,22 +322,29 @@ public sealed partial class QueuePane : UserControl, IDisposable
         }
         if (!sameOrder)
         {
-            var singleAdvance = _upcoming.Count > 0 && upcoming.Count == _upcoming.Count - 1;
-            if (singleAdvance)
+            if (upcoming.Count < _upcoming.Count && _scroller != null)
             {
-                for (var i = 0; i < upcoming.Count; i++)
+                // Rows leaving a short Up Next would let the list fall short and slide Now Playing down,
+                // so the room under it takes their place at once and is trimmed once laid out.
+                var rowHeight = (_list.ContainerFromIndex(0) as FrameworkElement)?.ActualHeight ?? 52;
+                _filler.Height += (_upcoming.Count - upcoming.Count + 1) * rowHeight;
+                DispatcherQueue?.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
                 {
-                    if (_upcoming[i + 1].Id != upcoming[i].Id) { singleAdvance = false; break; }
-                }
+                    if (Services.Router.ShowsQueue) SizeFiller();
+                });
             }
-            if (singleAdvance)
+            // Changed in place: a new source would send the list back to the top.
+            var keep = new HashSet<Guid>(upcoming.Select(entry => entry.Id));
+            for (var i = _upcoming.Count - 1; i >= 0; i--)
+                if (!keep.Contains(_upcoming[i].Id)) _upcoming.RemoveAt(i);
+            for (var i = 0; i < upcoming.Count; i++)
             {
-                _upcoming.RemoveAt(0);
-            }
-            else
-            {
-                _upcoming = new ObservableCollection<QueueEntry>(upcoming);
-                _list.ItemsSource = _upcoming;
+                if (i < _upcoming.Count && _upcoming[i].Id == upcoming[i].Id) continue;
+                var from = -1;
+                for (var j = i + 1; j < _upcoming.Count; j++)
+                    if (_upcoming[j].Id == upcoming[i].Id) { from = j; break; }
+                if (from >= 0) _upcoming.Move(from, i);
+                else _upcoming.Insert(i, upcoming[i]);
             }
             _list.RefreshDividers();
         }
@@ -439,51 +448,45 @@ public sealed partial class QueuePane : UserControl, IDisposable
             return;
         }
 
-        _list.UpdateLayout();
-
-        if (_played.Count == 0)
-        {
-            _pendingAnchor = false;
-            _scroller.ChangeView(null, 0, null, disableAnimation: true);
-            _titleBarFade.Opacity = 0;
-            return;
-        }
-
         if (lastAppliedTarget is double prev && Math.Abs(_scroller.VerticalOffset - prev) > 2)
         {
             _pendingAnchor = false;
             return;
         }
 
-        double lastRowTop;
-        bool exact;
-        if (_playedRepeater.TryGetElement(_played.Count - 1) is FrameworkElement lastEl && lastEl.ActualHeight > 0)
-        {
-            lastRowTop = lastEl.TransformToVisual(_header).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
-            exact = true;
-        }
-        else
-        {
-            var repeaterTop = _playedRepeater.TransformToVisual(_header).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
-            var rowHeight = (_playedRepeater.TryGetElement(0) as FrameworkElement)?.ActualHeight is double h and > 0 ? h : 52;
-            lastRowTop = repeaterTop + Math.Max(0, _playedRepeater.ActualHeight - rowHeight);
-            exact = false;
-        }
-
-        var titleHeight = _titleBand.ActualHeight > 0 ? _titleBand.ActualHeight : _titleBand.Height;
-        var target = Math.Clamp(lastRowTop - titleHeight, 0, _scroller.ScrollableHeight);
-        if (lastAppliedTarget == null || Math.Abs(target - _scroller.VerticalOffset) > 1)
-            _scroller.ChangeView(null, target, null, disableAnimation: true);
-        _titleBarFade.Opacity = Math.Min(1, target / 16);
-
-        if (!exact && pass < 2)
-        {
-            DispatcherQueue?.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => ApplyAnchor(gen, pass + 1, target));
-        }
-        else
+        var target = SizeFiller();
+        if (pass > 0 && Math.Abs(target - _scroller.VerticalOffset) <= 1)
         {
             _pendingAnchor = false;
+            return;
         }
+        var applied = Math.Min(target, _scroller.ScrollableHeight);
+        _scroller.ChangeView(null, applied, null, disableAnimation: true);
+        _titleBarFade.Opacity = Math.Min(1, applied / 16);
+        if (pass < 6)
+            DispatcherQueue?.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => ApplyAnchor(gen, pass + 1, applied));
+        else
+            _pendingAnchor = false;
+    }
+
+    /// <summary>Sizes the room under a short Up Next so Now Playing can still reach the top, and returns
+    /// that offset: Now Playing under the title band, where it is with nothing played, with Played above it.</summary>
+    private double SizeFiller()
+    {
+        _list.UpdateLayout();
+        var titleTop = _nowPlayingTitle.TransformToVisual(_header).TransformPoint(default).Y;
+        var target = Math.Max(0, titleTop - _titleBand.ActualHeight - _header.Spacing);
+        // Rows are measured directly: a freshly shown list places its footer, and reports its extent, a pass late.
+        double rows = 0;
+        for (var i = 0; i < _upcoming.Count; i++)
+            rows += (_list.ContainerFromIndex(i) as FrameworkElement)?.ActualHeight ?? 52;
+        var filler = Math.Max(0, target + _scroller!.ViewportHeight - (_header.ActualHeight + rows + _list.Padding.Bottom));
+        if (Math.Abs(filler - _filler.Height) > 0.5)
+        {
+            _filler.Height = filler;
+            _list.UpdateLayout();
+        }
+        return target;
     }
 
     private void RefreshCurrent()

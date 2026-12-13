@@ -109,6 +109,11 @@ final class NowPlaying: ObservableObject {
         return queue[index].item
     }
 
+    var currentID: QueueEntry.ID? {
+        guard let index, queue.indices.contains(index) else { return nil }
+        return queue[index].id
+    }
+
     var played: ArraySlice<QueueEntry> {
         guard let index, index > 0 else { return [] }
         return queue[..<min(index, queue.count)]
