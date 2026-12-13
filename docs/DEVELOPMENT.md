@@ -76,7 +76,7 @@ python3 Tilawa/scripts/check_content.py
 .\setup\dev-win.ps1 -Core -BuildOnly
 ```
 
-CI verifies the bundled Quran content and builds macOS, Windows, and Linux in separate workflows on pull requests and manual runs. The hosted workflows currently cover desktop: [Quran content](../.github/workflows/ci-content.yml) · [macOS](../.github/workflows/ci-macos.yml) · [Windows](../.github/workflows/ci-windows.yml) · [Linux](../.github/workflows/ci-linux.yml)
+CI runs on pull requests, pushes to `main` and manual runs. It verifies the bundled Quran content, checks that the generated design tokens match `design/tokens.json`, and builds macOS, Windows, and Linux in separate workflows. The platform builds skip changes that touch only `docs/`, `.ai/`, `website/` or Markdown files. The hosted workflows currently cover desktop: [Quran content](../.github/workflows/ci-content.yml) · [macOS](../.github/workflows/ci-macos.yml) · [Windows](../.github/workflows/ci-windows.yml) · [Linux](../.github/workflows/ci-linux.yml)
 
 ### Design tokens and boards
 

@@ -116,6 +116,29 @@ T3 Code links the Windows and Ubuntu machines, and on each it runs inside the si
 
 Shared core, macOS, design token, content and documentation changes start on macOS. Run several port changes at once as T3 threads on their own machines, each in its own worktree, rather than as agents sharing the macOS checkout. A thread on the Windows machine can open, drive and capture the WinUI app directly.
 
+The Windows and Ubuntu projects pull `main` automatically and open new threads in a worktree. Each machine's T3 project has buttons for the runners. They live in T3's project settings, not in this repository, so update this table when you change one.
+
+| Machine | Button | Command |
+|---|---|---|
+| macOS | Run macOS | `./setup/dev-mac.sh` |
+| macOS | Run macOS (+Core) | `./setup/dev-mac.sh --core` |
+| macOS | Check All Platforms | `./setup/dev-mac.sh --build-only && ./setup/remote.sh` |
+| macOS | Remote (+Core) | `./setup/remote.sh --core` |
+| macOS | Build Windows | `./setup/remote.sh windows` |
+| macOS | Build Linux | `./setup/remote.sh linux` |
+| macOS | Smoke Remotes | `./setup/remote.sh --smoke` |
+| macOS | Linux Flatpak Smoke | `./setup/remote.sh linux --flatpak-smoke` |
+| macOS | Screenshots | `./setup/screenshots.sh` |
+| macOS | Check Content | `python3 Tilawa/scripts/check_content.py` |
+| macOS | Regen Tokens | `python3 Tilawa/scripts/generate_tokens.py` |
+| Windows | Run Windows | `powershell -NoProfile -ExecutionPolicy Bypass -File setup/dev-win.ps1` |
+| Windows | Run Windows (+Core) | The same, with `-Core` |
+| Windows | Smoke Windows | The same, with `-Smoke` |
+| Ubuntu | Run Linux | `./setup/dev-linux.sh` |
+| Ubuntu | Run Linux (+Core) | `./setup/dev-linux.sh --core` |
+| Ubuntu | Run Flatpak | `./setup/dev-linux.sh --flatpak` |
+| Ubuntu | Flatpak Smoke | `./setup/dev-linux.sh --core --flatpak-smoke` |
+
 ### Open and capture the remote apps from macOS
 ```bash
 ./setup/screenshots.sh                    # Windows and Linux
