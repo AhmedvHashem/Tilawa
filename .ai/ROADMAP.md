@@ -20,11 +20,11 @@ Try **Stop after this surah** in the queue or player menu first. Limit it to the
 
 Move this ahead of extra playback controls if listener feedback shows unreliable connectivity routinely interrupts listening. Start with individual surahs, then recordings and collections. Put Downloads in the library and storage limits in Settings. Prove local playback after restart, interrupted transfer recovery, file identity and checksums, and reconciliation of reported usage against bytes on disk.
 
-### YouTube to MP3 import
+### YouTube to M4A import
 
-Follow P9 file downloads with **Library → Imports**. Paste one YouTube link, convert the audio to MP3 on the device and save it for offline listening. Reuse P9’s file validation, storage accounting and offline playback. Keep personal imports until the listener explicitly deletes them.
+Follow P9 file downloads with **Library → Imports**. Paste one YouTube link and save the original AAC-LC audio in an M4A file for offline listening without re-encoding. If the video has no compatible audio stream, explain why it cannot be imported. Reuse P9’s file validation, storage accounting and offline playback. Keep personal imports until the listener explicitly deletes them.
 
-Support Favorites, collections, the queue and History with resume. Assess optional installation of the conversion tools to keep the initial app small. See the [design proposal](../design/explorations/youtube-import.md) and [interactive macOS draft](../design/explorations/youtube-import.html).
+Support Favorites, collections, the queue and History with resume. Verify decoding, seeking and offline resume on all five platforms. Assess optional installation of the import tools to keep the initial app small. See the [design proposal](../design/youtube-import.md).
 
 ### P5 focused listening and reading
 
