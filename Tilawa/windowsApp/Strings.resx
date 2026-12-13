@@ -119,6 +119,7 @@
   <data name="Play Next" xml:space="preserve"><value>Play Next</value></data>
   <data name="Play {0}" xml:space="preserve"><value>Play {0}</value></data>
   <data name="Playback failed" xml:space="preserve"><value>Playback failed</value></data>
+  <data name="Played" xml:space="preserve"><value>Played</value></data>
   <data name="Player" xml:space="preserve"><value>Player</value></data>
   <data name="Position" xml:space="preserve"><value>Position</value></data>
   <data name="Previous Surah (Ctrl+Left)" xml:space="preserve"><value>Previous Surah (Ctrl+Left)</value></data>
@@ -229,6 +230,7 @@
   <data name="{0} years ago|other" xml:space="preserve"><value>{0} years ago</value></data>
   <data name="{0} āyāt|one" xml:space="preserve"><value>{0} āyah</value></data>
   <data name="{0} āyāt|other" xml:space="preserve"><value>{0} āyāt</value></data>
+  <data name="{0}, played" xml:space="preserve"><value>{0}, played</value></data>
   <data name="{0}, unavailable" xml:space="preserve"><value>{0}, unavailable</value></data>
   <data name="{0}, Verse Sync. Shows riwayat and recording styles" xml:space="preserve"><value>{0}, Verse Sync. Shows riwayat and recording styles</value></data>
   <data name="{0}. Shows riwayat and recording styles" xml:space="preserve"><value>{0}. Shows riwayat and recording styles</value></data>

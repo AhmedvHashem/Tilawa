@@ -119,6 +119,7 @@
   <data name="Play Next" xml:space="preserve"><value>تشغيل التالي</value></data>
   <data name="Play {0}" xml:space="preserve"><value>تشغيل {0}</value></data>
   <data name="Playback failed" xml:space="preserve"><value>تعذّر التشغيل</value></data>
+  <data name="Played" xml:space="preserve"><value>سبق تشغيلها</value></data>
   <data name="Player" xml:space="preserve"><value>المشغّل</value></data>
   <data name="Position" xml:space="preserve"><value>الموضع</value></data>
   <data name="Previous Surah (Ctrl+Left)" xml:space="preserve"><value>السورة السابقة (Ctrl+Left)</value></data>
@@ -277,6 +278,7 @@
   <data name="{0} āyāt|other" xml:space="preserve"><value>{0} آية</value></data>
   <data name="{0} āyāt|two" xml:space="preserve"><value>آيتان</value></data>
   <data name="{0} āyāt|zero" xml:space="preserve"><value>{0} آية</value></data>
+  <data name="{0}, played" xml:space="preserve"><value>{0}، سبق تشغيلها</value></data>
   <data name="{0}, unavailable" xml:space="preserve"><value>{0}، غير متاح</value></data>
   <data name="{0}, Verse Sync. Shows riwayat and recording styles" xml:space="preserve"><value>{0}، مزامنة الآيات. يعرض الروايات وأساليب التلاوة</value></data>
   <data name="{0}. Shows riwayat and recording styles" xml:space="preserve"><value>{0}. يعرض الروايات وأساليب التلاوة</value></data>

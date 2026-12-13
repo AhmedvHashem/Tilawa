@@ -18,8 +18,9 @@ public readonly record struct AyahSpan(int Ayah, double Start, double End);
 /// </summary>
 public sealed class NowPlaying : IDisposable
 {
-    private readonly Func<CancellationToken, Task<QuranLibrary>> _getLibrary;
-    private readonly ListeningHistory _history;
+    private readonly Func<CancellationToken, Task<QuranLibrary>>? _getLibrary;
+    private readonly ListeningHistory? _history;
+    private readonly PlaybackController? _player;
     private readonly List<QueueEntry> _queue = [];
     private QuranLibrary? _library;
     private int? _index;
@@ -32,7 +33,7 @@ public sealed class NowPlaying : IDisposable
     public NowPlaying(Func<CancellationToken, Task<QuranLibrary>> getLibrary, PlaybackController player, ListeningHistory history)
     {
         _getLibrary = getLibrary;
-        Player = player;
+        _player = player;
         _history = history;
 
         player.Clock.Tick += ElapsedChanged;
@@ -46,19 +47,25 @@ public sealed class NowPlaying : IDisposable
         Changed += OnChanged;
     }
 
-    private void OnChanged() => Player.SetCanGoNext(NextItem != null);
+    /// <summary>Queue-only instance for unit tests without WinUI media or dispatcher dependencies.</summary>
+    internal NowPlaying()
+    {
+        Changed += OnChanged;
+    }
+
+    private void OnChanged() => _player?.SetCanGoNext(NextItem != null);
 
     /// <summary>A load still in progress doesn't start playback once the system has slept.</summary>
     private void OnSleeping() => _autoplayOnLoad = false;
 
     private void OnPlayerChanged()
     {
-        if (!_disposed && Player.State is PlaybackState.Paused or PlaybackState.Ended) SaveSession();
+        if (!_disposed && _player?.State is PlaybackState.Paused or PlaybackState.Ended) SaveSession();
     }
 
     private void OnPlayerFinished() => Advance(saveCurrent: false);
 
-    public PlaybackController Player { get; }
+    public PlaybackController Player => _player!;
 
     /// <summary>The current surah's timing; empty when untimed.</summary>
     public IReadOnlyList<AyahSpan> Spans { get; private set; } = [];
@@ -68,6 +75,8 @@ public sealed class NowPlaying : IDisposable
 
     /// <summary>The queue, current surah, timing, loading or error changed.</summary>
     public event Action? Changed;
+
+    public IReadOnlyList<QueueEntry> Played => _index is int i && i > 0 ? _queue.GetRange(0, Math.Min(i, _queue.Count)) : [];
 
     public QueueItem? Current => _index is int i && i < _queue.Count ? _queue[i].Item : null;
 
@@ -82,11 +91,11 @@ public sealed class NowPlaying : IDisposable
     public bool CanPlay => _queue.Count > 0;
 
     /// <summary>The ayah at the media position; only a timed recording has one.</summary>
-    public int? Ayah => Player.Clock.Ayah;
+    public int? Ayah => _player?.Clock.Ayah;
 
     public bool HasTiming => Spans.Count > 0;
 
-    public double Progress => Player.Duration > 0 ? Math.Clamp(Player.Elapsed / Player.Duration, 0, 1) : 0;
+    public double Progress => _player is { Duration: > 0 } p ? Math.Clamp(p.Elapsed / p.Duration, 0, 1) : 0;
 
     public bool IsCurrent(Recording recording) => Current?.Recording.SameTrack(recording) ?? false;
 
@@ -116,6 +125,14 @@ public sealed class NowPlaying : IDisposable
     public void PlayQueued(Guid id)
     {
         var position = _queue.FindIndex(UpcomingStart, e => e.Id == id);
+        if (position >= 0) Open(position);
+    }
+
+    public void PlayPlayed(Guid id)
+    {
+        var count = Math.Min(_index ?? 0, _queue.Count);
+        if (count <= 0) return;
+        var position = _queue.FindIndex(0, count, e => e.Id == id);
         if (position >= 0) Open(position);
     }
 
@@ -165,9 +182,8 @@ public sealed class NowPlaying : IDisposable
         if (saveCurrent) SaveSession();
         CancelPendingLoad();
         var generation = ++_loadGeneration;
-        var cts = _loadCts = new CancellationTokenSource();
         _autoplayOnLoad = true;
-        Player.Clear(notify: false);
+        _player?.Clear(notify: false);
         if (items != null)
         {
             _queue.Clear();
@@ -175,13 +191,23 @@ public sealed class NowPlaying : IDisposable
         }
         _index = newIndex;
         Spans = [];
-        Player.Clock.Ayah = null;
+        if (_player != null) _player.Clock.Ayah = null;
         ErrorMessage = null;
-        IsLoading = true;
-        IsTimingLoading = Current?.Edition.HasTiming == true;
-        Changed?.Invoke();
+        if (_getLibrary != null)
+        {
+            var cts = _loadCts = new CancellationTokenSource();
+            IsLoading = true;
+            IsTimingLoading = Current?.Edition.HasTiming == true;
+            Changed?.Invoke();
 
-        _ = LoadAsync(_queue[newIndex].Item, generation, positionMs, cts.Token);
+            _ = LoadAsync(_queue[newIndex].Item, generation, positionMs, cts.Token);
+        }
+        else
+        {
+            IsLoading = false;
+            IsTimingLoading = false;
+            Changed?.Invoke();
+        }
     }
 
     private void CancelPendingLoad()
@@ -197,9 +223,10 @@ public sealed class NowPlaying : IDisposable
 
     private async Task LoadAsync(QueueItem item, int generation, long positionMs, CancellationToken cancellation)
     {
+        if (_getLibrary is not { } getLibrary || _player is not { } player) return;
         try
         {
-            var library = _library ??= await _getLibrary(cancellation);
+            var library = _library ??= await getLibrary(cancellation);
             using var result = await library.SurahStreamAsync(item.Chapter.Id, item.Edition.Id, cancellation);
             if (_disposed || generation != _loadGeneration || cancellation.IsCancellationRequested) return;
             using var failure = result.Failure;
@@ -228,7 +255,7 @@ public sealed class NowPlaying : IDisposable
 
             Spans = initialSpans;
             IsLoading = false;
-            Player.Load(url,
+            player.Load(url,
                 new PlaybackMetadata(item.Chapter.Id, item.Chapter.DisplayName, item.Reciter.DisplayName, $"{item.Edition.RiwayahDisplayName} · {item.Edition.RecordingName}"),
                 positionMs / 1000.0, autoplay: _autoplayOnLoad);
             IsTimingLoading = !HasTiming && item.Edition.HasTiming;
@@ -318,8 +345,8 @@ public sealed class NowPlaying : IDisposable
     public void TogglePlay()
     {
         if (Current == null) Advance();
-        else if (ErrorMessage != null || Player.State == PlaybackState.Failed) Retry();
-        else Player.Toggle();
+        else if (ErrorMessage != null || _player?.State == PlaybackState.Failed) Retry();
+        else _player?.Toggle();
     }
 
     /// <summary>The next surah in the queue; nothing at the end of the queue.</summary>
@@ -328,50 +355,51 @@ public sealed class NowPlaying : IDisposable
     /// <summary>The start of this surah, or the previous surah within its first three seconds.</summary>
     public void PreviousSurah()
     {
-        if (Player.Elapsed <= 3 && _index is int index && index > 0) Open(index - 1);
-        else Player.Restart();
+        if ((_player == null || _player.Elapsed <= 3) && _index is int index && index > 0) Open(index - 1);
+        else _player?.Restart();
     }
 
     /// <summary>The start of the next āyah; nothing after the last, so it stays in this surah.</summary>
     public void NextAyah()
     {
-        var next = SpanIndex(Spans, Player.Elapsed) is int i ? i + 1 : 0;
-        if (next < Spans.Count) Player.Seek(Spans[next].Start);
+        if (_player is not { } player) return;
+        var next = SpanIndex(Spans, player.Elapsed) is int i ? i + 1 : 0;
+        if (next < Spans.Count) player.Seek(Spans[next].Start);
     }
 
     /// <summary>The start of the previous āyah, or the start of the surah from the first.</summary>
     public void PreviousAyah()
     {
-        if (!HasTiming) return;
-        if (SpanIndex(Spans, Player.Elapsed) is int i && i > 0) Player.Seek(Spans[i - 1].Start);
-        else Player.Restart();
+        if (_player is not { } player || !HasTiming) return;
+        if (SpanIndex(Spans, player.Elapsed) is int i && i > 0) player.Seek(Spans[i - 1].Start);
+        else player.Restart();
     }
 
     public void SeekToFraction(double fraction)
     {
-        if (Player.Duration > 0) Player.Seek(fraction * Player.Duration);
+        if (_player is { Duration: > 0 } player) player.Seek(fraction * player.Duration);
     }
 
     // History
 
     private void ElapsedChanged()
     {
-        if (_disposed) return;
+        if (_disposed || _player is not { } player) return;
         int? number = null;
         if (HasTiming)
         {
-            var hit = AyahLens.SpanAt(Spans, Player.Elapsed);
+            var hit = AyahLens.SpanAt(Spans, player.Elapsed);
             if (hit.Ayah > 0) number = hit.Ayah;
         }
-        Player.Clock.Ayah = number;
-        if (Player.IsPlaying && DateTime.Now - _lastSaved > TimeSpan.FromSeconds(10)) SaveSession();
+        player.Clock.Ayah = number;
+        if (player.IsPlaying && DateTime.Now - _lastSaved > TimeSpan.FromSeconds(10)) SaveSession();
     }
 
     public void SaveSession()
     {
-        if (_disposed || Current is not QueueItem item || Player.Duration <= 0 || Player.Elapsed <= 1) return;
+        if (_disposed || _player is not { } player || _history is not { } history || Current is not QueueItem item || player.Duration <= 0 || player.Elapsed <= 1) return;
         _lastSaved = DateTime.Now;
-        _history.Record(item.Recording, (long)(Player.Elapsed * 1000), (long)(Player.Duration * 1000), Ayah);
+        history.Record(item.Recording, (long)(player.Elapsed * 1000), (long)(player.Duration * 1000), Ayah);
     }
 
     public void Dispose()
@@ -380,12 +408,15 @@ public sealed class NowPlaying : IDisposable
         _disposed = true;
         _loadGeneration++;
         CancelPendingLoad();
-        Player.Clock.Tick -= ElapsedChanged;
-        Player.Changed -= OnPlayerChanged;
-        Player.Finished -= OnPlayerFinished;
-        Player.NextRequested -= NextSurah;
-        Player.PreviousRequested -= PreviousSurah;
-        Player.Sleeping -= OnSleeping;
+        if (_player is { } player)
+        {
+            player.Clock.Tick -= ElapsedChanged;
+            player.Changed -= OnPlayerChanged;
+            player.Finished -= OnPlayerFinished;
+            player.NextRequested -= NextSurah;
+            player.PreviousRequested -= PreviousSurah;
+            player.Sleeping -= OnSleeping;
+        }
         Changed -= OnChanged;
         Spans = [];
     }
