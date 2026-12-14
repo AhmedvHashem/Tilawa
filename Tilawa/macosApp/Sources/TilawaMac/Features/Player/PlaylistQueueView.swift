@@ -80,7 +80,7 @@ struct PlaylistQueueView: View {
             Spacer()
             if !entries.isEmpty {
                 Button("Clear", action: nowPlaying.clearUpcoming)
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressFeedback(.link))
                     .foregroundStyle(accent)
                     .help("Clear upcoming surahs")
                     .accessibilityLabel("Clear Upcoming Queue")

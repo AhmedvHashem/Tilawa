@@ -295,6 +295,7 @@ private struct FavoriteReciterTile: View {
 
     @EnvironmentObject private var catalog: Catalog
     @Environment(\.navigator) private var navigator
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var userLibrary: UserLibrary
     @Environment(\.tilawaAccent) private var accent
     @State private var isHovered = false
@@ -324,14 +325,14 @@ private struct FavoriteReciterTile: View {
                 Spacer(minLength: 36)
             }
             .padding(10)
-            .card(raised: isHovered)
+            .card(raised: isHovered && reciter != nil)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback(.card))
         .disabled(reciter == nil)
         .overlay(alignment: .trailing) {
             Button {
-                withAnimation(.snappy(duration: 0.25)) { userLibrary.removeFavoriteReciter(favorite) }
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { userLibrary.removeFavoriteReciter(favorite) }
             } label: {
                 Image(systemName: "star.fill")
                     .font(.system(size: 12))
@@ -339,7 +340,7 @@ private struct FavoriteReciterTile: View {
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressFeedback(.favorite))
             .padding(.trailing, 8)
             .help("Remove from Favorites")
             .accessibilityLabel("Remove \(reciter?.displayName ?? favorite.displayName) from Favorites")

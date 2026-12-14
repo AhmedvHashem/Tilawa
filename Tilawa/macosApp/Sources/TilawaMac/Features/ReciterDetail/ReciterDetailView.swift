@@ -258,7 +258,7 @@ private struct RecordingTabItem: View {
     var body: some View {
         if isInteractive {
             Button(action: action) { label }
-                .buttonStyle(.plain)
+                .buttonStyle(PressFeedback(.tab))
                 .onHover { isHovered = $0 }
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
         } else {

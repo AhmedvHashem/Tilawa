@@ -56,6 +56,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
     @Environment(\.playbackActions) private var playback
     @Environment(\.tilawaAccent) private var accent
     @State private var isHovered = false
+    @GestureState private var isPressed = false
 
     var body: some View {
         let title = chapter?.displayName ?? String(localized: "Surah \(recording.chapterId)")
@@ -103,6 +104,11 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
         .background(rowBackground, in: RoundedRectangle(cornerRadius: cornerRadius))
         .opacity(isAvailable ? 1 : 0.5)
         .surahRowClicks(select: select, play: isAvailable ? play : nil)
+        // Observe the hold without taking ownership of double-clicks or drag reordering.
+        .simultaneousGesture(
+            LongPressGesture(minimumDuration: .infinity, maximumDistance: 4)
+                .updating($isPressed) { pressing, state, _ in state = pressing }
+        )
         .onHover { isHovered = $0 }
         .contextMenu { actions() }
         .accessibilityElement(children: .contain)
@@ -136,8 +142,10 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
     }
 
     private var rowBackground: Color {
-        if isSelected { return accent.opacity(0.2) }
-        if isCurrent { return accent.opacity(0.10) }
+        let emphasis = isPressed ? 0.1 : isHovered ? 0.04 : 0
+        if isSelected { return accent.opacity(0.2 + emphasis) }
+        if isCurrent { return accent.opacity(0.10 + emphasis) }
+        if isPressed { return .primary.opacity(0.13) }
         return isHovered ? Theme.segment : .clear
     }
 }
@@ -415,7 +423,7 @@ struct RowPlayButton: View {
             .frame(width: SurahColumns.play, height: SurahColumns.play)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback(.icon))
         .help(canPause ? "Pause" : "Play")
         .accessibilityLabel(canPause ? "Pause \(name)" : "Play \(name)")
     }
@@ -447,7 +455,7 @@ struct NameLink<Label: View>: View {
         Button(action: action) {
             label(isHovered)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback(.link))
         .onHover { isHovered = $0 }
         .linkPointer()
         .accessibilityAddTraits(.isLink)
@@ -711,13 +719,14 @@ struct FavoriteButton: View {
     let recording: SurahRecording
     let name: String
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var userLibrary: UserLibrary
     @Environment(\.tilawaAccent) private var accent
 
     var body: some View {
         let isFavorite = userLibrary.isFavorite(recording)
         Button {
-            withAnimation(.snappy(duration: 0.25)) { userLibrary.toggleFavorite(recording) }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { userLibrary.toggleFavorite(recording) }
         } label: {
             Image(systemName: isFavorite ? "star.fill" : "star")
                 .font(.system(size: 11))
@@ -725,7 +734,7 @@ struct FavoriteButton: View {
                 .frame(width: 14, height: 28)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback(.favorite))
         .help(isFavorite ? "Remove from Favorites" : "Add to Favorites")
         .accessibilityLabel(isFavorite ? "Remove \(name) from Favorites" : "Add \(name) to Favorites")
     }
@@ -737,6 +746,7 @@ struct ReciterFavoriteButton: View {
     let reciter: Reciter
     var controlSize: ControlSize = .large
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var userLibrary: UserLibrary
     @Environment(\.tilawaAccent) private var accent
 
@@ -748,9 +758,18 @@ struct ReciterFavoriteButton: View {
             .font(.system(size: controlSize == .large ? 13 : 11, weight: .semibold))
             .foregroundStyle(isFavorite ? accent : .primary)
         let button = Button {
-            withAnimation(.snappy(duration: 0.25)) { userLibrary.toggleFavorite(reciter) }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { userLibrary.toggleFavorite(reciter) }
         } label: {
-            star
+            if #available(macOS 26, *) {
+                star
+            } else {
+                let side: CGFloat = controlSize == .large ? 32 : 26
+                star
+                    .frame(width: side, height: side)
+                    .background(Theme.card, in: Circle())
+                    .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 0.5))
+                    .contentShape(Circle())
+            }
         }
         .help(label)
         .accessibilityLabel(label)
@@ -762,13 +781,7 @@ struct ReciterFavoriteButton: View {
                 .controlSize(controlSize)
                 .tint(nil)
         } else {
-            let side: CGFloat = controlSize == .large ? 32 : 26
-            button
-                .buttonStyle(.plain)
-                .frame(width: side, height: side)
-                .background(Theme.card, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 0.5))
-                .contentShape(Circle())
+            button.buttonStyle(PressFeedback(.favorite))
         }
     }
 }
@@ -778,6 +791,7 @@ struct ReciterFavoriteButton: View {
 struct RowMenu<Actions: View>: View {
     let label: LocalizedStringKey
     var width: CGFloat = 28
+    @State private var isHovered = false
     @ViewBuilder let actions: () -> Actions
 
     @Environment(\.tilawaAccent) private var accent
@@ -792,6 +806,8 @@ struct RowMenu<Actions: View>: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .frame(width: width, height: 28)
+        .background(Color.primary.opacity(isHovered ? 0.07 : 0), in: Capsule())
+        .onHover { isHovered = $0 }
         .overlay {
             Image(systemName: "ellipsis")
                 .foregroundStyle(isRowHovered ? accent : Theme.labelSecondary)

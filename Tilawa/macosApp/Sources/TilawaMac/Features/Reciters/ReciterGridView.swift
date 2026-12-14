@@ -94,7 +94,7 @@ struct ReciterGridView: View {
             .help("Reciters with ayah timing on at least one recording")
 
         Button("Clear", action: clear)
-            .buttonStyle(.borderless)
+            .buttonStyle(PressFeedback(.link))
             .fixedSize()
             .disabled(!isFiltering)
     }
@@ -241,6 +241,7 @@ private struct ReciterCard: View {
     let open: () -> Void
 
     @EnvironmentObject private var userLibrary: UserLibrary
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isHovered = false
 
     var body: some View {
@@ -268,18 +269,18 @@ private struct ReciterCard: View {
                 .padding(.bottom, 12)
             }
             .card(raised: isHovered)
-            .offset(y: isHovered ? -2 : 0)
-            .animation(.easeOut(duration: 0.15), value: isHovered)
+            .offset(y: isHovered && !reduceMotion ? -2 : 0)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isHovered)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback(.card))
         // Beside the card's button, not inside it: the star shows on hover
         // and stays while the reciter is a favorite.
         .overlay(alignment: .topTrailing) {
             if isHovered || isFavorite {
                 ReciterFavoriteButton(reciter: reciter, controlSize: .small)
                     .padding(8)
-                    .offset(y: isHovered ? -2 : 0)
+                    .offset(y: isHovered && !reduceMotion ? -2 : 0)
                     .transition(.opacity)
             }
         }

@@ -62,7 +62,7 @@ struct IconButton: View {
                 .frame(width: 28, height: 28)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback(.icon))
     }
 }
 

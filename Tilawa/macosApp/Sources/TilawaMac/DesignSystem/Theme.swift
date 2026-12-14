@@ -620,7 +620,7 @@ struct PillButton: View {
                     }
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressFeedback(isPrimary ? .primary : .secondary))
         }
     }
 

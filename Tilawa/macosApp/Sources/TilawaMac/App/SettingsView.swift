@@ -104,7 +104,7 @@ private struct AccentSwatch: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback(.tab))
         .accessibilityLabel("\(choice.title) accent")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

@@ -40,7 +40,6 @@ struct PlayerBar: View {
                     .help(player.isActive ? "Pause" : "Play")
                     .accessibilityLabel(player.isActive ? "Pause" : "Play")
                     .disabled(!nowPlaying.canPlay)
-                    .opacity(nowPlaying.canPlay ? 1 : 0.45)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 pager
                 trailing.frame(maxWidth: .infinity, alignment: .trailing)
@@ -151,6 +150,7 @@ struct PlayerBar: View {
         if #available(macOS 26, *) {
             Button(action: nowPlaying.togglePlay) { glyph.frame(width: 26, height: 26) }
                 .buttonStyle(.glassProminent)
+                .opacity(nowPlaying.canPlay ? 1 : 0.45)
                 .buttonBorderShape(.circle)
                 .controlSize(.large)
         } else {
@@ -161,7 +161,7 @@ struct PlayerBar: View {
                     .shadow(color: accent.opacity(0.35), radius: 4, y: 2)
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressFeedback(.primary))
         }
     }
 
@@ -181,7 +181,6 @@ struct PlayerBar: View {
 private struct SurahCalligraphyLink: View {
     let item: QueueItem
     @Environment(\.navigator) private var navigator
-    @State private var isHovered = false
 
     var body: some View {
         Button {
@@ -203,9 +202,7 @@ private struct SurahCalligraphyLink: View {
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .opacity(isHovered ? 0.75 : 1)
-        .onHover { isHovered = $0 }
+        .buttonStyle(PressFeedback(.link))
         .linkPointer()
         .help(item.chapter.displayName)
         .accessibilityLabel(item.chapter.displayName)
@@ -234,7 +231,7 @@ private struct NeighbourButton: View {
             .frame(width: 108, height: 38, alignment: edge == .leading ? .leading : .trailing)
             .contentShape(Capsule())
         }
-        .buttonStyle(PressFeedback(isHovered: isHovered && isEnabled))
+        .buttonStyle(PressFeedback(.icon))
         .onHover { isHovered = $0 }
         .help(item.map { Text(verbatim: $0.chapter.displayName) } ?? Text(label))
         .accessibilityLabel(label)
@@ -245,7 +242,6 @@ private struct NeighbourButton: View {
         Image(systemName: edge == .leading ? "backward.end.fill" : "forward.end.fill")
             .font(.system(size: 13))
             .foregroundStyle(.primary)
-            .opacity(isEnabled ? 1 : 0.3)
     }
 
     /// At 15 pt, or smaller when a long name would overflow its slot.
@@ -256,38 +252,9 @@ private struct NeighbourButton: View {
             SurahGlyph(chapterId: item.chapter.id, widthFill: 1, heightFill: 1)
                 .fill(Theme.ornamentTitle)
                 .frame(width: height * bounds.width / bounds.height, height: height)
-                .opacity(isHovered ? 1 : 0.62)
+                .opacity(isHovered && isEnabled ? 1 : 0.62)
                 .animation(.easeOut(duration: 0.12), value: isHovered)
         }
-    }
-}
-
-/// A borderless button with `PressFeedback`.
-struct HoverButton<Label: View>: View {
-    let action: () -> Void
-    @ViewBuilder let label: Label
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) { label.contentShape(Capsule()) }
-            .buttonStyle(PressFeedback(isHovered: isHovered))
-            .onHover { isHovered = $0 }
-    }
-}
-
-/// The feedback system buttons give: a soft fill under the pointer, and a
-/// darker fill with a small press-in while held.
-struct PressFeedback: ButtonStyle {
-    var isHovered: Bool
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .background(
-                Capsule().fill(.primary.opacity(configuration.isPressed ? 0.13 : isHovered ? 0.07 : 0))
-            )
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-            .animation(.easeOut(duration: 0.12), value: isHovered)
     }
 }
 
@@ -435,7 +402,8 @@ private struct VolumeButton: View {
                     .controlSize(.large)
                     .tint(nil)
             } else {
-                HoverButton(action: action) { symbol.frame(width: 30, height: 30) }
+                Button(action: action) { symbol.frame(width: 30, height: 30).contentShape(Circle()) }
+                    .buttonStyle(PressFeedback(.icon))
             }
         }
         .help(label)

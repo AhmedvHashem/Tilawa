@@ -52,21 +52,16 @@ private struct StepButton: View {
     let symbol: String
     let label: LocalizedStringKey
     let action: () -> Void
-    @State private var isHovered = false
-    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))
                 .frame(width: 24, height: 26)
-                .background(isHovered && isEnabled ? Color.primary.opacity(0.08) : .clear, in: Capsule())
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressFeedback(.icon))
         .foregroundStyle(.primary)
-        .opacity(isEnabled ? 1 : 0.4)
-        .onHover { isHovered = $0 }
         .help(label)
         .accessibilityLabel(label)
     }

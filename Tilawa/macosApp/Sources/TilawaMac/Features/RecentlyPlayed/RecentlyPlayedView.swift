@@ -487,7 +487,7 @@ private struct HistoryRow: View {
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressFeedback(.icon))
             .help("Remove from history")
             .accessibilityLabel("Remove from history")
         } actions: {

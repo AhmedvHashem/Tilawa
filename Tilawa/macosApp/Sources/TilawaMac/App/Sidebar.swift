@@ -47,10 +47,11 @@ struct Sidebar: View {
                     Spacer()
                     Button { router.newCollection() } label: {
                         Image(systemName: "plus").font(.system(size: 11, weight: .medium))
+                            .frame(width: 22, height: 22).contentShape(Circle())
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(PressFeedback(.icon))
                     // Lines the + up with the count column below it.
-                    .padding(.trailing, 15)
+                    .padding(.trailing, 10)
                     .help("New collection")
                     .accessibilityLabel("New collection")
                 }
