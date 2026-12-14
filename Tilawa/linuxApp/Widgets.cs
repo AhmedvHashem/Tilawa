@@ -76,6 +76,18 @@ internal static class Widgets
         return button;
     }
 
+    /// <summary>A placeholder until downloads exist: a round icon button like the favorite star, always disabled.</summary>
+    public static Gtk.Button DownloadButton()
+    {
+        var button = Icon("folder-download-symbolic", L.T("Download"), () => { });
+        button.RemoveCssClass("flat");
+        button.AddCssClass("circular");
+        button.Valign = Gtk.Align.Center;
+        button.Sensitive = false;
+        AccessibleName(button, L.T("Download"));
+        return button;
+    }
+
     public static Gtk.Button Icon(string icon, string title, Action action)
     {
         var button = Gtk.Button.NewFromIconName(icon);

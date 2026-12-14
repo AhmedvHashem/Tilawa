@@ -397,6 +397,7 @@ internal sealed partial class MainWindow
         reciterProfile?.RefreshPlayback();
         RefreshHistoryPlayback();
         RefreshCollectionPlayback();
+        RenderHomeListening();
         if (destination == History && CurrentRoute == null && continueIdentity != entry?.Id)
             SyncHistoryView(keepScroll: true);
         else if (continueIdentity != entry?.Id)

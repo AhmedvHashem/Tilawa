@@ -54,8 +54,6 @@ internal sealed partial class MainWindow
         private readonly Choice[][] groups;
         private readonly Gtk.Box headerRoot = Vertical(14);
         private readonly Gtk.Button play;
-        private readonly Gtk.Label playTitle = Label("");
-        private readonly Gtk.Button shuffle;
         private readonly Gtk.Button favorite;
         private readonly Gtk.Box chips = Vertical();
         private readonly Adw.WrapBox summary = WrapControls();
@@ -97,17 +95,8 @@ internal sealed partial class MainWindow
                 if (weakSelf.TryGetTarget(out var self) && self.ownerRef.TryGetTarget(out var main))
                     main.playback.PlayTracks(self.tracks);
             };
-            SetButtonContent(play, "media-playback-start-symbolic", playTitle);
-
-            shuffle = Gtk.Button.New();
-            shuffle.AddCssClass("pill");
-            shuffle.OnClicked += (_, _) =>
-            {
-                if (weakSelf.TryGetTarget(out var self) && self.ownerRef.TryGetTarget(out var main))
-                    main.playback.Shuffle(self.tracks);
-            };
-            SetButtonContent(shuffle, "media-playlist-shuffle-symbolic", Label(L.T("Shuffle")));
-            AccessibleName(shuffle, L.T("Shuffle"));
+            SetButtonContent(play, "media-playback-start-symbolic", Label(L.T("Start")));
+            AccessibleName(play, L.T("Start"));
             favorite = Icon("non-starred-symbolic", "", () =>
             {
                 if (weakSelf.TryGetTarget(out var self) && self.ownerRef.TryGetTarget(out var main))
@@ -115,13 +104,12 @@ internal sealed partial class MainWindow
             });
             favorite.RemoveCssClass("flat");
             favorite.AddCssClass("circular");
+            favorite.Valign = Gtk.Align.Center;
 
             headerRoot.Append(Hero());
             if (groups.Length == 0)
             {
-                play.Sensitive = shuffle.Sensitive = false;
-                playTitle.Label_ = L.T("Play");
-                AccessibleName(play, L.T("Play"));
+                play.Sensitive = false;
                 headerRoot.Append(Status("audio-x-generic-symbolic", L.T("No recordings available"), ""));
             }
             else
@@ -267,9 +255,9 @@ internal sealed partial class MainWindow
 
             var actions = WrapControls();
             actions.Halign = Gtk.Align.Center;
-            actions.Append(play);
-            actions.Append(shuffle);
             actions.Append(favorite);
+            actions.Append(play);
+            actions.Append(DownloadButton());
             hero.Append(actions);
             return hero;
         }
@@ -468,9 +456,7 @@ internal sealed partial class MainWindow
             var edition = choice.Edition;
             main.CurrentPage.Edition = edition.Key;
             tracks = main.library.Queue(edition);
-            playTitle.Label_ = tracks.Length > 0 ? L.F("Play {0}", tracks[0].Chapter.DisplayName) : L.T("Play");
-            AccessibleName(play, playTitle.Label_);
-            play.Sensitive = shuffle.Sensitive = tracks.Length > 0;
+            play.Sensitive = tracks.Length > 0;
 
             var count = tracks.Length;
             var coverage = count < 114 ? L.F("{0} of 114 surahs", count) : L.N(count, "{0} surah", "{0} surahs");

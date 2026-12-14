@@ -87,10 +87,11 @@ struct RecentlyPlayedView: View {
                         if let recording = resolved.shownContinuing {
                             VStack(alignment: .leading, spacing: 12) {
                                 SectionHeading(title: "Continue listening")
-                                continueCard(
-                                    recording,
+                                ContinueCard(
+                                    recording: recording,
                                     session: resolved.resumable,
-                                    isCurrent: resolved.currentRecording?.sameTrack(other: recording) ?? false
+                                    isCurrent: resolved.currentRecording?.sameTrack(other: recording) ?? false,
+                                    isActive: isActive
                                 )
                             }
                         }
@@ -139,17 +140,10 @@ struct RecentlyPlayedView: View {
         let isCurrentRecording: (SurahRecording) -> Bool = { recording in
             currentRecording.map { $0.sameTrack(other: recording) } ?? false
         }
-
-        // With nothing in the player, as after a relaunch, the newest unfinished
-        // session is the one to continue.
-        let resumable = currentRecording == nil ? sessions.first { session in
-            guard let item = catalog.item(for: session.recording) else { return false }
-            return session.resumePositionMs(currentRevision: item.edition.revision) > 0
-        } : nil
-        let continuing = currentRecording ?? resumable?.recording
-        // The surah being continued is not history yet: it joins the list
-        // once another surah takes its place.
-        let earlier = sessions.filter { $0 != resumable && !isCurrentRecording($0.recording) }
+        let state = ContinueState(sessions: sessions, current: currentRecording, catalog: catalog)
+        let resumable = state.resumable
+        let continuing = state.continuing
+        let earlier = state.earlier
         let queryKey = catalog.searchKey(for: query)
         let queryNumber = Int32(queryKey)
         let shownContinuing = continuing.flatMap {
@@ -174,67 +168,6 @@ struct RecentlyPlayedView: View {
         snapshot.entries = buildEntries(filtered, isCurrentRecording: isCurrentRecording)
         snapshot.hasComputed = true
         return snapshot
-    }
-
-    // MARK: - Continue listening
-
-    /// The surah in the player, live, or a stored session to resume.
-    private func continueCard(_ recording: SurahRecording, session: ListeningSession?, isCurrent: Bool) -> some View {
-        let chapter = catalog.chapter(recording.chapterId)
-        let isTimed = catalog.item(for: recording)?.edition.hasTiming ?? false
-        let isAvailable = catalog.item(for: recording) != nil
-        let resume: () -> Void = {
-            if let session, !isCurrent { self.resume(session) } else { playback.player?.play() }
-        }
-
-        return HStack(spacing: 16) {
-            SurahTile(chapterId: recording.chapterId, size: 88, radius: 12)
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    SurahTitle(
-                        title: chapter?.displayName ?? String(localized: "Surah \(recording.chapterId)"),
-                        arabic: chapter?.secondaryName, recording: recording, arabicSize: 15
-                    )
-                    .font(.system(size: 16, weight: .semibold))
-                    if isTimed { Tag(title: "Sync", symbol: "waveform") }
-                }
-                RecordingByline(recording: recording, showsRiwayah: true)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.labelSecondary)
-                if isCurrent, isActive, let player = playback.player {
-                    Watching(player.clock) { clock in
-                        positionLine(ayah: clock.ayah, elapsed: clock.elapsed,
-                                     duration: player.duration, chapter: chapter, isStopped: false)
-                    }
-                } else if let session {
-                    positionLine(ayah: session.ayah, elapsed: Double(session.positionMs) / 1000,
-                                 duration: Double(session.durationMs) / 1000, chapter: chapter, isStopped: true)
-                }
-            }
-            Spacer(minLength: 0)
-            ResumeButton(player: playback.player, isCurrent: isCurrent, isActive: isActive, resume: resume)
-                .disabled(!isAvailable)
-            RowMenu(label: "More actions") {
-                RecordingActions(recording: recording, play: isAvailable ? resume : nil)
-            }
-        }
-        .padding(14)
-        .card()
-        .tracksRowHover()
-    }
-
-    /// "Āyah 12 of 286 · 1:58:20 left", or the time when the recording is untimed.
-    private func positionLine(ayah: Int32?, elapsed: Double, duration: Double, chapter: Chapter?, isStopped: Bool) -> some View {
-        var parts: [String] = []
-        if let ayah, let chapter {
-            parts.append(String(localized: "Āyah \(ayah) of \(chapter.versesCount)"))
-        } else {
-            parts.append(isStopped ? String(localized: "Stopped at \(elapsed.clockTime)") : elapsed.clockTime)
-        }
-        if duration > elapsed { parts.append(String(localized: "\((duration - elapsed).clockTime) left")) }
-        return Text(parts.joined(separator: " · "))
-            .font(.system(size: 11).monospacedDigit())
-            .foregroundStyle(Theme.labelSecondary)
     }
 
     // MARK: - History
@@ -270,7 +203,7 @@ struct RecentlyPlayedView: View {
                                 timeLabel: model.timeLabel,
                                 isSelected: selection == model.session.recording,
                                 select: { selection = model.session.recording },
-                                resume: { resume(model.session) },
+                                resume: { playback.resume(model.session, in: catalog) },
                                 remove: { history?.remove(model.session) }
                             )
                         }
@@ -303,7 +236,7 @@ struct RecentlyPlayedView: View {
                 entries.append(.header(id: "header-\(groupTitle)", title: groupTitle, isFirst: groupIndex == 0))
                 groupIndex += 1
             }
-            let positionLabel = "\((Double(session.positionMs) / 1000).clockTime) / \((Double(session.durationMs) / 1000).clockTime)"
+            let positionLabel = session.positionLabel
             let timeLabel = Self.formattedTimeLabel(
                 for: date,
                 now: now,
@@ -357,17 +290,10 @@ struct RecentlyPlayedView: View {
         return monthDayFormatter.string(from: date)
     }
 
-    private func resume(_ session: ListeningSession) {
-        if playback.currentRecordingValue?.sameTrack(other: session.recording) == true {
-            playback.player?.play()
-            return
-        }
-        guard let item = catalog.item(for: session.recording) else { return }
-        let queue = catalog.queue(item.edition)
-        let start = queue.firstIndex { $0.chapter.id == item.chapter.id } ?? 0
-        // Restarts from the top when heard to completion or if the edition's master revision changed.
-        let position = session.resumePositionMs(currentRevision: item.edition.revision)
-        playback.play(queue, startingAt: start, positionMs: position)
+    /// When a session was last played, as its row shows it.
+    static func timeLabel(for date: Date, now: Date = Date()) -> String {
+        formattedTimeLabel(for: date, now: now, oneMinuteAgo: now.addingTimeInterval(-60),
+                           oneHourAgo: now.addingTimeInterval(-3600), calendar: .current)
     }
 }
 
@@ -425,7 +351,7 @@ private struct ResumeButton: View {
 
 /// A history row: the shared surah row, with the byline under the name, then
 /// the riwayah, saved position and when.
-private struct HistoryRow: View {
+struct HistoryRow: View {
     let session: ListeningSession
     let chapter: Chapter?
     let riwayah: String
@@ -501,4 +427,116 @@ private struct HistoryRow: View {
 
 extension Date {
     init(milliseconds: Int64) { self.init(timeIntervalSince1970: Double(milliseconds) / 1000) }
+}
+
+/// The surah to continue, shared by Home and History: the one in the player, or
+/// with the player empty the newest unfinished session. It is not history yet,
+/// so `earlier` leaves it out until another surah takes its place.
+struct ContinueState {
+    let resumable: ListeningSession?
+    let continuing: SurahRecording?
+    let earlier: [ListeningSession]
+
+    @MainActor init(sessions: [ListeningSession], current: SurahRecording?, catalog: Catalog) {
+        let resumable = current == nil ? sessions.first { session in
+            guard let item = catalog.item(for: session.recording) else { return false }
+            return session.resumePositionMs(currentRevision: item.edition.revision) > 0
+        } : nil
+        self.resumable = resumable
+        continuing = current ?? resumable?.recording
+        earlier = sessions.filter { session in
+            session != resumable && !(current.map { $0.sameTrack(other: session.recording) } ?? false)
+        }
+    }
+}
+
+/// The surah in the player, live, or a stored session to resume.
+struct ContinueCard: View {
+    let recording: SurahRecording
+    let session: ListeningSession?
+    let isCurrent: Bool
+    let isActive: Bool
+
+    @EnvironmentObject private var catalog: Catalog
+    @Environment(\.playbackActions) private var playback
+
+    var body: some View {
+        let chapter = catalog.chapter(recording.chapterId)
+        let isTimed = catalog.item(for: recording)?.edition.hasTiming ?? false
+        let isAvailable = catalog.item(for: recording) != nil
+        let resume: () -> Void = {
+            if let session, !isCurrent { playback.resume(session, in: catalog) } else { playback.player?.play() }
+        }
+
+        HStack(spacing: 16) {
+            SurahTile(chapterId: recording.chapterId, size: 88, radius: 12)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    SurahTitle(
+                        title: chapter?.displayName ?? String(localized: "Surah \(recording.chapterId)"),
+                        arabic: chapter?.secondaryName, recording: recording, arabicSize: 15
+                    )
+                    .font(.system(size: 16, weight: .semibold))
+                    if isTimed { Tag(title: "Sync", symbol: "waveform") }
+                }
+                RecordingByline(recording: recording, showsRiwayah: true)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.labelSecondary)
+                if isCurrent, isActive, let player = playback.player {
+                    Watching(player.clock) { clock in
+                        positionLine(ayah: clock.ayah, elapsed: clock.elapsed,
+                                     duration: player.duration, chapter: chapter, isStopped: false)
+                    }
+                } else if let session {
+                    positionLine(ayah: session.ayah, elapsed: Double(session.positionMs) / 1000,
+                                 duration: Double(session.durationMs) / 1000, chapter: chapter, isStopped: true)
+                }
+            }
+            Spacer(minLength: 0)
+            ResumeButton(player: playback.player, isCurrent: isCurrent, isActive: isActive, resume: resume)
+                .disabled(!isAvailable)
+            RowMenu(label: "More actions") {
+                RecordingActions(recording: recording, play: isAvailable ? resume : nil)
+            }
+        }
+        .padding(14)
+        .card()
+        .tracksRowHover()
+    }
+
+    /// "Āyah 12 of 286 · 1:58:20 left", or the time when the recording is untimed.
+    private func positionLine(ayah: Int32?, elapsed: Double, duration: Double, chapter: Chapter?, isStopped: Bool) -> some View {
+        var parts: [String] = []
+        if let ayah, let chapter {
+            parts.append(String(localized: "Āyah \(ayah) of \(chapter.versesCount)"))
+        } else {
+            parts.append(isStopped ? String(localized: "Stopped at \(elapsed.clockTime)") : elapsed.clockTime)
+        }
+        if duration > elapsed { parts.append(String(localized: "\((duration - elapsed).clockTime) left")) }
+        return Text(parts.joined(separator: " · "))
+            .font(.system(size: 11).monospacedDigit())
+            .foregroundStyle(Theme.labelSecondary)
+    }
+}
+
+extension PlaybackActions {
+    /// Resumes a history session in its recording's queue. It restarts from the top
+    /// when heard to completion or if the edition's master revision changed.
+    @MainActor func resume(_ session: ListeningSession, in catalog: Catalog) {
+        if currentRecordingValue?.sameTrack(other: session.recording) == true {
+            player?.play()
+            return
+        }
+        guard let item = catalog.item(for: session.recording) else { return }
+        let queue = catalog.queue(item.edition)
+        let start = queue.firstIndex { $0.chapter.id == item.chapter.id } ?? 0
+        play(queue, startingAt: start, positionMs: session.resumePositionMs(currentRevision: item.edition.revision))
+    }
+}
+
+extension ListeningSession {
+    /// "12:40 / 1:58:20", the saved position and the surah's length.
+    var positionLabel: String {
+        "\((Double(positionMs) / 1000).clockTime) / \((Double(durationMs) / 1000).clockTime)"
+    }
 }

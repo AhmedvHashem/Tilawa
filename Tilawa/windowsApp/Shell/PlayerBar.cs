@@ -165,7 +165,8 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         {
             _shownItem = item;
             _scrubbing = false;
-            if (_error.Parent is Panel previousPanel) previousPanel.Children.Remove(_error);
+            // Parent stays null until the content joins the live tree, and two updates can land in one tick.
+            if (_title.Content is Panel previousPanel) previousPanel.Children.Remove(_error);
             if (item == null)
             {
                 _byline = null;

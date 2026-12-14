@@ -786,6 +786,35 @@ struct ReciterFavoriteButton: View {
     }
 }
 
+/// A placeholder until downloads exist: a round icon button like the favorite star, always disabled.
+struct DownloadButton: View {
+    var body: some View {
+        let icon = Image(systemName: "arrow.down.to.line").font(.system(size: 13, weight: .semibold))
+        let button = Button {} label: {
+            if #available(macOS 26, *) {
+                icon
+            } else {
+                icon
+                    .frame(width: 32, height: 32)
+                    .background(Theme.card, in: Circle())
+                    .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 0.5))
+            }
+        }
+        .disabled(true)
+        .help("Download")
+        .accessibilityLabel("Download")
+        if #available(macOS 26, *) {
+            button
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+                .tint(nil)
+        } else {
+            button.buttonStyle(PressFeedback(.secondary))
+        }
+    }
+}
+
 /// A row's ⋯ menu. The dots take the accent while the pointer is over the
 /// row, which says so through `isRowHovered`.
 struct RowMenu<Actions: View>: View {

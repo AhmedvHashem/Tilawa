@@ -5,7 +5,7 @@ Updated 2026-12-13. Tilawa helps people find a particular recitation, listen wit
 ## Committed for v1
 
 1. **Correct the listening experience.** Agree on safe resume before copying it to mobile. Preserve explicit recording choices through browsing and playback. Remove unverified biographies, clarify timing claims and finish shared bilingual matching and queue rules alongside their features. Continue desktop fixes, accessibility checks and preview distribution. Pause discretionary desktop additions.
-2. **Make both mobile players dependable.** Start T4 and T5 from the same [listening journey](verification/parity.md#mobile-first-journey). Prove background playback, lock-screen controls, interruptions and relaunch before filling out the catalog and library. Search and shuffle work can proceed independently. Finish the full journey on compact and expanded layouts in English and Arabic.
+2. **Make both mobile players dependable.** Start T4 and T5 from the same [listening journey](verification/parity.md#mobile-first-journey). Prove background playback, lock-screen controls, interruptions and relaunch before filling out the catalog and library. Search work can proceed independently. Finish the full journey on compact and expanded layouts in English and Arabic.
 3. **Verify the five installed applications.** Close P11 and T8 using the [release checklist](verification/release-checklist.md). Desktop preview availability alone does not establish release readiness.
 
 ## Candidates after P11 and T8
@@ -18,7 +18,7 @@ Try **Stop after this surah** in the queue or player menu first. Limit it to the
 
 ### P9 offline listening
 
-Move this ahead of extra playback controls if listener feedback shows unreliable connectivity routinely interrupts listening. Start with individual surahs, then recordings and collections. Put Downloads in the library and storage limits in Settings. Prove local playback after restart, interrupted transfer recovery, file identity and checksums, and reconciliation of reported usage against bytes on disk.
+Move this ahead of extra playback controls if listener feedback shows unreliable connectivity routinely interrupts listening. Start with individual surahs, then recordings and collections. Put Downloads in the library and storage limits in Settings. The disabled Download buttons on the reciter page and collections, and in the reciter card menu, become its entry points. Prove local playback after restart, interrupted transfer recovery, file identity and checksums, and reconciliation of reported usage against bytes on disk.
 
 ### YouTube to M4A import
 
@@ -35,7 +35,7 @@ Use accessible reflowing Unicode text first. Confirm the bundled font and verify
 ### Questions for listener research
 
 - Can listeners who know the surah first find a recording easily? Try surah-first discovery in search before adding a destination.
-- Do people struggle to return through History? Test a generic Resume shortcut without exposing prior listening details on Home.
+- Does Home's Continue listening and Recently played bring people back faster than History did? Watch whether anyone needs to hide them on a shared display.
 - Would a local library export and restore solve backup needs without an account?
 
 Use voluntary feedback and observed usability sessions. Keep listening activity out of telemetry.

@@ -15,52 +15,6 @@ using TilawaWindows.Ui;
 
 namespace TilawaWindows.Pages;
 
-/// <summary>The landing screen: the curated featured reciters. The whole catalog lives under Reciters.</summary>
-public sealed partial class HomePage : PageView
-{
-    private readonly CatalogGate _gate;
-    private ReciterGrid? _grid;
-    private bool _libraryDirty;
-
-    public HomePage()
-    {
-        _gate = new CatalogGate(() =>
-        {
-            var catalog = Services.Catalog;
-            var featured = catalog.Reciters.Where(r => catalog.Editions(r).Any(e => e.IsFeatured)).ToList();
-            var heading = V.Heading(L.T("Featured reciters"), out var count);
-            count.Text = L.Number(featured.Count);
-            if (featured.Count == 0)
-            {
-                return V.Scroller(V.VStack(18, heading,
-                    V.StateMessage(Glyph.Person, L.T("No reciters available"), L.T("No featured reciters are currently in the catalogue."))),
-                    new Thickness(32, 24, 32, 32));
-            }
-            _grid = new ReciterGrid();
-            _grid.Show(featured);
-            return V.Scroller(V.VStack(18, heading, _grid), new Thickness(32, 24, 32, 32));
-        });
-        Content = _gate;
-        WatchCatalog(_gate.Update);
-        WatchLibrary(() =>
-        {
-            if (IsPageVisible) _grid?.Refresh();
-            else _libraryDirty = true;
-        });
-    }
-
-    public override string Title => L.T("Home");
-
-    public override void OnShown()
-    {
-        if (_libraryDirty)
-        {
-            _libraryDirty = false;
-            _grid?.Refresh();
-        }
-    }
-}
-
 /// <summary>The whole catalog, with search and filters. Featured reciters keep their order at the top.</summary>
 public sealed partial class RecitersPage : PageView
 {
@@ -455,7 +409,7 @@ public sealed partial class ReciterCard : Grid
             {
                 items.Add(new MenuFlyoutSeparator());
                 items.Add(V.Item(edition.AvailableSurahs.Count == 114 ? L.T("Play Complete Muṣḥaf") : L.T("Play available surahs"), () => Services.NowPlaying.Play(Services.Catalog.Queue(edition))));
-                items.Add(V.Item(L.T("Shuffle Surahs"), () => Services.NowPlaying.Shuffle(Services.Catalog.Queue(edition))));
+                items.Add(V.Item(L.T("Download"), null)); // A placeholder until downloads exist.
             }
         });
     }

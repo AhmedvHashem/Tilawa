@@ -52,6 +52,7 @@
   <data name="Delete “{0}”?" xml:space="preserve"><value>Delete “{0}”?</value></data>
   <data name="Delete…" xml:space="preserve"><value>Delete…</value></data>
   <data name="Don’t share" xml:space="preserve"><value>Don’t share</value></data>
+  <data name="Download" xml:space="preserve"><value>Download</value></data>
   <data name="Downloading update from Microsoft Store…" xml:space="preserve"><value>Downloading update from Microsoft Store…</value></data>
   <data name="Downloading update…" xml:space="preserve"><value>Downloading update…</value></data>
   <data name="Downloading update… {0}%" xml:space="preserve"><value>Downloading update… {0}%</value></data>
@@ -129,6 +130,7 @@
   <data name="Queue actions" xml:space="preserve"><value>Queue actions</value></data>
   <data name="Queue actions for {0}" xml:space="preserve"><value>Queue actions for {0}</value></data>
   <data name="Quit Tilawa" xml:space="preserve"><value>Quit Tilawa</value></data>
+  <data name="Recently played" xml:space="preserve"><value>Recently played</value></data>
   <data name="Recitation style" xml:space="preserve"><value>Recitation style</value></data>
   <data name="Recitations" xml:space="preserve"><value>Recitations</value></data>
   <data name="Reciters" xml:space="preserve"><value>Reciters</value></data>
@@ -150,16 +152,19 @@
   <data name="Search favorites" xml:space="preserve"><value>Search favorites</value></data>
   <data name="Search history" xml:space="preserve"><value>Search history</value></data>
   <data name="Search reciters" xml:space="preserve"><value>Search reciters</value></data>
+  <data name="See All" xml:space="preserve"><value>See All</value></data>
   <data name="Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="Share" xml:space="preserve"><value>Share</value></data>
   <data name="Share crash reports" xml:space="preserve"><value>Share crash reports</value></data>
   <data name="Share crash reports?" xml:space="preserve"><value>Share crash reports?</value></data>
+  <data name="Show Favorites" xml:space="preserve"><value>Show Favorites</value></data>
+  <data name="Show History" xml:space="preserve"><value>Show History</value></data>
   <data name="Show Queue" xml:space="preserve"><value>Show Queue</value></data>
-  <data name="Shuffle" xml:space="preserve"><value>Shuffle</value></data>
-  <data name="Shuffle Surahs" xml:space="preserve"><value>Shuffle Surahs</value></data>
+  <data name="Start" xml:space="preserve"><value>Start</value></data>
   <data name="Stopped at {0}" xml:space="preserve"><value>Stopped at {0}</value></data>
   <data name="Surah" xml:space="preserve"><value>Surah</value></data>
   <data name="Surah {0}" xml:space="preserve"><value>Surah {0}</value></data>
+  <data name="Surahs" xml:space="preserve"><value>Surahs</value></data>
   <data name="Surahs in {0}" xml:space="preserve"><value>Surahs in {0}</value></data>
   <data name="Surahs you listen to appear here, newest first, so you can pick up where you stopped." xml:space="preserve"><value>Surahs you listen to appear here, newest first, so you can pick up where you stopped.</value></data>
   <data name="Sync" xml:space="preserve"><value>Sync</value></data>

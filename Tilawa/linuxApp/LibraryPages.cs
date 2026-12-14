@@ -9,8 +9,17 @@ internal sealed partial class MainWindow
     // Persistent Home view widgets.
     private bool homePageBuilt;
     private bool homeDirty = true;
-    private readonly Gtk.Box homeBody = Vertical(18);
+    private readonly Gtk.Box homeBody = Vertical(24);
+    private readonly Gtk.Box homeContinue = Vertical();
+    private readonly Gtk.Box homeRecent = Vertical(9);
+    private readonly Gtk.Box homeFavorites = Vertical(12);
+    private readonly Gtk.Box homeFeatured = Vertical(18);
     private readonly List<ReciterCardHolder> homeCards = [];
+    private readonly List<HistoryRowHolder> homeHistoryRows = [];
+    private readonly List<CollectionRowHolder> homeSurahRows = [];
+    private (Gtk.Label Position, Gtk.Button Resume)? homeContinueWidgets;
+    private string? homeRecentSignature;
+    private string? homeFavoritesSignature;
 
     // Persistent virtualized Reciters page widgets (reused across filter/search/navigation).
     private bool recitersPageBuilt;
@@ -257,17 +266,23 @@ internal sealed partial class MainWindow
         if (!homePageBuilt)
         {
             homePageBuilt = true;
+            homeBody.Append(Label(L.T("Home"), "title-1"));
+            homeBody.Append(homeContinue);
+            homeBody.Append(homeRecent);
+            homeBody.Append(homeFavorites);
+            homeBody.Append(homeFeatured);
             var clamp = Adw.Clamp.New();
             clamp.MaximumSize = 1200;
             clamp.Child = Pad(homeBody, 24, 28);
             homeHost.Child = clamp;
         }
+        RenderHomeListening();
         if (!homeDirty) return;
         homeDirty = false;
         homeCards.Clear();
-        for (var child = homeBody.GetFirstChild(); child != null; child = homeBody.GetFirstChild())
-            homeBody.Remove(child);
-        RenderCatalog(homeBody, featured: true);
+        for (var child = homeFeatured.GetFirstChild(); child != null; child = homeFeatured.GetFirstChild())
+            homeFeatured.Remove(child);
+        RenderCatalog(homeFeatured);
         var version = ++renderVersion;
         if (homeHost.Vadjustment is { } adj)
         {
@@ -284,11 +299,105 @@ internal sealed partial class MainWindow
     {
         foreach (var card in homeCards)
             if (card.IsBound) card.RefreshFavorite();
+        foreach (var row in homeHistoryRows) row.RefreshFavorite();
+        foreach (var row in homeSurahRows) row.RefreshFavorite();
     }
 
-    private void RenderCatalog(Gtk.Box target, bool featured)
+    /// <summary>
+    /// Home above the featured reciters, as on the phones: Continue Listening, Recently Played, then Favorites
+    /// (surahs, then reciters). Each part rebuilds only when what it shows changes.
+    /// </summary>
+    private void RenderHomeListening()
     {
-        if (featured) target.Append(Label(L.T("Home"), "title-1"));
+        if (destination != Home || CurrentRoute != null) return;
+        var (continuing, unfinished) = library.Loaded ? ContinueTarget() : default;
+        Session[] recent = library.Loaded ? library.Sessions.Where(s => s.Recording.Key != continuing?.Key).Take(3).ToArray() : [];
+        var recentSignature = $"{continuing?.Key}|{unfinished?.Position}|{playback.Current?.Id}|"
+            + string.Join(";", recent.Select(s => $"{s.Recording.Key}@{s.PlayedAt}:{s.Position}"));
+        if (recentSignature != homeRecentSignature)
+        {
+            homeRecentSignature = recentSignature;
+            homeContinueWidgets = continuing == null ? null : RenderContinue(homeContinue, continuing, unfinished);
+            homeContinue.Visible = continuing != null;
+            Clear(homeRecent);
+            homeHistoryRows.Clear();
+            homeRecent.Visible = recent.Length > 0;
+            if (recent.Length > 0)
+            {
+                homeRecent.Append(Section(L.T("Recently Played"), SeeAll(L.T("Show History"), () => Switch(History))));
+                var rows = Vertical(0);
+                for (var i = 0; i < recent.Length; i++)
+                {
+                    var row = new HistoryRowHolder(this);
+                    row.Bind(new HistoryRowItem(recent[i], library.Resolve(recent[i].Recording), null, true, i == 0, i == recent.Length - 1));
+                    homeHistoryRows.Add(row);
+                    rows.Append(row.Root);
+                }
+                homeRecent.Append(rows);
+            }
+        }
+        (continuePosition, continueResume) = homeContinueWidgets is { } widgets ? widgets : (null, null);
+        UpdateContinueClock();
+
+        var favorites = library.Favorites;
+        SavedTrack[] surahs = library.Loaded ? favorites.Items.Reverse().Take(3).ToArray() : [];
+        SavedReciter[] reciters = library.Loaded ? favorites.Reciters.Take(4).ToArray() : [];
+        var favoritesSignature = string.Join(";", surahs.Select(i => i.Recording.Key)) + "|" + string.Join(";", reciters.Select(r => r.Key))
+            + $"|{favorites.Items.Length}|{favorites.Reciters.Length}";
+        if (favoritesSignature != homeFavoritesSignature)
+        {
+            homeFavoritesSignature = favoritesSignature;
+            Clear(homeFavorites);
+            homeSurahRows.Clear();
+            homeFavorites.Visible = surahs.Length + reciters.Length > 0;
+            if (homeFavorites.Visible)
+                homeFavorites.Append(Section(L.T("Favorites"), SeeAll(L.T("Show Favorites"), () => Switch("collection:" + favorites.Id))));
+            if (surahs.Length > 0)
+            {
+                homeFavorites.Append(Section(L.T("Surahs"), L.Number(favorites.Items.Length), "heading"));
+                // Play continues through Favorites, newest first, as on the Favorites page.
+                var queue = favorites.Items.Reverse().Select(item => library.Resolve(item.Recording)).OfType<Track>().ToArray();
+                var columns = new CollectionColumns(showsAdded: false);
+                var rows = Vertical(0);
+                for (var i = 0; i < surahs.Length; i++)
+                {
+                    var track = library.Resolve(surahs[i].Recording);
+                    var row = new CollectionRowHolder(this, columns);
+                    row.Bind(new CollectionRowItem(favorites.Id, false, surahs[i], i, track, queue,
+                        track == null ? -1 : Array.FindIndex(queue, t => t.Recording.Key == track.Recording.Key),
+                        null, i == 0, i == surahs.Length - 1), null);
+                    homeSurahRows.Add(row);
+                    rows.Append(row.Root);
+                }
+                homeFavorites.Append(rows);
+            }
+            if (reciters.Length > 0)
+            {
+                homeFavorites.Append(Section(L.T("Reciters"), L.Number(favorites.Reciters.Length), "heading"));
+                homeFavorites.Append(FavoriteReciterList(reciters));
+            }
+        }
+        foreach (var row in homeHistoryRows) row.RefreshPlayback();
+        foreach (var row in homeSurahRows) row.RefreshPlayback();
+
+        static void Clear(Gtk.Box box)
+        {
+            for (var child = box.GetFirstChild(); child != null; child = box.GetFirstChild())
+                box.Remove(child);
+        }
+    }
+
+    private static Gtk.Button SeeAll(string accessibleName, Action action)
+    {
+        var link = Link(L.T("See All"), action);
+        link.AddCssClass("accent");
+        link.Valign = Gtk.Align.Center;
+        AccessibleName(link, accessibleName);
+        return link;
+    }
+
+    private void RenderCatalog(Gtk.Box target)
+    {
         if (!library.Loaded)
         {
             target.Append(CatalogStatus());
@@ -542,7 +651,7 @@ internal sealed partial class MainWindow
                 if (main.CardEdition(reciter.Key) is { } preferred && preferred.Available.Count > 0)
                 {
                     item(m, preferred.Available.Count == 114 ? L.T("Play Complete Muṣḥaf") : L.T("Play available surahs"), () => main.playback.PlayTracks(main.library.Queue(preferred)));
-                    item(m, L.T("Shuffle Surahs"), () => main.playback.Shuffle(main.library.Queue(preferred)));
+                    m.Append(L.T("Download"), "context.download"); // A placeholder: no such action, so it shows disabled.
                 }
             });
             Root.AddOverlay(controls);
@@ -590,10 +699,9 @@ internal sealed partial class MainWindow
     {
         var actions = WrapControls();
         var playAll = Button(L.T("Play All"), () => playback.PlayTracks(tracks), suggested: true);
-        var shuffle = Button(L.T("Shuffle"), () => playback.Shuffle(tracks));
-        playAll.Sensitive = shuffle.Sensitive = tracks.Length > 0;
+        playAll.Sensitive = tracks.Length > 0;
         actions.Append(playAll);
-        actions.Append(shuffle);
+        actions.Append(DownloadButton());
         return actions;
     }
 
@@ -616,13 +724,16 @@ internal sealed partial class MainWindow
     }
 
     private static Gtk.Widget Capability(bool timed) => Label(timed ? L.T("Verse Sync") : L.T("Full Audio"), timed ? "tilawa-sync-tag" : "dimmed");
-    private static Gtk.Widget Section(string title, string detail)
+    private static Gtk.Widget Section(string title, string detail, string style = "title-3") =>
+        Section(title, Label(detail, "dimmed"), style);
+
+    private static Gtk.Widget Section(string title, Gtk.Widget trailing, string style = "title-3")
     {
         var row = Horizontal(9);
-        var heading = Label(title, "title-3");
+        var heading = Label(title, style);
         heading.Hexpand = true;
         row.Append(heading);
-        row.Append(Label(detail, "dimmed"));
+        row.Append(trailing);
         return row;
     }
 

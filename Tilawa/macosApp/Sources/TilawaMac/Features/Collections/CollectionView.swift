@@ -126,8 +126,7 @@ struct CollectionView: View {
                 HStack(spacing: 9) {
                     PillButton(title: "Play All", symbol: "play.fill", isPrimary: true) { playback.play(playable) }
                         .disabled(playable.isEmpty)
-                    PillButton(title: "Shuffle", symbol: "shuffle") { playback.shuffle(playable) }
-                        .disabled(playable.isEmpty)
+                    DownloadButton()
                 }
                 .padding(.top, 5)
             }
@@ -230,27 +229,7 @@ struct CollectionView: View {
                 select: { selection = entry.recording },
                 play: play
             ) {
-                // The surah column takes its room first; the reciter keeps enough to read.
-                ReciterName(recording: entry.recording)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.labelSecondary)
-                    .frame(minWidth: 60, maxWidth: .infinity, alignment: .leading)
-                Text(catalog.riwayahShortName(of: entry.recording))
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.labelSecondary)
-                    .lineLimit(1)
-                    .frame(width: SurahColumns.riwayah, alignment: .leading)
-                Group {
-                    if item == nil {
-                        Text("Unavailable")
-                    } else {
-                        RecordingName(recording: entry.recording)
-                    }
-                }
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.labelSecondary)
-                .lineLimit(1)
-                .frame(width: SurahColumns.recording, alignment: .leading)
+                RecordingColumns(recording: entry.recording, isAvailable: item != nil)
             } trailing: {
                 if let addedText {
                     Text(addedText)
@@ -290,7 +269,7 @@ struct CollectionView: View {
 
 /// A favorite reciter in Favorites: opens their page, and the star removes
 /// them. One that has left the catalog keeps its saved name.
-private struct FavoriteReciterTile: View {
+struct FavoriteReciterTile: View {
     let favorite: FavoriteReciter
 
     @EnvironmentObject private var catalog: Catalog
@@ -349,5 +328,38 @@ private struct FavoriteReciterTile: View {
         .accessibilityLabel(reciter?.displayName ?? String(localized: "\(favorite.displayName), unavailable"))
 
         .accessibilityHint("Show this reciter’s recordings")
+    }
+}
+
+/// A saved recitation's reciter, riwayah and recording, as Favorites and
+/// collections list them.
+struct RecordingColumns: View {
+    let recording: SurahRecording
+    let isAvailable: Bool
+
+    @EnvironmentObject private var catalog: Catalog
+
+    var body: some View {
+        // The surah column takes its room first; the reciter keeps enough to read.
+        ReciterName(recording: recording)
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.labelSecondary)
+            .frame(minWidth: 60, maxWidth: .infinity, alignment: .leading)
+        Text(catalog.riwayahShortName(of: recording))
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.labelSecondary)
+            .lineLimit(1)
+            .frame(width: SurahColumns.riwayah, alignment: .leading)
+        Group {
+            if isAvailable {
+                RecordingName(recording: recording)
+            } else {
+                Text("Unavailable")
+            }
+        }
+        .font(.system(size: 12))
+        .foregroundStyle(Theme.labelSecondary)
+        .lineLimit(1)
+        .frame(width: SurahColumns.recording, alignment: .leading)
     }
 }

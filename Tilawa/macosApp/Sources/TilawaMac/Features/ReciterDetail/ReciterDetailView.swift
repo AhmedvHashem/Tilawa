@@ -20,7 +20,7 @@ struct ReciterDetailView: View {
         ScrollViewReader { scroll in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    hero(open, firstTrack: queue.first, queue: queue)
+                    hero(open, queue: queue)
                     if let open {
                         RecordingTabBar(tabs: tabs, open: open) { edition in
                             editionId = edition.id
@@ -71,7 +71,7 @@ struct ReciterDetailView: View {
         router.recordingLink = nil
     }
 
-    private func hero(_ open: RecitationEdition?, firstTrack: QueueItem?, queue: [QueueItem]) -> some View {
+    private func hero(_ open: RecitationEdition?, queue: [QueueItem]) -> some View {
         VStack(spacing: 0) {
             ReciterTile(artworkName: reciter.artworkName, fontSize: 104, radius: 16)
                 .frame(maxWidth: .infinity)
@@ -89,13 +89,11 @@ struct ReciterDetailView: View {
             .padding(.top, 22)
 
             HStack(spacing: 10) {
-                if open != nil, let first = firstTrack {
-                    PillButton(title: "Play \(first.chapter.displayName)", symbol: "play.fill", isPrimary: true) {
-                        playback.play(queue)
-                    }
-                    PillButton(title: "Shuffle", symbol: "shuffle") { playback.shuffle(queue) }
-                }
                 ReciterFavoriteButton(reciter: reciter)
+                if open != nil, !queue.isEmpty {
+                    PillButton(title: "Start", symbol: "play.fill", isPrimary: true) { playback.play(queue) }
+                    DownloadButton()
+                }
             }
             .padding(.top, 16)
         }

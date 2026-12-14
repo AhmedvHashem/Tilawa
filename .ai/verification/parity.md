@@ -36,6 +36,10 @@ On macOS 27.2.1 with Xcode 27.2, the debug app built and the local release bundl
 
 ## Desktop listening checks
 
+2026-12-14, Shuffle removed. The reciter page shows the favorite star, Start and a disabled Download, in that order. Collections show Play All and a disabled Download, and the reciter card menu ends with a disabled Download. macOS built, and an offscreen render of Abdul Basit's page and of Favorites showed that order. The render does not draw Liquid Glass, so the disabled state was not visible there. Windows built and passed 121 assertions. Its UI Automation tree listed Add to Favorites, Start, and Download with `IsEnabled` false on the reciter page, and Play All, then Download disabled, on Favorites. Ubuntu built and passed 77 assertions. Its window capture of the reciter page showed the star, Start and a dimmed Download. No control named Shuffle remains on any of the three. Download then became an icon-only button shaped like the favorite star on each platform. Windows lists it disabled with no text beside it. Ubuntu draws it as a 34 px circle, with the star now centered as a circle too. The macOS render shows the arrow beside the star. Both remote builds passed their tests again.
+
+2026-12-14, Home as on the phones. macOS built. Offscreen renders of the window, in English and Arabic, showed Continue listening, Recently played with See All, Favorites with Surahs and Reciters, then Featured reciters, mirrored correctly in Arabic. The Mac was locked, so `screencapture` could not run. Windows built and passed 121 assertions. Its UI Automation tree showed the same sections, with Continue listening on the restored Al-Fatihah. That launch first crashed: the paused restore updated the player bar twice in one tick and reparented its error text. The fix removes the text from the panel the title holds. Ubuntu built and passed 77 assertions. Its window capture showed the four sections, scrolled to the end, with Yusuf restored paused at 0:34.
+
 2026-12-13, working tree based on `ce17958`. The three native shared test runs each passed 59 tests. New cases cover a completed track replayed halfway across store instances, near-end offsets, changed revisions, Arabic and Latin matching, mixed digits, combined filters and repeatable queue permutations. All three interop smoke runs passed. Bundled content and localization checks passed.
 
 | Target | Scope and result |
@@ -112,11 +116,11 @@ These are required outcomes. See [desktop listening checks](#desktop-listening-c
 | Finish, replay halfway, quit and reopen | Continue offers the replay position. One history row survives. |
 | Seek near the end, then back to the middle | Show the last position and duration. Never infer listening coverage from seeking. |
 | End the track or change the audio revision | No stale seek. Keep the history item accessible. |
-| Filter Mujawwad and choose Abdul Basit | Open, Play and Shuffle use edition 51. Back restores filters. Unfiltered uses 53. A saved link targets its own edition. |
+| Filter Mujawwad and choose Abdul Basit | Open and Play use edition 51. Back restores filters. Unfiltered uses 53. A saved link targets its own edition. |
 | Combine riwayah, style and Verse Sync | One edition must satisfy every filter. Partial editions offer available surahs only. |
 | Load an advertised edition with invalid surah timing | Audio and plain timeline remain usable. No lens or false ayah position. |
 | Open a reciter without curated metadata | Hide country and dates. Check Al-Husary and Al-Minshawi specifically. |
-| Relaunch on a shared display | Home shows curated discovery. Prior listening details appear in History. |
+| Relaunch after listening | Home shows Continue listening, three recent sessions and Favorites above the featured reciters. Clearing History empties the first two. |
 
 Before the 2026-12-13 fixes, source review found that [the store](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/LibraryStore.kt) keeps the furthest progress. Desktop Continue cards used a 98% threshold while [the shared seek rule](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/domain/model/LibraryModels.kt) checks the last two seconds and revision. The [macOS grid](../../Tilawa/macosApp/Sources/TilawaMac/Features/Reciters/ReciterGridView.swift) passed a reciter without the matching edition.
 
@@ -222,7 +226,7 @@ SQL was also more machinery than the data needs. See [Persistence and content](.
 
 Status: active. The redesign landed on 2026-11-23.
 
-- `Catalog` loads reciters, every edition and the chapters once for the app. `ListeningHistory` and `UserLibrary` republish the shared history and collections, kept apart because playback saves progress every 10 seconds and only History shows it. `NowPlaying` owns the queue: play all, shuffle, continue to the next surah and resume at a stored position.
+- `Catalog` loads reciters, every edition and the chapters once for the app. `ListeningHistory` and `UserLibrary` republish the shared history and collections, kept apart because playback saves progress every 10 seconds and only History shows it. `NowPlaying` owns the queue: play all, continue to the next surah and resume at a stored position.
 - Queue, Favorites and collection rows reorder with an in-window lift (`RowLift`), not a system drag: macOS draws a system drag image translucent. The lifted row follows the pointer opaque, its slot shows where it will land, and the gesture reads the current order, since it keeps the closures it started with. Each upcoming queue entry has a stable ID so repeated recordings can be moved or removed independently. Favorites shows its stored order reversed, so a new favorite lands on top, and moves look up indexes in the stored order. Other platforms will adopt the corresponding controls in T4–T7.
 - Sessions save on pause, on the end of a surah, before switching surahs, every 10 seconds of playback and on quit.
 - Space toggles playback through a key monitor that ignores text input; a bare-Space menu shortcut would swallow spaces in search and name fields.

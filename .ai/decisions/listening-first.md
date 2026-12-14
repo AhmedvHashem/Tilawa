@@ -6,4 +6,4 @@ Choosing a specific performance and returning to it are central to Tilawa. Keep 
 
 An explicit link identifies a recording. A filtered result expresses a narrower choice than a reciter alone. Honor both before applying the editorial default. When returning, the latest valid position matters more than the furthest point ever reached. Seeking cannot establish how much someone listened to.
 
-Preserve Home for curated discovery and History for returning listeners. Keep unrelated utilities, social features and engagement counters outside this experience. See [Privacy](privacy.md).
+Home serves returning listeners first: Continue listening, Recently played and Favorites come before the curated featured reciters, on every platform (2026-12-14). History keeps the full record. Keep unrelated utilities, social features and engagement counters outside this experience. See [Privacy](privacy.md).

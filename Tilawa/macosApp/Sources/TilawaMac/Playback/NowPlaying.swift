@@ -152,11 +152,6 @@ final class NowPlaying: ObservableObject {
         open(at: start, in: items.map(QueueEntry.init), positionMs: positionMs)
     }
 
-    func shuffle(_ items: [QueueItem]) {
-        let order = Catalog.rules.shuffleOrder(size: Int32(items.count), seed: .random(in: .min ... .max))
-        play(order.map { items[Int($0)] })
-    }
-
     func retry() {
         guard let index else { return }
         open(at: index)
@@ -366,8 +361,6 @@ struct PlaybackActions {
     @MainActor func play(_ items: [QueueItem], startingAt start: Int = 0, positionMs: Int64 = 0) {
         nowPlaying?.play(items, startingAt: start, positionMs: positionMs)
     }
-
-    @MainActor func shuffle(_ items: [QueueItem]) { nowPlaying?.shuffle(items) }
 
     @MainActor func enqueue(_ item: QueueItem, next: Bool = false) {
         nowPlaying?.enqueue(item, next: next)

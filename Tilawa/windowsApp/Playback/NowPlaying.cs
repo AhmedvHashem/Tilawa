@@ -105,12 +105,6 @@ public sealed class NowPlaying : IDisposable
     public void Play(IReadOnlyList<QueueItem> items, int start = 0, long positionMs = 0) =>
         Open(start, items.Select(i => new QueueEntry(i)).ToList(), positionMs);
 
-    public void Shuffle(IReadOnlyList<QueueItem> items)
-    {
-        var order = Text.Rules.ShuffleOrder(items.Count, Random.Shared.Next());
-        Play(order.Select(index => items[index]).ToArray());
-    }
-
     public void Retry()
     {
         if (_index is int i) Open(i);

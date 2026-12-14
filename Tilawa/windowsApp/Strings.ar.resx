@@ -52,6 +52,7 @@
   <data name="Delete “{0}”?" xml:space="preserve"><value>حذف «{0}»؟</value></data>
   <data name="Delete…" xml:space="preserve"><value>حذف…</value></data>
   <data name="Don’t share" xml:space="preserve"><value>عدم المشاركة</value></data>
+  <data name="Download" xml:space="preserve"><value>تنزيل</value></data>
   <data name="Downloading update from Microsoft Store…" xml:space="preserve"><value>جارٍ تنزيل التحديث من Microsoft Store…</value></data>
   <data name="Downloading update…" xml:space="preserve"><value>جارٍ تنزيل التحديث…</value></data>
   <data name="Downloading update… {0}%" xml:space="preserve"><value>جارٍ تنزيل التحديث… {0}٪</value></data>
@@ -129,6 +130,7 @@
   <data name="Queue actions" xml:space="preserve"><value>إجراءات قائمة التشغيل</value></data>
   <data name="Queue actions for {0}" xml:space="preserve"><value>إجراءات قائمة التشغيل لـ {0}</value></data>
   <data name="Quit Tilawa" xml:space="preserve"><value>إنهاء تلاوة</value></data>
+  <data name="Recently played" xml:space="preserve"><value>تم تشغيلها مؤخرًا</value></data>
   <data name="Recitation style" xml:space="preserve"><value>أسلوب التلاوة</value></data>
   <data name="Recitations" xml:space="preserve"><value>التلاوات</value></data>
   <data name="Reciters" xml:space="preserve"><value>القرّاء</value></data>
@@ -150,16 +152,19 @@
   <data name="Search favorites" xml:space="preserve"><value>البحث في المفضلة</value></data>
   <data name="Search history" xml:space="preserve"><value>البحث في السجل</value></data>
   <data name="Search reciters" xml:space="preserve"><value>البحث عن قارئ</value></data>
+  <data name="See All" xml:space="preserve"><value>عرض الكل</value></data>
   <data name="Settings" xml:space="preserve"><value>الإعدادات</value></data>
   <data name="Share" xml:space="preserve"><value>مشاركة</value></data>
   <data name="Share crash reports" xml:space="preserve"><value>مشاركة تقارير الأعطال</value></data>
   <data name="Share crash reports?" xml:space="preserve"><value>مشاركة تقارير الأعطال؟</value></data>
+  <data name="Show Favorites" xml:space="preserve"><value>عرض المفضلة</value></data>
+  <data name="Show History" xml:space="preserve"><value>عرض السجل</value></data>
   <data name="Show Queue" xml:space="preserve"><value>إظهار قائمة التشغيل</value></data>
-  <data name="Shuffle" xml:space="preserve"><value>تشغيل عشوائي</value></data>
-  <data name="Shuffle Surahs" xml:space="preserve"><value>تشغيل السور عشوائيًا</value></data>
+  <data name="Start" xml:space="preserve"><value>ابدأ</value></data>
   <data name="Stopped at {0}" xml:space="preserve"><value>توقف عند {0}</value></data>
   <data name="Surah" xml:space="preserve"><value>السورة</value></data>
   <data name="Surah {0}" xml:space="preserve"><value>السورة {0}</value></data>
+  <data name="Surahs" xml:space="preserve"><value>السور</value></data>
   <data name="Surahs in {0}" xml:space="preserve"><value>سور {0}</value></data>
   <data name="Surahs you listen to appear here, newest first, so you can pick up where you stopped." xml:space="preserve"><value>تظهر هنا السور التي تستمع إليها، الأحدث أولًا، لتتابع من حيث توقفت.</value></data>
   <data name="Sync" xml:space="preserve"><value>مزامنة</value></data>

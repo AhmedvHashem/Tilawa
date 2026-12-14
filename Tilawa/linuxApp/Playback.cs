@@ -97,13 +97,6 @@ internal sealed class Playback : IDisposable
         Open(start, position, save: false);
     }
 
-    public void Shuffle(IEnumerable<Track> tracks)
-    {
-        var items = tracks.ToArray();
-        var order = Names.Rules.ShuffleOrder(items.Length, Random.Shared.Next());
-        PlayTracks(order.Select(index => items[index]));
-    }
-
     public void Enqueue(Track track, bool next)
     {
         queue.Insert(next ? index + 1 : queue.Count, new(track));

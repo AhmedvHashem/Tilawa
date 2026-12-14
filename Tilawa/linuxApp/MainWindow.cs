@@ -298,6 +298,7 @@ internal sealed partial class MainWindow
         {
             ResetRecitersCatalogState();
             homeDirty = true;
+            homeRecentSignature = homeFavoritesSignature = null;
             historyDirty = true;
             collectionDirty = true;
             if (CurrentRoute != null) RenderPage();
@@ -320,6 +321,7 @@ internal sealed partial class MainWindow
             {
                 RememberScroll();
                 RefreshSidebarCollections();
+                RenderHomeListening();
                 RefreshHomeFavorites();
                 RefreshRecitersFavorites();
                 reciterProfile?.RefreshFavorite();
@@ -331,6 +333,7 @@ internal sealed partial class MainWindow
         {
             historyDirty = true;
             clearHistory.Sensitive = library.HasSessions;
+            RenderHomeListening();
         };
         // While audio plays, closing hides the window so listening continues, as on macOS.
         // Launching Tilawa again or MPRIS Raise presents it; Quit ends it.

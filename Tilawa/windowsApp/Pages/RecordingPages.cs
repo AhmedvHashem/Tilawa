@@ -28,9 +28,7 @@ public sealed partial class ReciterPage : PageView
     private readonly Grid _summary = V.Columns(8, "auto", "*", "auto");
     private readonly Button _star = new() { Style = V.Style("StarButton"), Width = 32, Height = 32 };
     private readonly FontIcon _starIcon = V.Icon(Glyph.StarOutline, 13);
-    private readonly TextBlock _playTitle = new();
     private readonly Button _play;
-    private readonly Button _shuffle;
     private readonly VirtualListView _list;
     private readonly TextBlock _noMatch = V.Secondary("");
     private EditionItem? _edition;
@@ -52,9 +50,7 @@ public sealed partial class ReciterPage : PageView
         WatchLibrary(RefreshStar);
         RefreshStar();
 
-        _play = V.Button(L.T("Play"), null, () => Services.NowPlaying.Play(_queue), accent: true);
-        _play.Content = V.HStack(8, V.Icon(Glyph.Play, 12), _playTitle);
-        _shuffle = V.Button(L.T("Shuffle"), Glyph.Shuffle, () => Services.NowPlaying.Shuffle(_queue));
+        _play = V.Button(L.T("Start"), Glyph.Play, () => Services.NowPlaying.Play(_queue), accent: true);
         _chipScroll = new ScrollViewer
         {
             Content = _chips,
@@ -120,7 +116,7 @@ public sealed partial class ReciterPage : PageView
         if (arabic != null) arabic.TextAlignment = TextAlignment.Center;
         var profile = V.VStack(5, name, arabic);
         profile.HorizontalAlignment = HorizontalAlignment.Center;
-        var actions = V.HStack(8, _play, _shuffle, _star);
+        var actions = V.HStack(8, _star, _play, V.DownloadButton());
         actions.HorizontalAlignment = HorizontalAlignment.Center;
         var hero = V.VStack(16, cover, profile, actions);
         hero.Margin = new Thickness(0, 0, 0, 8);
@@ -216,9 +212,7 @@ public sealed partial class ReciterPage : PageView
                 createDetail: null, menu: items => Menus.Recording(items, item.Recording, play));
         }).ToList();
 
-        _playTitle.Text = queue.Count > 0 ? L.F("Play {0}", queue[0].Chapter.DisplayName) : L.T("Play");
-        _play.Named(_playTitle.Text);
-        _play.IsEnabled = _shuffle.IsEnabled = queue.Count > 0;
+        _play.IsEnabled = queue.Count > 0;
         var count = edition.AvailableSurahs.Count;
         var surahs = count < 114 ? L.F("{0} of 114 surahs", count) : L.N(count, "{0} surah", "{0} surahs");
         var label = V.Secondary($"{edition.RecordingName} · {surahs}");

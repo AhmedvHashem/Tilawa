@@ -24,7 +24,7 @@ namespace TilawaWindows.Ui;
 public static class Glyph
 {
     public const string Play = "", Pause = "", StarOutline = "\uE734", More = "",
-        Close = "", Chevron = "", Shuffle = "", Previous = "", Next = "",
+        Close = "", Chevron = "", Download = "", Previous = "", Next = "",
         Volume = "", Add = "", Home = "", Person = "", History = "",
         List = "", Star = "", Search = "", Warning = "", Music = "",
         Grip = "", Folder = "", ChevronDown = "";
@@ -131,6 +131,11 @@ public static class V
         button.Named(title).Click += (_, _) => click();
         return button;
     }
+
+    /// <summary>A placeholder until downloads exist: an icon button shaped like the favorite star, always disabled.</summary>
+    public static Button DownloadButton() =>
+        new Button { Style = Style("StarButton"), Width = 32, Height = 32, Content = Icon(Glyph.Download, 13), IsEnabled = false }
+            .Tip(L.T("Download"));
 
     /// <summary>A 4px capability tag: Verse Sync in the accent, Full Audio neutral.</summary>
     public static Border Tag(string text, bool accent = true, UIElement? icon = null)

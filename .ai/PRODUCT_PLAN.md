@@ -49,7 +49,7 @@ Tasks:
 - [x] Define Verse Sync (مزامنة الآيات) and Full Audio (تلاوة كاملة) as edition capabilities. A specific surah still needs valid timing.
 - [x] Keep local History until removed or cleared, with one entry per track and no age or count cap.
 - [x] Verify the latest-position rule for partial replay, completion and revision changes in shared tests and the [desktop smoke tests](verification/parity.md#isolated-desktop-checks). Keep device journeys in P7.
-- [x] Define [Play All and Shuffle](PRODUCT.md#playback-queue) for an edition and a collection.
+- [x] Define [Play All](PRODUCT.md#playback-queue) for an edition and a collection. Shuffle was removed on 2026-12-14.
 - [x] Adopt the v1 Arabic terms in the product table. Desktop resource checks cover both capability labels, History and Resume. Check the remaining strings in context during P10.
 
 Acceptance:
@@ -123,7 +123,7 @@ Tasks:
 - [ ] Show the tabs above the surah list, scrolling with the page, with arrow keys between tabs.
 - [ ] Use headerless rows in muṣḥaf order with localized names, number, ayah count and available duration.
 - [ ] Load the remaining surahs of a long edition progressively without blocking the first screen.
-- [ ] Provide play all and shuffle.
+- [ ] Provide play all.
 - [ ] Distinguish advertised edition timing from a validated surah map.
 - [ ] Provide mushaf-order sorting and surah search inside the edition.
 - [ ] Provide loading, empty, unavailable and retry states.
@@ -148,7 +148,7 @@ Tasks:
 - [ ] Show a plain whole-surah scrubber for every recording, and a separate interactive āyah lens when valid timing is available.
 - [ ] Show the ayah position for a timed recording, and none for an untimed one.
 - [ ] Keep playback running while navigating anywhere in the application.
-- [ ] Implement play all and shuffle for an edition and a collection.
+- [ ] Implement play all for an edition and a collection.
 - [ ] Show preparing, buffering, playing, paused, interrupted, ended and failed states from the actual player.
 - [ ] Continue to the next available surah after completion.
 - [ ] Expose now-playing information and transport controls through the native operating-system surface.
@@ -176,7 +176,7 @@ Tasks:
 - [ ] Match English names, Arabic names and transliterations using normalized text.
 - [ ] Keep display text verbatim and never normalize what is shown.
 - [ ] Filter reciters by riwayah, recitation style and Verse Sync, with combining filters.
-- [ ] Preserve a matching edition for Open, Play and Shuffle. Preserve filters on Back and honor direct links.
+- [ ] Preserve a matching edition for Open and Play. Preserve filters on Back and honor direct links.
 - [ ] Clear all filters in one action.
 - [ ] Show a no-results state that is visually distinct from a failure state.
 - [ ] Keep search responsive while a catalog request is still running.

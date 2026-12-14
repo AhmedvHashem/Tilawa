@@ -1499,6 +1499,16 @@
         }
       }
     },
+    "Download" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيل"
+          }
+        }
+      }
+    },
     "Earlier this week" : {
       "localizations" : {
         "ar" : {
@@ -1981,14 +1991,7 @@
       }
     },
     "Play %@" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تشغيل %@"
-          }
-        }
-      }
+
     },
     "Play All" : {
       "localizations" : {
@@ -2106,6 +2109,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إجراءات قائمة التشغيل لـ %@"
+          }
+        }
+      }
+    },
+    "Recently played" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تشغيلها مؤخرًا"
           }
         }
       }
@@ -2363,6 +2376,16 @@
         }
       }
     },
+    "See All" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض الكل"
+          }
+        }
+      }
+    },
     "Share" : {
       "localizations" : {
         "ar" : {
@@ -2389,6 +2412,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "مشاركة تقارير الأعطال"
+          }
+        }
+      }
+    },
+    "Show Favorites" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض المفضلة"
+          }
+        }
+      }
+    },
+    "Show History" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عرض السجل"
           }
         }
       }
@@ -2444,22 +2487,12 @@
         }
       }
     },
-    "Shuffle" : {
+    "Start" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تشغيل عشوائي"
-          }
-        }
-      }
-    },
-    "Shuffle Surahs" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تشغيل السور عشوائيًا"
+            "value" : "ابدأ"
           }
         }
       }
@@ -2491,6 +2524,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "السورة %d"
+          }
+        }
+      }
+    },
+    "Surahs" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السور"
           }
         }
       }

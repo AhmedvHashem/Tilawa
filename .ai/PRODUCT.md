@@ -20,6 +20,8 @@ A personal library surrounds the player: recently played with resume, and collec
 
 **Scope change, 2026-11-23.** The product owner dropped offline downloads and the read-along reader (the text viewer, with its focus mode) from version 1. Ayah bookmarks went with the reader, since a bookmark opens the reader. All three are listed under Later features. Streaming is the only playback source in version 1.
 
+**Scope change, 2026-12-14.** The product owner removed Shuffle from every platform. A Download button takes its place as a disabled placeholder until [offline listening](ROADMAP.md#p9-offline-listening) arrives.
+
 The [listening-first decision](decisions/listening-first.md) keeps social features, engagement counters, tafsir suites and unrelated utilities outside v1. Listening requires no account.
 
 ### Current focus
@@ -76,7 +78,7 @@ Decided 2026-12-09.
 
 Decided 2026-12-05.
 
-- History, Favorites and collections stay on the device. Keep previous listening details in History and off the Home screen.
+- History, Favorites and collections stay on the device. Since 2026-12-14 Home shows Continue listening, recent sessions and Favorites on every platform, as the phones do. Removing a session or clearing History removes it from Home too.
 - Only send diagnostics with consent. Catalog, duration, timing, streaming and enabled update requests use the network independently. See [Privacy](decisions/privacy.md).
 - Diagnostics answer whether Tilawa works: crashes, launches per version and time to first audio. They never record how people use it, or what they play or search for.
 - No usage analytics and no engagement metrics. Reach comes from store and Flathub install counts.
@@ -96,7 +98,7 @@ Tilawa has one persistent player and four library destinations. The listening ch
 Persistent player bar  (present on every screen)
 
 Library
-├── Home                         ← landing screen: featured reciters
+├── Home                         ← landing screen: continue, recent, favorites, featured reciters
 ├── Reciters                     ← the whole catalog, searchable and filterable
 │   └── Reciter                  ← a tab per riwayah, its recordings in chips, every surah listed
 ├── History
@@ -107,7 +109,7 @@ Library
 
 The normal first-use flow is:
 
-1. Open Tilawa on Home and its featured reciters, or browse the whole catalog under Reciters.
+1. Open Tilawa on Home to continue a surah, replay a recent one or a favorite, or start from the featured reciters. Browse the whole catalog under Reciters.
 2. Choose a reciter.
 3. See the selected recording’s surahs immediately. Choose another riwayah or recording in place.
 4. Start a surah. The player bar takes over and keeps playing everywhere.
@@ -162,7 +164,7 @@ Phones use a compact bar that expands into the primary playback surface.
 - Listened rows cannot be dragged; their menu offers Play, Play Next, Add to Queue, Go to Reciter, Go to Recording, Add/Remove Favorites, and Add to Collection.
 - The surah menu offers Play Next and Add to Queue. Play Next inserts immediately after the current surah, and Add to Queue appends to the end. Starting playback from an edition or collection loads that source's queue.
 - Upcoming surahs can be reordered by dragging or with Move Up and Move Down. A dragged row is selected and lifts above the list, and its slot is outlined where it will land. Their menu offers Remove from Queue. Clear empties only Up Next while Listened and Listening Now stay intact.
-- Play All follows muṣḥaf order for a recording or manual order for a collection. Shuffle creates a fresh random permutation of available entries. Each slot plays once, including deliberately repeated tracks. Neither action changes the saved order.
+- Play All follows muṣḥaf order for a recording or manual order for a collection, including deliberately repeated tracks. It never changes the saved order.
 - Queue edits apply to the current listening session. Playback follows the edited order and stops when the queue ends. Editions play as separate surah tracks.
 
 ### Closing the window
@@ -176,13 +178,17 @@ Decided 2026-12-09.
 
 ### 1. Home
 
-Purpose: the landing screen. In version 1 it holds the curated featured reciters (added 2026-11-23).
+Purpose: the landing screen. It returns the listener to what they were hearing, then offers the curated featured reciters (added 2026-11-23). The listening sections came with the phone designs on 2026-12-14, and every platform uses the same order.
 
 Content:
 
 - Sidebar with an unlabeled group (Home, Reciters, History) and a Library group (Favorites with a count of its recitations and reciters, an add-collection control, then a thin line and the user collections with counts).
-- Screen title and a "Featured reciters" section with its count.
-- The featured-reciter seed, in seed order, as the same cards the Reciters screen uses.
+- Screen title, then these sections in order, each only when it has content:
+  - "Continue listening", the same card as History.
+  - "Recently played": the three newest sessions other than the one in Continue listening, as History rows. See All opens History.
+  - "Favorites", whose See All opens Favorites: "Surahs" lists the three newest favorite recitations and plays through Favorites from the chosen one, then "Reciters" shows up to four favorite reciters. Each subsection shows its full count.
+  - "Featured reciters" with its count: the featured-reciter seed, in seed order, as the same cards the Reciters screen uses.
+- With nothing played or starred, Home is the featured reciters alone.
 - Loading, network-error and retry states.
 
 ### 2. Reciters
@@ -212,7 +218,7 @@ Content:
 
 - Title bar with Back and a trailing surah search field (the cover carries the reciter's name). The search filters the open tab and accepts a surah number.
 - A cover with the reciter's Arabic name in gold calligraphy, then the reciter's name in the interface language and a line with the country and the birth and death years.
-- Play, which starts the open tab's recording at its first available surah and queues the rest, and Shuffle. A star beside them keeps the reciter in Favorites, and removes them again.
+- The favorite star, which keeps the reciter in Favorites and removes them again, then Start, which starts the open tab's recording at its first available surah and queues the rest, then a round Download icon button, disabled until downloads exist (2026-12-14).
 - One tab per riwayah, named by its narrator with the reader beneath it: Ḥafṣ, ʿan ʿĀṣim. The tab shows nothing else (updated 2026-12-11).
 - Under the tabs, a chip for each of the open riwayah's recordings, by style. A riwayah with one recording shows no chips.
 - The tabs scroll with the page. Switching riwayah or recording keeps the page at its current scroll position when space permits. Arrow keys move between them. On Windows and Linux, tabs wrap to keep every riwayah visible. On macOS, they scroll sideways with a fade at the edge where more tabs lie beyond it.
@@ -225,7 +231,7 @@ Use Tilawa’s order. Prefer Ḥafṣ ʿan ʿĀṣim · Murattal when available,
 Choose the initial recording in this order.
 
 1. Honor a direct link or saved recording. Show an unavailable item rather than silently substituting a different performance.
-2. For filtered results, open the first recording in canonical order satisfying every active filter. Use it for the card’s Play and Shuffle actions. Back restores the query and filters.
+2. For filtered results, open the first recording in canonical order satisfying every active filter. Use it for the card’s Play action. Back restores the query and filters.
 3. For Home and unfiltered browsing, open the preferred default.
 
 Keep the Default label on the preferred recording. For partial recordings use “Play available surahs” and queue only available tracks.
@@ -277,7 +283,7 @@ Content:
 - Title and a filter field.
 - Hero with a collection icon (a star for Favorites), a collection kicker, the name and a metadata line: item count, reciter count and, for user collections, the last update.
 - Items join a collection from any surah row's actions menu: Add to Favorites, or Add to Collection with a New Collection choice.
-- Actions: play all, shuffle, and, for a user collection, edit (rename or delete).
+- Actions: play all, a round Download icon button (disabled until downloads exist), and, for a user collection, edit (rename or delete).
 - In Favorites, a Reciters section above the recitations lists favorite reciters, newest first. Each opens the reciter's page, and its star removes the reciter.
 - A recitations list, without a table header, whose rows show the surah number (which becomes the play/pause control on hover) and follow the canonical column order shared with the reciter surah list: Surah, Reciter, Riwayah, Recording, Āyāt, Time, and (in Favorites) Added last. On narrow Windows collection pages, riwayah, recording and āyah count move below the names. When the list is narrow, the surah name keeps its room first and the reciter truncates; an Arabic name that cannot fit whole is left out.
 - Favorites and user collections keep a manual order and reorder by dragging or with Move Up and Move Down (Favorites added 2026-12-11). A new favorite lands at the top of Favorites, and a new item at the end of a user collection. Edits and reordering keep the list at the current scroll position when space permits.
@@ -304,7 +310,7 @@ Decided 2026-12-07; updated 2026-12-11.
 - Every other language is primary, with Arabic as quiet secondary text beside surah and style names, not reciter names (updated 2026-12-11). Reciter names appear in the interface language alone; reciter artwork tiles already carry the Arabic name in calligraphy.
 - Urdu and Persian, when added, show their own language only, with no Arabic secondary text.
 - Interface text, such as buttons, menus and messages, appears in the interface language only. It never carries an Arabic subtitle.
-- Tiles follow the interface language: a reciter's avatar shows the first letter of their name in that language, and a surah tile shows its number in that language's digits.
+- A surah tile shows its number in the interface language's digits. Reciter artwork stays in Arabic calligraphy in every language (see [Reciter identity](#reciter-identity)).
 - Riwayah, style, reciter and surah names in Arabic come from MP3Quran's Arabic catalog. English keeps Tilawa's formal transliterations. MP3Quran's other languages are incomplete, so they are not used.
 - Plurals follow each language's rules. Arabic has zero, one, two, few, many and other forms: `روايتان`, `٧ آيات`, `٢٨٦ آية`.
 - Playback controls and the timeline keep their left-to-right direction in Arabic: previous stays on the left, and elapsed time grows to the right. Everything else mirrors, including the volume control, back and disclosure chevrons and the sidebar.
@@ -377,7 +383,7 @@ These are semantic brand references, not a requirement to ignore platform colors
 
 ### Reciter identity
 
-Reciters use an initial-letter avatar over the artwork accent: the first letter of the reciter's name in the interface language. Version 1 ships no reciter photographs and no provider imagery. The reciter page's cover shows the Arabic name in gold calligraphy instead of the avatar (2026-12-09).
+Reciter artwork is the reciter's Arabic name in gold Ruqaa calligraphy over a dark, accent-tinted backdrop, in every language and on every platform. It shows the family name the way listeners know the reciter, such as الحصري or عبد الباسط. Featured reciters use a curated form. For anyone else, it is the last word of the Arabic name when that word starts with ال, with آل kept in front of a clan name such as آل الشيخ. Otherwise, including a name that ends in عبد الله, it is the full Arabic name. A reciter without an Arabic name shows their name in the interface language. Cards, favorites and the reciter page's cover all use this artwork. Version 1 ships no reciter photographs and no provider imagery (updated 2026-12-14; it replaced the initial-letter avatar).
 
 ### Design source
 
@@ -525,7 +531,8 @@ The existing text's JSON and compiled verses match exactly. The product owner co
 | Ayah bookmark | علامة آية |
 | Resume | متابعة |
 | Play All | تشغيل الكل |
-| Shuffle | تشغيل عشوائي |
+| Start | ابدأ |
+| Download | تنزيل |
 | On Device | على الجهاز |
 | Storage budget | حد التخزين |
 | No results | لا نتائج |
@@ -565,7 +572,7 @@ These boxes track evidence across all five platforms for P11. See the [product p
 - [ ] Provide play/pause, previous, next, seek, elapsed time, duration and volume.
 - [ ] Show a plain whole-surah scrubber for every recording, with a separate interactive āyah lens when valid timing is available.
 - [ ] Keep playback alive while navigating anywhere in the application.
-- [ ] Play all and shuffle an edition or a collection.
+- [ ] Play all of an edition or a collection.
 - [ ] Continue through available surahs without selecting unavailable recordings.
 - [ ] Report real loading, buffering, playing, paused, ended and failed states.
 - [ ] Handle rapid selection without allowing stale requests to replace the newest choice.

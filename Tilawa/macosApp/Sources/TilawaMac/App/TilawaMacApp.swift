@@ -403,7 +403,7 @@ private struct DetailRoot: View {
     private var detailStack: some View {
         ZStack {
             if visited.contains(.home) || destination == .home {
-                HomeView()
+                HomeView(isActive: destination == .home)
                     .persistentDestination(isActive: destination == .home)
             }
             if visited.contains(.reciters) || destination == .reciters {

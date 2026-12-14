@@ -15,7 +15,6 @@ internal sealed partial class MainWindow
 
     private sealed record CollectionRowItem(
         string CollectionId,
-        bool IsFavorites,
         bool Reorderable,
         SavedTrack Item,
         int DisplayRowIndex,
@@ -221,10 +220,7 @@ internal sealed partial class MainWindow
         lastHistoryQuery = query;
         PopulateOfflineBanner(historyOfflineSlot);
 
-        var current = playback.Current?.Track.Recording;
-        var unfinished = current == null ? library.Sessions.FirstOrDefault(s =>
-            library.Resolve(s.Recording) is { } track && library.ResumePosition(s, track) > 0) : null;
-        var continuing = current ?? unfinished?.Recording;
+        var (continuing, unfinished) = ContinueTarget();
         continueIdentity = playback.Current?.Id;
         var earlier = library.Sessions.Where(s => s.Recording.Key != continuing?.Key).ToArray();
         var shown = earlier.Where(s => MatchesRecording(s.Recording, query)).ToArray();
@@ -232,7 +228,10 @@ internal sealed partial class MainWindow
 
         if (showContinue)
         {
-            RenderContinue(continuing!, unfinished);
+            (activeContinuePosition, activeContinueResume) = RenderContinue(continueSlot, continuing!, unfinished);
+            continuePosition = activeContinuePosition;
+            continueResume = activeContinueResume;
+            UpdateContinueClock();
             continueSlot.Visible = true;
         }
         else
@@ -301,6 +300,30 @@ internal sealed partial class MainWindow
         }
     }
 
+    private Gtk.ListBox FavoriteReciterList(IEnumerable<SavedReciter> favorites)
+    {
+        var weakMain = new WeakReference<MainWindow>(this);
+        var reciterList = List(false);
+        reciterList.ActivateOnSingleClick = true;
+        foreach (var favorite in favorites)
+        {
+            var reciter = library.Reciter(favorite.Key);
+            var row = Row(reciter?.DisplayName ?? favorite.DisplayName,
+                reciter == null ? AvailabilityLabel : library.ReciterStyles(reciter.Key));
+            row.AddPrefix(Avatar(reciter?.ArtworkName ?? favorite.ArtworkName, 38));
+            row.Activatable = reciter != null;
+            row.OnActivated += (_, _) =>
+            {
+                if (reciter != null && weakMain.TryGetTarget(out var main)) main.OpenReciter(reciter.Key);
+            };
+            var favKey = favorite.Key;
+            row.AddSuffix(Icon("starred-symbolic", L.F("Remove from Favorites · {0}", reciter?.DisplayName ?? favorite.DisplayName),
+                () => { if (weakMain.TryGetTarget(out var main)) main.ChangeLibrary(() => main.library.RemoveFavorite(favKey)); }));
+            reciterList.Append(row);
+        }
+        return reciterList;
+    }
+
     private void RefreshHistoryFavorites()
     {
         foreach (var holder in realizedHistoryRows.Values)
@@ -313,12 +336,24 @@ internal sealed partial class MainWindow
             holder.RefreshPlayback();
     }
 
-    private void RenderContinue(Recording recording, Session? session)
+    /// <summary>
+    /// The surah to continue: the one in the player, or with the player empty, the newest unfinished session.
+    /// </summary>
+    private (Recording? Continuing, Session? Unfinished) ContinueTarget()
     {
-        for (var child = continueSlot.GetFirstChild(); child != null; child = continueSlot.GetFirstChild())
-            continueSlot.Remove(child);
-        continueSlot.Spacing = 9;
-        continueSlot.Append(Label(L.T("Continue Listening"), "title-3"));
+        var current = playback.Current?.Track.Recording;
+        var unfinished = current == null ? library.Sessions.FirstOrDefault(s =>
+            library.Resolve(s.Recording) is { } track && library.ResumePosition(s, track) > 0) : null;
+        return (current ?? unfinished?.Recording, unfinished);
+    }
+
+    /// <summary>Fills <paramref name="slot"/> with the Continue Listening card, for History or Home.</summary>
+    private (Gtk.Label Position, Gtk.Button Resume) RenderContinue(Gtk.Box slot, Recording recording, Session? session)
+    {
+        for (var child = slot.GetFirstChild(); child != null; child = slot.GetFirstChild())
+            slot.Remove(child);
+        slot.Spacing = 9;
+        slot.Append(Label(L.T("Continue Listening"), "title-3"));
         var card = Horizontal(12);
         card.AddCssClass("card");
         var content = Pad(Horizontal(12), 14, 14);
@@ -340,8 +375,8 @@ internal sealed partial class MainWindow
         credits.Append(Label($"· {library.RiwayahShortName(recording)} ·", "dimmed"));
         credits.Append(EditionLink(recording, library.StyleName(recording), recording.ChapterId));
         details.Append(credits);
-        activeContinuePosition = continuePosition = Label("", "dimmed", wrap: true);
-        details.Append(continuePosition);
+        var position = Label("", "dimmed", wrap: true);
+        details.Append(position);
         var weakMain = new WeakReference<MainWindow>(this);
         Action? play = track == null ? null : () =>
         {
@@ -355,18 +390,18 @@ internal sealed partial class MainWindow
                 if (idx >= 0) main.playback.PlayTracks(q, idx);
             }
         };
-        activeContinueResume = continueResume = Button(L.T("Resume"), () =>
+        var resume = Button(L.T("Resume"), () =>
         {
             if (!weakMain.TryGetTarget(out var main)) return;
             if (main.playback.IsCurrent(recording)) main.playback.Toggle();
             else play?.Invoke();
         }, suggested: true);
-        continueResume.Valign = Gtk.Align.Center;
-        continueResume.Sensitive = play != null;
-        if (track == null) continueResume.TooltipText = AvailabilityLabel;
+        resume.Valign = Gtk.Align.Center;
+        resume.Sensitive = play != null;
+        if (track == null) resume.TooltipText = AvailabilityLabel;
         content.Append(SurahTile(recording.ChapterId, 84));
         content.Append(details);
-        content.Append(continueResume);
+        content.Append(resume);
         var menu = MenuButton(card, "view-more-symbolic", L.F("Actions for {0}", ChapterName(recording)),
             (model, add) =>
             {
@@ -376,13 +411,13 @@ internal sealed partial class MainWindow
         content.Append(menu);
         Context(card, menu);
         card.Append(content);
-        continueSlot.Append(card);
-        if (session == null) UpdateContinueClock();
-        else
+        slot.Append(card);
+        if (session != null)
         {
-            var position = ResumeText(session.Ayah, session.Position, session.Duration, library.Chapter(recording.ChapterId)?.Ayahs ?? 0, stopped: true);
-            continuePosition.Label_ = track == null ? $"{AvailabilityLabel} · {position}" : position;
+            var stopped = ResumeText(session.Ayah, session.Position, session.Duration, library.Chapter(recording.ChapterId)?.Ayahs ?? 0, stopped: true);
+            position.Label_ = track == null ? $"{AvailabilityLabel} · {stopped}" : stopped;
         }
+        return (position, resume);
     }
 
     private void Resume(Track track, Session session)
@@ -395,7 +430,7 @@ internal sealed partial class MainWindow
 
     private void UpdateContinueClock()
     {
-        if (destination != History || CurrentRoute != null) return;
+        if ((destination != History && destination != Home) || CurrentRoute != null) return;
         if (continuePosition == null || continueResume == null || playback.Current == null) return;
         UpdateLabel(continuePosition, ResumeText(playback.Ayah, playback.Position, playback.Duration, playback.Current.Track.Chapter.Ayahs));
         continueResume.Label = playback.WantsPlayback ? L.T("Pause") : L.T("Resume");
@@ -590,29 +625,10 @@ internal sealed partial class MainWindow
         var favorites = collection.Reciters.Where(saved => library.Reciter(saved.Key) is { } reciter
             ? Names.MatchesPrecomputed(query, reciter.NameKey, reciter.ArabicKey)
             : Names.Matches(query, saved.Name, saved.Arabic ?? "")).ToArray();
-        var weakMain = new WeakReference<MainWindow>(this);
         if (favorites.Length > 0)
         {
             collectionHeaderRoot.Append(Section(L.T("Reciters"), L.Number(favorites.Length)));
-            var reciterList = List(false);
-            reciterList.ActivateOnSingleClick = true;
-            foreach (var favorite in favorites)
-            {
-                var reciter = library.Reciter(favorite.Key);
-                var row = Row(reciter?.DisplayName ?? favorite.DisplayName,
-                    reciter == null ? AvailabilityLabel : library.ReciterStyles(reciter.Key));
-                row.AddPrefix(Avatar(reciter?.ArtworkName ?? favorite.ArtworkName, 38));
-                row.Activatable = reciter != null;
-                row.OnActivated += (_, _) =>
-                {
-                    if (reciter != null && weakMain.TryGetTarget(out var main)) main.OpenReciter(reciter.Key);
-                };
-                var favKey = favorite.Key;
-                row.AddSuffix(Icon("starred-symbolic", L.F("Remove from Favorites · {0}", reciter?.DisplayName ?? favorite.DisplayName),
-                    () => { if (weakMain.TryGetTarget(out var main)) main.ChangeLibrary(() => main.library.RemoveFavorite(favKey)); }));
-                reciterList.Append(row);
-            }
-            collectionHeaderRoot.Append(reciterList);
+            collectionHeaderRoot.Append(FavoriteReciterList(favorites));
         }
 
         var shown = ordered.Where(item => MatchesRecording(item.Recording, query)).ToList();
@@ -655,7 +671,6 @@ internal sealed partial class MainWindow
             var hasPlayable = playableByKey.TryGetValue(item.Recording.Key, out var playable);
             built[i] = new CollectionRowItem(
                 collection.Id,
-                collection.IsFavorites,
                 reorderable,
                 item,
                 i,
@@ -1204,10 +1219,11 @@ internal sealed partial class MainWindow
             Bind(row, boundItem);
         }
 
-        public void Bind(CollectionRowItem item, Gtk.ListItem container)
+        /// <summary>Home's rows have no <paramref name="container"/>; they sit in a plain box.</summary>
+        public void Bind(CollectionRowItem item, Gtk.ListItem? container)
         {
             boundItem = container;
-            container.Activatable = item.Track != null;
+            if (container != null) container.Activatable = item.Track != null;
             state.Item = item;
             if (!state.Owner.TryGetTarget(out var main)) return;
 
@@ -1263,8 +1279,8 @@ internal sealed partial class MainWindow
                 ? Names.Time(known) : "";
             UpdateLabel(DurationLabel, durationText);
 
-            if (addedLabel.Visible != item.IsFavorites) addedLabel.Visible = item.IsFavorites;
-            if (item.IsFavorites) UpdateLabel(addedLabel, item.AddedText ?? "");
+            if (addedLabel.Visible != (item.AddedText != null)) addedLabel.Visible = item.AddedText != null;
+            if (item.AddedText != null) UpdateLabel(addedLabel, item.AddedText);
 
             menu.TooltipText = L.F("Actions for {0}", name);
             AccessibleName(menu, menu.TooltipText);

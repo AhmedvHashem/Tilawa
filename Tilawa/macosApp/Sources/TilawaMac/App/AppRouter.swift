@@ -167,8 +167,8 @@ struct Navigator {
         router?.rename(collection)
     }
 
-    @MainActor func showHome() {
-        router?.destination = .home
+    @MainActor func show(_ destination: AppRouter.Destination) {
+        router?.destination = destination
     }
 }
 

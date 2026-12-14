@@ -182,7 +182,7 @@ struct ReciterGrid: View {
                 .contextMenu {
                     if let edition = selected ?? catalog.preferredEdition(of: reciter), edition.availableSurahCount > 0 {
                         Button(edition.availableSurahCount == 114 ? LocalizedStringKey("Play Complete Muṣḥaf") : LocalizedStringKey("Play available surahs")) { playback.play(catalog.queue(edition)) }
-                        Button("Shuffle Surahs") { playback.shuffle(catalog.queue(edition)) }
+                        Button("Download") {}.disabled(true) // A placeholder until downloads exist.
                     }
                 }
             }

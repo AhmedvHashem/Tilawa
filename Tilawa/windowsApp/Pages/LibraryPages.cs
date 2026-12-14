@@ -19,7 +19,7 @@ namespace TilawaWindows.Pages;
 /// <summary>The surah being listened to, then one flat history, newest first and grouped by day.</summary>
 public sealed partial class HistoryPage : PageView
 {
-    private readonly ContentControl _continue = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false, Visibility = Visibility.Collapsed };
+    private readonly ContinueCard _continue = new();
     private readonly ContentControl _empty = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false, Visibility = Visibility.Collapsed };
     private readonly TextBlock _noMatch = V.Secondary("");
     private readonly Border _header;
@@ -28,15 +28,6 @@ public sealed partial class HistoryPage : PageView
     private readonly TextBlock _count;
     private readonly VirtualListView _list;
     private List<HistoryRowModel> _models = [];
-    private TextBlock? _position;
-    private Button? _continueButton;
-    private FontIcon? _continueButtonIcon;
-    private TextBlock? _continueButtonText;
-    private Session? _continueSession;
-    private bool _continueIsCurrent;
-    private bool? _continueCanPause;
-    private string _lastPositionText = "";
-    private string _continueSignature = "";
     private string _listSignature = "";
     private bool _tickAttached;
     private bool _dirty = true;
@@ -67,7 +58,7 @@ public sealed partial class HistoryPage : PageView
 
         WatchHistory(OnDataChanged);
         WatchPlayback(OnDataChanged);
-        WatchCatalog(() => { _listSignature = _continueSignature = ""; OnDataChanged(); });
+        WatchCatalog(() => { _listSignature = ""; _continue.Invalidate(); OnDataChanged(); });
         WatchLibrary(() =>
         {
             if (IsPageVisible) RefreshRealized();
@@ -96,7 +87,7 @@ public sealed partial class HistoryPage : PageView
                 _libraryDirty = false;
                 RefreshRealized();
             }
-            UpdatePosition();
+            _continue.UpdatePosition();
         }
     }
 
@@ -109,14 +100,14 @@ public sealed partial class HistoryPage : PageView
     {
         if (_tickAttached) return;
         _tickAttached = true;
-        Services.Player.Clock.Tick += UpdatePosition;
+        Services.Player.Clock.Tick += _continue.UpdatePosition;
     }
 
     private void DetachTick()
     {
         if (!_tickAttached) return;
         _tickAttached = false;
-        Services.Player.Clock.Tick -= UpdatePosition;
+        Services.Player.Clock.Tick -= _continue.UpdatePosition;
     }
 
     private void OnDataChanged()
@@ -127,21 +118,15 @@ public sealed partial class HistoryPage : PageView
 
     protected override void OnQueryChanged()
     {
-        _listSignature = _continueSignature = "";
+        _listSignature = "";
+        _continue.Invalidate();
         Update();
     }
 
     private void Update()
     {
-        var nowPlaying = Services.NowPlaying;
-        var sessions = Services.History.Sessions;
-        var current = nowPlaying.Current?.Recording;
-        // With nothing in the player, as after a relaunch, the newest unfinished session is the one to continue.
-        var resumable = current == null ? sessions.FirstOrDefault(s => Services.Catalog.Item(s.Recording) is { } item && s.ResumePositionMs(item.Edition.Revision) > 0) : null;
-        var continuing = current ?? resumable?.Recording;
-        // The surah being continued is not history yet: it joins the list once another takes its place.
-        var earlier = sessions.Where(s => s != resumable && !nowPlaying.IsCurrent(s.Recording)).ToList();
-        _clear.IsEnabled = sessions.Count > 0;
+        var (resumable, continuing, earlier) = ContinueCard.Resolve();
+        _clear.IsEnabled = Services.History.Sessions.Count > 0;
 
         if (continuing == null && earlier.Count == 0)
         {
@@ -149,7 +134,7 @@ public sealed partial class HistoryPage : PageView
             _empty.Content ??= V.StateMessage(Glyph.History, L.T("Nothing listened to yet"),
                 L.T("Surahs you listen to appear here, newest first, so you can pick up where you stopped."));
             _empty.Visibility = Visibility.Visible;
-            ClearContinueCard();
+            _continue.Show(null, null);
             ShowList([], showEmptyMatches: false);
             return;
         }
@@ -161,151 +146,13 @@ public sealed partial class HistoryPage : PageView
         int? parsedId = queryKey.Length > 0 && int.TryParse(queryKey, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
 
         var shownContinuing = continuing != null && Services.Catalog.MatchesKey(continuing, queryKey, parsedId) ? continuing : null;
-        var signature = shownContinuing == null ? "" :
-            $"{SurahRow.RowKey(shownContinuing)}|{current != null}|{Services.Catalog.Item(shownContinuing) != null}";
-        if (signature != _continueSignature)
-        {
-            _continueSignature = signature;
-            _lastPositionText = "";
-            if (shownContinuing == null)
-            {
-                ClearContinueCard();
-            }
-            else
-            {
-                _continue.Content = ContinueCard(shownContinuing, resumable);
-                _continue.Visibility = Visibility.Visible;
-            }
-        }
-        UpdateContinueButton(shownContinuing, resumable);
-        UpdatePosition(resumable);
+        _continue.Show(shownContinuing, resumable);
 
         var shown = queryKey.Length == 0
             ? earlier
             : earlier.Where(s => Services.Catalog.MatchesKey(s.Recording, queryKey, parsedId)).ToList();
         _count.Text = L.N(shown.Count, "{0} session", "{0} sessions");
         ShowList(shown, showEmptyMatches: earlier.Count > 0 || shownContinuing == null);
-    }
-
-    private void ClearContinueCard()
-    {
-        _continue.Content = null;
-        _continue.Visibility = Visibility.Collapsed;
-        _continueSignature = "";
-        _continueButton = null;
-        _continueButtonIcon = null;
-        _continueButtonText = null;
-        _continueSession = null;
-        _continueCanPause = null;
-    }
-
-    // Continue listening
-
-    private UIElement ContinueCard(Recording recording, Session? session)
-    {
-        var catalog = Services.Catalog;
-        var chapter = catalog.Chapter(recording.ChapterId);
-        var item = catalog.Item(recording);
-        _continueSession = session;
-        _continueIsCurrent = Services.NowPlaying.IsCurrent(recording);
-        _continueCanPause = null;
-
-        var names = V.SurahTitle(chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId), chapter?.SecondaryName, out var title, 17, 17);
-        title.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-        UIElement titleCell = catalog.Edition(recording) is { } edition
-            ? V.Link(names, () => Services.Router.OpenRecording(edition, recording.ChapterId), title.Text)
-            : names;
-        _position = V.Text("", 12, "AccentText", semibold: true);
-        var text = V.VStack(4,
-            V.Text(L.T("CONTINUE LISTENING"), 11, "KickerText"),
-            V.HStack(10, titleCell, item?.Edition.HasTiming == true ? V.Tag(L.T("Sync"), icon: V.Waveform(10, "AccentPathIcon")) : null),
-            V.Byline(recording, showsRiwayah: true, size: 12.5),
-            _position);
-        text.VerticalAlignment = VerticalAlignment.Center;
-
-        _continueButtonIcon = V.Icon(Glyph.Play, 12);
-        _continueButtonText = new TextBlock { Text = L.T("Resume") };
-        _continueButton = new Button
-        {
-            Style = V.Style("AccentButtonStyle"),
-            Content = V.HStack(8, _continueButtonIcon, _continueButtonText),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        _continueButton.Click += (_, _) =>
-        {
-            if (_continueCanPause == true) Services.Player.Pause();
-            else if (_continueIsCurrent) Services.Player.Play();
-            else if (_continueSession != null) Resume(_continueSession);
-        };
-        Action? resume = item == null ? null : () =>
-        {
-            if (_continueIsCurrent) Services.Player.Play();
-            else if (_continueSession != null) Resume(_continueSession);
-        };
-        var more = V.MoreButton(V.Menu(items => Menus.Recording(items, recording, resume)), L.T("More actions"));
-        more.VerticalAlignment = VerticalAlignment.Center;
-
-        var grid = V.Columns(18, 88, "*", "auto", "auto");
-        grid.Padding = new Thickness(18, 16, 14, 16);
-        grid.Add(V.SurahTile(recording.ChapterId, 88, 12).At(0), text.At(1), _continueButton.At(2), more.At(3));
-        return V.Card(grid);
-    }
-
-    private void UpdateContinueButton(Recording? continuing, Session? resumable)
-    {
-        if (continuing == null || _continueButton == null || _continueButtonIcon == null || _continueButtonText == null) return;
-        _continueSession = resumable;
-        _continueIsCurrent = Services.NowPlaying.IsCurrent(continuing);
-        var canPause = _continueIsCurrent && Services.Player.IsActive;
-        var canResume = Services.Catalog.Item(continuing) != null;
-        if (_continueButton.IsEnabled != canResume) _continueButton.IsEnabled = canResume;
-        if (_continueCanPause == canPause) return;
-        _continueCanPause = canPause;
-        _continueButtonIcon.Glyph = canPause ? Glyph.Pause : Glyph.Play;
-        var label = canPause ? L.T("Pause") : L.T("Resume");
-        _continueButtonText.Text = label;
-        AutomationProperties.SetName(_continueButton, label);
-    }
-
-    /// <summary>"Āyah 12 of 286 · 1:58:20 left", or the time when the recording is untimed.</summary>
-    private void UpdatePosition() => UpdatePosition(null);
-
-    private void UpdatePosition(Session? stored)
-    {
-        if (_position == null || _continue.Content == null) return;
-        var player = Services.Player;
-        var current = Services.NowPlaying.Current;
-        int? ayah;
-        double elapsed, duration;
-        int? verses;
-        bool isStopped;
-        if (current != null)
-        {
-            ayah = player.Clock.Ayah;
-            elapsed = player.Elapsed;
-            duration = player.Duration;
-            verses = current.Chapter.VersesCount;
-            isStopped = false;
-        }
-        else
-        {
-            stored ??= Services.History.Sessions.FirstOrDefault(s => Services.Catalog.Item(s.Recording) is { } item && s.ResumePositionMs(item.Edition.Revision) > 0);
-            if (stored == null) return;
-            ayah = stored.Ayah;
-            elapsed = stored.PositionMs / 1000.0;
-            duration = stored.DurationMs / 1000.0;
-            verses = Services.Catalog.Chapter(stored.Recording.ChapterId)?.VersesCount;
-            isStopped = true;
-        }
-        var lead = ayah is int a && verses is int v
-            ? L.F("Āyah {0} of {1}", a, v)
-            : isStopped ? L.F("Stopped at {0}", Text.ClockTime(elapsed)) : Text.ClockTime(elapsed);
-        var formatted = duration > elapsed ? lead + " · " + L.F("{0} left", Text.ClockTime(duration - elapsed)) : lead;
-        if (formatted != _lastPositionText)
-        {
-            _lastPositionText = formatted;
-            _position.Text = formatted;
-        }
     }
 
     // History
@@ -381,7 +228,8 @@ public sealed partial class HistoryPage : PageView
         }
     }
 
-    private static void Resume(Session session)
+    /// <summary>Resumes a session in its recording's queue, from its latest saved position.</summary>
+    public static void Resume(Session session)
     {
         var nowPlaying = Services.NowPlaying;
         if (nowPlaying.IsCurrent(session.Recording)) { Services.Player.Play(); return; }
@@ -758,9 +606,8 @@ public sealed partial class CollectionPage : PageView
         if (!collection.IsFavorites && collection.UpdatedAtMs > 0) metadata += " · " + Text.Updated(collection.UpdatedAtMs);
 
         var playAll = V.Button(L.T("Play All"), Glyph.Play, () => Services.NowPlaying.Play(playable), accent: true);
-        var shuffle = V.Button(L.T("Shuffle"), Glyph.Shuffle, () => Services.NowPlaying.Shuffle(playable));
-        playAll.IsEnabled = shuffle.IsEnabled = playable.Count > 0;
-        var actions = V.HStack(8, playAll, shuffle);
+        playAll.IsEnabled = playable.Count > 0;
+        var actions = V.HStack(8, playAll, V.DownloadButton());
         if (!collection.IsFavorites)
         {
             var more = V.MoreButton(V.Menu(items =>
@@ -794,7 +641,7 @@ public sealed partial class CollectionPage : PageView
     }
 
     /// <summary>A favorite reciter: opens their page, and the star removes them. One that left the catalog keeps its saved name.</summary>
-    private static FrameworkElement FavoriteReciterTile(FavoriteReciterInfo favorite)
+    internal static FrameworkElement FavoriteReciterTile(FavoriteReciterInfo favorite)
     {
         var catalog = Services.Catalog;
         var reciter = catalog.Reciter(favorite);
