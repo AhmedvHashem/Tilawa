@@ -6,6 +6,7 @@ Start with [agent instructions](../AGENTS.md) and the [setup runners](../setup/S
 |---|---|
 | What should listeners experience? | [Product](PRODUCT.md) · [v1 scope](PRODUCT.md#version-1-feature-list) · [acceptance journey](PRODUCT.md#version-1-acceptance-journey) |
 | Which layer owns a behavior? | [Architecture](TECH.md) · [platform stacks](TECH.md#platform-stacks) · [definition of done](TECH.md#definition-of-done-for-a-feature) |
+| How do we align the five codebases? | [Port assessment, feature layout and migration plan](PORT_ALIGNMENT_PLAN.md) |
 | What comes next? | [Roadmap](ROADMAP.md) |
 | What remains to implement? | [Product increments P0–P11](PRODUCT_PLAN.md) · [Technical phases T0–T8](TECH_PLAN.md) |
 | Why these constraints? | [Listening first](decisions/listening-first.md) · [Native platforms](decisions/native-platforms.md) · [Privacy](decisions/privacy.md) · [Timing compatibility](decisions/timing-compatibility.md) |

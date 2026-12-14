@@ -14,6 +14,39 @@ Baseline reviewed 2026-12-13. Each row summarizes earlier evidence. New requirem
 
 All targets still need [release validation](release-checklist.md). Desktop feature parity describes the established preview experience. Older passes do not cover the changes below.
 
+## Recording selection pilot
+
+2026-12-14 · Local development builds from the working tree based on `580161c`. The three interop smoke runs loaded 246 reciters each and verified Abdul Basit (reciter 51) through the generated bindings. Unfiltered selected edition 53 and Mujawwad selected 51. Cross-process replay, revision, collection and stream/timing checks passed.
+
+| Host | Automated evidence |
+|---|---|
+| macOS ARM64, 27.2.1 | 65 shared tests including five ordering and four selection integration tests, six Swift tests, debug app build and Swift Export smoke passed. The card test uses the real router and a playback callback. |
+| Windows x64 | MinGW shared tests, NuGet generation, WinUI build, 125 native assertions and interop smoke passed. A running debug instance locked the original DLL. After flushing Mutagen the same `dev-win.ps1 -BuildOnly` runner used `OutputPath=bin\AlignmentCheck` for the application and tests. |
+| Ubuntu x64 | Linux shared tests, NuGet generation, GTK build, 81 native assertions and interop smoke passed. |
+
+Both C# suites exercise English and Arabic search, provider collisions, chip changes and reuse of the selection when only the search changes. Dependency, resource string and Quran integrity checks passed. These runs did not exercise installed UI navigation, audible playback or performance. Verify the [reference journey](../PORT_ALIGNMENT_PLAN.md#before-starting-mobile) on all three desktops. The follow-up below supersedes the previous Linux-only handling of zero-surah recordings.
+
+### Desktop recording journey
+
+2026-12-14 · Working tree based on `580161c`. Kotlin now promotes a playable default and leaves an all-empty group without one. Filters keep an exact empty match. Shared tests cover ties, missing saved editions and unavailable chapters. The Swift and .NET bridges verified empty selections. All three smoke runs loaded 246 reciters and picked 53 by default and 51 under Mujawwad. The three desktop builds and shared test runs passed.
+
+- **macOS** — 65 Kotlin tests and nine Swift tests passed, including missing identity and provider mismatch. An isolated temporary XCTest exercised the live catalog, search, router, detail selection, queue and muted AVPlayer. English and Arabic queries selected 53 and 51, the clock advanced on each, and Back retained the filter. The test exposed a difference between عبدالباسط and عبد الباسط, now covered by shared normalization tests. The desktop was locked, so this did not check the rendered SwiftUI interface.
+- **Ubuntu** — 81 native assertions passed after separating the GTK pages and three library roles. In isolated Xvfb sessions, AT-SPI opened Abdul Basit from Reciters, started Al-Fatihah, paused, went Back, applied Mujawwad and repeated in English and Arabic. MPRIS reported Playing, each private history recorded 53 then 51 with a positive position, and Back retained 8 of 246 matches. English and Arabic captures showed the selected style. At 1150 and 735 pixels wide, scrolling to a card, opening its page and pressing Alt+Left restored the same grid position. No hardware audio assessment.
+- **Windows** — 125 native assertions passed. A running app held the Debug DLL, so the setup runner used `OutputPath=bin\JourneyCheck` after a Mutagen flush. In isolated English and Arabic profiles, UI Automation opened the default and Mujawwad detail pages, started and paused Al-Fatihah and returned with Back. Windows media controls reported the matching style and the app’s position slider advanced. The private histories recorded 53 then 51 and the filter remained selected. The earlier pilot captures showed the Default label only for 53. Playback was muted.
+
+Remaining checks include the pre-migration performance comparison and visual confirmation of the empty recording state. Do not infer release readiness from these developer builds.
+
+## Desktop architecture alignment
+
+2026-12-15. All three desktops moved Home, History, Collections including Favorites, the player, the queue and Settings into the [common layout](../PORT_ALIGNMENT_PLAN.md#desktop-layout-after-migration). They now take the Previous-surah window, session saving and āyah navigation from shared Kotlin. Each live run used an isolated profile and muted or very low volume, in English and Arabic.
+
+- **Shared and interop** — 70 Kotlin tests passed, including `PlaybackPolicyTest`. The Swift and C# smoke runs on macOS, Windows and Linux checked the bridged rules and cached āyah navigation against edition 123's seven timing segments.
+- **macOS** — 11 Swift tests passed, including `NowPlayingTests`. With a copied library the app stepped through āyāt in Al-Baqarah and Al-Qamar. Previous within 3 s went back a surah and later restarted it, and both the periodic and pause saves were recorded. History resume and removal, collection Play All and Clear Upcoming worked. The screen was locked, so captures were in-process renders with flat glass, and actions inside row menus were not exercised.
+- **Windows** — 131 native assertions passed. UI Automation covered Home, History removal and resume, cancelling Clear History, reordering Favorites and a collection, the āyah and surah buttons on edition 53, every queue action, the Settings appearance and language options, the tray and a clean quit that saved the session. An overlapping capture launched the real-profile build mid-run, and one real History entry was removed and then restored from a shadow copy. The harness now acts only on its own process.
+- **Ubuntu** — 96 native assertions passed, and the Flatpak smoke passed. In an isolated Xvfb session, AT-SPI and MPRIS covered the same journeys plus MPRIS metadata and controls, scroll restoration and relaunch at the saved position (82,828 ms). This run found and fixed History keeping a removed row on screen until navigation. Drag-and-drop reordering, keyboard shortcuts and accent colour were not exercised.
+
+Known differences to settle in product terms. Play Next can queue a second copy of a surah already in Up Next. macOS rebuilds the restored queue from the reciter rather than the collection that was playing. The Windows surah calligraphy is missing above the player title for Al-Fatihah, as it was before the migration. Windows profile isolation moves the core's documents but not preferences, the log or artwork.
+
 ## Desktop rows and riwayat
 
 2026-12-14, working tree based on `114506e`. Reviewed English dark-mode captures of the native development builds on macOS, Windows and Ubuntu. Ahmad Deban’s page showed accent number tiles on each desktop and all 13 riwayat wrapped on Windows and Linux. A temporary in-memory Windows queue showed aligned Listening Now and Up Next columns beside the reciter page. An empty Linux collection showed the icon, title and instructions. The three Home captures showed favorite stars. The temporary navigation and queue setup was removed.
@@ -39,6 +72,8 @@ On macOS 27.2.1 with Xcode 27.2, the debug app built and the local release bundl
 2026-12-14, Shuffle removed. The reciter page shows the favorite star, Start and a disabled Download, in that order. Collections show Play All and a disabled Download, and the reciter card menu ends with a disabled Download. macOS built, and an offscreen render of Abdul Basit's page and of Favorites showed that order. The render does not draw Liquid Glass, so the disabled state was not visible there. Windows built and passed 121 assertions. Its UI Automation tree listed Add to Favorites, Start, and Download with `IsEnabled` false on the reciter page, and Play All, then Download disabled, on Favorites. Ubuntu built and passed 77 assertions. Its window capture of the reciter page showed the star, Start and a dimmed Download. No control named Shuffle remains on any of the three. Download then became an icon-only button shaped like the favorite star on each platform. Windows lists it disabled with no text beside it. Ubuntu draws it as a 34 px circle, with the star now centered as a circle too. The macOS render shows the arrow beside the star. Both remote builds passed their tests again.
 
 2026-12-14, Home as on the phones. macOS built. Offscreen renders of the window, in English and Arabic, showed Continue listening, Recently played with See All, Favorites with Surahs and Reciters, then Featured reciters, mirrored correctly in Arabic. The Mac was locked, so `screencapture` could not run. Windows built and passed 121 assertions. Its UI Automation tree showed the same sections, with Continue listening on the restored Al-Fatihah. That launch first crashed: the paused restore updated the player bar twice in one tick and reparented its error text. The fix removes the text from the panel the title holds. Ubuntu built and passed 77 assertions. Its window capture showed the four sections, scrolled to the end, with Yusuf restored paused at 0:34.
+
+2026-12-14, paused launch restore. In an isolated English macOS debug app, Accessibility reported Al-Fatihah at 0:17 with Play available across two samples six seconds apart. The first run showed a changed history timestamp and position after closing. Two repeats preserved the session file through quit. Swift interop smoke passed. Windows and Ubuntu debug builds passed 121 and 77 assertions respectively, including a Linux queue check for no playback request on restore. Native paused launch on those two hosts still needs an interactive check.
 
 2026-12-13, working tree based on `ce17958`. The three native shared test runs each passed 59 tests. New cases cover a completed track replayed halfway across store instances, near-end offsets, changed revisions, Arabic and Latin matching, mixed digits, combined filters and repeatable queue permutations. All three interop smoke runs passed. Bundled content and localization checks passed.
 
@@ -122,7 +157,7 @@ These are required outcomes. See [desktop listening checks](#desktop-listening-c
 | Open a reciter without curated metadata | Hide country and dates. Check Al-Husary and Al-Minshawi specifically. |
 | Relaunch after listening | Home shows Continue listening, three recent sessions and Favorites above the featured reciters. Clearing History empties the first two. |
 
-Before the 2026-12-13 fixes, source review found that [the store](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/LibraryStore.kt) keeps the furthest progress. Desktop Continue cards used a 98% threshold while [the shared seek rule](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/domain/model/LibraryModels.kt) checks the last two seconds and revision. The [macOS grid](../../Tilawa/macosApp/Sources/TilawaMac/Features/Reciters/ReciterGridView.swift) passed a reciter without the matching edition.
+Before the 2026-12-13 fixes, source review found that [the store](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/LibraryStore.kt) keeps the furthest progress. Desktop Continue cards used a 98% threshold while [the shared seek rule](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/domain/model/LibraryModels.kt) checks the last two seconds and revision. The [macOS grid](../../Tilawa/macosApp/Sources/TilawaMac/Features/Reciters/ReciterGrid.swift) passed a reciter without the matching edition.
 
 ## Historical evidence
 

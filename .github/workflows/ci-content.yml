@@ -26,6 +26,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check shared domain and native feature dependencies
+        run: python3 scripts/check_architecture.py
       - name: Verify bundled Quran data
         run: python3 scripts/check_content.py
       - name: Check Strings.resx lists every Windows and Linux interface string

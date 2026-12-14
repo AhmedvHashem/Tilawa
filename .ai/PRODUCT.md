@@ -226,7 +226,7 @@ Content:
 - The open recording's surahs in muṣḥaf order, without a table header: each row shows the surah number in an accent-tinted tile (which becomes the play/pause control on hover), the English and Arabic surah names, and the ayah count beside the length at the trailing edge. A row is marked current only in the tab of the recording that plays it. Across desktop lists and the queue, the current surah shows three sound bars in place of its number until hover reveals the transport control. Only the current surah name uses the accent among row labels. Reciter names and recording details stay neutral.
 - Loading, empty, unavailable and retry states.
 
-Use Tilawa’s order. Prefer Ḥafṣ ʿan ʿĀṣim · Murattal when available, otherwise the most complete recording. Other riwayat follow the classical order of the ten readers. Within a riwayah order styles as Murattal, Mujawwad, Muʿallim.
+Use Tilawa’s order. For unfiltered browsing, prefer a playable Ḥafṣ ʿan ʿĀṣim · Murattal, otherwise the most complete playable recording. If every recording has zero surahs, keep the recordings visible with no default or enabled play action. Keep filtered and saved selections exact, even when empty. Never silently substitute another recording. Other riwayat follow the classical order of the ten readers. Within a riwayah order styles as Murattal, Mujawwad, Muʿallim.
 
 Choose the initial recording in this order.
 
@@ -264,7 +264,7 @@ Purpose: return to what the user was listening to.
 Content:
 
 - Title, a history search field and a clear-history action.
-- A "Continue listening" card for the surah in the player, playing or paused; with nothing loaded, as after a relaunch, the newest unfinished session. It shows the surah, reciter, style, riwayah, the live ayah or time position and the remaining time, with Resume, or Pause while it plays. It has no progress bar.
+- A "Continue listening" card for the surah in the player, playing or paused; with nothing loaded, the newest unfinished session. It shows the surah, reciter, style, riwayah, the live ayah or time position and the remaining time, with Resume, or Pause while it plays. It has no progress bar.
 - The surah in the card is still being listened to, so the history list leaves it out until another surah replaces it.
 - A history list with a session count, grouped by day: today, yesterday, then earlier periods.
 - Each row shows surah number and name, reciter, recording style, riwayah, last position and duration, and timestamp. A thin progress bar beneath the time pair shows the latest saved position divided by duration, left to right in both languages. Seeking back or replaying moves it back. The number becomes play/pause on hover. Use the same position information for assistive technology.
@@ -441,6 +441,7 @@ The macOS implementation is the living behavioral reference. This product docume
 - Save the latest position, duration, derived ayah when available and last-played time. A seek cannot establish how much was heard.
 - History is one flat list, newest first, grouped by day.
 - Replaying a surah updates the existing session instead of adding a duplicate.
+- On desktop launch, restore the most recently played surah paused in its edition queue. Use the safe resume position, or zero for a finished or changed recording. Leave the player empty if that recording is unavailable. Restoration alone must not count as a new listen.
 - Continue uses the active player first, otherwise the newest resumable session. Use the same safe position for eligibility and seeking. A past completion cannot hide a later partial replay.
 - Exclude completed sessions and unsafe offsets from Continue. If the audio revision has changed, keep the history item and start explicit playback from the beginning. Never silently switch editions.
 - The user can remove one session or clear the whole history. Removal is immediate and local.

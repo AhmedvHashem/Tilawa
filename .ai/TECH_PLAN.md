@@ -2,6 +2,8 @@
 
 Use the [architecture](TECH.md) and [product specification](PRODUCT.md) for current requirements. See the [product plan](PRODUCT_PLAN.md) for P0–P11 and the [platform baseline](README.md#platform-status) for delivery status. See [verification history](verification/parity.md) for dated runs.
 
+The [port alignment plan](PORT_ALIGNMENT_PLAN.md) coordinates work across T1–T8. Before expanding the mobile prototypes, verify Reciters → Reciter Detail → Playback across all three desktops. Continue the remaining desktop migration alongside T4 and T5.
+
 ## Planning rules
 
 - Deliver one complete user journey before widening catalog or feature scope.
@@ -102,13 +104,13 @@ The original audio contract is in place. Before expanding timing behavior, prove
 First establish safe resume for the mobile journey. Add search and selection during discovery and shared queue rules during library work.
 
 - [x] Use one shared resume decision for Continue eligibility and playback. Check latest position, end state and revision. Replace desktop 98% checks and test replay after completion.
-- [x] Use the shared edition predicate on each desktop’s ordered catalog. Open, play and shuffle the first matching edition.
+- [x] Order recordings in the shared core and resolve the grid in one batch per filter change. Open and Play use the same result.
 
 - [x] Add listening-session identity, last media position, derived ayah, historical furthest position and newest-first ordering (`LibraryStore`, `sessions.json`).
 - [x] Add collection identity, the pinned Favorites rule and manual ordering (`collections.json`). Items carry a name snapshot so an item whose recording left the catalog stays readable; native shells resolve validity against the catalog.
 - [x] Add `allEditions()` so reciter filters need one catalog call, and map MP3Quran's muṣḥaf-named styles to Mujawwad and Muʿallim.
 - [x] Share search keys for Arabic, English, transliteration marks and Arabic-Indic, Persian and Latin digits. Keep display text intact.
-- [x] Share seeded shuffle over playable queue slots. Native shells supply the edition or collection in playback order and choose a fresh seed.
+- Historical — The shared seeded shuffle helper predates the removal of Shuffle on 2026-12-14. No v1 interface exposes it.
 - [x] Keep the exported API narrow: expose product operations, not the store.
 - [x] Keep reciters in Favorites: `reciters` on the Favorites collection (`provider`, id, name snapshot, added time) in `collections.json`, through `addFavoriteReciter` and `removeFavoriteReciter`. A document written before the field existed still loads (2026-11-24).
 - [x] Namespace persisted `SurahRecording`, `FavoriteReciter` and `DownloadRecord` entries with `provider` and audio `revision` (`LibraryModels`, `DownloadStore`), migrating legacy pre-namespace JSON seamlessly to `mp3quran.net` and guarding `ListeningSession.resumePositionMs` against stale seeks when an edition's audio master revision changes (2026-12-04).
@@ -174,7 +176,7 @@ Tasks:
 - [x] Move the player into a persistent bottom bar present on every screen, including the no-recording state.
 - [x] Add search and the reciter filter chips (riwayah, style, Verse Sync, clear).
 - [x] Build the library destinations on the T2 store: history and resume, Favorites and user collections.
-- [x] Add play all and shuffle for an edition and a collection.
+- [x] Start an edition or play a collection in its displayed order.
 - [ ] Implement loading, buffering, offline, unavailable, error and retry states from `PRODUCT.md` on every screen. Catalog failures now offer Retry in History and Collections. Verify offline launch and recovery with saved data.
 - [ ] Apply the redesign's translucent materials, and verify contrast with reduced transparency and increased contrast.
 - [ ] Add keyboard navigation, focus labels, VoiceOver labels and scalable text across the whole journey. Rows, controls and the seek bar carry labels; a full VoiceOver pass is still due.

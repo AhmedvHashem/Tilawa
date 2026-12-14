@@ -1,6 +1,6 @@
 # Tilawa application stack
 
-Status: authoritative target architecture. Updated 2026-12-13.
+Status: authoritative target architecture. Updated 2026-12-14.
 
 This document is the only technical architecture source of truth for Tilawa. Product behavior and features are defined in [PRODUCT.md](PRODUCT.md).
 
@@ -61,6 +61,16 @@ Each platform must use its recommended native component for the same job. A macO
 
 Before planning unfamiliar native functionality, verify the current official platform documentation and human-interface guidance. Record the source in the implementation plan or pull request rather than guessing from another platform.
 
+## Native feature conventions
+
+Use [the common layout](PORT_ALIGNMENT_PLAN.md#common-source-layout) for new and migrated features. Keep platform project roots, native entry points and resource conventions. Group related screens, state and tests by feature. Reuse the same stem for the same responsibility, such as `Features/Reciters/RecitersViewModel`. Match the filename to the principal declaration. Use lowercase Kotlin packages and the native screen suffix (`View`, `Page` or `Screen`).
+
+- The app creates the shared library and owns long-lived services. Pass each feature the values, actions or narrow interfaces it needs. A reusable component must work without constructing a library or reaching into a global service registry.
+- Inject `Catalog` for browsing and queues, `UserLibrary` for favorites and collections, and `ListeningHistory` for sessions. Share one core instance among these adapters. Serialize store mutations and finish pending saves before disposing the core.
+- A view sends actions to its state owner and renders observable state. Use a native view model to coordinate filtering, loading or other nontrivial state. Keep purely visual state local. Native playback and routing outlive the feature.
+- Pure product decisions live in `shared` under `domain/policy`. Domain code depends only on domain values and contracts. Provider mapping and storage stay in `data`. Keep simple queries direct and add an application operation when several steps need coordination.
+- Run [the dependency check](../Tilawa/scripts/check_architecture.py) alongside tests. It checks production domain imports, library construction in feature and component folders, and any global `Services` lookup in the Windows app. All three desktops follow [the layout](PORT_ALIGNMENT_PLAN.md#desktop-layout-after-migration). The mobile apps adopt it as their features land.
+
 ## Shared-core responsibilities
 
 The KMP shared module owns logic that must behave identically everywhere:
@@ -70,9 +80,10 @@ The KMP shared module owns logic that must behave identically everywhere:
 - Recording identity and text/audio/timing compatibility rules.
 - Featured-reciter ordering rules.
 - Canonical recording order and selection. Resolve a supplied recording identity directly, otherwise return the first edition matching all active filters or the unfiltered default. Native navigation and card actions use that same identity.
+- `editions()` and `allEditions()` preserve canonical order within each provider and reciter. `EditionsResult.matchingEditionIndices` selects one index per matching reciter. Keep indices with their exact result snapshot. Recompute for changed filter IDs, canonical styles or Verse Sync, then reuse the selection across query changes. Keep explicit recording links independent of the filter. The first entry is the default only when it has playable surahs. Zero-surah entries remain addressable by filters and explicit links.
 - The reciter filter's choices: `allEditions()` returns the chips as `EditionsResult.filterRiwayat` and `filterStyles`, and the rest, for each group's More menu, as `moreRiwayat` and `moreStyles`.
-- Playback-track and queue policy, including play-all and shuffle order, but not the audio engine.
-- Pure position-to-ayah resolution using the native player's reported position.
+- Playback-track and queue policy, including Play All order. The native app owns the audio engine.
+- Pure position-to-ayah resolution using the native player's reported position. [PlaybackPolicy](../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/domain/policy/PlaybackPolicy.kt) also decides the Previous-surah window, next and previous āyah seek targets, and when a session is worth saving. `QuranLibrary` answers āyah questions from timing it already cached, so no timing list crosses the bridge on each clock tick.
 - Retained download metadata and reconciliation policy for P9. No v1 transfer workflow.
 - Listening session identity, latest position, duration, derived ayah, ordering and safe resume. Use one eligibility and seek rule. Exclude zero, invalid duration, observed completion, the final two seconds and known revision mismatches. Keep legacy documents readable. A historical maximum never determines resume.
 - Collections: identity, the pinned Favorites rule, manual order, item validity and the reciters Favorites keeps.
