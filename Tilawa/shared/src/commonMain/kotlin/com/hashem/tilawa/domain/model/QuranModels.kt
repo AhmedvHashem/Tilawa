@@ -1,5 +1,7 @@
 package com.hashem.tilawa.domain.model
 
+import com.hashem.tilawa.domain.policy.coverage
+import com.hashem.tilawa.domain.policy.matchesEdition
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlin.concurrent.Volatile
@@ -208,7 +210,23 @@ data class EditionsResult(
     val filterStyles: List<String> = emptyList(),
     /** From `allEditions()`: every other style, for the filter's More menu, the most reciters first. */
     val moreStyles: List<String> = emptyList(),
-)
+) {
+    /**
+     * For each reciter (by provider), the index in [editions] of its first recording in Tilawa's order
+     * that matches every active filter; without filters, its playable default. A reciter with no match has no
+     * index. [selectedRiwayah] is a riwayah id and [selectedStyle] a canonical style, never a label.
+     */
+    fun matchingEditionIndices(selectedRiwayah: String?, selectedStyle: String?, syncOnly: Boolean): List<Int> {
+        val unfiltered = selectedRiwayah == null && selectedStyle == null && !syncOnly
+        val matched = HashSet<Pair<String, Int>>()
+        return editions.indices.filter { index ->
+            val edition = editions[index]
+            if (unfiltered && edition.coverage == 0) return@filter false
+            matchesEdition(edition.riwayah.id?.toString() ?: "", edition.style, edition.hasTiming,
+                selectedRiwayah, selectedStyle, syncOnly) && matched.add(edition.provider to edition.reciterId)
+        }
+    }
+}
 data class SurahResult(val track: PlaybackTrack?, val failure: QuranFailure?)
 
 internal class QuranException(

@@ -14,6 +14,9 @@ class ListeningRulesTest {
         assertTrue(rules.matches("Muʿallim", "Mu'allim"))
         assertEquals("114", rules.searchKey("١۱４"))
         assertEquals("hafs", rules.searchKey("Ḥafṣ"))
+        assertTrue(rules.matches("عبدالباسط عبدالصمد", "عبد الباسط"))
+        assertTrue(rules.matches("عَبْد الصَّمَد", "عبدالصمد"))
+        assertEquals("محمد علي", rules.searchKey("محمد علي"))
         assertFalse(rules.matches("Murattal", "Mujawwad"))
     }
 

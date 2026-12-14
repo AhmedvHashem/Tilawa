@@ -21,7 +21,7 @@ import com.hashem.tilawa.domain.model.surahAudioUrl
 import com.hashem.tilawa.domain.model.Verse
 import com.hashem.tilawa.domain.model.VerseTiming
 import com.hashem.tilawa.domain.model.validatedTiming
-import com.hashem.tilawa.domain.model.verseNumberAt
+import com.hashem.tilawa.domain.policy.inRecordingOrder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -164,18 +164,18 @@ internal class QuranRepositoryImpl(
     override suspend fun editions(reciterId: Int): List<RecitationEdition> {
         val (snapshot, riwayat, timedReads) = loadEditionDependencies()
         val reciter = snapshot.english.find { it.id == reciterId } ?: return emptyList()
-        return reciter.moshaf.map { it.toEdition(reciterId, riwayat, timedReads, snapshot) }
+        return inRecordingOrder(reciter.moshaf.map { it.toEdition(reciterId, riwayat, timedReads, snapshot) })
     }
 
     override suspend fun allEditions(): List<RecitationEdition> {
         val (snapshot, riwayat, timedReads) = loadEditionDependencies()
-        return buildList(snapshot.editionById.size) {
+        return inRecordingOrder(buildList(snapshot.editionById.size) {
             for (reciter in snapshot.english) {
                 for (moshaf in reciter.moshaf) {
                     add(moshaf.toEdition(reciter.id, riwayat, timedReads, snapshot))
                 }
             }
-        }
+        })
     }
 
     private suspend fun loadEditionDependencies(): Triple<CatalogSnapshot, RiwayahNames, Map<Int, Set<String>>> {
@@ -230,10 +230,8 @@ internal class QuranRepositoryImpl(
         return resolved
     }
 
-    override fun cachedVerseAt(editionId: Int, chapterId: Int, positionMs: Long): Int? {
-        val timing = cachedTimings[timingKey(editionId, chapterId)] ?: return null
-        return verseNumberAt(positionMs, timing)
-    }
+    override fun cachedTiming(editionId: Int, chapterId: Int): List<VerseTiming>? =
+        cachedTimings[timingKey(editionId, chapterId)]
 
     override suspend fun playbackTrack(chapterId: Int, editionId: Int): PlaybackTrack {
         validateChapterId(chapterId)

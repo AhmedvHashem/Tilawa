@@ -43,6 +43,17 @@ if (args is ["--library-probe", var marker, var phase])
 
 RunLibraryProbe();
 
+// Empty recordings stay visible to explicit filters, but are never an automatic play target.
+using (var hafs = new Riwayah(1, "Hafs", "حفص"))
+using (var empty = new RecitationEdition(51, 51, hafs, "Mujawwad", "https://example.invalid/",
+           new HashSet<int>(), false, false, "mp3quran.net", "1", "مجود"))
+using (var result = new EditionsResult([empty], null, [], [], [], []))
+{
+    if (result.MatchingEditionIndices(null, null, false).Any() ||
+        !result.MatchingEditionIndices(null, "Mujawwad", false).SequenceEqual([0]))
+        throw new Exception("An empty recording became a default or disappeared from filters.");
+}
+
 static void RunLibraryProbe()
 {
     var root = Directory.CreateTempSubdirectory("tilawa-smoke-");
@@ -87,6 +98,49 @@ await using (var library = new QuranLibrary())
     {
         foreach (var reciter in reciters) reciter.Dispose();
     }
+
+    // Exercise the batch bridge with the same catalog and identities as the Swift smoke test.
+    using var snapshot = await library.AllEditionsAsync(timeout.Token);
+    using var catalogFailure = snapshot.Failure;
+    if (catalogFailure != null) throw new Exception(catalogFailure.Message);
+    var editions = snapshot.Editions;
+    try
+    {
+        int SelectedId(string? style) => snapshot.MatchingEditionIndices(null, style, false)
+            .Select(index => editions[index])
+            .Single(e => e.Provider == "mp3quran.net" && e.ReciterId == 51).Id;
+        if (SelectedId(null) != 53 || SelectedId("Mujawwad") != 51)
+            throw new Exception("Default and filtered recordings disagree with the catalog contract.");
+        Console.WriteLine("Recording selection passed (default 53, Mujawwad 51).");
+    }
+    finally
+    {
+        foreach (var edition in editions) edition.Dispose();
+    }
+
+    // Āyah lookups read the timing the core cached here, as in the Swift smoke test.
+    var timing = await library.SurahTimingAsync(1, 123, timeout.Token);
+    try
+    {
+        if (timing.Count != 7) throw new Exception($"Expected 7 timing segments, got {timing.Count}.");
+        var (first, second, last) = (timing[0], timing[1], timing[6]);
+        if (library.AyahAt(123, 1, first.StartMs) != first.VerseNumber ||
+            library.NextAyahStartMs(123, 1, first.StartMs) != second.StartMs ||
+            library.PreviousAyahStartMs(123, 1, second.StartMs) != first.StartMs ||
+            library.NextAyahStartMs(123, 1, last.StartMs) != null ||
+            library.AyahAt(999_999, 1, first.StartMs) != null)
+            throw new Exception("Cached āyah navigation disagrees with the timing.");
+    }
+    finally
+    {
+        foreach (var segment in timing) segment.Dispose();
+    }
+    using var rules = new ListeningRules();
+    if (!rules.PreviousSurahGoesBack(3_000, 1) || rules.PreviousSurahGoesBack(3_001, 1) || rules.PreviousSurahGoesBack(0, 0) ||
+        !rules.RecordsSession(1_001, 60_000) || rules.RecordsSession(1_000, 60_000) || rules.RecordsSession(5_000, 0) ||
+        !rules.PeriodicSaveDue(10_001) || rules.PeriodicSaveDue(10_000))
+        throw new Exception("Playback rules disagree with the shared policy.");
+    Console.WriteLine("Playback rules and cached āyah navigation passed.");
 }
 
 await using (var library = new QuranLibrary())

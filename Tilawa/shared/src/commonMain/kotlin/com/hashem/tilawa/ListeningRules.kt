@@ -4,6 +4,7 @@ import kotlin.random.Random
 
 /** Stateless rules for native lists. Keys never replace the original display strings. */
 class ListeningRules {
+    // Catalogs spell compound names both عبدالباسط and عبد الباسط. Normalize only the search key.
     fun searchKey(value: String): String = buildString(value.length) {
         for (raw in value.trim()) {
             val c = if (raw in '！'..'～') raw - 0xfee0 else raw
@@ -38,15 +39,26 @@ class ListeningRules {
                 else -> lower
             })
         }
-    }
+    }.replace("عبد ال", "عبدال")
 
     fun matches(value: String, query: String): Boolean = searchKey(value).contains(searchKey(query))
 
     /** Apply to each edition in preferred order. All active filters must match the same edition. */
     fun matchesEdition(riwayah: String, style: String, timed: Boolean,
                        selectedRiwayah: String?, selectedStyle: String?, syncOnly: Boolean): Boolean =
-        (selectedRiwayah == null || selectedRiwayah == riwayah) &&
-            (selectedStyle == null || selectedStyle == style) && (!syncOnly || timed)
+        com.hashem.tilawa.domain.policy.matchesEdition(riwayah, style, timed, selectedRiwayah, selectedStyle, syncOnly)
+
+    /** Previous within a surah's first three seconds goes to the previous surah; later it restarts this one. */
+    fun previousSurahGoesBack(positionMs: Long, queueIndex: Int): Boolean =
+        com.hashem.tilawa.domain.policy.previousSurahGoesBack(positionMs, queueIndex)
+
+    /** Whether a stop at [positionMs] is worth a listening session. A second or less is not. */
+    fun recordsSession(positionMs: Long, durationMs: Long): Boolean =
+        com.hashem.tilawa.domain.policy.recordsSession(positionMs, durationMs)
+
+    /** Whether a playing surah should save its session again, at most every ten seconds. */
+    fun periodicSaveDue(sinceLastSaveMs: Long): Boolean =
+        com.hashem.tilawa.domain.policy.periodicSaveDue(sinceLastSaveMs)
 
     /** Shuffle playable queue slots once, including duplicate tracks, without mutating the source. */
     fun shuffleOrder(size: Int, seed: Int): List<Int> = (0 until size).shuffled(Random(seed))

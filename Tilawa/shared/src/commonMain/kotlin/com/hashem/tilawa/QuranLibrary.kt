@@ -18,6 +18,8 @@ import com.hashem.tilawa.domain.model.PlaybackTrack
 import com.hashem.tilawa.domain.model.Verse
 import com.hashem.tilawa.domain.model.VerseTiming
 import com.hashem.tilawa.domain.model.verseNumberAt
+import com.hashem.tilawa.domain.policy.nextAyahStartMs
+import com.hashem.tilawa.domain.policy.previousAyahStartMs
 import com.hashem.tilawa.domain.model.RecitersResult
 import com.hashem.tilawa.domain.model.EditionsResult
 import com.hashem.tilawa.domain.model.RIWAYAH_CHIPS
@@ -100,9 +102,22 @@ class QuranLibrary {
     fun verseAt(positionMs: Long, timing: List<VerseTiming>): Int? =
         verseNumberAt(positionMs, timing)
 
-    /** Resolves the active ayah for a cached timed surah without marshalling timing lists across FFI. */
+    /*
+     * Āyah position and navigation for the playing surah, from timing it already loaded, so no timing
+     * list crosses the bridge on each clock tick. Each returns null while the surah has no timing.
+     */
+
+    /** The āyah at [positionMs]; null in a gap, before āyah 1 or after the last. */
     fun ayahAt(editionId: Int, chapterId: Int, positionMs: Long): Int? =
-        repository.cachedVerseAt(editionId, chapterId, positionMs)
+        repository.cachedTiming(editionId, chapterId)?.let { verseNumberAt(positionMs, it) }
+
+    /** Where Next Āyah seeks. Null after the last āyah, so playback stays in this surah. */
+    fun nextAyahStartMs(editionId: Int, chapterId: Int, positionMs: Long): Long? =
+        repository.cachedTiming(editionId, chapterId)?.let { nextAyahStartMs(positionMs, it) }
+
+    /** Where Previous Āyah seeks: the previous āyah's start, or 0 from the first. */
+    fun previousAyahStartMs(editionId: Int, chapterId: Int, positionMs: Long): Long? =
+        repository.cachedTiming(editionId, chapterId)?.let { previousAyahStartMs(positionMs, it) }
 
     fun download(provider: String, editionId: Int, chapterId: Int): DownloadRecord =
         downloadStore.record(editionId, chapterId, provider)

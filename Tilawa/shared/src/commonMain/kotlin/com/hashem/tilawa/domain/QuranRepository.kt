@@ -13,13 +13,16 @@ import com.hashem.tilawa.domain.model.VerseTiming
  */
 internal interface QuranRepository {
     suspend fun reciters(): List<Reciter>
+    /** The reciter's recordings in Tilawa's order (`inRecordingOrder`); the first is the default. */
     suspend fun editions(reciterId: Int): List<RecitationEdition>
+    /** Every reciter's recordings together, each reciter in Tilawa's order. */
     suspend fun allEditions(): List<RecitationEdition>
     suspend fun chapters(): List<Chapter>
     suspend fun verses(chapterId: Int): List<Verse>
     suspend fun playbackStream(chapterId: Int, editionId: Int): PlaybackTrack
     suspend fun timing(chapterId: Int, editionId: Int): List<VerseTiming>?
-    fun cachedVerseAt(editionId: Int, chapterId: Int, positionMs: Long): Int? = null
+    /** The validated timing a previous call cached, without a request. */
+    fun cachedTiming(editionId: Int, chapterId: Int): List<VerseTiming>? = null
     suspend fun playbackTrack(chapterId: Int, editionId: Int): PlaybackTrack {
         val stream = playbackStream(chapterId, editionId)
         if (stream.timing != null) return stream

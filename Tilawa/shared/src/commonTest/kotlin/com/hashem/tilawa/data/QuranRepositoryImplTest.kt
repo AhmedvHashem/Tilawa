@@ -1,9 +1,7 @@
 package com.hashem.tilawa.data
 
 import com.hashem.tilawa.api.quranRequest
-
 import com.hashem.tilawa.data.local.LocalQuranTextSource
-import com.hashem.tilawa.data.remote.Mp3QuranApi
 import com.hashem.tilawa.domain.model.Chapter
 import com.hashem.tilawa.domain.model.DownloadRecord
 import com.hashem.tilawa.domain.model.DownloadStatus
@@ -15,34 +13,16 @@ import com.hashem.tilawa.domain.model.QuranException
 import com.hashem.tilawa.domain.model.TextAvailability
 import com.hashem.tilawa.domain.model.Verse
 import com.hashem.tilawa.domain.model.VerseTiming
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.respond
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.http.ContentType
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
-import io.ktor.serialization.kotlinx.json.json
+import com.hashem.tilawa.domain.model.verseNumberAt
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
-
-private data class MockRoute(
-    val pathSuffix: String,
-    val querySubstring: String? = null,
-    val responseJson: String,
-    val status: HttpStatusCode = HttpStatusCode.OK,
-    var failuresRemaining: Int = 0,
-    var failure: Throwable? = null,
-    var attempts: Int = 0,
-)
 
 class QuranRepositoryImplTest {
 
@@ -68,46 +48,6 @@ class QuranRepositoryImplTest {
     private fun unverifiedTextSource() = LocalQuranTextSource(
         manifest = LocalQuranTextSource.CONTENT_MANIFEST.copy(isVerified = false),
     )
-
-    private fun createRepository(
-        routes: List<MockRoute>,
-        customTextSource: LocalQuranTextSource? = null,
-        customDownloadStore: DownloadStore? = null,
-    ): QuranRepositoryImpl {
-        val http = HttpClient(
-            MockEngine { request ->
-                val path = request.url.encodedPath
-                val query = request.url.encodedQuery
-                val matched = routes.firstOrNull { route ->
-                    path.endsWith(route.pathSuffix) &&
-                        (route.querySubstring == null || query.contains(route.querySubstring))
-                } ?: error("No route matching: $path?$query")
-                matched.attempts++
-                matched.failure?.let { throw it }
-                if (matched.failuresRemaining > 0) {
-                    matched.failuresRemaining--
-                    error("offline")
-                }
-                respond(
-                    matched.responseJson,
-                    status = matched.status,
-                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
-                )
-            }
-        ) {
-            install(ContentNegotiation) {
-                json(Json {
-                    ignoreUnknownKeys = true
-                    coerceInputValues = true
-                })
-            }
-        }
-        return QuranRepositoryImpl(
-            api = Mp3QuranApi(http),
-            localTextSource = customTextSource ?: LocalQuranTextSource(),
-            downloadStore = customDownloadStore ?: InMemoryDownloadStore(),
-        )
-    }
 
     @Test
     fun `reciters pairs english and arabic names`() = runTest {
@@ -244,7 +184,8 @@ class QuranRepositoryImplTest {
         )
 
         val editions = repo.editions(1)
-        assertEquals(4, editions.size)
+        // Tilawa's order: Ḥafṣ Murattal, Ḥafṣ Mujawwad, Warsh, then the unknown riwayah.
+        assertEquals(listOf(101, 104, 102, 103), editions.map { it.id })
 
         val e1 = editions[0]
         assertEquals(101, e1.id)
@@ -256,7 +197,7 @@ class QuranRepositoryImplTest {
         assertEquals(setOf(1, 2, 3), e1.availableSurahs)
         assertTrue(e1.hasTiming)
 
-        val e2 = editions[1]
+        val e2 = editions[2]
         assertEquals(102, e2.id)
         assertEquals("Warsh ʿan Nāfiʿ", e2.riwayah.name)
         assertEquals(2, e2.riwayah.id)
@@ -264,7 +205,7 @@ class QuranRepositoryImplTest {
         assertEquals("معلم", e2.arabicStyle)
         assertFalse(e2.hasTiming)
 
-        val e3 = editions[2]
+        val e3 = editions[3]
         assertEquals(103, e3.id)
         assertEquals("Unspecified", e3.riwayah.name)
         assertEquals("غير محددة", e3.riwayah.arabicName)
@@ -273,7 +214,7 @@ class QuranRepositoryImplTest {
         assertFalse(e3.hasTiming)
 
         // The English catalog names a few recordings in Arabic; the style is the English term after the last dash.
-        val e4 = editions[3]
+        val e4 = editions[1]
         assertEquals("Mujawwad", e4.style)
         assertEquals("مجود", e4.arabicStyle)
         assertEquals("Tawassuṭ", e4.variant)
@@ -573,10 +514,11 @@ class QuranRepositoryImplTest {
         assertEquals(7, fetched?.size)
         assertEquals(1, reads.attempts)
         assertEquals(1, segments.attempts)
-        assertEquals(1, repo.cachedVerseAt(editionId = 101, chapterId = 1, positionMs = 0))
-        assertEquals(2, repo.cachedVerseAt(editionId = 101, chapterId = 1, positionMs = 4000))
-        assertEquals(7, repo.cachedVerseAt(editionId = 101, chapterId = 1, positionMs = 35999))
-        assertNull(repo.cachedVerseAt(editionId = 101, chapterId = 1, positionMs = 36000))
+        val cachedTiming = assertNotNull(repo.cachedTiming(editionId = 101, chapterId = 1))
+        assertEquals(1, verseNumberAt(0, cachedTiming))
+        assertEquals(2, verseNumberAt(4000, cachedTiming))
+        assertEquals(7, verseNumberAt(35999, cachedTiming))
+        assertNull(verseNumberAt(36000, cachedTiming))
 
         val cached = repo.playbackStream(chapterId = 1, editionId = 101)
         assertEquals(fetched, cached.timing)
