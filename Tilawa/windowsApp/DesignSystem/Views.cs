@@ -325,6 +325,8 @@ public static class V
             Width = size,
             Height = size,
             CornerRadius = new CornerRadius(radius),
+            // The calligraphy is a picture of Arabic script; right-to-left layout must not mirror it.
+            FlowDirection = FlowDirection.LeftToRight,
             Background = Backdrop(ThemeService.CurrentAccentRgb()),
         };
         var generation = 0;

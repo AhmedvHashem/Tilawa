@@ -29,11 +29,22 @@ public sealed class ListeningHistory
 
     public IReadOnlyList<Session> Sessions => _sessions;
 
+    private QuranLibrary? _library;
+
+    /// <summary>The saved queue at <paramref name="recording"/>, the surah a relaunch restores; null restores its edition.</summary>
+    internal SavedQueue? RestoredQueue(Recording recording) =>
+        _library is not { } core ? null : _writes.RunSync(core, library =>
+        {
+            using var native = recording.ToNative();
+            return SavedQueue.From(library.RestoredQueue(native));
+        });
+
     public event Action? Changed;
 
     /// <summary>Hydrates sessions from the shared store (called on background startup).</summary>
     internal void Attach(QuranLibrary library)
     {
+        _library = library;
         var loaded = _writes.AttachAndRead(library, ReadLocked);
         _dispatcher.Enqueue(() =>
         {
@@ -107,6 +118,15 @@ public sealed class ListeningHistory
 
         _writes.Enqueue(library => library.ClearHistory(), "History");
     }
+
+    /// <summary>Saves the queue and the surah it is on; an empty queue clears it.</summary>
+    public void SaveQueue(IReadOnlyList<Recording> recordings, int index) =>
+        _writes.Enqueue(library =>
+        {
+            var natives = recordings.Select(r => r.ToNative()).ToList();
+            try { library.SaveQueue(natives, index); }
+            finally { foreach (var native in natives) native.Dispose(); }
+        }, "Queue");
 
     /// <summary>Drains pending background writes before the shared library disposes on shutdown.</summary>
     public void Flush(int timeoutMs = 2000) => _writes.Flush(timeoutMs);

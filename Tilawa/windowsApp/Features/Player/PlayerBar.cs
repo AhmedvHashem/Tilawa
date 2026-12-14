@@ -260,7 +260,8 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private FrameworkElement Calligraphy(int id, double height, double maxWidth)
     {
         if (SurahArtwork.Outline(id) is not { } outline) return V.Text(_actions.Catalog.Chapter(id)?.DisplayName ?? L.Number(id), height * 0.6);
-        var geometry = new PathGeometry();
+        // Font outlines overlap, so they fill by winding as GDI+ and DirectWrite do; even-odd erased Al-Fatihah.
+        var geometry = new PathGeometry { FillRule = FillRule.Nonzero };
         PathFigure? figure = null;
         for (var i = 0; i < outline.Points.Length; i++)
         {
@@ -279,7 +280,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
             if (figure != null && (outline.Types[i] & 0x80) != 0) figure.IsClosed = true;
         }
         var width = Math.Min(maxWidth, height * outline.Width / outline.Height);
-        return new Microsoft.UI.Xaml.Shapes.Path { Style = V.Style("CalligraphyPath"), Data = geometry, Stretch = Stretch.Uniform, Width = width, Height = Math.Min(height, width * outline.Height / outline.Width), HorizontalAlignment = HorizontalAlignment.Center };
+        return new Microsoft.UI.Xaml.Shapes.Path { Style = V.Style("CalligraphyPath"), Data = geometry, Stretch = Stretch.Uniform, FlowDirection = FlowDirection.LeftToRight, Width = width, Height = Math.Min(height, width * outline.Height / outline.Width), HorizontalAlignment = HorizontalAlignment.Center };
     }
 
     private void UpdateTimeText(double time)

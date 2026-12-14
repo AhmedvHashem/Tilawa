@@ -50,10 +50,14 @@ public sealed partial class ContinueCard : ContentControl
         var nowPlaying = _actions.NowPlaying;
         var sessions = _history.Sessions;
         var current = nowPlaying.Current?.Recording;
-        var resumable = current == null ? sessions.FirstOrDefault(s => _actions.Catalog.Item(s.Recording) is { } item && s.ResumePositionMs(item.Edition.Revision) > 0) : null;
+        var resumable = current == null ? Unfinished(sessions, _actions.Catalog) : null;
         var earlier = sessions.Where(s => s != resumable && !nowPlaying.IsCurrent(s.Recording)).ToList();
         return (resumable, current ?? resumable?.Recording, earlier);
     }
+
+    /// <summary>The newest unfinished session the catalog still has: what the card offers with the player empty, and what a relaunch restores.</summary>
+    internal static Session? Unfinished(IEnumerable<Session> sessions, Catalog catalog) =>
+        sessions.FirstOrDefault(s => catalog.Item(s.Recording) is { } item && s.ResumePositionMs(item.Edition.Revision) > 0);
 
     /// <summary>Rebuilds the card on its next <see cref="Show"/>.</summary>
     public void Invalidate() => _signature = "";
@@ -174,7 +178,7 @@ public sealed partial class ContinueCard : ContentControl
         }
         else
         {
-            stored ??= _history.Sessions.FirstOrDefault(s => _actions.Catalog.Item(s.Recording) is { } item && s.ResumePositionMs(item.Edition.Revision) > 0);
+            stored ??= Unfinished(_history.Sessions, _actions.Catalog);
             if (stored == null) return;
             ayah = stored.Ayah;
             elapsed = stored.PositionMs / 1000.0;

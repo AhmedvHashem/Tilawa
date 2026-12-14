@@ -65,6 +65,7 @@ public static partial class Program
             TestSeekClock();
             TestQueuePlayed();
             TestPlaybackPolicy();
+            TestSurahOutlines();
             TestTextAndLocalization();
             TestLocalCollectionsStore(tempDir);
 

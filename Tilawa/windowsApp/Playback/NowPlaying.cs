@@ -31,6 +31,8 @@ public sealed class NowPlaying : IDisposable
     private bool _autoplayOnLoad = true;
     private bool _restoredPaused;
     private bool _disposed;
+    private List<Guid> _savedQueue = [];
+    private int? _savedIndex;
 
     public NowPlaying(Func<CancellationToken, Task<QuranLibrary>> getLibrary, PlaybackController player, ListeningHistory history)
     {
@@ -58,7 +60,20 @@ public sealed class NowPlaying : IDisposable
         Changed += OnChanged;
     }
 
-    private void OnChanged() => _player?.SetCanGoNext(NextItem != null);
+    private void OnChanged()
+    {
+        _player?.SetCanGoNext(NextItem != null);
+        SaveQueueIfChanged();
+    }
+
+    /// <summary>Saves the queue when its surahs or place change, so a relaunch restores it rather than the whole edition.</summary>
+    private void SaveQueueIfChanged()
+    {
+        if (_history == null || (_index == _savedIndex && _queue.Select(e => e.Id).SequenceEqual(_savedQueue))) return;
+        _savedIndex = _index;
+        _savedQueue = _queue.Select(e => e.Id).ToList();
+        _history.SaveQueue(_queue.Select(e => e.Item.Recording).ToList(), _index ?? -1);
+    }
 
     /// <summary>A load still in progress doesn't start playback once the system has slept.</summary>
     private void OnSleeping() => _autoplayOnLoad = false;
@@ -121,6 +136,21 @@ public sealed class NowPlaying : IDisposable
         var start = queue.FindIndex(q => q.Chapter.Id == item.Chapter.Id);
         Open(start, queue.Select(q => new QueueEntry(q)).ToList(),
             session.ResumePositionMs(item.Edition.Revision), autoplay: autoplay);
+    }
+
+    /// <summary>Opens a session's surah at launch, paused, in the queue it was played from.</summary>
+    internal void Restore(Catalog catalog, Session session)
+    {
+        if (_history?.RestoredQueue(session.Recording) is not { } saved || catalog.Item(session.Recording) is not { } item)
+        {
+            OpenSession(catalog, session, autoplay: false);
+            return;
+        }
+        // Surahs that left the catalog drop out around the restored one.
+        var before = saved.Recordings.Take(saved.Index).Select(catalog.Item).OfType<QueueItem>().ToList();
+        var after = saved.Recordings.Skip(saved.Index + 1).Select(catalog.Item).OfType<QueueItem>();
+        Open(before.Count, before.Append(item).Concat(after).Select(q => new QueueEntry(q)).ToList(),
+            session.ResumePositionMs(item.Edition.Revision), autoplay: false);
     }
 
     /// <summary>Resumes a session in its recording's queue, from its latest saved position.</summary>

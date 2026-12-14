@@ -34,6 +34,21 @@ public sealed record Recording(
             ReciterArabicName, ArabicStyle, ArabicRiwayah);
 }
 
+/// <summary>The queue saved at quit, at the most recently played surah, which a relaunch restores.</summary>
+public sealed record SavedQueue(IReadOnlyList<Recording> Recordings, int Index)
+{
+    internal static SavedQueue? From(Tilawa.Core.Domain.Model.SavedQueue? native)
+    {
+        if (native == null) return null;
+        using (native)
+        {
+            var recordings = native.Recordings;
+            try { return new SavedQueue(recordings.Select(Recording.From).ToList(), native.Index); }
+            finally { foreach (var recording in recordings) recording.Dispose(); }
+        }
+    }
+}
+
 public sealed record Session(Recording Recording, long PositionMs, long DurationMs, int? Ayah, double HeardFraction, long LastPlayedAtMs)
 {
     internal static Session From(ListeningSession native)
