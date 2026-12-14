@@ -13,7 +13,7 @@ internal sealed class Mpris : IDisposable
     private const string Root = "org.mpris.MediaPlayer2";
     private const string Properties = "org.freedesktop.DBus.Properties";
 
-    private readonly Playback playback;
+    private readonly NowPlaying nowPlaying;
     private readonly Action raise;
     private readonly Action quit;
     private readonly Gio.DBusConnection connection;
@@ -66,9 +66,9 @@ internal sealed class Mpris : IDisposable
     private bool lastCanPause;
     private bool lastCanSeek;
 
-    private Mpris(Playback playback, Action raise, Action quit)
+    private Mpris(NowPlaying nowPlaying, Action raise, Action quit)
     {
-        this.playback = playback;
+        this.nowPlaying = nowPlaying;
         this.raise = raise;
         this.quit = quit;
         refreshArtwork = () => { if (!disposed) RefreshArtwork(); };
@@ -88,9 +88,9 @@ internal sealed class Mpris : IDisposable
             rootId = Register(node, Root, vtable);
             playerId = Register(node, Player, vtable);
             ownerId = Gio.Functions.BusOwnNameOnConnection(connection, BusName, Gio.BusNameOwnerFlags.None, null, null);
-            playback.Changed += Publish;
-            playback.ClockChanged += Publish;
-            playback.Seeked += Seeked;
+            nowPlaying.Changed += Publish;
+            nowPlaying.ClockChanged += Publish;
+            nowPlaying.Seeked += Seeked;
         }
         catch
         {
@@ -99,9 +99,9 @@ internal sealed class Mpris : IDisposable
         }
     }
 
-    public static Mpris? Connect(Playback playback, Action raise, Action quit)
+    public static Mpris? Connect(NowPlaying nowPlaying, Action raise, Action quit)
     {
-        try { return new Mpris(playback, raise, quit); }
+        try { return new Mpris(nowPlaying, raise, quit); }
         catch (Exception error)
         {
             Console.Error.WriteLine($"Desktop media controls could not be registered: {error.Message}");
@@ -132,20 +132,20 @@ internal sealed class Mpris : IDisposable
             {
                 case "Raise": raise(); break;
                 case "Quit": quit(); break;
-                case "Play": playback.Play(); break;
-                case "Pause": playback.Pause(); break;
-                case "PlayPause": playback.Toggle(); break;
-                case "Stop": playback.Stop(); break;
+                case "Play": nowPlaying.Play(); break;
+                case "Pause": nowPlaying.Pause(); break;
+                case "PlayPause": nowPlaying.Toggle(); break;
+                case "Stop": nowPlaying.Stop(); break;
                 // Next and Previous move by surah, as the bar's buttons do.
-                case "Next": playback.NextSurah(); break;
-                case "Previous": playback.PreviousSurah(); break;
+                case "Next": nowPlaying.NextSurah(); break;
+                case "Previous": nowPlaying.PreviousSurah(); break;
                 case "Seek":
-                    if (!playback.CanSeek) break;
+                    if (!nowPlaying.Player.CanSeek) break;
                     using (var offset = parameters.GetChildValue(0))
                     {
-                        var seek = playback.Position + offset.GetInt64() / 1000;
-                        if (seek > playback.Duration) playback.NextSurah();
-                        else playback.Seek(seek);
+                        var seek = nowPlaying.Player.Position + offset.GetInt64() / 1000;
+                        if (seek > nowPlaying.Player.Duration) nowPlaying.NextSurah();
+                        else nowPlaying.Player.Seek(seek);
                     }
                     break;
                 case "SetPosition":
@@ -153,8 +153,8 @@ internal sealed class Mpris : IDisposable
                     using (var position = parameters.GetChildValue(1))
                     {
                         var target = position.GetInt64() / 1000;
-                        if (trackId.GetString(out _) == TrackPath && target >= 0 && target < playback.Duration)
-                            playback.Seek(target);
+                        if (trackId.GetString(out _) == TrackPath && target >= 0 && target < nowPlaying.Player.Duration)
+                            nowPlaying.Player.Seek(target);
                     }
                     break;
                 default:
@@ -204,9 +204,9 @@ internal sealed class Mpris : IDisposable
             using var input = new Variant(GLib.Internal.VariantOwnedHandle.FromUnowned(value));
             switch (Marshal.PtrToStringUTF8(property))
             {
-                case "Volume" when double.IsFinite(input.GetDouble()): playback.Volume = input.GetDouble(); return true;
+                case "Volume" when double.IsFinite(input.GetDouble()): nowPlaying.Player.Volume = input.GetDouble(); return true;
                 case "Rate" when input.GetDouble() == 1: return true;
-                case "Rate" when input.GetDouble() == 0: playback.Pause(); return true;
+                case "Rate" when input.GetDouble() == 0: nowPlaying.Pause(); return true;
                 default: return false;
             }
         }
@@ -227,9 +227,9 @@ internal sealed class Mpris : IDisposable
         _ => null
     };
 
-    private string TrackPath => playback.Current is { } entry ? ObjectPath + "/track/" + entry.Id.ToString("N")
+    private string TrackPath => nowPlaying.Current is { } entry ? ObjectPath + "/track/" + entry.Id.ToString("N")
         : "/org/mpris/MediaPlayer2/TrackList/NoTrack";
-    private string PlayStatus => playback.State switch
+    private string PlayStatus => nowPlaying.Player.State switch
     {
         PlaybackState.Playing => "Playing",
         PlaybackState.Preparing or PlaybackState.Buffering or PlaybackState.Paused or PlaybackState.Interrupted => "Paused",
@@ -241,13 +241,13 @@ internal sealed class Mpris : IDisposable
         "PlaybackStatus" => Variant.NewString(PlayStatus),
         "Rate" or "MinimumRate" or "MaximumRate" => Variant.NewDouble(1),
         "Metadata" => Metadata(),
-        "Volume" => Variant.NewDouble(playback.Volume),
-        "Position" => Variant.NewInt64(playback.Position * 1000),
-        "CanGoNext" => Variant.NewBoolean(playback.CanNextSurah),
-        "CanGoPrevious" => Variant.NewBoolean(playback.CanPreviousSurah),
-        "CanPlay" => Variant.NewBoolean(playback.CanPlay && (playback.State != PlaybackState.Failed || playback.Retryable)),
-        "CanPause" => Variant.NewBoolean(playback.Current != null),
-        "CanSeek" => Variant.NewBoolean(playback.CanSeek),
+        "Volume" => Variant.NewDouble(nowPlaying.Player.Volume),
+        "Position" => Variant.NewInt64(nowPlaying.Player.Position * 1000),
+        "CanGoNext" => Variant.NewBoolean(nowPlaying.CanNextSurah),
+        "CanGoPrevious" => Variant.NewBoolean(nowPlaying.CanPreviousSurah),
+        "CanPlay" => Variant.NewBoolean(nowPlaying.CanPlay && (nowPlaying.Player.State != PlaybackState.Failed || nowPlaying.Player.Retryable)),
+        "CanPause" => Variant.NewBoolean(nowPlaying.Current != null),
+        "CanSeek" => Variant.NewBoolean(nowPlaying.Player.CanSeek),
         "CanControl" => Variant.NewBoolean(true),
         _ => null
     };
@@ -257,7 +257,7 @@ internal sealed class Mpris : IDisposable
         using var type = VariantType.New("a{sv}");
         using var builder = VariantBuilder.New(type);
         Add(builder, "mpris:trackid", Variant.NewObjectPath(TrackPath));
-        if (playback.Current is { Track: var track })
+        if (nowPlaying.Current is { Item: var track })
         {
             Add(builder, "xesam:title", Variant.NewString(track.Chapter.DisplayName));
             Add(builder, "xesam:artist", Variant.NewStrv([track.Reciter.DisplayName]));
@@ -265,7 +265,7 @@ internal sealed class Mpris : IDisposable
             Add(builder, "xesam:trackNumber", Variant.NewInt32(track.Chapter.Id));
             if (CurrentArtUri(track.Chapter.Id) is { } artUrl)
                 Add(builder, "mpris:artUrl", Variant.NewString(artUrl));
-            if (playback.Duration > 0) Add(builder, "mpris:length", Variant.NewInt64(playback.Duration * 1000));
+            if (nowPlaying.Player.Duration > 0) Add(builder, "mpris:length", Variant.NewInt64(nowPlaying.Player.Duration * 1000));
         }
         return builder.End();
     }
@@ -299,16 +299,16 @@ internal sealed class Mpris : IDisposable
     {
         if (disposed) return;
         var status = PlayStatus;
-        var id = playback.Current?.Id;
-        var duration = playback.Duration;
+        var id = nowPlaying.Current?.Id;
+        var duration = nowPlaying.Player.Duration;
         var accentRgb = SurahArtwork.ActiveAccentRgb;
-        var artUri = playback.Current is { Track: var track } ? CurrentArtUri(track.Chapter.Id) : null;
-        var volume = playback.Volume;
-        var canNext = playback.CanNextSurah;
-        var canPrevious = playback.CanPreviousSurah;
-        var canPlay = playback.CanPlay && (playback.State != PlaybackState.Failed || playback.Retryable);
-        var canPause = playback.Current != null;
-        var canSeek = playback.CanSeek;
+        var artUri = nowPlaying.Current is { Item: var track } ? CurrentArtUri(track.Chapter.Id) : null;
+        var volume = nowPlaying.Player.Volume;
+        var canNext = nowPlaying.CanNextSurah;
+        var canPrevious = nowPlaying.CanPreviousSurah;
+        var canPlay = nowPlaying.CanPlay && (nowPlaying.Player.State != PlaybackState.Failed || nowPlaying.Player.Retryable);
+        var canPause = nowPlaying.Current != null;
+        var canSeek = nowPlaying.Player.CanSeek;
 
         var statusChanged = !hasPublished || status != lastStatus;
         var idChanged = id != lastId;
@@ -377,9 +377,9 @@ internal sealed class Mpris : IDisposable
     public void Dispose()
     {
         disposed = true;
-        playback.Changed -= Publish;
-        playback.ClockChanged -= Publish;
-        playback.Seeked -= Seeked;
+        nowPlaying.Changed -= Publish;
+        nowPlaying.ClockChanged -= Publish;
+        nowPlaying.Seeked -= Seeked;
         if (ownerId != 0) Gio.Functions.BusUnownName(ownerId);
         if (playerId != 0) connection.UnregisterObject(playerId);
         if (rootId != 0) connection.UnregisterObject(rootId);

@@ -29,6 +29,7 @@ Adw.Module.Initialize();
 using var resources = Gio.Resource.Load(Path.Combine(AppContext.BaseDirectory, "tilawa.gresource"));
 resources.Register();
 var application = Adw.Application.New("com.hashem.Tilawa", Gio.ApplicationFlags.FlagsNone);
+AppDependencies? app = null;
 MainWindow? window = null;
 var gstreamerWarmupScheduled = false;
 application.OnActivate += (_, _) =>
@@ -37,7 +38,7 @@ application.OnActivate += (_, _) =>
     {
         // GTK sets the default direction from the system language when it starts.
         Gtk.Widget.SetDefaultDirection(L.IsArabic ? Gtk.TextDirection.Rtl : Gtk.TextDirection.Ltr);
-        window = new MainWindow(application);
+        window = new MainWindow(application, app ??= new AppDependencies());
     }
     window.Present();
     window.AskToShare();
@@ -50,7 +51,7 @@ application.OnActivate += (_, _) =>
 application.OnShutdown += (_, _) => window?.Shutdown();
 var exitCode = application.RunWithSynchronizationContext(args);
 var restart = window?.RestartRequested == true;
-if (window != null) await window.DisposeLibraryAsync();
+if (app != null) await app.DisposeAsync();
 resources.Unregister();
 if (restart) Updates.SpawnLatest();
 return exitCode;
@@ -61,22 +62,3 @@ static extern int AddApplicationFont(IntPtr config, [MarshalAs(UnmanagedType.LPU
 // Environment.SetEnvironmentVariable does not reach native code on Linux.
 [DllImport("libc", EntryPoint = "setenv")]
 static extern int SetEnv([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value, int overwrite);
-
-namespace Tilawa.Linux
-{
-    internal static class GStreamerRuntime
-    {
-        private static bool initialized;
-
-        public static void EnsureInitialized()
-        {
-            if (initialized) return;
-            initialized = true;
-            Gst.Module.Initialize();
-            string[]? gstArgs = [];
-            Gst.Functions.Init(ref gstArgs);
-            GstPbutils.Module.Initialize();
-            GstPbutils.Functions.PbUtilsInit();
-        }
-    }
-}

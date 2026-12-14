@@ -186,7 +186,7 @@ internal static class SurahArtwork
     {
         var text = L.Number(chapterId);
         var layout = PangoCairoCreateLayout(cr);
-        var font = Names.IsArabic(text) ? $"Noto Naskh Arabic {Math.Max(14, width / 2)}px" : $"serif {Math.Max(13, width * 2 / 5)}px";
+        var font = Text.IsArabic(text) ? $"Noto Naskh Arabic {Math.Max(14, width / 2)}px" : $"serif {Math.Max(13, width * 2 / 5)}px";
         var desc = PangoFontDescriptionFromString(font);
         try
         {

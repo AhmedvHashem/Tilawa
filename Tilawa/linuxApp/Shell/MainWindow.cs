@@ -2,42 +2,30 @@ using static Tilawa.Linux.Widgets;
 
 namespace Tilawa.Linux;
 
-internal sealed partial class MainWindow
+/// <summary>
+/// The window: sidebar, header, search, page stack, queue and player. It routes between the pages, which it creates
+/// once with their inputs and callbacks, and passes them the app's changes while they show.
+/// </summary>
+internal sealed class MainWindow
 {
-    private const string Home = "home";
-    private const string Reciters = "reciters";
-    private const string History = "history";
-
-    private sealed record Route(CatalogKey Key);
-    private sealed class Page
-    {
-        public string Query = "";
-        public bool Search;
-        public double Scroll;
-        public CatalogKey? Edition;
-    }
-
     private readonly CancellationTokenSource lifetime = new();
     private readonly Adw.Application application;
-    private readonly Library library = new();
-    private readonly Playback playback;
+    private readonly AppDependencies library;
+    private readonly NowPlaying nowPlaying;
+    private readonly AppRouter router = new();
+    private readonly SurahLengths lengths;
+    private readonly RecordingActions actions;
     private readonly Mpris? mpris;
     private readonly Updates? updates;
     private readonly Adw.ApplicationWindow window;
     private readonly Adw.Banner updateBanner = Adw.Banner.New("");
     private readonly Adw.NavigationSplitView navigation = Adw.NavigationSplitView.New();
-    private readonly Adw.OverlaySplitView queuePane = Adw.OverlaySplitView.New();
+    private readonly Adw.OverlaySplitView queueSplit = Adw.OverlaySplitView.New();
     private readonly Gtk.Box sidebar = Vertical(3);
     private readonly Gtk.Box main = Vertical();
     private readonly Gtk.Stack pageStack = Gtk.Stack.New();
-    private readonly Gtk.ScrolledWindow homeHost = Gtk.ScrolledWindow.New();
-    private readonly Gtk.Box recitersHost = Vertical();
-    private readonly Gtk.ScrolledWindow historyHost = Gtk.ScrolledWindow.New();
-    private readonly Gtk.ScrolledWindow collectionHost = Gtk.ScrolledWindow.New();
     private readonly Gtk.Box reciterHost = Vertical();
-    private readonly Gtk.Box queueBody = Vertical();
     private readonly Gtk.Box collectionHeader = Horizontal();
-    private readonly Gtk.Box continueSlot = Vertical();
     private readonly Gtk.SearchBar searchBar = Gtk.SearchBar.New();
     private readonly Gtk.SearchEntry search = Gtk.SearchEntry.New();
     private readonly Adw.WindowTitle title = Adw.WindowTitle.New(L.T("Home"), "");
@@ -46,37 +34,35 @@ internal sealed partial class MainWindow
     private readonly Gtk.Button searchButton;
     private readonly Gtk.Button queueButton;
     private readonly Gtk.Button clearHistory;
-    private readonly Dictionary<string, List<Route>> paths = [];
-    private readonly Dictionary<(string, Route?), Page> pages = [];
     private readonly Dictionary<string, Gtk.ListBoxRow> sidebarRows = [];
     private readonly List<Gtk.ListBox> sidebarLists = [];
-    private Gtk.ListBox? navSidebarList;
     private Gio.SimpleAction? previousSurahAction, nextSurahAction, previousAyahAction, nextAyahAction;
-    private Gtk.ListBox? favoritesSidebarList;
     private Gtk.Label? favoritesCountLabel;
     private Gtk.Box? userCollectionsSidebarSlot;
-    private Preferences preferences;
-    private readonly string? launchedLanguage;
-    private string destination = Home;
-    private string? riwayah;
-    private string? style;
-    private bool timed;
+    private readonly HomePage homePage;
+    private readonly RecitersPage recitersPage;
+    private readonly HistoryPage historyPage;
+    private readonly CollectionPage collectionPage;
+    // Surah rows outlive a reciter page, so opening the next reciter binds rows instead of building them.
+    private readonly Stack<ReciterSurahRow> reciterRows = [];
+    private readonly PlayerBar playerBar;
+    private readonly QueuePane queue;
+    private readonly SettingsDialog settings;
     private bool restoringPage;
-    private bool askedToShare;
     private bool queueSidebarOpen;
     private int? pendingChapter;
-    private ReciterProfile? reciterProfile;
+    private ReciterDetailPage? reciterPage;
     private long renderVersion;
+    private uint durationProbeTimer;
     private UpdateState announcedUpdate;
-    private GObject.SignalHandler<GObject.Object, GObject.Object.NotifySignalArgs>? styleManagerNotifyHandler;
-    private GObject.SignalHandler<Gtk.Widget>? accentProbeMapHandler;
 
     public bool RestartRequested { get; private set; }
 
-    public MainWindow(Adw.Application application)
+    public MainWindow(Adw.Application application, AppDependencies app)
     {
         this.application = application;
-        playback = new Playback(library);
+        library = app;
+        nowPlaying = app.NowPlaying;
         window = Adw.ApplicationWindow.New(application);
         window.Title = "Tilawa";
         window.SetDefaultSize(1200, 780);
@@ -87,17 +73,30 @@ internal sealed partial class MainWindow
         var css = Gtk.CssProvider.New();
         css.LoadFromResource("/com/hashem/Tilawa/layout.css");
         Gtk.StyleContext.AddProviderForDisplay(window.GetDisplay(), css, 600);
-        preferences = PreferencesStore.Read();
-        launchedLanguage = preferences.Language;
-        ApplyPreferences();
-        Diagnostics.Apply(preferences.ShareDiagnostics == true);
+        lengths = new SurahLengths(nowPlaying);
+        actions = new RecordingActions(library.Catalog, library.UserLibrary, library.History, nowPlaying, lengths, key => OpenReciter(key),
+            (key, chapter) => OpenEdition(key, chapter), recording => NameCollection(adding: recording), ChangeLibrary, ScheduleDurationProbe);
+        var cardActions = new ReciterCardActions(library.Catalog, library.UserLibrary, nowPlaying, library.Catalog.PreferredEdition,
+            (key, edition) => OpenReciter(key, edition), ChangeLibrary);
+        homePage = new HomePage(actions, cardActions, Switch, Retry);
+        recitersPage = new RecitersPage(library.Catalog, library.UserLibrary, nowPlaying, (key, edition) => OpenReciter(key, edition), ChangeLibrary, Retry,
+            () => router.Page.Query = search.Text_ = "");
+        historyPage = new HistoryPage(actions, () => Switch(AppRouter.Reciters), Retry);
+        collectionPage = new CollectionPage(actions, Retry);
+        queue = new QueuePane(actions, () => queueSplit.ShowSidebar);
+        playerBar = new PlayerBar(actions, window.Announce);
+        settings = new SettingsDialog(window, playerBar.AccentProbe, () =>
+        {
+            playerBar.Redraw();
+            mpris?.RefreshArtwork();
+        }, ChangeLibrary);
 
         var sidebarHeader = Adw.HeaderBar.New();
         sidebarHeader.TitleWidget = Adw.WindowTitle.New("Tilawa", "");
         sidebarHeader.ShowEndTitleButtons = false;
         var mainMenu = MenuButton(sidebarHeader, "open-menu-symbolic", L.T("Main Menu"), (menu, item) =>
         {
-            item(menu, L.T("Preferences"), OpenPreferences);
+            item(menu, L.T("Preferences"), settings.Present);
             item(menu, L.T("Keyboard Shortcuts"), ShowShortcuts);
             item(menu, L.T("Quit"), application.Quit);
         });
@@ -134,37 +133,32 @@ internal sealed partial class MainWindow
         searchBar.OnNotify += (_, props) =>
         {
             if (props.Pspec.GetName() != "search-mode-enabled" || restoringPage) return;
-            CurrentPage.Search = searchBar.SearchModeEnabled;
+            router.Page.Search = searchBar.SearchModeEnabled;
         };
         search.OnSearchChanged += (_, _) =>
         {
             var query = search.Text_ ?? "";
-            if (!restoringPage && Searchable && CurrentPage.Query != query)
+            if (!restoringPage && router.Searchable && router.Page.Query != query)
             {
-                CurrentPage.Query = query;
-                if (IsRecitersGridActive) SyncReciterModel();
-                else if (reciterProfile != null) reciterProfile.Filter();
-                else if (destination == History && CurrentRoute == null) SyncHistoryView(keepScroll: false);
-                else if (IsCollection && CurrentRoute == null) RenderCollectionView(keepScroll: false);
+                router.Page.Query = query;
+                if (router.At(AppRouter.Reciters)) recitersPage.Search(query);
+                else if (reciterPage != null) reciterPage.Search(query);
+                else if (router.At(AppRouter.History)) historyPage.Search(query);
+                else if (router.IsCollection && router.Current == null) collectionPage.Show(router.CollectionId, query, keepScroll: false);
             }
         };
         search.OnStopSearch += (_, _) => searchBar.SearchModeEnabled = false;
 
-        homeHost.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
-        homeHost.Vexpand = true;
-        recitersHost.Vexpand = true;
-        historyHost.Vexpand = true;
-        collectionHost.Vexpand = true;
         reciterHost.Vexpand = true;
 
         pageStack.TransitionType = Gtk.StackTransitionType.None;
         pageStack.Hhomogeneous = false;
         pageStack.Vhomogeneous = false;
         pageStack.Vexpand = true;
-        pageStack.AddNamed(homeHost, "home");
-        pageStack.AddNamed(recitersHost, "reciters");
-        pageStack.AddNamed(historyHost, "history");
-        pageStack.AddNamed(collectionHost, "collection");
+        pageStack.AddNamed(homePage.Root, "home");
+        pageStack.AddNamed(recitersPage.Root, "reciters");
+        pageStack.AddNamed(historyPage.Root, "history");
+        pageStack.AddNamed(collectionPage.Root, "collection");
         pageStack.AddNamed(reciterHost, "reciter");
 
         updateBanner.Revealed = false;
@@ -178,69 +172,42 @@ internal sealed partial class MainWindow
         contentView.AddTopBar(header);
         contentView.Content = main;
 
-        var queueHeader = Adw.HeaderBar.New();
-        queueHeader.ShowTitle = false;
-        queueHeader.ShowBackButton = false;
-        queueHeader.ShowStartTitleButtons = false;
-        var queueView = Adw.ToolbarView.New();
-        queueView.AddTopBar(queueHeader);
-        queueView.Content = queueBody;
-
-        queuePane.Content = contentView;
-        queuePane.Sidebar = queueView;
-        queuePane.SidebarPosition = Gtk.PackType.End;
-        queuePane.MinSidebarWidth = 270;
-        queuePane.MaxSidebarWidth = 376;
-        queuePane.SidebarWidthFraction = 0.31;
-        queuePane.ShowSidebar = false;
-        queuePane.OnNotify += (_, props) =>
+        queueSplit.Content = contentView;
+        queueSplit.Sidebar = queue.Root;
+        queueSplit.SidebarPosition = Gtk.PackType.End;
+        queueSplit.MinSidebarWidth = 270;
+        queueSplit.MaxSidebarWidth = 376;
+        queueSplit.SidebarWidthFraction = 0.31;
+        queueSplit.ShowSidebar = false;
+        queueSplit.OnNotify += (_, props) =>
         {
             if (props.Pspec.GetName() != "show-sidebar") return;
-            var open = queuePane.ShowSidebar;
+            var open = queueSplit.ShowSidebar;
             queueButton.TooltipText = open ? L.T("Hide Queue") : L.T("Show Queue");
             if (open && !queueSidebarOpen)
             {
                 queueSidebarOpen = true;
-                RenderQueue(anchorOnOpen: true);
+                queue.Render(anchorOnOpen: true);
             }
             else if (!open)
             {
                 queueSidebarOpen = false;
             }
         };
-        navigation.Content = Adw.NavigationPage.New(queuePane, "Tilawa");
+        navigation.Content = Adw.NavigationPage.New(queueSplit, "Tilawa");
         navigation.ShowContent = true;
         var root = Adw.ToolbarView.New();
         root.Content = navigation;
-        var player = BuildPlayer();
-        root.AddBottomBar(player);
+        root.AddBottomBar(playerBar.Root);
         window.Content = root;
-
-        var weakMainWindow = new WeakReference<MainWindow>(this);
-        accentProbeMapHandler = (_, _) =>
-        {
-            if (weakMainWindow.TryGetTarget(out var mainWindow)) mainWindow.RefreshAccentFromTheme();
-        };
-        window.OnMap += (_, _) =>
-        {
-            if (weakMainWindow.TryGetTarget(out var mainWindow)) mainWindow.RefreshAccentFromTheme();
-        };
-        lens.AccentProbe.OnMap += accentProbeMapHandler;
-        styleManagerNotifyHandler = (_, args) =>
-        {
-            var prop = args.Pspec.GetName();
-            if (prop is "accent-color" or "dark" or "color-scheme" && weakMainWindow.TryGetTarget(out var mainWindow))
-                mainWindow.RefreshAccentFromTheme();
-        };
-        Adw.StyleManager.GetDefault().OnNotify += styleManagerNotifyHandler;
 
         var breakpoint = Adw.Breakpoint.New(Adw.BreakpointCondition.Parse("max-width: 790px")!);
         using var yes = new GObject.Value(true);
         breakpoint.AddSetter(navigation, "collapsed", yes);
-        breakpoint.AddSetter(queuePane, "collapsed", yes);
+        breakpoint.AddSetter(queueSplit, "collapsed", yes);
         breakpoint.AddSetter(destinations, "visible", yes);
         var queueBreakpoint = Adw.Breakpoint.New(Adw.BreakpointCondition.Parse("min-width: 791px and max-width: 1030px")!);
-        queueBreakpoint.AddSetter(queuePane, "collapsed", yes);
+        queueBreakpoint.AddSetter(queueSplit, "collapsed", yes);
         window.AddBreakpoint(breakpoint);
         window.AddBreakpoint(queueBreakpoint);
         destinations.Visible = false;
@@ -250,26 +217,26 @@ internal sealed partial class MainWindow
             if (navigation.Collapsed) navigation.ShowContent = false;
             mainMenu.Popup();
         });
-        RegisterCommand(application, "preferences", "<Primary>comma", OpenPreferences);
+        RegisterCommand(application, "preferences", "<Primary>comma", settings.Present);
         RegisterCommand(application, "new-collection", "<Primary>n", () => NameCollection());
         RegisterCommand(application, "search", "<Primary>f", ToggleSearch);
         RegisterCommand(application, "back", "<Alt>Left", Back);
         RegisterCommand(application, "queue", "<Primary>j", ToggleQueue);
-        Gtk.Widget[] areas = [sidebarView, main, queueView, player];
+        Gtk.Widget[] areas = [sidebarView, main, queue.Root, playerBar.Root];
         RegisterCommand(application, "next-area", "F6", () => FocusArea(areas, 1));
         RegisterCommand(application, "previous-area", "<Shift>F6", () => FocusArea(areas, -1));
         RegisterCommand(application, "quit", "<Primary>q", application.Quit);
-        previousSurahAction = RegisterCommand(application, "previous-surah", null, playback.PreviousSurah);
-        nextSurahAction = RegisterCommand(application, "next-surah", null, playback.NextSurah);
-        previousAyahAction = RegisterCommand(application, "previous-ayah", null, playback.PreviousAyah);
-        nextAyahAction = RegisterCommand(application, "next-ayah", null, playback.NextAyah);
+        previousSurahAction = RegisterCommand(application, "previous-surah", null, nowPlaying.PreviousSurah);
+        nextSurahAction = RegisterCommand(application, "next-surah", null, nowPlaying.NextSurah);
+        previousAyahAction = RegisterCommand(application, "previous-ayah", null, nowPlaying.PreviousAyah);
+        nextAyahAction = RegisterCommand(application, "next-ayah", null, nowPlaying.NextAyah);
         SyncTransportActions();
         var keys = Gtk.EventControllerKey.New();
         keys.OnKeyPressed += (_, args) =>
         {
             if (args.Keyval != 0x20 || (args.State & (Gdk.ModifierType.ControlMask | Gdk.ModifierType.AltMask)) != 0
                 || Typing || window.FocusWidget is Gtk.Button or Gtk.Range or Gtk.ListBoxRow) return false;
-            playback.Toggle();
+            nowPlaying.Toggle();
             return true;
         };
         window.AddController(keys);
@@ -294,27 +261,29 @@ internal sealed partial class MainWindow
         };
         window.AddController(transportKeys);
 
-        library.CatalogChanged += () =>
+        library.Catalog.Changed += () =>
         {
-            ResetRecitersCatalogState();
-            homeDirty = true;
-            homeRecentSignature = homeFavoritesSignature = null;
-            historyDirty = true;
-            collectionDirty = true;
-            if (CurrentRoute != null) RenderPage();
-            else if (destination == Home) ShowHomePage(ActiveScrollAdjustment?.Value ?? 0);
-            else if (destination == Reciters) ShowRecitersPage(ActiveScrollAdjustment?.Value ?? 0);
-            else if (destination == History) ShowHistoryPage(keepScroll: true);
-            else if (IsCollection) RenderCollectionView(keepScroll: true);
-            if (library.Loaded) window.Announce(L.T("Reciter catalog loaded."), Gtk.AccessibleAnnouncementPriority.Medium);
-            else if (library.Failure is { } failure) window.Announce(L.F("Catalog unavailable. {0}", failure), Gtk.AccessibleAnnouncementPriority.Medium);
+            if (library.Catalog.Loaded && !nowPlaying.CanPlay && library.History.Sessions.FirstOrDefault() is { } last
+                && library.Catalog.Resolve(last.Recording) is { } track)
+                actions.Resume(track, last, autoplay: false);
+            recitersPage.ResetCatalog();
+            homePage.ResetCatalog();
+            historyPage.MarkDirty();
+            collectionPage.MarkDirty();
+            if (router.Current != null) RenderPage();
+            else if (router.Destination == AppRouter.Home) homePage.Show(ActiveScrollAdjustment?.Value ?? 0);
+            else if (router.Destination == AppRouter.Reciters) recitersPage.Show(router.Page.Query, ActiveScrollAdjustment?.Value ?? 0);
+            else if (router.Destination == AppRouter.History) historyPage.Show(router.Page.Query, keepScroll: true);
+            else if (router.IsCollection) collectionPage.Show(router.CollectionId, router.Page.Query, keepScroll: true);
+            if (library.Catalog.Loaded) window.Announce(L.T("Reciter catalog loaded."), Gtk.AccessibleAnnouncementPriority.Medium);
+            else if (library.Catalog.Failure is { } failure) window.Announce(L.F("Catalog unavailable. {0}", failure), Gtk.AccessibleAnnouncementPriority.Medium);
         };
-        library.CollectionsChanged += () =>
+        library.UserLibrary.CollectionsChanged += () =>
         {
-            collectionDirty = true;
-            if (IsCollection && library.Collections.All(c => c.Id != CollectionId))
+            collectionPage.MarkDirty();
+            if (router.IsCollection && library.UserLibrary.Collections.All(c => c.Id != router.CollectionId))
             {
-                Switch(Home);
+                Switch(AppRouter.Home);
                 RefreshSidebarCollections();
             }
             else
@@ -322,90 +291,78 @@ internal sealed partial class MainWindow
                 RememberScroll();
                 RefreshSidebarCollections();
                 RenderHomeListening();
-                RefreshHomeFavorites();
-                RefreshRecitersFavorites();
-                reciterProfile?.RefreshFavorite();
-                RefreshHistoryFavorites();
-                if (IsCollection && CurrentRoute == null) RefreshCollectionContents();
+                homePage.RefreshFavorites();
+                historyPage.RefreshFavorites();
+                if (router.IsCollection && router.Current == null) collectionPage.RefreshContents();
             }
         };
-        library.SessionsChanged += () =>
+        library.History.SessionsChanged += () =>
         {
-            historyDirty = true;
-            clearHistory.Sensitive = library.HasSessions;
+            historyPage.SessionsChanged(showing: router.At(AppRouter.History));
+            clearHistory.Sensitive = library.History.HasSessions;
             RenderHomeListening();
         };
         // While audio plays, closing hides the window so listening continues, as on macOS.
         // Launching Tilawa again or MPRIS Raise presents it; Quit ends it.
         window.OnCloseRequest += (_, _) =>
         {
-            if (!playback.WantsPlayback) return false;
+            if (!nowPlaying.Player.WantsPlayback) return false;
             window.SetVisible(false);
             return true;
         };
-        playback.Changed += PlaybackChanged;
-        playback.ClockChanged += UpdatePlayerClock;
-        mpris = Mpris.Connect(playback, Present, application.Quit);
+        nowPlaying.Changed += PlaybackChanged;
+        nowPlaying.ClockChanged += UpdateContinueClock;
+        lengths.Changed += () =>
+        {
+            reciterPage?.RefreshDurations();
+            collectionPage.RefreshDurations();
+            queue.RefreshDurations();
+            ProbeVisibleDurations();
+        };
+        mpris = Mpris.Connect(nowPlaying, Present, application.Quit);
         updates = Updates.Connect(lifetime.Token);
         if (updates != null) updates.Changed += SyncUpdateBanner;
-        _ = library.Load(lifetime.Token);
+        _ = library.Catalog.Load(lifetime.Token);
         InitSidebar();
         RenderPage();
     }
 
     public void Present() => window.Present();
 
-    private bool IsCollection => destination.StartsWith("collection:", StringComparison.Ordinal);
-    private bool IsRecitersGridActive => destination == Reciters && CurrentRoute == null;
-    private Gtk.Adjustment? ActiveScrollAdjustment => CurrentRoute != null
-        ? reciterProfile?.Scroll.Vadjustment
-        : destination switch
+    public void AskToShare() => settings.AskToShare();
+
+    private Gtk.Adjustment? ActiveScrollAdjustment => router.Current != null
+        ? reciterPage?.Scroll.Vadjustment
+        : router.Destination switch
         {
-            Home => homeHost.Vadjustment,
-            Reciters => recitersScroll?.Vadjustment,
-            History => historyHost.Vadjustment,
-            _ when IsCollection => collectionHost.Vadjustment,
+            AppRouter.Home => homePage.Root.Vadjustment,
+            AppRouter.Reciters => recitersPage.ScrollAdjustment,
+            AppRouter.History => historyPage.Root.Vadjustment,
+            _ when router.IsCollection => collectionPage.Root.Vadjustment,
             _ => null,
         };
-    private string CollectionId => destination["collection:".Length..];
-    private List<Route> PathForDestination => paths.TryGetValue(destination, out var path) ? path : paths[destination] = [];
-    private Route? CurrentRoute => PathForDestination.LastOrDefault();
-    private Page CurrentPage => pages.TryGetValue((destination, CurrentRoute), out var page)
-        ? page : pages[(destination, CurrentRoute)] = new Page();
-    private bool Searchable => CurrentRoute != null || destination is Reciters or History || IsCollection;
-    private string DestinationName => destination switch
+    private string DestinationName => router.Destination switch
     {
-        Home => L.T("Home"),
-        Reciters => L.T("Reciters"),
-        History => L.T("History"),
-        _ => library.Collections.FirstOrDefault(c => c.Id == CollectionId)?.Title ?? L.T("Collection")
-
+        AppRouter.Home => L.T("Home"),
+        AppRouter.Reciters => L.T("Reciters"),
+        AppRouter.History => L.T("History"),
+        _ => library.UserLibrary.Collections.FirstOrDefault(c => c.Id == router.CollectionId)?.Title ?? L.T("Collection")
     };
 
     private void RememberScroll()
     {
-        if (ActiveScrollAdjustment is { } adj) CurrentPage.Scroll = adj.Value;
+        if (ActiveScrollAdjustment is { } adj) router.Page.Scroll = adj.Value;
     }
 
     private void Switch(string target)
     {
-        if (destination == target)
+        if (router.At(target))
         {
-            if (CurrentRoute == null)
-            {
-                navigation.ShowContent = true;
-                return;
-            }
-            RememberScroll();
-            PathForDestination.Clear();
-            pendingChapter = null;
             navigation.ShowContent = true;
-            SelectSidebarRow();
-            RenderPage();
             return;
         }
         RememberScroll();
-        destination = target;
+        router.Select(target);
         pendingChapter = null;
         navigation.ShowContent = true;
         SelectSidebarRow();
@@ -415,29 +372,22 @@ internal sealed partial class MainWindow
     private void OpenReciter(CatalogKey key, EditionInfo? edition = null, int? chapter = null)
     {
         RememberScroll();
-        var route = new Route(key);
-        var path = PathForDestination;
-        var existing = path.LastIndexOf(route);
-        if (existing >= 0) path.RemoveRange(existing + 1, path.Count - existing - 1);
-        else
+        if (router.Push(key) && edition == null)
         {
-            path.Add(route);
-            if (edition == null)
-            {
-                CurrentPage.Edition = null;
-                CurrentPage.Query = "";
-                CurrentPage.Scroll = 0;
-            }
+            router.Page.Edition = null;
+            router.Page.Query = "";
+            router.Page.Scroll = 0;
         }
         pendingChapter = null;
         if (edition != null)
         {
-            if (CurrentPage.Edition != edition.Key) CurrentPage.Scroll = 0;
-            CurrentPage.Edition = edition.Key;
-            if (chapter is { } id && edition.Available.Contains(id) && library.Chapter(id) is { } target)
+            var page = router.Page;
+            if (page.Edition != edition.Key) page.Scroll = 0;
+            page.Edition = edition.Key;
+            if (chapter is { } id && edition.Available.Contains(id) && library.Catalog.Chapter(id) is { } target)
             {
                 pendingChapter = id;
-                if (!MatchesChapter(target, Query)) CurrentPage.Query = "";
+                if (!MatchesChapter(target, Text.SearchKey(page.Query.Trim()))) page.Query = "";
             }
         }
         navigation.ShowContent = true;
@@ -446,41 +396,73 @@ internal sealed partial class MainWindow
 
     private void OpenEdition(CatalogKey key, int? chapter = null)
     {
-        if (library.Edition(key) is { } edition) OpenReciter(edition.Reciter, edition, chapter);
+        if (library.Catalog.Edition(key) is { } edition) OpenReciter(edition.Reciter, edition, chapter);
+    }
+
+    private void RenderReciterRoute(double initialScroll = 0)
+    {
+        if (router.Current is not { } route) return;
+        var reciter = library.Catalog.Reciter(route.Key);
+        if (reciter == null)
+        {
+            var clamp = Adw.Clamp.New();
+            clamp.MaximumSize = 1200;
+            clamp.Child = Pad(library.Catalog.Loaded ? Unavailable(L.T("This reciter is no longer in the catalog."))
+                : CatalogStatus(library.Catalog.Failure, Retry), 24, 28);
+            reciterHost.Append(Scroll(clamp));
+            return;
+        }
+
+        var chapter = pendingChapter;
+        pendingChapter = null;
+        var page = router.Page;
+        var detail = reciterPage = new ReciterDetailPage(reciter, page.Edition, actions, reciterRows, edition => page.Edition = edition);
+        reciterHost.Append(detail.Scroll);
+        var targetPos = detail.Search(page.Query, chapter, fillAtOnce: chapter != null || initialScroll > 0);
+        var version = ++renderVersion;
+        if (targetPos != null || initialScroll > 0)
+        {
+            GLib.Functions.IdleAdd(200, () =>
+            {
+                if (version != renderVersion || !ReferenceEquals(reciterPage, detail)) return false;
+                if (targetPos is { } pos) detail.ScrollToPosition(pos);
+                else detail.SetScrollPosition(initialScroll);
+                return false;
+            });
+        }
     }
 
     private void Back()
     {
-        var path = PathForDestination;
-        if (path.Count == 0)
+        if (router.Current == null)
         {
             if (navigation.Collapsed) navigation.ShowContent = false;
             return;
         }
         RememberScroll();
-        path.RemoveAt(path.Count - 1);
+        router.Back();
         pendingChapter = null;
         RenderPage();
     }
 
     private void ToggleSearch()
     {
-        if (!Searchable) return;
+        if (!router.Searchable) return;
         searchBar.SearchModeEnabled = !searchBar.SearchModeEnabled;
         if (searchBar.SearchModeEnabled) search.GrabFocus();
     }
 
-    private void ToggleQueue() => queuePane.ShowSidebar = !queuePane.ShowSidebar;
+    private void ToggleQueue() => queueSplit.ShowSidebar = !queueSplit.ShowSidebar;
 
     private void InitSidebar()
     {
-        navSidebarList = Gtk.ListBox.New();
+        var navSidebarList = Gtk.ListBox.New();
         navSidebarList.AddCssClass("navigation-sidebar");
         navSidebarList.SelectionMode = Gtk.SelectionMode.Single;
         navSidebarList.ActivateOnSingleClick = true;
-        AddSidebarRow(navSidebarList, Home, L.T("Home"), "go-home-symbolic");
-        AddSidebarRow(navSidebarList, Reciters, L.T("Reciters"), "system-users-symbolic");
-        AddSidebarRow(navSidebarList, History, L.T("History"), "document-open-recent-symbolic");
+        AddSidebarRow(navSidebarList, AppRouter.Home, L.T("Home"), "go-home-symbolic");
+        AddSidebarRow(navSidebarList, AppRouter.Reciters, L.T("Reciters"), "system-users-symbolic");
+        AddSidebarRow(navSidebarList, AppRouter.History, L.T("History"), "document-open-recent-symbolic");
         sidebar.Append(navSidebarList);
         sidebarLists.Add(navSidebarList);
 
@@ -491,12 +473,12 @@ internal sealed partial class MainWindow
         heading.Append(Icon("list-add-symbolic", L.T("New Collection"), () => NameCollection()));
         sidebar.Append(Pad(heading, 4, 10));
 
-        favoritesSidebarList = Gtk.ListBox.New();
+        var favoritesSidebarList = Gtk.ListBox.New();
         favoritesSidebarList.AddCssClass("navigation-sidebar");
         favoritesSidebarList.SelectionMode = Gtk.SelectionMode.Single;
         favoritesSidebarList.ActivateOnSingleClick = true;
-        favoritesCountLabel = AddSidebarRow(favoritesSidebarList, "collection:" + library.Favorites.Id, L.T("Favorites"), "starred-symbolic",
-            library.Favorites.Items.Length + library.Favorites.Reciters.Length);
+        favoritesCountLabel = AddSidebarRow(favoritesSidebarList, AppRouter.Collection(library.UserLibrary.Favorites.Id), L.T("Favorites"), "starred-symbolic",
+            library.UserLibrary.Favorites.Items.Length + library.UserLibrary.Favorites.Reciters.Length);
         sidebar.Append(favoritesSidebarList);
         sidebarLists.Add(favoritesSidebarList);
 
@@ -522,16 +504,17 @@ internal sealed partial class MainWindow
         }
         if (userIndex is { } index)
         {
+            var collectionId = AppRouter.CollectionIdOf(id)!;
             var menu = MenuButton(row, "view-more-symbolic", L.F("Actions for {0}", name), (m, add) =>
             {
-                add(m, L.T("Rename…"), () => { if (library.Collections.FirstOrDefault(c => "collection:" + c.Id == id) is { } col) NameCollection(col); });
-                add(m, L.T("Delete…"), () => { if (library.Collections.FirstOrDefault(c => "collection:" + c.Id == id) is { } col) ConfirmDeleteCollection(col); });
-                if (index > 0) add(m, L.T("Move Up"), () => ChangeLibrary(() => library.MoveCollection(id["collection:".Length..], index - 1)));
-                if (index < library.Collections.Length - 2) add(m, L.T("Move Down"), () => ChangeLibrary(() => library.MoveCollection(id["collection:".Length..], index + 1)));
+                add(m, L.T("Rename…"), () => { if (library.UserLibrary.Collections.FirstOrDefault(c => c.Id == collectionId) is { } col) NameCollection(col); });
+                add(m, L.T("Delete…"), () => { if (library.UserLibrary.Collections.FirstOrDefault(c => c.Id == collectionId) is { } col) ConfirmDeleteCollection(col); });
+                if (index > 0) add(m, L.T("Move Up"), () => ChangeLibrary(() => library.UserLibrary.MoveCollection(collectionId, index - 1)));
+                if (index < library.UserLibrary.Collections.Length - 2) add(m, L.T("Move Down"), () => ChangeLibrary(() => library.UserLibrary.MoveCollection(collectionId, index + 1)));
             });
             line.Append(menu);
             Context(row, menu);
-            DragRow(container, row, "collections", id, from => ChangeLibrary(() => library.MoveCollection(from["collection:".Length..], index)));
+            DragRow(container, row, "collections", id, from => ChangeLibrary(() => library.UserLibrary.MoveCollection(AppRouter.CollectionIdOf(from)!, index)));
         }
         row.Child = line;
         SetRowAction(row, () => Switch(id));
@@ -543,24 +526,23 @@ internal sealed partial class MainWindow
     private void RefreshSidebarCollections()
     {
         if (favoritesCountLabel != null)
-            UpdateLabel(favoritesCountLabel, L.Number(library.Favorites.Items.Length + library.Favorites.Reciters.Length));
+            UpdateLabel(favoritesCountLabel, L.Number(library.UserLibrary.Favorites.Items.Length + library.UserLibrary.Favorites.Reciters.Length));
         if (userCollectionsSidebarSlot == null) return;
 
-        foreach (var key in sidebarRows.Keys.Where(k => k.StartsWith("collection:", StringComparison.Ordinal) && k != "collection:" + library.Favorites.Id).ToArray())
+        foreach (var key in sidebarRows.Keys.Where(k => AppRouter.CollectionIdOf(k) is { } id && id != library.UserLibrary.Favorites.Id).ToArray())
             sidebarRows.Remove(key);
         if (sidebarLists.Count > 2) sidebarLists.RemoveRange(2, sidebarLists.Count - 2);
-        for (var child = userCollectionsSidebarSlot.GetFirstChild(); child != null; child = userCollectionsSidebarSlot.GetFirstChild())
-            userCollectionsSidebarSlot.Remove(child);
+        RemoveAll(userCollectionsSidebarSlot);
 
-        if (library.Collections.Length > 1)
+        if (library.UserLibrary.Collections.Length > 1)
         {
             userCollectionsSidebarSlot.Append(Pad(Gtk.Separator.New(Gtk.Orientation.Horizontal), 4, 8));
             var users = Gtk.ListBox.New();
             users.AddCssClass("navigation-sidebar");
             users.SelectionMode = Gtk.SelectionMode.Single;
             users.ActivateOnSingleClick = true;
-            foreach (var (collection, index) in library.Collections.Skip(1).Select((c, i) => (c, i)))
-                AddSidebarRow(users, "collection:" + collection.Id, collection.Name, "view-list-symbolic", collection.Items.Length, index);
+            foreach (var (collection, index) in library.UserLibrary.Collections.Skip(1).Select((c, i) => (c, i)))
+                AddSidebarRow(users, AppRouter.Collection(collection.Id), collection.Name, "view-list-symbolic", collection.Items.Length, index);
             userCollectionsSidebarSlot.Append(users);
             sidebarLists.Add(users);
         }
@@ -569,7 +551,7 @@ internal sealed partial class MainWindow
 
     private void SelectSidebarRow()
     {
-        sidebarRows.TryGetValue(destination, out var activeRow);
+        sidebarRows.TryGetValue(router.Destination, out var activeRow);
         foreach (var list in sidebarLists)
         {
             if (activeRow != null && ReferenceEquals(activeRow.Parent, list)) list.SelectRow(activeRow);
@@ -579,79 +561,95 @@ internal sealed partial class MainWindow
 
     private void RenderPage()
     {
-        var route = CurrentRoute;
+        var route = router.Current;
         title.Title = route == null ? DestinationName : "";
         back.Visible = route != null;
-        searchButton.Visible = Searchable;
-        clearHistory.Visible = route == null && destination == History;
+        searchButton.Visible = router.Searchable;
+        clearHistory.Visible = router.At(AppRouter.History);
         collectionHeader.Visible = false;
-        for (var child = collectionHeader.GetFirstChild(); child != null; child = collectionHeader.GetFirstChild()) collectionHeader.Remove(child);
-        if (route == null && IsCollection && library.Collections.FirstOrDefault(c => c.Id == CollectionId && !c.IsFavorites) is { } collection)
+        RemoveAll(collectionHeader);
+        if (route == null && router.IsCollection && library.UserLibrary.Collections.FirstOrDefault(c => c.Id == router.CollectionId && !c.IsFavorites) is { } collection)
         {
-            var actions = MenuButton(collectionHeader, "view-more-symbolic", L.T("Collection Actions"), (menu, item) =>
+            var menu = MenuButton(collectionHeader, "view-more-symbolic", L.T("Collection Actions"), (model, item) =>
             {
-                item(menu, L.T("Rename…"), () => NameCollection(collection));
-                item(menu, L.T("Delete…"), () => ConfirmDeleteCollection(collection));
+                item(model, L.T("Rename…"), () => NameCollection(collection));
+                item(model, L.T("Delete…"), () => ConfirmDeleteCollection(collection));
             });
-            collectionHeader.Append(actions);
+            collectionHeader.Append(menu);
             collectionHeader.Visible = true;
         }
+        var page = router.Page;
         restoringPage = true;
-        search.PlaceholderText = route != null ? L.T("Search surahs…") : destination switch
+        search.PlaceholderText = route != null ? L.T("Search surahs…") : router.Destination switch
         {
-            Reciters => L.T("Search reciters…"),
-            History => L.T("Search history…"),
+            AppRouter.Reciters => L.T("Search reciters…"),
+            AppRouter.History => L.T("Search history…"),
             _ => L.T("Filter collection…")
         };
-        search.Text_ = CurrentPage.Query;
-        searchBar.SearchModeEnabled = Searchable && CurrentPage.Search;
+        search.Text_ = page.Query;
+        searchBar.SearchModeEnabled = router.Searchable && page.Search;
         restoringPage = false;
-        clearHistory.Sensitive = library.HasSessions;
+        clearHistory.Sensitive = library.History.HasSessions;
 
         ClearTransientBody();
         if (route != null)
         {
             pageStack.VisibleChildName = "reciter";
-            RenderReciterRoute(CurrentPage.Scroll);
+            RenderReciterRoute(page.Scroll);
         }
-        else if (destination == Home)
+        else if (router.Destination == AppRouter.Home)
         {
             pageStack.VisibleChildName = "home";
-            ShowHomePage(CurrentPage.Scroll);
+            homePage.Show(page.Scroll);
         }
-        else if (destination == Reciters)
+        else if (router.Destination == AppRouter.Reciters)
         {
             pageStack.VisibleChildName = "reciters";
-            ShowRecitersPage(CurrentPage.Scroll);
+            recitersPage.Show(page.Query, page.Scroll);
         }
-        else if (destination == History)
+        else if (router.Destination == AppRouter.History)
         {
             pageStack.VisibleChildName = "history";
-            ShowHistoryPage(false, CurrentPage.Scroll);
+            historyPage.Show(page.Query, keepScroll: false, page.Scroll);
         }
         else
         {
             pageStack.VisibleChildName = "collection";
-            RenderCollectionView(false, CurrentPage.Scroll);
+            collectionPage.Show(router.CollectionId, page.Query, keepScroll: false, page.Scroll);
         }
     }
 
     private void ClearTransientBody()
     {
-        StopPageDurationProbes();
-        continueIdentity = null;
-        continuePosition = null;
-        continueResume = null;
-        if (reciterProfile != null)
-        {
-            reciterProfile.Dispose();
-            reciterProfile = null;
-        }
-        for (var child = reciterHost.GetFirstChild(); child != null; child = reciterHost.GetFirstChild())
-            reciterHost.Remove(child);
+        CancelDurationProbe();
+        historyPage.Leave();
+        reciterPage?.Dispose();
+        reciterPage = null;
+        RemoveAll(reciterHost);
     }
 
-    private void Retry() => _ = library.Load(lifetime.Token);
+    private void RenderHomeListening()
+    {
+        if (router.At(AppRouter.Home)) homePage.RenderListening();
+    }
+
+    private void PlaybackChanged()
+    {
+        SyncTransportActions();
+        historyPage.RefreshPlayback();
+        collectionPage.RefreshPlayback();
+        RenderHomeListening();
+        historyPage.PlaybackChanged(showing: router.At(AppRouter.History));
+        UpdateContinueClock();
+    }
+
+    private void UpdateContinueClock()
+    {
+        if (router.At(AppRouter.Home)) homePage.UpdateClock();
+        else if (router.At(AppRouter.History)) historyPage.UpdateClock();
+    }
+
+    private void Retry() => _ = library.Catalog.Load(lifetime.Token);
 
     private void ChangeLibrary(Action change)
     {
@@ -691,8 +689,8 @@ internal sealed partial class MainWindow
             var text = weakEntry.TryGetTarget(out var targetEntry) ? targetEntry.Text_ ?? "" : "";
             ChangeLibrary(() =>
             {
-                if (existing != null) library.RenameCollection(existing.Id, text);
-                else if (library.CreateCollection(text, adding) is { } id && adding == null) Switch("collection:" + id);
+                if (existing != null) library.UserLibrary.RenameCollection(existing.Id, text);
+                else if (library.UserLibrary.CreateCollection(text, adding) is { } id && adding == null) Switch(AppRouter.Collection(id));
             });
         };
         dialog.Present(window);
@@ -712,170 +710,20 @@ internal sealed partial class MainWindow
     }
 
     private void ConfirmClearHistory() => Confirm(L.T("Clear History?"), L.T("Listening history and saved resume positions will be removed."),
-        L.T("Clear History"), () => { library.ClearHistory(); SyncHistoryView(keepScroll: true); });
+        L.T("Clear History"), () => { library.History.ClearHistory(); historyPage.Sync(keepScroll: true); });
 
     private void ConfirmDeleteCollection(Collection collection) => Confirm(L.F("Delete “{0}”?", collection.Name),
-
-        L.T("This removes the collection from your library."), L.T("Delete"), () => library.DeleteCollection(collection.Id));
-
-    private void OpenPreferences()
-    {
-        var dialog = Adw.PreferencesDialog.New();
-        dialog.Title = L.T("Preferences");
-        var page = Adw.PreferencesPage.New();
-        page.Title = L.T("General");
-        page.IconName = "preferences-system-symbolic";
-        page.Add(LanguagePreference());
-        var group = Adw.PreferencesGroup.New();
-        group.Title = L.T("Appearance");
-        AddPreference(L.T("Style"), [L.T("System"), L.T("Light"), L.T("Dark")], preferences.Appearance, choice => preferences with { Appearance = choice });
-        AddPreference(L.T("Accent Color"), [L.T("System"), L.T("Green"), L.T("Gold")], preferences.Accent, choice => preferences with { Accent = choice });
-        page.Add(group);
-        // Only a build that can send reports offers the choice.
-        if (Diagnostics.IsAvailable)
-        {
-            var privacy = Adw.PreferencesGroup.New();
-            privacy.Title = L.T("Privacy");
-            var share = Adw.SwitchRow.New();
-            share.Title = L.T("Share Crash Reports");
-            share.Subtitle = L.T("Crash reports and anonymous launch counts, with your distribution and version. Never what you listen to or search for.");
-            share.Active = preferences.ShareDiagnostics == true;
-            share.OnNotify += (sender, args) =>
-            {
-                if (args.Pspec.GetName() == "active" && sender is Adw.SwitchRow switchRow) SetSharing(switchRow.Active);
-            };
-            privacy.Add(share);
-            page.Add(privacy);
-        }
-        dialog.Add(page);
-        dialog.Present(window);
-
-        void AddPreference(string name, string[] options, uint initial, Func<uint, Preferences> update)
-        {
-            var row = Adw.ComboRow.New();
-            row.Title = name;
-            row.Model = Gtk.StringList.New(options);
-            row.Selected = initial;
-            row.OnNotify += (sender, args) =>
-            {
-                if (args.Pspec.GetName() != "selected" || sender is not Adw.ComboRow combo) return;
-                preferences = update(combo.Selected);
-                ApplyPreferences();
-                SavePreferences();
-            };
-            group.Add(row);
-        }
-    }
-
-    /// <summary>The interface language, which applies when Tilawa next opens.</summary>
-    private Adw.PreferencesGroup LanguagePreference()
-    {
-        var group = Adw.PreferencesGroup.New();
-        var row = Adw.ComboRow.New();
-        row.Title = L.T("Language");
-        // Each language is named in itself.
-        row.Model = Gtk.StringList.New([L.T("System"), "English", "العربية"]);
-        row.Selected = (uint)Array.IndexOf(PreferencesStore.Languages, preferences.Language);
-        row.OnNotify += (sender, args) =>
-        {
-            if (args.Pspec.GetName() != "selected" || sender is not Adw.ComboRow combo) return;
-            preferences = preferences with { Language = PreferencesStore.Languages[combo.Selected] };
-            combo.Subtitle = preferences.Language == launchedLanguage ? "" : L.T("Tilawa changes language when it opens again.");
-            SavePreferences();
-        };
-        group.Add(row);
-        return group;
-    }
-
-    /// <summary>Asked once, on the first launch of a build that can send reports.</summary>
-    public void AskToShare()
-    {
-        if (askedToShare || !Diagnostics.IsAvailable || preferences.ShareDiagnostics != null) return;
-        askedToShare = true;
-        var dialog = Adw.AlertDialog.New(L.T("Share Crash Reports?"), Diagnostics.ConsentMessage);
-        dialog.AddResponse("decline", L.T("Don’t Share"));
-        dialog.AddResponse("share", L.T("Share"));
-        dialog.CloseResponse = "decline";
-        dialog.OnResponse += (_, args) => SetSharing(args.Response == "share");
-        dialog.Present(window);
-    }
-
-    private void SetSharing(bool sharing)
-    {
-        if (preferences.ShareDiagnostics == sharing) return;
-        preferences = preferences with { ShareDiagnostics = sharing };
-        Diagnostics.Apply(sharing);
-        SavePreferences();
-    }
-
-    private void SavePreferences() => ChangeLibrary(() => PreferencesStore.Write(preferences));
-
-    private void ApplyPreferences()
-    {
-        Adw.StyleManager.GetDefault().ColorScheme = preferences.Appearance switch
-        {
-            1 => Adw.ColorScheme.ForceLight,
-            2 => Adw.ColorScheme.ForceDark,
-            _ => Adw.ColorScheme.Default
-        };
-        window.RemoveCssClass("tilawa-accent-green");
-        window.RemoveCssClass("tilawa-accent-gold");
-        if (preferences.Accent > 0) window.AddCssClass(preferences.Accent == 1 ? "tilawa-accent-green" : "tilawa-accent-gold");
-        SurahArtwork.ActiveAccentRgb = preferences.Accent switch
-        {
-            1 => 0x3FBF8Fu,
-            2 => 0xD8B463u,
-            _ => ResolveSystemAccentRgb(),
-        };
-        lens?.ForceRedraw();
-        mpris?.RefreshArtwork();
-    }
-
-    private void RefreshAccentFromTheme()
-    {
-        if (preferences.Accent != 0) return;
-        var next = ResolveSystemAccentRgb();
-        if (next == SurahArtwork.ActiveAccentRgb) return;
-        SurahArtwork.ActiveAccentRgb = next;
-        lens?.ForceRedraw();
-        mpris?.RefreshArtwork();
-    }
-
-    private uint ResolveSystemAccentRgb()
-    {
-        if (lens?.AccentProbe is { } probe && probe.GetMapped())
-        {
-            SurahArtwork.GetWidgetColor(probe.Handle.DangerousGetHandle(), out var c);
-            return PackRgb(c.Red, c.Green, c.Blue) ?? 0x3584E4u;
-        }
-        try
-        {
-            using var accent = Adw.StyleManager.GetDefault().GetAccentColorRgba();
-            return PackRgb(accent.Red, accent.Green, accent.Blue) ?? 0x3584E4u;
-        }
-        catch
-        {
-            return 0x3584E4u;
-        }
-    }
-
-    private static uint? PackRgb(float red, float green, float blue)
-    {
-        var r = (uint)Math.Clamp((int)MathF.Round(red * 255f), 0, 255);
-        var g = (uint)Math.Clamp((int)MathF.Round(green * 255f), 0, 255);
-        var b = (uint)Math.Clamp((int)MathF.Round(blue * 255f), 0, 255);
-        return r != 0 || g != 0 || b != 0 ? (r << 16) | (g << 8) | b : null;
-    }
+        L.T("This removes the collection from your library."), L.T("Delete"), () => library.UserLibrary.DeleteCollection(collection.Id));
 
     private bool Typing => window.FocusWidget is Gtk.Editable or Gtk.TextView
         || window.FocusWidget?.GetAncestor(Gtk.Entry.GetGType()) != null;
 
     private void SyncTransportActions()
     {
-        previousSurahAction?.SetEnabled(playback.CanPreviousSurah);
-        nextSurahAction?.SetEnabled(playback.CanNextSurah);
-        previousAyahAction?.SetEnabled(playback.HasTiming);
-        nextAyahAction?.SetEnabled(playback.HasTiming);
+        previousSurahAction?.SetEnabled(nowPlaying.CanPreviousSurah);
+        nextSurahAction?.SetEnabled(nowPlaying.CanNextSurah);
+        previousAyahAction?.SetEnabled(nowPlaying.HasTiming);
+        nextAyahAction?.SetEnabled(nowPlaying.HasTiming);
     }
 
     private void FocusArea(Gtk.Widget[] areas, int direction)
@@ -991,19 +839,60 @@ internal sealed partial class MainWindow
         }
     }
 
+    private void ScheduleDurationProbe()
+    {
+        if (lifetime.IsCancellationRequested) return;
+        CancelDurationProbe();
+        durationProbeTimer = GLib.Functions.TimeoutAdd(0, 120, () =>
+        {
+            durationProbeTimer = 0;
+            ProbeVisibleDurations();
+            return false;
+        });
+    }
+
+    private void CancelDurationProbe()
+    {
+        if (durationProbeTimer == 0) return;
+        GLib.Source.Remove(durationProbeTimer);
+        durationProbeTimer = 0;
+    }
+
+    /// <summary>Reads the lengths of the surahs in view: on the page that shows, then in the queue.</summary>
+    private void ProbeVisibleDurations()
+    {
+        if (lifetime.IsCancellationRequested || lengths.Busy) return;
+        if (router.Current != null && reciterPage != null)
+        {
+            if (!ProbeVisible(reciterPage.RealizedProbeTargets(), reciterPage.Scroll)) return;
+        }
+        else if (router.IsCollection && router.Current == null)
+        {
+            if (!ProbeVisible(collectionPage.ProbeTargets(), collectionPage.Root)) return;
+        }
+        if (queueSplit.ShowSidebar && queue.Viewport is { } viewport) ProbeVisible(queue.ProbeTargets(), viewport);
+    }
+
+    /// <summary>Returns false once two reads are running.</summary>
+    private bool ProbeVisible(IEnumerable<(Gtk.Widget Row, Gtk.Label Label, QueueItem Track)> rows, Gtk.ScrolledWindow viewport)
+    {
+        foreach (var (row, label, track) in rows)
+        {
+            if (!row.GetMapped() || !row.ComputeBounds(viewport, out var bounds)) continue;
+            using (bounds)
+            {
+                if (bounds!.GetY() + bounds.GetHeight() < 0 || bounds.GetY() > viewport.GetHeight()) continue;
+            }
+            if (lengths.Time(track) is { Length: > 0 } known) UpdateLabel(label, known);
+            else if (lengths.Probe(track) && lengths.Busy) return false;
+        }
+        return true;
+    }
+
     public void Shutdown()
     {
         lifetime.Cancel();
-        if (styleManagerNotifyHandler != null)
-        {
-            Adw.StyleManager.GetDefault().OnNotify -= styleManagerNotifyHandler;
-            styleManagerNotifyHandler = null;
-        }
-        if (accentProbeMapHandler != null)
-        {
-            lens.AccentProbe.OnMap -= accentProbeMapHandler;
-            accentProbeMapHandler = null;
-        }
+        settings.Dispose();
         if (updates != null)
         {
             updates.Changed -= SyncUpdateBanner;
@@ -1011,17 +900,13 @@ internal sealed partial class MainWindow
         }
         mpris?.Dispose();
         ClearTransientBody();
-        StopDurationProbes();
-        reciterCardPool.Clear();
-        queueAnchorVersion++;
-        boundQueueStaticItems.Clear();
-        realizedQueueRows.Clear();
-        queueRowPool.Clear();
-        historyRowPool.Clear();
-        collectionRowPool.Clear();
-        playback.Dispose();
+        lengths.Dispose();
+        recitersPage.Dispose();
+        queue.Dispose();
+        playerBar.Dispose();
+        historyPage.Dispose();
+        collectionPage.Dispose();
+        nowPlaying.Dispose();
         lifetime.Dispose();
     }
-
-    public ValueTask DisposeLibraryAsync() => library.DisposeAsync();
 }

@@ -10,7 +10,7 @@ internal sealed class AyahLens
     private static readonly Pango.FontDescription ActiveLabelFont = Pango.FontDescription.FromString("sans bold 8px");
     private static readonly (double X, double Y)[] OctagonVertices = CreateOctagonVertices();
 
-    private readonly Playback playback;
+    private readonly NowPlaying nowPlaying;
     private bool dragging;
     private double origin;
     private double pointerX;
@@ -45,9 +45,9 @@ internal sealed class AyahLens
         return vertices;
     }
 
-    public AyahLens(Playback playback)
+    public AyahLens(NowPlaying nowPlaying)
     {
-        this.playback = playback;
+        this.nowPlaying = nowPlaying;
         Widget.Hexpand = true;
         Widget.Focusable = false;
         View.Hexpand = true;
@@ -60,15 +60,15 @@ internal sealed class AyahLens
         accessible.OnValueChanged += (_, _) =>
         {
             var index = (int)Math.Round(accessible.GetValue());
-            if (!updatingAccessible && index >= 0 && index < playback.Timing.Count)
-                playback.Seek(playback.Timing[index].StartMs);
+            if (!updatingAccessible && index >= 0 && index < nowPlaying.Timing.Count)
+                nowPlaying.Player.Seek(nowPlaying.Timing[index].StartMs);
         };
         var accessibleKeys = Gtk.EventControllerKey.New();
         accessibleKeys.PropagationPhase = Gtk.PropagationPhase.Capture;
         accessibleKeys.OnKeyPressed += (_, args) =>
         {
-            if (args.Keyval == 0xff51) { playback.PreviousAyah(); return true; }
-            if (args.Keyval == 0xff53) { playback.NextAyah(); return true; }
+            if (args.Keyval == 0xff51) { nowPlaying.PreviousAyah(); return true; }
+            if (args.Keyval == 0xff53) { nowPlaying.NextAyah(); return true; }
             return false;
         };
         accessible.AddController(accessibleKeys);
@@ -94,24 +94,24 @@ internal sealed class AyahLens
             drag.SetState(Gtk.EventSequenceState.Claimed);
             dragging = true;
             lastHoverIdx = -1;
-            origin = playback.Position;
+            origin = nowPlaying.Player.Position;
             pointerX = args.StartX;
             pointerY = args.StartY;
-            identity = playback.Current?.Id;
+            identity = nowPlaying.Current?.Id;
             accessible.GrabFocus();
         };
         drag.OnDragUpdate += (_, args) =>
         {
             if (Math.Abs(args.OffsetX) > 3 || preview != null)
-                preview = Math.Clamp(origin - args.OffsetX / Scale() * 1000, 0, playback.Duration * 0.999);
+                preview = Math.Clamp(origin - args.OffsetX / Scale() * 1000, 0, nowPlaying.Player.Duration * 0.999);
             Widget.QueueDraw();
         };
         drag.OnDragEnd += (_, args) =>
         {
-            if (identity == playback.Current?.Id && playback.HasTiming)
+            if (identity == nowPlaying.Current?.Id && nowPlaying.HasTiming)
             {
                 var target = preview ?? Hit(pointerX + args.OffsetX, pointerY + args.OffsetY);
-                playback.Seek((long)Math.Clamp(target, 0, playback.Duration * 0.999));
+                nowPlaying.Player.Seek((long)Math.Clamp(target, 0, nowPlaying.Player.Duration * 0.999));
             }
             dragging = false;
             preview = null;
@@ -121,11 +121,11 @@ internal sealed class AyahLens
         var motion = Gtk.EventControllerMotion.New();
         motion.OnMotion += (_, args) =>
         {
-            var h = playback.Position + (args.X - Widget.GetWidth() / 2.0) / Scale() * 1000;
+            var h = nowPlaying.Player.Position + (args.X - Widget.GetWidth() / 2.0) / Scale() * 1000;
             hover = h;
-            var timing = playback.Timing;
+            var timing = nowPlaying.Timing;
             var idx = !dragging ? SpanIndex(timing, h) : -1;
-            var validIdx = idx >= 0 && h < timing[idx].EndMs && timing[idx].Verse > 0 ? idx : -1;
+            var validIdx = idx >= 0 && h < timing[idx].EndMs && timing[idx].Ayah > 0 ? idx : -1;
             if (validIdx != lastHoverIdx)
             {
                 lastHoverIdx = validIdx;
@@ -145,29 +145,29 @@ internal sealed class AyahLens
         var keys = Gtk.EventControllerKey.New();
         keys.OnKeyPressed += (_, args) =>
         {
-            if (args.Keyval == 0xff51) playback.PreviousAyah();
-            else if (args.Keyval == 0xff53) playback.NextAyah();
+            if (args.Keyval == 0xff51) nowPlaying.PreviousAyah();
+            else if (args.Keyval == 0xff53) nowPlaying.NextAyah();
             else return false;
             return true;
         };
         Widget.AddController(keys);
     }
 
-    private double Scale() => playback.Duration > 0 ? Math.Max(3, (Widget.GetWidth() / 2.0 - 28) * 1000 / playback.Duration) : 3;
+    private double Scale() => nowPlaying.Player.Duration > 0 ? Math.Max(3, (Widget.GetWidth() / 2.0 - 28) * 1000 / nowPlaying.Player.Duration) : 3;
 
     private double Hit(double x, double y)
     {
         var scale = Scale();
-        var at = playback.Position + (x - Widget.GetWidth() / 2.0) / scale * 1000;
+        var at = nowPlaying.Player.Position + (x - Widget.GetWidth() / 2.0) / scale * 1000;
         if (y < 16)
-            foreach (var span in playback.Timing)
-                if (span.Verse > 0 && Math.Abs(Widget.GetWidth() / 2.0 + (span.EndMs - playback.Position) * scale / 1000 - x) <= 10)
+            foreach (var span in nowPlaying.Timing)
+                if (span.Ayah > 0 && Math.Abs(Widget.GetWidth() / 2.0 + (span.EndMs - nowPlaying.Player.Position) * scale / 1000 - x) <= 10)
                     return span.StartMs;
-        var index = SpanIndex(playback.Timing, (long)at);
-        return index >= 0 ? playback.Timing[index].StartMs : 0;
+        var index = SpanIndex(nowPlaying.Timing, (long)at);
+        return index >= 0 ? nowPlaying.Timing[index].StartMs : 0;
     }
 
-    internal static int SpanIndex(IReadOnlyList<Playback.TimingSegment> spans, double ms)
+    internal static int SpanIndex(IReadOnlyList<AyahSpan> spans, double ms)
     {
         int lo = 0, hi = spans.Count - 1, found = -1;
         while (lo <= hi)
@@ -181,8 +181,8 @@ internal sealed class AyahLens
 
     public void Refresh()
     {
-        if (dragging && identity != playback.Current?.Id) { dragging = false; preview = null; }
-        if (!playback.HasTiming)
+        if (dragging && identity != nowPlaying.Current?.Id) { dragging = false; preview = null; }
+        if (!nowPlaying.HasTiming)
         {
             if (lastHasTiming != false)
             {
@@ -197,17 +197,17 @@ internal sealed class AyahLens
             return;
         }
         lastHasTiming = true;
-        if (spokenAyah != playback.Ayah)
+        if (spokenAyah != nowPlaying.Ayah)
         {
-            spokenAyah = playback.Ayah;
-            var value = spokenAyah is { } ayah && playback.Current is { } entry
-                ? L.F("Āyah {0} of {1}", ayah, entry.Track.Chapter.Ayahs) : Names.Time(playback.Position);
+            spokenAyah = nowPlaying.Ayah;
+            var value = spokenAyah is { } ayah && nowPlaying.Current is { } entry
+                ? L.F("Āyah {0} of {1}", ayah, entry.Item.Chapter.Ayahs) : Text.Time(nowPlaying.Player.Position);
             AccessibleText(Widget, Gtk.AccessibleProperty.ValueText, value);
         }
-        var count = playback.Timing.Count;
-        var selected = Math.Max(0, SpanIndex(playback.Timing, playback.Position + 50));
-        var accessibleValue = playback.Ayah is { } current && playback.Current is { } currentEntry
-            ? L.F("Āyah {0} of {1}", current, currentEntry.Track.Chapter.Ayahs) : Names.Time(playback.Position);
+        var count = nowPlaying.Timing.Count;
+        var selected = Math.Max(0, SpanIndex(nowPlaying.Timing, nowPlaying.Player.Position + 50));
+        var accessibleValue = nowPlaying.Ayah is { } current && nowPlaying.Current is { } currentEntry
+            ? L.F("Āyah {0} of {1}", current, currentEntry.Item.Chapter.Ayahs) : Text.Time(nowPlaying.Player.Position);
         if (count != lastTimingCount || selected != lastSelectedSpan || accessibleValue != lastAccessibleText || !accessible.Sensitive)
         {
             updatingAccessible = true;
@@ -230,9 +230,9 @@ internal sealed class AyahLens
             updatingAccessible = false;
             Widget.Sensitive = true;
         }
-        if (lastDrawnPosition != playback.Position || preview != null)
+        if (lastDrawnPosition != nowPlaying.Player.Position || preview != null)
         {
-            lastDrawnPosition = playback.Position;
+            lastDrawnPosition = nowPlaying.Player.Position;
             Widget.QueueDraw();
         }
     }
@@ -243,7 +243,7 @@ internal sealed class AyahLens
     {
         var ctx = cr.Handle.DangerousGetHandle();
         var scale = Scale();
-        var time = preview ?? playback.Position;
+        var time = preview ?? nowPlaying.Player.Position;
         var mid = width / 2.0;
         const double y = 18;
         SurahArtwork.GetWidgetColor(widget.Handle.DangerousGetHandle(), out var ink);
@@ -260,7 +260,7 @@ internal sealed class AyahLens
             cairo_arc(ctx, dx, y, 1.7, 0, Math.PI * 2);
             cairo_fill(ctx);
         }
-        void Band(Playback.TimingSegment span, bool isActive)
+        void Band(AyahSpan span, bool isActive)
         {
             var left = Math.Max(0, X(span.StartMs));
             var right = Math.Min(width, X(span.EndMs));
@@ -270,19 +270,19 @@ internal sealed class AyahLens
             cairo_fill(ctx);
         }
 
-        var timing = playback.Timing;
+        var timing = nowPlaying.Timing;
         var activeIdx = SpanIndex(timing, time + 50);
-        if (activeIdx >= 0 && time < timing[activeIdx].EndMs && timing[activeIdx].Verse > 0) Band(timing[activeIdx], true);
+        if (activeIdx >= 0 && time < timing[activeIdx].EndMs && timing[activeIdx].Ayah > 0) Band(timing[activeIdx], true);
         if (!dragging && hover is { } h)
         {
             var hoverIdx = SpanIndex(timing, h);
-            if (hoverIdx >= 0 && h < timing[hoverIdx].EndMs && timing[hoverIdx].Verse > 0) Band(timing[hoverIdx], false);
+            if (hoverIdx >= 0 && h < timing[hoverIdx].EndMs && timing[hoverIdx].Ayah > 0) Band(timing[hoverIdx], false);
         }
 
-        var firstSpan = timing.FirstOrDefault(s => s.Verse > 0);
-        var firstMs = firstSpan.Verse > 0 ? firstSpan.StartMs : 0L;
+        var firstSpan = timing.FirstOrDefault(s => s.Ayah > 0);
+        var firstMs = firstSpan.Ayah > 0 ? firstSpan.StartMs : 0L;
         var lineStart = Math.Max(X(firstMs), -2);
-        var lineEnd = Math.Min(X(playback.Duration), width + 2);
+        var lineEnd = Math.Min(X(nowPlaying.Player.Duration), width + 2);
         if (lineStart < lineEnd)
         {
             Ink(0.32);
@@ -307,7 +307,7 @@ internal sealed class AyahLens
         for (var i = startIdx; i < timing.Count && timing[i].StartMs <= time + reachMs; i++)
         {
             var span = timing[i];
-            if (span.Verse <= 0) continue;
+            if (span.Ayah <= 0) continue;
             var x = X(span.EndMs);
             if (x < 0 || x > width) continue;
             var isRead = x <= mid;
@@ -316,7 +316,7 @@ internal sealed class AyahLens
             {
                 var fade = Math.Clamp(Math.Min(x, width - x) / 28, 0, 1);
                 var labelColor = isRead ? accent : ink;
-                Text(layout, ctx, L.Number(span.Verse), x, y - 14, labelColor, fade);
+                DrawText(layout, ctx, L.Number(span.Ayah), x, y - 14, labelColor, fade);
             }
         }
 
@@ -345,11 +345,11 @@ internal sealed class AyahLens
         cairo_arc(ctx, mid, y, 7.65, 0, Math.PI * 2);
         cairo_stroke(ctx);
 
-        var active = activeIdx >= 0 && time < timing[activeIdx].EndMs && timing[activeIdx].Verse > 0 ? timing[activeIdx] : default;
-        if (active.Verse > 0) Text(layout, ctx, L.Number(active.Verse), mid, y - 5, accent, 1, bold: true);
+        var active = activeIdx >= 0 && time < timing[activeIdx].EndMs && timing[activeIdx].Ayah > 0 ? timing[activeIdx] : default;
+        if (active.Ayah > 0) DrawText(layout, ctx, L.Number(active.Ayah), mid, y - 5, accent, 1, bold: true);
     }
 
-    private static void Text(Pango.Layout layout, nint cr, string text, double x, double y, SurahArtwork.GdkRgba color, double alpha, bool bold = false)
+    private static void DrawText(Pango.Layout layout, nint cr, string text, double x, double y, SurahArtwork.GdkRgba color, double alpha, bool bold = false)
     {
         layout.SetFontDescription(bold ? ActiveLabelFont : LabelFont);
         layout.SetText(text, -1);

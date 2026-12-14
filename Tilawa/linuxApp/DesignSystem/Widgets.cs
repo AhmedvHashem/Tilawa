@@ -141,6 +141,12 @@ internal static class Widgets
         });
     }
 
+    public static void RemoveAll(Gtk.Box box)
+    {
+        for (var child = box.GetFirstChild(); child != null; child = box.GetFirstChild())
+            box.Remove(child);
+    }
+
     public static Gtk.ScrolledWindow Scroll(Gtk.Widget child)
     {
         var scroll = Gtk.ScrolledWindow.New();
@@ -348,7 +354,7 @@ internal static class Widgets
     public static void SetTileText(Gtk.Label tile, string text)
     {
         tile.Label_ = text;
-        if (Names.IsArabic(text)) tile.AddCssClass("tilawa-arabic");
+        if (Text.IsArabic(text)) tile.AddCssClass("tilawa-arabic");
         else tile.RemoveCssClass("tilawa-arabic");
     }
 
@@ -554,6 +560,153 @@ internal static class Widgets
             return true;
         };
         row.AddController(target);
+    }
+
+    public static Gtk.Widget CatalogStatus(string? failure, Action retry)
+    {
+        if (failure != null)
+            return Status("network-offline-symbolic", L.T("Catalog Unavailable"), failure, Button(L.T("Retry"), retry, suggested: true));
+        var spinner = Gtk.Spinner.New();
+        spinner.Start();
+        spinner.Halign = Gtk.Align.Center;
+        return Status("system-users-symbolic", L.T("Loading Catalog"), L.T("Connecting to MP3Quran…"), spinner);
+    }
+
+    /// <summary>A section heading with a count or link at its end.</summary>
+    public static Gtk.Widget Section(string title, string detail, string style = "title-3") =>
+        Section(title, Label(detail, "dimmed"), style);
+
+    public static Gtk.Widget Section(string title, Gtk.Widget trailing, string style = "title-3")
+    {
+        var row = Horizontal(9);
+        var heading = Label(title, style);
+        heading.Hexpand = true;
+        row.Append(heading);
+        row.Append(trailing);
+        return row;
+    }
+
+    /// <summary>Shown over saved items while the catalog is unreachable.</summary>
+    public static Adw.Banner OfflineBanner(Action retry)
+    {
+        var banner = Adw.Banner.New(L.T("Offline · The catalog could not be reached"));
+        banner.ButtonLabel = L.T("Retry");
+        banner.Revealed = true;
+        banner.OnButtonClicked += (_, _) => retry();
+        return banner;
+    }
+
+    public static Gtk.Widget Unavailable(string description) => Status("dialog-warning-symbolic", L.T("Recording Unavailable"), description);
+    public static Gtk.Widget NoMatches(string title) => Status("system-search-symbolic", title, L.T("Try another search."));
+    public static bool MatchesChapter(ChapterInfo chapter, string query)
+    {
+        if (query.Length == 0) return true;
+        if (int.TryParse(query, out var number)) return chapter.Id == number;
+        return Text.MatchesPrecomputed(query, chapter.NameKey, chapter.ArabicKey, chapter.TranslationKey);
+    }
+
+    public static Adw.WrapBox WrapControls()
+    {
+        var controls = Adw.WrapBox.New();
+        controls.ChildSpacing = 12;
+        controls.LineSpacing = 10;
+        controls.Halign = Gtk.Align.Start;
+        return controls;
+    }
+
+    public static Gtk.Box PlayingBars()
+    {
+        var bars = Horizontal(2);
+        bars.Valign = Gtk.Align.Center;
+        bars.Halign = Gtk.Align.Center;
+        bars.CanTarget = false;
+        bars.AddCssClass("tilawa-playing-bars");
+        foreach (var height in new[] { 7, 11, 6 })
+        {
+            var bar = Vertical(0);
+            bar.SetSizeRequest(2, height);
+            bar.Valign = Gtk.Align.Center;
+            bar.AddCssClass("tilawa-playing-bar");
+            bars.Append(bar);
+        }
+        return bars;
+    }
+
+    public static void SetTransport(Gtk.Button button, bool pause, string? surah = null)
+    {
+        var icon = pause ? "media-playback-pause-symbolic" : "media-playback-start-symbolic";
+        if (button.IconName != icon)
+        {
+            button.IconName = icon;
+            button.Child?.SetDirection(Gtk.TextDirection.Ltr);
+        }
+        // Recycled rows can switch surahs without changing the play icon.
+        var label = surah == null ? pause ? L.T("Pause") : L.T("Play")
+            : pause ? L.F("Pause {0}", surah) : L.F("Play {0}", surah);
+        if (button.TooltipText == label) return;
+        button.TooltipText = label;
+        AccessibleName(button, label);
+    }
+
+    public static void UpdateFavoriteButton(Gtk.Button button, bool isFav)
+    {
+        var icon = isFav ? "starred-symbolic" : "non-starred-symbolic";
+        if (button.IconName != icon) button.IconName = icon;
+        if (isFav) button.AddCssClass("accent");
+        else button.RemoveCssClass("accent");
+        var tip = isFav ? L.T("Remove from Favorites") : L.T("Add to Favorites");
+        if (button.TooltipText != tip)
+        {
+            button.TooltipText = tip;
+            AccessibleName(button, tip);
+        }
+    }
+
+    public static void UpdateLabel(Gtk.Label label, string value)
+    {
+        if (label.Label_ != value) label.Label_ = value;
+    }
+
+    internal sealed class SecondaryNameView
+    {
+        private sealed class RenderState
+        {
+            public string Text = "";
+        }
+
+        private readonly RenderState state = new();
+        public Gtk.DrawingArea Widget { get; }
+
+        public SecondaryNameView()
+        {
+            Widget = Gtk.DrawingArea.New();
+            Widget.Hexpand = true;
+            Widget.AddCssClass("tilawa-arabic");
+            Widget.AddCssClass("dimmed");
+            var drawState = state;
+            Widget.SetDrawFunc((widget, cr, width, height) =>
+            {
+                var arabic = drawState.Text;
+                if (arabic.Length == 0) return;
+                using var layout = widget.CreatePangoLayout(arabic);
+                layout.GetPixelExtents(out var inkBounds, out var logical);
+                if (Math.Max(logical.Width, inkBounds.Width) > width || inkBounds.Height > height) return;
+                SurahArtwork.GetWidgetColor(widget.Handle.DangerousGetHandle(), out var ink);
+                SurahArtwork.ShowLayout(cr.Handle.DangerousGetHandle(), layout.Handle.DangerousGetHandle(),
+                    -inkBounds.X, (height - inkBounds.Height) / 2.0 - inkBounds.Y, in ink);
+            });
+        }
+
+        public void Bind(string? arabic)
+        {
+            var next = arabic ?? "";
+            var visible = next.Length > 0;
+            if (Widget.Visible != visible) Widget.Visible = visible;
+            if (state.Text == next) return;
+            state.Text = next;
+            if (visible) AccessibleName(Widget, next);
+            Widget.QueueDraw();
+        }
     }
 }
 
