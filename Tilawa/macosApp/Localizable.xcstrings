@@ -1900,6 +1900,16 @@
         }
       }
     },
+    "No surahs available in this edition" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا سور متاحة في هذا التسجيل"
+          }
+        }
+      }
+    },
     "No session matches “%@”" : {
       "localizations" : {
         "ar" : {
@@ -1991,7 +2001,14 @@
       }
     },
     "Play %@" : {
-
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل %@"
+          }
+        }
+      }
     },
     "Play All" : {
       "localizations" : {

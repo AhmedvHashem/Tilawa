@@ -73,11 +73,3 @@ enum LanguageChoice: String, CaseIterable {
         }
     }
 }
-
-@main
-enum Launch {
-    static func main() {
-        LanguageChoice.applyAtLaunch()
-        TilawaMacApp.main()
-    }
-}

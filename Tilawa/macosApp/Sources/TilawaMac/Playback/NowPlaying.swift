@@ -3,38 +3,25 @@ import Combine
 import Shared
 import SwiftUI
 
+typealias QuranFailure = com.hashem.tilawa.domain.model.QuranFailure
+typealias SurahResult = com.hashem.tilawa.domain.model.SurahResult
+typealias VerseTiming = com.hashem.tilawa.domain.model.VerseTiming
+
 struct QueueEntry: Identifiable {
     let id = UUID()
     let item: QueueItem
 }
 
-/// One timing segment of the recording, in seconds. Āyah 0 is an unlabeled
-/// region, such as the opening before āyah 1.
+/// One āyah of the recording's timing, in seconds, as the āyah lens draws it.
+/// The core decides which āyah is playing and where the āyah buttons seek.
 struct AyahSpan: Equatable {
     let ayah: Int32
     let start: Double
     let end: Double
 }
 
-extension Array where Element == AyahSpan {
-    /// The last span to have started by `time`. The 50 ms margin keeps a seek
-    /// to a span's start inside that span.
-    func index(at time: Double) -> Int? {
-        var low = 0
-        var high = count
-        while low < high {
-            let mid = low + (high - low) / 2
-            if self[mid].start <= time + 0.05 { low = mid + 1 } else { high = mid }
-        }
-        return low > 0 ? low - 1 : nil
-    }
-
-    /// The āyah at `time`, if any: none before āyah 1, in a gap or in an unlabeled region.
-    func ayah(at time: Double) -> Int32? {
-        guard let i = index(at: time), time < self[i].end, self[i].ayah > 0 else { return nil }
-        return self[i].ayah
-    }
-}
+/// Where a surah's stream comes from. Tests substitute one that needs no network.
+typealias StreamSource = (_ chapterId: Int32, _ editionId: Int32) async throws -> SurahResult
 
 /// The queue the player works through and the surah it holds. Lives for the
 /// whole app session, so playback survives every navigation.
@@ -55,28 +42,34 @@ final class NowPlaying: ObservableObject {
 
     private let library: api.QuranLibrary
     private let history: ListeningHistory
+    private let stream: StreamSource
+    private let rules = api.ListeningRules()
     private let currentRecordingSubject = CurrentValueSubject<SurahRecording?, Never>(nil)
     private var subscriptions: Set<AnyCancellable> = []
     private var loadGeneration = 0
     private var autoplayOnLoad = true
+    private var restoredPaused = false
     private var lastSaved = Date.distantPast
 
     var currentRecordingPublisher: AnyPublisher<SurahRecording?, Never> {
         currentRecordingSubject.eraseToAnyPublisher()
     }
 
-    init(library: api.QuranLibrary, player: PlaybackController, history: ListeningHistory) {
+    init(library: api.QuranLibrary, player: PlaybackController, history: ListeningHistory, stream: StreamSource? = nil) {
         self.library = library
         self.player = player
         self.history = history
+        self.stream = stream ?? { try await library.surahStream(chapterId: $0, editionId: $1) }
 
         player.clock.$elapsed
             .sink { [weak self] elapsed in self?.elapsedChanged(elapsed) }
             .store(in: &subscriptions)
         // A pause and the end of a surah are natural resume points.
         player.$state
-            .filter { $0 == .paused || $0 == .ended }
-            .sink { [weak self] _ in self?.saveSession() }
+            .sink { [weak self] state in
+                if state == .playing { self?.restoredPaused = false }
+                if state == .paused || state == .ended { self?.saveSession() }
+            }
             .store(in: &subscriptions)
         NotificationCenter.default
             .publisher(for: NSApplication.willTerminateNotification)
@@ -147,6 +140,15 @@ final class NowPlaying: ObservableObject {
 
     // MARK: - Queue
 
+    func restoreLastSession(from catalog: Catalog) {
+        guard queue.isEmpty, let session = history.sessions.first,
+              let item = catalog.item(for: session.recording) else { return }
+        let items = catalog.queue(item.edition)
+        guard let start = items.firstIndex(where: { $0.chapter.id == item.chapter.id }) else { return }
+        open(at: start, in: items.map(QueueEntry.init),
+             positionMs: session.resumePositionMs(currentRevision: item.edition.revision), autoplay: false)
+    }
+
     /// Plays `items` from `start`, resuming at `positionMs` when given.
     func play(_ items: [QueueItem], startingAt start: Int = 0, positionMs: Int64 = 0) {
         open(at: start, in: items.map(QueueEntry.init), positionMs: positionMs)
@@ -189,12 +191,13 @@ final class NowPlaying: ObservableObject {
     }
 
     /// Saves where the current surah stopped, then loads `newIndex` of `items`.
-    private func open(at newIndex: Int, in items: [QueueEntry]? = nil, positionMs: Int64 = 0) {
+    private func open(at newIndex: Int, in items: [QueueEntry]? = nil, positionMs: Int64 = 0, autoplay: Bool = true) {
         guard (items ?? queue).indices.contains(newIndex) else { return }
         saveSession()
         loadGeneration += 1
         let generation = loadGeneration
-        autoplayOnLoad = true
+        autoplayOnLoad = autoplay
+        restoredPaused = !autoplay
         player.clear()
         if let items { queue = items }
         index = newIndex
@@ -212,7 +215,7 @@ final class NowPlaying: ObservableObject {
     private func load(_ item: QueueItem, generation: Int, positionMs: Int64) async {
         guard generation == loadGeneration else { return }
         do {
-            let result = try await library.surahStream(chapterId: item.chapter.id, editionId: item.edition.id)
+            let result = try await stream(item.chapter.id, item.edition.id)
             guard generation == loadGeneration else { return }
             isLoading = false
             guard let track = result.track, let url = URL(string: track.trackUrl) else {
@@ -266,29 +269,32 @@ final class NowPlaying: ObservableObject {
     /// The next surah in the queue; nothing at the end of the queue.
     func nextSurah() { advance() }
 
-    /// The start of this surah, or the previous surah within its first three seconds.
+    /// The start of this surah, or the previous surah early in this one, as the core decides.
     func previousSurah() {
-        if player.elapsed <= 3, let index, index > 0 {
+        if let index, rules.previousSurahGoesBack(positionMs: Self.ms(player.elapsed), queueIndex: Int32(index)) {
             open(at: index - 1)
         } else {
             player.restart()
         }
     }
 
-    /// The start of the next āyah.
+    /// The start of the next āyah; nothing after the last.
     func nextAyah() {
-        let next = spans.index(at: player.elapsed).map { $0 + 1 } ?? 0
-        if spans.indices.contains(next) { player.seek(to: spans[next].start) }
+        if let start = ayahStart(library.nextAyahStartMs) { player.seek(to: start) }
     }
 
     /// The start of the previous āyah, or the start of the surah from the first.
     func previousAyah() {
-        if let current = spans.index(at: player.elapsed), current > 0 {
-            player.seek(to: spans[current - 1].start)
-        } else {
-            player.restart()
-        }
+        if let start = ayahStart(library.previousAyahStartMs) { player.seek(to: start) }
     }
+
+    /// The core's seek target from the current position, in seconds; nil without timing.
+    private func ayahStart(_ target: (Int32, Int32, Int64) -> Int64?) -> Double? {
+        guard let item = current else { return nil }
+        return target(item.edition.id, item.chapter.id, Self.ms(player.elapsed)).map { Double($0) / 1000 }
+    }
+
+    private static func ms(_ seconds: Double) -> Int64 { Int64(seconds * 1000) }
 
     func seek(to seconds: Double) {
         guard player.duration > 0 else { return }
@@ -312,20 +318,20 @@ final class NowPlaying: ObservableObject {
     }
 
     private func elapsedChanged(_ elapsed: Double) {
-        let number = hasTiming ? spans.ayah(at: elapsed) : nil
+        let number = hasTiming ? current.flatMap {
+            library.ayahAt(editionId: $0.edition.id, chapterId: $0.chapter.id, positionMs: Self.ms(elapsed))
+        } : nil
         if player.clock.ayah != number { player.clock.ayah = number }
-        if player.isPlaying, Date().timeIntervalSince(lastSaved) > 10 { saveSession() }
+        if player.isPlaying, rules.periodicSaveDue(sinceLastSaveMs: Self.ms(Date().timeIntervalSince(lastSaved))) {
+            saveSession()
+        }
     }
 
     private func saveSession() {
-        guard let item = current, player.duration > 0, player.elapsed > 1 else { return }
+        let positionMs = Self.ms(player.elapsed), durationMs = Self.ms(player.duration)
+        guard !restoredPaused, let item = current, rules.recordsSession(positionMs: positionMs, durationMs: durationMs) else { return }
         lastSaved = Date()
-        history.record(
-            item.recording,
-            positionMs: Int64(player.elapsed * 1000),
-            durationMs: Int64(player.duration * 1000),
-            ayah: ayah
-        )
+        history.record(item.recording, positionMs: positionMs, durationMs: durationMs, ayah: ayah)
     }
 }
 
@@ -370,6 +376,21 @@ struct PlaybackActions {
 
     @MainActor var currentRecordingPublisher: AnyPublisher<SurahRecording?, Never> {
         nowPlaying?.currentRecordingPublisher ?? Empty().eraseToAnyPublisher()
+    }
+}
+
+extension PlaybackActions {
+    /// Resumes a history session in its recording's queue. It restarts from the top
+    /// when heard to completion or if the edition's master revision changed.
+    @MainActor func resume(_ session: ListeningSession, in catalog: Catalog) {
+        if currentRecordingValue?.sameTrack(other: session.recording) == true {
+            player?.play()
+            return
+        }
+        guard let item = catalog.item(for: session.recording) else { return }
+        let queue = catalog.queue(item.edition)
+        let start = queue.firstIndex { $0.chapter.id == item.chapter.id } ?? 0
+        play(queue, startingAt: start, positionMs: session.resumePositionMs(currentRevision: item.edition.revision))
     }
 }
 

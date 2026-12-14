@@ -26,7 +26,6 @@ struct PlayerBar: View {
             TimeRule(
                 clock: player.clock,
                 duration: player.duration,
-                spans: nowPlaying.spans,
                 versesCount: nowPlaying.current?.chapter.versesCount ?? 0,
                 isEmpty: isEmpty,
                 seek: nowPlaying.seek(to:)
@@ -265,7 +264,6 @@ private struct NeighbourButton: View {
 private struct TimeRule: View {
     @ObservedObject var clock: PlaybackClock
     let duration: Double
-    let spans: [AyahSpan]
     let versesCount: Int32
     let isEmpty: Bool
     let seek: (Double) -> Void
@@ -322,7 +320,7 @@ private struct TimeRule: View {
 
     private var positionValue: Text {
         let time = Text(verbatim: clock.elapsed.clockTime)
-        guard let ayah = spans.ayah(at: clock.elapsed) else { return time }
+        guard let ayah = clock.ayah else { return time }
         return Text("Ayah \(ayah) of \(versesCount)") + Text(verbatim: ", ") + time
     }
 }

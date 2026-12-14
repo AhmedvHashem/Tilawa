@@ -84,7 +84,7 @@ struct HomeView: View {
     private func recentlyPlayed(_ recent: [ListeningSession]) -> some View {
         let now = Date()
         return VStack(alignment: .leading, spacing: 12) {
-            heading("Recently played", seeAll: "Show History", opening: .recentlyPlayed)
+            heading("Recently played", seeAll: "Show History", opening: .history)
             VStack(spacing: 1) {
                 ForEach(recent, id: \.recording) { session in
                     let isAvailable = catalog.item(for: session.recording) != nil
@@ -95,7 +95,7 @@ struct HomeView: View {
                         isAvailable: isAvailable,
                         isCurrent: false,
                         positionLabel: session.positionLabel,
-                        timeLabel: RecentlyPlayedView.timeLabel(for: Date(milliseconds: session.lastPlayedAtMs), now: now),
+                        timeLabel: HistoryView.timeLabel(for: Date(milliseconds: session.lastPlayedAtMs), now: now),
                         isSelected: selection == session.recording,
                         select: { selection = session.recording },
                         resume: { playback.resume(session, in: catalog) },

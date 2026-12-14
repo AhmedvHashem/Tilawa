@@ -16,7 +16,7 @@ struct Sidebar: View {
             Section {
                 row(String(localized: "Home"), "house", .home)
                 row(String(localized: "Reciters"), "person", .reciters)
-                row(String(localized: "History"), "clock", .recentlyPlayed)
+                row(String(localized: "History"), "clock", .history)
             }
 
             Section {

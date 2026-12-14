@@ -8,13 +8,22 @@ struct ReciterDetailView: View {
     @EnvironmentObject private var catalog: Catalog
     @Environment(\.playbackActions) private var playback
     @EnvironmentObject private var router: AppRouter
-    @State private var editionId: Int32?
+    @State private var selection: CatalogKey?
     @State private var query = ""
     @State private var selectedChapter: Int32?
 
+    static func selectedEdition(in editions: [RecitationEdition], selection: CatalogKey?) -> RecitationEdition? {
+        guard let selection else { return editions.first }
+        return editions.first { $0.provider == selection.provider && $0.id == selection.id }
+    }
+
     var body: some View {
         let editions = catalog.editions(of: reciter)
-        let open = editions.first { $0.id == editionId } ?? editions.first
+        let link = router.recordingLink.flatMap {
+            $0.destination == router.current && $0.reciterId == reciter.id && $0.provider == reciter.provider ? $0 : nil
+        }
+        let requested = link.map { CatalogKey(provider: $0.provider, id: $0.editionId) } ?? selection
+        let open = Self.selectedEdition(in: editions, selection: requested)
         let queue = open.map { catalog.queue($0) } ?? []
         let tabs = RecordingTab.tabs(editions)
         ScrollViewReader { scroll in
@@ -23,20 +32,22 @@ struct ReciterDetailView: View {
                     hero(open, queue: queue)
                     if let open {
                         RecordingTabBar(tabs: tabs, open: open) { edition in
-                            editionId = edition.id
+                            selection = CatalogKey(provider: edition.provider, id: edition.id)
                             selectedChapter = nil
                         }
-                        panel(open, queue: queue, isDefault: open.id == editions.first?.id, tab: tabs.first { $0.editions.contains(open) })
+                        panel(open, queue: queue, isDefault: open.id == catalog.preferredEdition(of: reciter)?.id, tab: tabs.first { $0.editions.contains(open) })
                     }
                 }
                 .padding(.horizontal, 32)
                 .padding(.top, 20)
                 .padding(.bottom, 32)
             }
-            .task(id: router.recordingLink) { await follow(router.recordingLink, in: editions, scroll: scroll) }
+            .task(id: link) { await follow(link, in: editions, scroll: scroll) }
         }
         .overlay {
-            if editions.isEmpty {
+            if requested != nil && open == nil {
+                StateMessage(symbol: "waveform.slash", title: "This recording is no longer available.")
+            } else if editions.isEmpty {
                 StateMessage(symbol: "waveform.slash", title: "No recordings available")
             }
         }
@@ -55,10 +66,13 @@ struct ReciterDetailView: View {
 
     /// Opens a linked recording's tab and shows its surah there.
     private func follow(_ link: AppRouter.RecordingLink?, in editions: [RecitationEdition], scroll: ScrollViewProxy) async {
-        guard let link, link.destination == router.current,
-              let edition = editions.first(where: { $0.provider == link.provider && $0.id == link.editionId }) else { return }
-        editionId = edition.id
+        guard let link, link.destination == router.current else { return }
+        selection = CatalogKey(provider: link.provider, id: link.editionId)
         selectedChapter = nil
+        guard let edition = Self.selectedEdition(in: editions, selection: selection) else {
+            router.recordingLink = nil
+            return
+        }
         if let chapterId = link.chapterId, edition.hasSurah(chapterId), let chapter = catalog.chapter(chapterId) {
             selectedChapter = chapterId
             let queryKey = catalog.searchKey(for: query)
@@ -114,7 +128,7 @@ struct ReciterDetailView: View {
                     FilterChips(
                         title: "Recording",
                         options: tab.editions.indices.map { (tab.editions[$0].id, names[$0]) },
-                        selection: Binding(get: { open.id }, set: { editionId = $0; selectedChapter = nil })
+                        selection: Binding(get: { open.id }, set: { selection = CatalogKey(provider: open.provider, id: $0); selectedChapter = nil })
                     )
                 }
             }
@@ -124,9 +138,9 @@ struct ReciterDetailView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.labelSecondary)
                 Spacer(minLength: 12)
-                if open.hasTiming {
+                if !queue.isEmpty && open.hasTiming {
                     Tag(title: "Verse Sync", symbol: "waveform")
-                } else {
+                } else if !queue.isEmpty {
                     Tag(title: "Full Audio", tint: Theme.labelSecondary, fill: Theme.segment)
                 }
             }
@@ -317,36 +331,6 @@ struct RecordingTab: Identifiable {
     }
 }
 
-/// Tilawa's order for a reciter's recordings, never the provider's: Ḥafṣ ʿan
-/// ʿĀṣim · Murattal first, else the most complete; then riwayat in the
-/// classical order of the ten readers, then Murattal, Mujawwad, Muʿallim.
-enum RecordingOrder {
-    /// MP3Quran riwayah ids: Ḥafṣ, then Nāfiʿ, Ibn Kathīr, Abū ʿAmr, Ibn ʿĀmir,
-    /// Shuʿbah, Ḥamzah, al-Kisāʾī, Abū Jaʿfar and Yaʿqūb.
-    private static let riwayat: [Int32] = [1, 5, 8, 2, 18, 10, 4, 6, 11, 13, 7, 19, 16, 15, 3, 12, 20, 9]
-    private static let styles = ["Murattal", "Mujawwad", "Muʿallim"]
-
-    static func sorted(_ editions: [RecitationEdition]) -> [RecitationEdition] {
-        var sorted = editions.sorted { key($0).lexicographicallyPrecedes(key($1)) }
-        if let first = sorted.first, !isHafsMurattal(first),
-           let best = sorted.max(by: { $0.availableSurahCount < $1.availableSurahCount }),
-           let index = sorted.firstIndex(of: best) {
-            sorted.insert(sorted.remove(at: index), at: 0)
-        }
-        return sorted
-    }
-
-    private static func isHafsMurattal(_ edition: RecitationEdition) -> Bool {
-        edition.riwayah.id == 1 && edition.style == "Murattal"
-    }
-
-    private static func key(_ edition: RecitationEdition) -> [Int] {
-        let riwayah = riwayat.firstIndex(of: edition.riwayah.id ?? -1) ?? riwayat.count
-        let style = styles.firstIndex(of: edition.style) ?? styles.count
-        return [isHafsMurattal(edition) ? 0 : 1, riwayah, style, edition.hasTiming ? 0 : 1, -edition.availableSurahCount, Int(edition.id)]
-    }
-}
-
 /// The open recording's surahs as a list card, in muṣḥaf order.
 private struct RecordingSurahList: View {
     let queue: [QueueItem]
@@ -361,7 +345,7 @@ private struct RecordingSurahList: View {
         let activeCurrent = currentRecording ?? playback.currentRecordingValue
         VStack(spacing: 0) {
             if shown.isEmpty {
-                Text("No surah matches “\(query)”")
+                (queue.isEmpty ? Text("No surahs available in this edition") : Text("No surah matches “\(query)”"))
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.labelSecondary)
                     .frame(maxWidth: .infinity, minHeight: 88)

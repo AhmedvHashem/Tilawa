@@ -19,7 +19,7 @@ Usage: setup/dev-mac.sh [options]
 
 Options:
   --core        Rebuild the shared Release Swift package for macOS (runs macosArm64Test first)
-  --no-test     With --core, skip :shared:macosArm64Test for faster iteration
+  --no-test     Skip shared tests and the --build-only Swift test suite
   --tokens      Regenerate design tokens from design/tokens.json before building
   --smoke       Run InteropSmoke instead of launching TilawaMac
   --build-only  Compile without launching
@@ -126,6 +126,9 @@ EOF
 if [[ "$build_only" == true ]]; then
     swift build "${swift_flags[@]}"
     bundle_app
+    if [[ "$run_tests" == true ]]; then
+        swift test "${swift_flags[@]}"
+    fi
 elif [[ "$smoke" == true ]]; then
     swift run "${swift_flags[@]}" InteropSmoke
 elif [[ "$attach" == true ]]; then

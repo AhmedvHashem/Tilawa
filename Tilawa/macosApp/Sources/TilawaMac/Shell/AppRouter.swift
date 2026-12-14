@@ -8,7 +8,7 @@ final class AppRouter: ObservableObject {
     enum Destination: Hashable {
         case home
         case reciters
-        case recentlyPlayed
+        case history
         case collection(String)
     }
 
@@ -20,6 +20,7 @@ final class AppRouter: ObservableObject {
     struct RecordingLink: Equatable {
         let destination: Destination
         let provider: String
+        let reciterId: Int32
         let editionId: Int32
         let chapterId: Int32?
         private let id = UUID()
@@ -106,7 +107,7 @@ final class AppRouter: ObservableObject {
     /// The reciter's page at the recording's tab, at the surah when one is given.
     func openRecording(_ edition: RecitationEdition, of reciter: Reciter, chapterId: Int32? = nil) {
         open(.reciter(reciter))
-        recordingLink = RecordingLink(destination: current, provider: edition.provider, editionId: edition.id, chapterId: chapterId)
+        recordingLink = RecordingLink(destination: current, provider: edition.provider, reciterId: reciter.id, editionId: edition.id, chapterId: chapterId)
     }
 
     /// Where Back leads, named like the design's "‹ Al-Husary": the previous
@@ -118,7 +119,7 @@ final class AppRouter: ObservableObject {
             switch current {
             case .home: return String(localized: "Home")
             case .reciters: return String(localized: "Reciters")
-            case .recentlyPlayed: return String(localized: "History")
+            case .history: return String(localized: "History")
             case .collection(let id): return collectionName(id) ?? String(localized: "Back")
 
             }

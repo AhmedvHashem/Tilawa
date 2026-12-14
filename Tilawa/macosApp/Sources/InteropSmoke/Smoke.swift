@@ -21,6 +21,17 @@ struct InteropSmoke {
         precondition(chapters.count == 114)
         let reciters = try await library.reciters()
         precondition(reciters.failure == nil && !reciters.reciters.isEmpty)
+        let snapshot = try await library.allEditions()
+        precondition(snapshot.failure == nil)
+        let ordered = snapshot.editions
+        func selectedIds(_ style: String?) -> [Int32] {
+            snapshot.matchingEditionIndices(selectedRiwayah: nil, selectedStyle: style, syncOnly: false)
+                .map { ordered[Int($0)] }
+                .filter { $0.provider == "mp3quran.net" && $0.reciterId == 51 }
+                .map { $0.id }
+        }
+        precondition(selectedIds(nil) == [53] && selectedIds("Mujawwad") == [51])
+        print("Recording selection passed (default 53, Mujawwad 51).")
         let editions = try await library.editions(reciterId: 123)
         precondition(editions.failure == nil)
         precondition(editions.editions.contains { $0.id == 123 })
@@ -28,6 +39,21 @@ struct InteropSmoke {
         precondition(streamResult.failure == nil && streamResult.track != nil)
         let asyncTiming = try await library.surahTiming(chapterId: 1, editionId: 123)
         precondition(asyncTiming.count == 7)
+        // Āyah lookups read the timing the core cached above; an edition without any answers nil.
+        let (first, second, last) = (asyncTiming[0], asyncTiming[1], asyncTiming[6])
+        precondition(library.ayahAt(editionId: 123, chapterId: 1, positionMs: first.startMs) == first.verseNumber)
+        precondition(library.nextAyahStartMs(editionId: 123, chapterId: 1, positionMs: first.startMs) == second.startMs)
+        precondition(library.previousAyahStartMs(editionId: 123, chapterId: 1, positionMs: second.startMs) == first.startMs)
+        precondition(library.nextAyahStartMs(editionId: 123, chapterId: 1, positionMs: last.startMs) == nil)
+        precondition(library.ayahAt(editionId: 999_999, chapterId: 1, positionMs: first.startMs) == nil)
+        precondition(rules.previousSurahGoesBack(positionMs: 3_000, queueIndex: 1)
+            && !rules.previousSurahGoesBack(positionMs: 3_001, queueIndex: 1)
+            && !rules.previousSurahGoesBack(positionMs: 0, queueIndex: 0))
+        precondition(rules.recordsSession(positionMs: 1_001, durationMs: 60_000)
+            && !rules.recordsSession(positionMs: 1_000, durationMs: 60_000)
+            && !rules.recordsSession(positionMs: 5_000, durationMs: 0))
+        precondition(rules.periodicSaveDue(sinceLastSaveMs: 10_001) && !rules.periodicSaveDue(sinceLastSaveMs: 10_000))
+        print("Playback rules and cached āyah navigation passed.")
         let result = try await library.surah(chapterId: 1, editionId: 123)
         precondition(result.failure == nil)
         let track = result.track!

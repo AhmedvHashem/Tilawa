@@ -1,25 +1,16 @@
 import Shared
 import SwiftUI
 
+typealias Chapter = com.hashem.tilawa.domain.model.Chapter
+typealias EditionsResult = com.hashem.tilawa.domain.model.EditionsResult
+typealias RecitationEdition = com.hashem.tilawa.domain.model.RecitationEdition
+typealias Reciter = com.hashem.tilawa.domain.model.Reciter
+typealias Riwayah = com.hashem.tilawa.domain.model.Riwayah
+typealias SurahRecording = com.hashem.tilawa.domain.model.SurahRecording
+
 struct CatalogKey: Hashable {
     let provider: String
     let id: Int32
-}
-
-/// One surah in one edition, ready to play.
-struct QueueItem: Equatable {
-    let reciter: Reciter
-    let edition: RecitationEdition
-    let chapter: Chapter
-
-    var recording: SurahRecording {
-        edition.recording(chapterId: chapter.id, reciterName: reciter.name, reciterArabicName: reciter.arabicName)
-    }
-}
-
-extension QueueItem {
-    /// The surah's audio file, which its length is read from.
-    var audioURL: URL? { URL(string: edition.audioUrl(chapterId: chapter.id)) }
 }
 
 /// The reciter catalog, loaded once for the whole app: every screen and the
@@ -35,6 +26,9 @@ final class Catalog: ObservableObject {
     @Published private(set) var failure: String?
 
     private(set) var editionsByReciter: [CatalogKey: [RecitationEdition]] = [:]
+    /// The core's result and the editions read from it once: its filter answers index into this snapshot.
+    private var editionsResult: EditionsResult?
+    private var allEditions: [RecitationEdition] = []
     /// The riwayah filter's chips, by short name, and the rest for its More menu, by full name.
     private(set) var riwayahOptions: [(id: Int32, name: String)] = []
     private(set) var moreRiwayahOptions: [(id: Int32, name: String)] = []
@@ -45,7 +39,6 @@ final class Catalog: ObservableObject {
     private var editionsById: [CatalogKey: RecitationEdition] = [:]
     private var stylesByReciter: [CatalogKey: String] = [:]
     private var hasSyncByReciter: [CatalogKey: Bool] = [:]
-    private var preferredEditionByReciter: [CatalogKey: RecitationEdition] = [:]
     private var queueByEdition: [CatalogKey: [QueueItem]] = [:]
     private var reciterSearchKeys: [CatalogKey: (name: String, arabic: String)] = [:]
     private var chapterSearchKeys: [Int32: (name: String, translated: String, arabic: String)] = [:]
@@ -86,10 +79,12 @@ final class Catalog: ObservableObject {
             if let failure = reciters.failure { return fail(failure) }
             if let failure = editions.failure { return fail(failure) }
 
-            let grouped = Dictionary(grouping: editions.editions) { CatalogKey(provider: $0.provider, id: $0.reciterId) }
-            editionsByReciter = grouped.mapValues(RecordingOrder.sorted)
+            let editionList = editions.editions
+            // The core returns each reciter's recordings in Tilawa's order, and grouping keeps it.
+            let grouped = Dictionary(grouping: editionList) { CatalogKey(provider: $0.provider, id: $0.reciterId) }
+            editionsByReciter = grouped
             editionsById = Dictionary(
-                editions.editions.map { (CatalogKey(provider: $0.provider, id: $0.id), $0) },
+                editionList.map { (CatalogKey(provider: $0.provider, id: $0.id), $0) },
                 uniquingKeysWith: { first, _ in first }
             )
             recitersById = Dictionary(
@@ -107,8 +102,8 @@ final class Catalog: ObservableObject {
             reciterSearchKeys = rKeys
 
             var eKeys: [CatalogKey: (arabicStyle: String, arabicRiwayah: String)] = [:]
-            eKeys.reserveCapacity(editions.editions.count)
-            for edition in editions.editions {
+            eKeys.reserveCapacity(editionList.count)
+            for edition in editionList {
                 eKeys[CatalogKey(provider: edition.provider, id: edition.id)] = (
                     arabicStyle: Self.rules.searchKey(value: edition.arabicStyle),
                     arabicRiwayah: Self.rules.searchKey(value: edition.riwayah.arabicName)
@@ -126,13 +121,15 @@ final class Catalog: ObservableObject {
                 riwayah.id.map { (id: $0, name: riwayah.displayName) }
             }
             let styleName = { (style: String) in
-                (style: style, name: editions.editions.first { $0.style == style }?.displayStyle ?? style)
+                (style: style, name: editionList.first { $0.style == style }?.displayStyle ?? style)
             }
             styleOptions = editions.filterStyles.map(styleName)
             moreStyleOptions = editions.moreStyles.map(styleName)
             featuredReciters = reciters.reciters.filter { reciter in
                 editionsByReciter[CatalogKey(provider: reciter.provider, id: reciter.id)]?.contains(where: \.isFeatured) == true
             }
+            self.editionsResult = editions
+            allEditions = editionList
             self.reciters = reciters.reciters
             isLoaded = true
         } catch {
@@ -144,7 +141,6 @@ final class Catalog: ObservableObject {
     private func rebuildDerivedCaches(from grouped: [CatalogKey: [RecitationEdition]]) {
         var styles: [CatalogKey: String] = [:]
         var syncFlags: [CatalogKey: Bool] = [:]
-        var preferred: [CatalogKey: RecitationEdition] = [:]
 
         for (key, list) in grouped {
             var seenStyles = Set<String>()
@@ -154,12 +150,10 @@ final class Catalog: ObservableObject {
                 .prefix(3)
                 .joined(separator: " · ")
             syncFlags[key] = list.contains(where: \.hasTiming)
-            preferred[key] = RecordingOrder.sorted(list).first
         }
 
         stylesByReciter = styles
         hasSyncByReciter = syncFlags
-        preferredEditionByReciter = preferred
     }
 
     private func loadChaptersIfNeeded() async throws -> [Chapter] {
@@ -171,9 +165,30 @@ final class Catalog: ObservableObject {
         self.failure = failure.message
     }
 
-    /// A reciter's recordings in Tilawa's order (`RecordingOrder`).
+    /// The core puts the default first when at least one recording has playable surahs.
     func editions(of reciter: Reciter) -> [RecitationEdition] {
         editionsByReciter[CatalogKey(provider: reciter.provider, id: reciter.id)] ?? []
+    }
+
+    /// The recording each reciter's card opens under these filters, by provider and reciter: their first
+    /// in Tilawa's order that matches all of them. One core call answers for the whole grid.
+    func matchingEditions(riwayahId: Int32?, style: String?, syncOnly: Bool) -> [CatalogKey: RecitationEdition] {
+        guard let editionsResult else { return [:] }
+        let indices = editionsResult.matchingEditionIndices(
+            selectedRiwayah: riwayahId.map(String.init), selectedStyle: style, syncOnly: syncOnly
+        )
+        return Self.keyedByReciter(indices, in: allEditions)
+    }
+
+    /// The editions at the core's indices into `editions`, by provider and reciter.
+    static func keyedByReciter(_ indices: [Int32], in editions: [RecitationEdition]) -> [CatalogKey: RecitationEdition] {
+        var result: [CatalogKey: RecitationEdition] = [:]
+        result.reserveCapacity(indices.count)
+        for index in indices.map(Int.init) where editions.indices.contains(index) {
+            let edition = editions[index]
+            result[CatalogKey(provider: edition.provider, id: edition.reciterId)] = edition
+        }
+        return result
     }
 
     func styles(of reciter: Reciter) -> String {
@@ -216,7 +231,8 @@ final class Catalog: ObservableObject {
 
     /// The edition a reciter's shortcuts play: the one their page opens on.
     func preferredEdition(of reciter: Reciter) -> RecitationEdition? {
-        preferredEditionByReciter[CatalogKey(provider: reciter.provider, id: reciter.id)]
+        guard let first = editions(of: reciter).first, first.availableSurahCount > 0 else { return nil }
+        return first
     }
 
     /// The edition's surahs in muṣḥaf order. Unavailable surahs are never listed.

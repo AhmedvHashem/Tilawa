@@ -141,7 +141,7 @@ private struct AyahLens: View {
         canvas(time: time, width: width)
             .mask(fadedEnds)
             .overlay(alignment: .topLeading) {
-                Medallion(ayah: spans.ayah(at: time))
+                Medallion(ayah: spans.index(at: time).flatMap { time < spans[$0].end ? spans[$0].ayah : nil })
                     .position(x: width / 2, y: lineY)
             }
     }
@@ -163,13 +163,13 @@ private struct AyahLens: View {
             }
 
             // The āyah playing, and the one under the pointer.
-            if let i = spans.index(at: time), time < spans[i].end, spans[i].ayah > 0 {
+            if let i = spans.index(at: time), time < spans[i].end {
                 band(spans[i], accent.opacity(0.11))
             }
-            if let hovered, spans[hovered].ayah > 0 { band(spans[hovered], Color.primary.opacity(0.06)) }
+            if let hovered { band(spans[hovered], Color.primary.opacity(0.06)) }
 
             // The line, read up to the medallion.
-            let first = spans.first(where: { $0.ayah > 0 })?.start ?? 0
+            let first = spans.first?.start ?? 0
             let start = max(x(first), -2)
             let end = min(x(duration), size.width + 2)
             if start < end {
@@ -192,7 +192,6 @@ private struct AyahLens: View {
             while i < spans.count, spans[i].start <= time + reach {
                 let span = spans[i]
                 i += 1
-                guard span.ayah > 0 else { continue }
                 let ex = x(span.end)
                 let read = ex <= mid
                 dot(at: ex, read: read)
@@ -237,14 +236,14 @@ private struct AyahLens: View {
         let tapped = time + Double((point.x - width / 2) / pps)
         // A number names the āyah it ends.
         if point.y < lineY - 4,
-           let numbered = spans.first(where: { $0.ayah > 0 && abs(width / 2 + CGFloat($0.end - time) * pps - point.x) <= 10 }) {
+           let numbered = spans.first(where: { abs(width / 2 + CGFloat($0.end - time) * pps - point.x) <= 10 }) {
             return numbered.start
         }
         return spans.index(at: tapped).map { spans[$0].start } ?? 0
     }
 
     private var ayahValue: Text {
-        guard let ayah = spans.ayah(at: clock.elapsed) else { return Text(verbatim: clock.elapsed.clockTime) }
+        guard let ayah = clock.ayah else { return Text(verbatim: clock.elapsed.clockTime) }
         return Text("Ayah \(ayah) of \(versesCount)")
     }
 }
@@ -282,6 +281,20 @@ private struct Medallion: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+private extension Array where Element == AyahSpan {
+    /// The last span to have started by `time`, for drawing and pointing at
+    /// the rule. Playback asks the core which āyah is playing.
+    func index(at time: Double) -> Int? {
+        var low = 0
+        var high = count
+        while low < high {
+            let mid = low + (high - low) / 2
+            if self[mid].start <= time { low = mid + 1 } else { high = mid }
+        }
+        return low > 0 ? low - 1 : nil
     }
 }
 

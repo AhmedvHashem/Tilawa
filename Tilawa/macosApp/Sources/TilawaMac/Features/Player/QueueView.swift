@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct PlaylistQueueView: View {
+struct QueueView: View {
     var isPresented = true
 
     @EnvironmentObject private var nowPlaying: NowPlaying

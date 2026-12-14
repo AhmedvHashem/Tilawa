@@ -84,6 +84,8 @@ Run each command from the repository root on the indicated host. For an interact
 | Windows x64 | `.\setup\dev-win.ps1 -BuildOnly` | `.\setup\dev-win.ps1 -Smoke` | `-Core` |
 | Ubuntu x64 26.04+ | `./setup/dev-linux.sh --build-only` | `./setup/dev-linux.sh --smoke` | `--core` |
 
+The macOS build-only runner also runs the Swift feature tests in `Tilawa/macosApp/Tests`. Use `--no-test` for a compile-only iteration.
+
 ### Shared KMP core edit (`Tilawa/shared`)
 
 Append the core flag to the build or smoke command to rebuild the native bridge and run the host’s Kotlin tests. For rapid iteration, `--no-test` or `-NoTest` skips tests. Each runner also turns the core flag on by itself when a file under `Tilawa/shared/src`, `shared/build.gradle.kts` or `gradle/libs.versions.toml` is newer than its last core build, so a forgotten flag never runs an old core.

@@ -45,6 +45,12 @@ let package = Package(
                 .linkedLibrary("c++"),
             ]
         ),
+        // Native feature tests, mirroring Sources/TilawaMac's folders. Run with `swift test`.
+        .testTarget(
+            name: "TilawaMacTests",
+            dependencies: ["TilawaMac", .product(name: "SharedLibrary", package: "Shared")],
+            path: "Tests/TilawaMacTests"
+        ),
         // Opt-in crash reports and release health (Diagnostics.swift). The release
         // XCFramework sentry-cocoa's own manifest points at: depending on that
         // package instead clones its whole git history.
