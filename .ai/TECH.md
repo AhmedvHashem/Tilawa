@@ -286,6 +286,7 @@ A document is read once into memory, changed there and rewritten whole. Writes g
 | `downloads.json` | Download records (no v1 writer since downloads were deferred) |
 | `sessions.json` | Latest media position, duration, derived ayah, timestamp and historical `heardFraction` for compatibility (`LibraryStore`) |
 | `collections.json` | Favorites first, then user collections with their manual order and items (`LibraryStore`) |
+| `queue.json` | The play queue and the surah it is on, which a relaunch restores; cleared with history (`LibraryStore`) |
 | `bookmarks.json` | Ayah bookmarks, when they return with the reader |
 | `preferences.json` | Last selected filters, when a preference needs persisting |
 

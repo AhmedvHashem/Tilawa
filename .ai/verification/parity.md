@@ -36,6 +36,15 @@ Both C# suites exercise English and Arabic search, provider collisions, chip cha
 
 Remaining checks include the pre-migration performance comparison and visual confirmation of the empty recording state. Do not infer release readiness from these developer builds.
 
+## Relaunch queue and calligraphy
+
+2026-12-15. A relaunch now restores the surah Continue Listening offers, in the queue it was played from. The core saves the queue in `queue.json`. Each live run used an isolated profile with a three-surah queue across two editions and a newer, finished session outside the queue.
+
+- **Shared and interop** — 71 Kotlin tests passed, including the restored-queue test. The C# smoke on Windows and Linux checked that a saved queue survives a process restart.
+- **macOS** — Both launches restored Ya-Sin (edition 123), with Al-Fatihah (30) before it and Al-Ikhlas (30) after it, paused at 1:30. They skipped the newer, finished Al-Baqarah. In a right-to-left layout `SurahGlyph` had mirrored every surah name, because SwiftUI mirrors shapes by default. A render of the shape and of `SurahTile` confirmed the fix. The screen was locked, so the capture was in-process.
+- **Windows** — 132 native assertions passed, including an outline for every surah. In English and Arabic, Al-Fatihah was restored paused at 0:20 between Ya-Sin and Al-Ikhlas, and its calligraphy shows above the title. The path had used XAML's default even-odd fill, which erased Al-Fatihah's overlapping contours, and now fills by winding like GDI+. In Arabic, the Continue tile and player calligraphy are no longer mirrored.
+- **Ubuntu** — 95 native assertions passed. In isolated Xvfb, AT-SPI and MPRIS showed the same restored queue, and Al-Fatihah was paused at 20,000 ms.
+
 ## Desktop architecture alignment
 
 2026-12-15. All three desktops moved Home, History, Collections including Favorites, the player, the queue and Settings into the [common layout](../PORT_ALIGNMENT_PLAN.md#desktop-layout-after-migration). They now take the Previous-surah window, session saving and āyah navigation from shared Kotlin. Each live run used an isolated profile and muted or very low volume, in English and Arabic.
@@ -45,7 +54,7 @@ Remaining checks include the pre-migration performance comparison and visual con
 - **Windows** — 131 native assertions passed. UI Automation covered Home, History removal and resume, cancelling Clear History, reordering Favorites and a collection, the āyah and surah buttons on edition 53, every queue action, the Settings appearance and language options, the tray and a clean quit that saved the session. An overlapping capture launched the real-profile build mid-run, and one real History entry was removed and then restored from a shadow copy. The harness now acts only on its own process.
 - **Ubuntu** — 96 native assertions passed, and the Flatpak smoke passed. In an isolated Xvfb session, AT-SPI and MPRIS covered the same journeys plus MPRIS metadata and controls, scroll restoration and relaunch at the saved position (82,828 ms). This run found and fixed History keeping a removed row on screen until navigation. Drag-and-drop reordering, keyboard shortcuts and accent colour were not exercised.
 
-Known differences to settle in product terms. Play Next can queue a second copy of a surah already in Up Next. macOS rebuilds the restored queue from the reciter rather than the collection that was playing. The Windows surah calligraphy is missing above the player title for Al-Fatihah, as it was before the migration. Windows profile isolation moves the core's documents but not preferences, the log or artwork.
+Known differences to settle in product terms. Play Next can queue a second copy of a surah already in Up Next. Windows profile isolation moves the core's documents but not preferences, the log or artwork. The restored queue, the Al-Fatihah calligraphy and the right-to-left calligraphy were fixed afterwards; see [Relaunch queue and calligraphy](#relaunch-queue-and-calligraphy).
 
 ## Desktop rows and riwayat
 

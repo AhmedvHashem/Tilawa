@@ -441,7 +441,7 @@ The macOS implementation is the living behavioral reference. This product docume
 - Save the latest position, duration, derived ayah when available and last-played time. A seek cannot establish how much was heard.
 - History is one flat list, newest first, grouped by day.
 - Replaying a surah updates the existing session instead of adding a duplicate.
-- On desktop launch, restore the most recently played surah paused in its edition queue. Use the safe resume position, or zero for a finished or changed recording. Leave the player empty if that recording is unavailable. Restoration alone must not count as a new listen.
+- On desktop launch, restore the surah Continue Listening offers, the newest unfinished session the catalog still has, paused at its safe resume position. Restore it in the queue it was played from, such as a collection or an edited Up Next, and fall back to its edition queue when that queue no longer holds it. Leave the player empty when no session is unfinished. Restoration alone must not count as a new listen, and clearing history also forgets the saved queue.
 - Continue uses the active player first, otherwise the newest resumable session. Use the same safe position for eligibility and seeking. A past completion cannot hide a later partial replay.
 - Exclude completed sessions and unsafe offsets from Continue. If the audio revision has changed, keep the history item and start explicit playback from the beginning. Never silently switch editions.
 - The user can remove one session or clear the whole history. Removal is immediate and local.
