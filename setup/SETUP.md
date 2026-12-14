@@ -101,6 +101,16 @@ python3 Tilawa/scripts/generate_tokens.py
 
 To regenerate and build together, run `./setup/dev-mac.sh --tokens`. Mutagen mirrors the generated XAML and CSS automatically.
 
+### Android UI iteration without an emulator (apksim)
+For UI and catalog changes, run the debug APK directly on macOS with the Android CLI's experimental `apksim` (API 37, no VM or emulator boot, about 20 s to first frame):
+
+```bash
+(cd Tilawa && ./gradlew :androidApp:assembleDebug -q)
+ANDROID_CLI_APKSIM=1 android apksim -- Tilawa/androidApp/build/outputs/apk/debug/androidApp-debug.apk
+```
+
+The command stays attached and prints the app log, and closing the window exits it. Run `android update` first, because older CLIs lack the command. The first run downloads a runtime of about 600 MB once. `apksim` has no system UI, a fixed UTC clock and no intents to other apps, and `android layout` does not work in it, though `android screen capture` does. Use an emulator (`android emulator start Pixel_10`) for media notifications, background playback, audio focus and anything else that needs the full system.
+
 ### Build and check Windows and Ubuntu from macOS
 ```bash
 ./setup/remote.sh                          # build and test both machines at once
