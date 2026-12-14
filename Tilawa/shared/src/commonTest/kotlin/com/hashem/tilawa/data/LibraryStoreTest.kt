@@ -2,10 +2,12 @@ package com.hashem.tilawa.data
 
 import com.hashem.tilawa.data.local.Document
 import com.hashem.tilawa.domain.model.RecitationCollection.Companion.FAVORITES_ID
+import com.hashem.tilawa.domain.model.SavedQueue
 import com.hashem.tilawa.domain.model.SurahRecording
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private class MemoryDocument(private var text: String? = null) : Document {
@@ -36,7 +38,23 @@ private fun recording(
 class LibraryStoreTest {
     private val sessions = MemoryDocument()
     private val collections = MemoryDocument()
-    private fun store() = LibraryStore(sessions, collections)
+    private val queue = MemoryDocument()
+    private fun store() = LibraryStore(sessions, collections, queue)
+
+    @Test
+    fun `a relaunch restores the saved queue at the restored surah`() {
+        val playlist = listOf(recording(36), recording(1, editionId = 7), recording(36))
+        store().saveQueue(playlist, index = 2)
+        assertEquals(SavedQueue(playlist, 2), store().restoredQueue(recording(36)), "The saved place wins over an earlier copy")
+        assertEquals(1, store().restoredQueue(recording(1, editionId = 7))?.index, "Another surah in the queue moves the place")
+        assertNull(store().restoredQueue(recording(2)), "A surah outside the queue restores its edition instead")
+
+        store().recordSession(recording(36), 5_000, 60_000, null, playedAtMs = 1)
+        store().clearHistory()
+        assertNull(store().restoredQueue(recording(36)), "Clearing history forgets the queue")
+        store().saveQueue(emptyList(), index = -1)
+        assertNull(store().restoredQueue(recording(36)), "An empty queue clears it")
+    }
 
     @Test
     fun partialReplayAfterCompletionUsesLatestSafePosition() {

@@ -13,6 +13,7 @@ import com.hashem.tilawa.domain.model.DownloadRecord
 import com.hashem.tilawa.domain.model.DownloadStatus
 import com.hashem.tilawa.domain.model.ListeningSession
 import com.hashem.tilawa.domain.model.RecitationCollection
+import com.hashem.tilawa.domain.model.SavedQueue
 import com.hashem.tilawa.domain.model.SurahRecording
 import com.hashem.tilawa.domain.model.PlaybackTrack
 import com.hashem.tilawa.domain.model.Verse
@@ -198,6 +199,14 @@ class QuranLibrary {
     fun removeSession(recording: SurahRecording) = libraryStore.removeSession(recording)
 
     fun clearHistory() = libraryStore.clearHistory()
+
+    // The play queue, saved so a relaunch restores it rather than the whole edition.
+
+    /** Saves the queue and the surah it is on; an empty queue clears it. */
+    fun saveQueue(recordings: List<SurahRecording>, index: Int) = libraryStore.saveQueue(recordings, index)
+
+    /** The saved queue at [recording], the surah a relaunch restores; null to restore its edition. */
+    fun restoredQueue(recording: SurahRecording): SavedQueue? = libraryStore.restoredQueue(recording)
 
     // Collections. Favorites always exists and always comes first.
 

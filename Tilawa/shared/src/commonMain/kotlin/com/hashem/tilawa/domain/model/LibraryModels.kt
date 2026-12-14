@@ -53,6 +53,13 @@ data class ListeningSession(
     }
 }
 
+/** The queue the player held and the surah it was on, so a relaunch restores that queue. */
+@Serializable
+data class SavedQueue(
+    val recordings: List<SurahRecording>,
+    val index: Int,
+)
+
 @Serializable
 data class CollectionItem(
     val recording: SurahRecording,

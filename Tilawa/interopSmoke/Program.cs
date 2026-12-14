@@ -17,6 +17,7 @@ if (args is ["--library-probe", var marker, var phase])
             library.RecordSession(recording, 30_000, 60_000, null, 3);
             using var collection = library.CreateCollection(marker, 4) ?? throw new Exception("Collection write failed.");
             if (!library.AddToCollection(collection.Id, recording, 5)) throw new Exception("Item write failed.");
+            library.SaveQueue([recording], 0);
         }
         else
         {
@@ -35,6 +36,13 @@ if (args is ["--library-probe", var marker, var phase])
                 finally { foreach (var item in items) item.Dispose(); }
             }
             finally { foreach (var collection in collections) collection.Dispose(); }
+            using var queue = library.RestoredQueue(recording) ?? throw new Exception("Queue did not survive restart.");
+            var queued = queue.Recordings;
+            try
+            {
+                if (queue.Index != 0 || queued.Single().Revision != marker) throw new Exception("Wrong restored queue.");
+            }
+            finally { foreach (var item in queued) item.Dispose(); }
         }
     }
     finally { foreach (var session in sessions) session.Dispose(); }

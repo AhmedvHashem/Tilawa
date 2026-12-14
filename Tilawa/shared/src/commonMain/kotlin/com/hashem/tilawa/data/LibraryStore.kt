@@ -8,6 +8,7 @@ import com.hashem.tilawa.domain.model.FavoriteReciter
 import com.hashem.tilawa.domain.model.ListeningSession
 import com.hashem.tilawa.domain.model.RecitationCollection
 import com.hashem.tilawa.domain.model.RecitationCollection.Companion.FAVORITES_ID
+import com.hashem.tilawa.domain.model.SavedQueue
 import com.hashem.tilawa.domain.model.SurahRecording
 import kotlinx.serialization.json.Json
 import kotlin.uuid.ExperimentalUuidApi
@@ -20,6 +21,7 @@ import kotlin.uuid.Uuid
 internal class LibraryStore(
     private val sessionsDocument: Document = FileDocument("sessions.json"),
     private val collectionsDocument: Document = FileDocument("collections.json"),
+    private val queueDocument: Document = FileDocument("queue.json"),
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -31,6 +33,8 @@ internal class LibraryStore(
 
     private var collections: List<RecitationCollection> =
         collectionsDocument.decode<List<RecitationCollection>>().orEmpty().withFavoritesFirst()
+
+    private var queue: SavedQueue? = queueDocument.decode<SavedQueue>()
 
     // MARK: history
 
@@ -80,10 +84,35 @@ internal class LibraryStore(
         sessionsDocument.write(json.encodeToString(sessions))
     }
 
+    /** Clearing history also forgets the saved queue, which would otherwise keep what was played. */
     fun clearHistory() {
+        if (queue != null) saveQueue(emptyList(), 0)
         if (sessions.isEmpty()) return
         sessions = emptyList()
         sessionsDocument.write(json.encodeToString(sessions))
+    }
+
+    // MARK: queue
+
+    /** An empty queue clears the saved one. */
+    fun saveQueue(recordings: List<SurahRecording>, index: Int) {
+        val updated = SavedQueue(recordings, index).takeIf { index in recordings.indices }
+        if (updated == queue) return
+        queue = updated
+        queueDocument.write(updated?.let { json.encodeToString(it) } ?: "null")
+    }
+
+    /**
+     * The saved queue at [recording], which a relaunch restores: at its saved place, or its
+     * first place in the queue. Null when the queue doesn't hold it, so the caller falls back
+     * to the surah's edition.
+     */
+    fun restoredQueue(recording: SurahRecording): SavedQueue? {
+        val saved = queue ?: return null
+        val at = saved.index.takeIf { saved.recordings.getOrNull(it)?.sameTrack(recording) == true }
+            ?: saved.recordings.indexOfFirst { it.sameTrack(recording) }.takeIf { it >= 0 }
+            ?: return null
+        return saved.copy(index = at)
     }
 
     // MARK: collections
