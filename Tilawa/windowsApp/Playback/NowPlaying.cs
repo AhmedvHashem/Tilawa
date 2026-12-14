@@ -4,8 +4,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Tilawa.Core.Api;
-using TilawaWindows.Core;
-using TilawaWindows.Shell;
+using TilawaWindows.Library;
+using TilawaWindows.Platform;
 
 namespace TilawaWindows.Playback;
 
@@ -21,6 +21,7 @@ public sealed class NowPlaying : IDisposable
     private readonly Func<CancellationToken, Task<QuranLibrary>>? _getLibrary;
     private readonly ListeningHistory? _history;
     private readonly PlaybackController? _player;
+    private readonly PlaybackClock _clock;
     private readonly List<QueueEntry> _queue = [];
     private QuranLibrary? _library;
     private int? _index;
@@ -28,12 +29,14 @@ public sealed class NowPlaying : IDisposable
     private int _loadGeneration;
     private DateTime _lastSaved = DateTime.MinValue;
     private bool _autoplayOnLoad = true;
+    private bool _restoredPaused;
     private bool _disposed;
 
     public NowPlaying(Func<CancellationToken, Task<QuranLibrary>> getLibrary, PlaybackController player, ListeningHistory history)
     {
         _getLibrary = getLibrary;
         _player = player;
+        _clock = player.Clock;
         _history = history;
 
         player.Clock.Tick += ElapsedChanged;
@@ -47,9 +50,11 @@ public sealed class NowPlaying : IDisposable
         Changed += OnChanged;
     }
 
-    /// <summary>Queue-only instance for unit tests without WinUI media or dispatcher dependencies.</summary>
-    internal NowPlaying()
+    /// <summary>Instance for unit tests without WinUI media: the clock stands in for the player's position.</summary>
+    internal NowPlaying(PlaybackClock? clock = null, ListeningHistory? history = null)
     {
+        _clock = clock ?? new PlaybackClock();
+        _history = history;
         Changed += OnChanged;
     }
 
@@ -60,6 +65,7 @@ public sealed class NowPlaying : IDisposable
 
     private void OnPlayerChanged()
     {
+        if (_player?.State == PlaybackState.Playing) _restoredPaused = false;
         if (!_disposed && _player?.State is PlaybackState.Paused or PlaybackState.Ended) SaveSession();
     }
 
@@ -91,9 +97,12 @@ public sealed class NowPlaying : IDisposable
     public bool CanPlay => _queue.Count > 0;
 
     /// <summary>The ayah at the media position; only a timed recording has one.</summary>
-    public int? Ayah => _player?.Clock.Ayah;
+    public int? Ayah => _clock.Ayah;
 
     public bool HasTiming => Spans.Count > 0;
+
+    private long PositionMs => (long)(_clock.Elapsed * 1000);
+    private long DurationMs => (long)(_clock.Duration * 1000);
 
     public double Progress => _player is { Duration: > 0 } p ? Math.Clamp(p.Elapsed / p.Duration, 0, 1) : 0;
 
@@ -104,6 +113,23 @@ public sealed class NowPlaying : IDisposable
     /// <summary>Plays <paramref name="items"/> from <paramref name="start"/>, resuming at <paramref name="positionMs"/> when given.</summary>
     public void Play(IReadOnlyList<QueueItem> items, int start = 0, long positionMs = 0) =>
         Open(start, items.Select(i => new QueueEntry(i)).ToList(), positionMs);
+
+    internal void OpenSession(Catalog catalog, Session session, bool autoplay)
+    {
+        if (catalog.Item(session.Recording) is not { } item) return;
+        var queue = catalog.Queue(item.Edition);
+        var start = queue.FindIndex(q => q.Chapter.Id == item.Chapter.Id);
+        Open(start, queue.Select(q => new QueueEntry(q)).ToList(),
+            session.ResumePositionMs(item.Edition.Revision), autoplay: autoplay);
+    }
+
+    /// <summary>Resumes a session in its recording's queue, from its latest saved position.</summary>
+    public void Resume(Catalog catalog, Session session)
+    {
+        if (IsCurrent(session.Recording)) { _player?.Play(); return; }
+        var latest = _history?.Sessions.FirstOrDefault(s => s.Recording.SameTrack(session.Recording)) ?? session;
+        OpenSession(catalog, latest, autoplay: true);
+    }
 
     public void Retry()
     {
@@ -168,7 +194,7 @@ public sealed class NowPlaying : IDisposable
     }
 
     /// <summary>Saves where the current surah stopped, then loads <paramref name="newIndex"/>.</summary>
-    private void Open(int newIndex, List<QueueEntry>? items = null, long positionMs = 0, bool saveCurrent = true)
+    private void Open(int newIndex, List<QueueEntry>? items = null, long positionMs = 0, bool saveCurrent = true, bool autoplay = true)
     {
         if (_disposed) return;
         var source = items ?? _queue;
@@ -176,7 +202,8 @@ public sealed class NowPlaying : IDisposable
         if (saveCurrent) SaveSession();
         CancelPendingLoad();
         var generation = ++_loadGeneration;
-        _autoplayOnLoad = true;
+        _autoplayOnLoad = autoplay;
+        _restoredPaused = !autoplay;
         _player?.Clear(notify: false);
         if (items != null)
         {
@@ -185,7 +212,7 @@ public sealed class NowPlaying : IDisposable
         }
         _index = newIndex;
         Spans = [];
-        if (_player != null) _player.Clock.Ayah = null;
+        _clock.Ayah = null;
         ErrorMessage = null;
         if (_getLibrary != null)
         {
@@ -313,19 +340,7 @@ public sealed class NowPlaying : IDisposable
         {
             foreach (var handle in timing) handle.Dispose();
         }
-        return spans.Where(s => double.IsFinite(s.Start) && double.IsFinite(s.End) && s.Start >= 0 && s.End > s.Start).OrderBy(s => s.Start).ToArray();
-    }
-
-    /// <summary>The last span to have started by <paramref name="time"/>. The 50 ms margin keeps a seek to a span's start inside that span.</summary>
-    private static int? SpanIndex(IReadOnlyList<AyahSpan> spans, double time)
-    {
-        int low = 0, high = spans.Count;
-        while (low < high)
-        {
-            var mid = low + (high - low) / 2;
-            if (spans[mid].Start <= time + 0.05) low = mid + 1; else high = mid;
-        }
-        return low > 0 ? low - 1 : null;
+        return spans;
     }
 
     /// <summary>Continues to the next queued surah, or stops at the end of the queue.</summary>
@@ -346,27 +361,25 @@ public sealed class NowPlaying : IDisposable
     /// <summary>The next surah in the queue; nothing at the end of the queue.</summary>
     public void NextSurah() => Advance();
 
-    /// <summary>The start of this surah, or the previous surah within its first three seconds.</summary>
+    /// <summary>The previous surah early in this one, otherwise the start of this one; the core decides.</summary>
     public void PreviousSurah()
     {
-        if ((_player == null || _player.Elapsed <= 3) && _index is int index && index > 0) Open(index - 1);
+        if (_index is int index && Text.Rules.PreviousSurahGoesBack(PositionMs, index)) Open(index - 1);
         else _player?.Restart();
     }
 
     /// <summary>The start of the next āyah; nothing after the last, so it stays in this surah.</summary>
     public void NextAyah()
     {
-        if (_player is not { } player) return;
-        var next = SpanIndex(Spans, player.Elapsed) is int i ? i + 1 : 0;
-        if (next < Spans.Count) player.Seek(Spans[next].Start);
+        if (_player is { } player && HasTiming && Current is { } item &&
+            _library?.NextAyahStartMs(item.Edition.Id, item.Chapter.Id, PositionMs) is long ms) player.Seek(ms / 1000.0);
     }
 
     /// <summary>The start of the previous āyah, or the start of the surah from the first.</summary>
     public void PreviousAyah()
     {
-        if (_player is not { } player || !HasTiming) return;
-        if (SpanIndex(Spans, player.Elapsed) is int i && i > 0) player.Seek(Spans[i - 1].Start);
-        else player.Restart();
+        if (_player is { } player && HasTiming && Current is { } item &&
+            _library?.PreviousAyahStartMs(item.Edition.Id, item.Chapter.Id, PositionMs) is long ms) player.Seek(ms / 1000.0);
     }
 
     public void SeekToFraction(double fraction)
@@ -379,21 +392,16 @@ public sealed class NowPlaying : IDisposable
     private void ElapsedChanged()
     {
         if (_disposed || _player is not { } player) return;
-        int? number = null;
-        if (HasTiming)
-        {
-            var hit = AyahLens.SpanAt(Spans, player.Elapsed);
-            if (hit.Ayah > 0) number = hit.Ayah;
-        }
-        player.Clock.Ayah = number;
-        if (player.IsPlaying && DateTime.Now - _lastSaved > TimeSpan.FromSeconds(10)) SaveSession();
+        _clock.Ayah = HasTiming && Current is { } item ? _library?.AyahAt(item.Edition.Id, item.Chapter.Id, PositionMs) : null;
+        if (player.IsPlaying && Text.Rules.PeriodicSaveDue((long)(DateTime.Now - _lastSaved).TotalMilliseconds)) SaveSession();
     }
 
     public void SaveSession()
     {
-        if (_disposed || _player is not { } player || _history is not { } history || Current is not QueueItem item || player.Duration <= 0 || player.Elapsed <= 1) return;
+        if (_disposed || _restoredPaused || _history is not { } history || Current is not QueueItem item ||
+            !Text.Rules.RecordsSession(PositionMs, DurationMs)) return;
         _lastSaved = DateTime.Now;
-        history.Record(item.Recording, (long)(player.Elapsed * 1000), (long)(player.Duration * 1000), Ayah);
+        history.Record(item.Recording, PositionMs, DurationMs, Ayah);
     }
 
     public void Dispose()

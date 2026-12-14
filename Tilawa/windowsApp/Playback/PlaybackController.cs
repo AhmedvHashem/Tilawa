@@ -2,11 +2,11 @@ using System;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
 using Microsoft.Windows.System.Power;
-using TilawaWindows.Core;
-using TilawaWindows.Ui;
 using Windows.Media;
 using Windows.Media.Core;
 using Windows.Media.Playback;
+using TilawaWindows.DesignSystem;
+using TilawaWindows.Platform;
 
 namespace TilawaWindows.Playback;
 
@@ -26,6 +26,7 @@ public sealed class PlaybackClock
     // A second seek replaces it immediately, even while the media timer is paused.
     private DateTime? _seekRequestedAt;
     public double Elapsed { get; private set; }
+    public double Duration { get; internal set; }
 
     internal void Reset(double position = 0)
     {
@@ -137,7 +138,7 @@ public sealed class PlaybackController : IDisposable
     public PlaybackClock Clock { get; } = new();
     public PlaybackState State { get; private set; } = PlaybackState.Idle;
     public string? FailureMessage { get; private set; }
-    public double Duration { get; private set; }
+    public double Duration { get => Clock.Duration; private set => Clock.Duration = value; }
     public double Elapsed => Clock.Elapsed;
     public bool IsPlaying => State == PlaybackState.Playing;
     public bool IsActive => State is PlaybackState.Playing or PlaybackState.Buffering;

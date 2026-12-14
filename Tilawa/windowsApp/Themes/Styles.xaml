@@ -6,8 +6,8 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:ui="using:TilawaWindows.Ui"
-    xmlns:shell="using:TilawaWindows.Shell">
+    xmlns:components="using:TilawaWindows.Components"
+    xmlns:player="using:TilawaWindows.Features.Player">
 
     <!-- A selected list row: the accent, as macOS selects; High Contrast uses the system highlight. -->
     <ResourceDictionary.ThemeDictionaries>
@@ -489,12 +489,12 @@
         <ItemsStackPanel CacheLength="1.0" />
     </ItemsPanelTemplate>
     <DataTemplate x:Key="VirtualSurahRowTemplate">
-        <ui:VirtualSurahRow />
+        <components:VirtualSurahRow />
     </DataTemplate>
     <DataTemplate x:Key="VirtualHistoryRowTemplate">
-        <ui:VirtualHistoryRow />
+        <components:VirtualHistoryRow />
     </DataTemplate>
     <DataTemplate x:Key="VirtualQueueRowTemplate">
-        <shell:QueueRow />
+        <player:QueueRow />
     </DataTemplate>
 </ResourceDictionary>

@@ -3,8 +3,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
-using TilawaWindows.Core;
-using TilawaWindows.Ui;
+using TilawaWindows.DesignSystem;
+using TilawaWindows.Library;
+using TilawaWindows.Platform;
+using TilawaWindows.Shell;
 
 namespace TilawaWindows;
 
@@ -23,25 +25,26 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        var preferences = new Preferences();
         // Before any text loads. WinUI's own text, such as a switch's On and Off, follows it too.
-        L.Start(Services.Preferences.Language);
+        L.Start(preferences.Language);
         // An unpackaged process rejects "" and keeps no override between launches; a packaged
         // one keeps it, so following the system again clears it there.
-        if (Services.Preferences.Language is { } language)
+        if (preferences.Language is { } language)
             Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = language;
         else if (Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride.Length > 0)
             Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = "";
         // First, so a crash while the library loads is reported too.
-        Diagnostics.Apply(Services.Preferences.ShareDiagnostics == true);
-        Services.Start(DispatcherQueue.GetForCurrentThread());
+        Diagnostics.Apply(preferences.ShareDiagnostics == true);
+        var app = new AppDependencies(DispatcherQueue.GetForCurrentThread(), preferences);
         // Before any view exists, so every brush starts in the chosen accent.
-        ThemeService.ApplyAccent();
-        var window = new MainWindow();
+        ThemeService.ApplyAccent(preferences.Accent);
+        var window = new MainWindow(app);
         _window = window;
         // A second launch redirects here (Program.Main), including while closing hid the window.
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         Microsoft.Windows.AppLifecycle.AppInstance.GetCurrent().Activated += (_, _) => dispatcher.Enqueue(window.Reveal);
         window.Activate();
-        _ = Services.Catalog.LoadAsync(Services.ShutdownToken);
+        _ = app.Catalog.LoadAsync();
     }
 }

@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using TilawaWindows.Core;
 using Windows.Media.Core;
 
 namespace TilawaWindows.Playback;
@@ -24,6 +23,10 @@ public static class SurahLengths
     private static readonly ConcurrentDictionary<string, DateTime> FailedUntil = new();
     private static readonly ConcurrentDictionary<string, Task<double?>> InFlight = new();
     private static readonly SemaphoreSlim Readers = new(2);
+    private static readonly CancellationTokenSource Shutdown = new();
+
+    /// <summary>Stops every probe as Tilawa closes.</summary>
+    public static void Cancel() => Shutdown.Cancel();
 
     /// <summary>Synchronous cache lookup so already-known rows skip async state machines.</summary>
     public static bool TryGetSeconds(string url, out double seconds) => Known.TryGetValue(url, out seconds);
@@ -36,7 +39,7 @@ public static class SurahLengths
             if (DateTime.UtcNow < until) return Task.FromResult<double?>(null);
             FailedUntil.TryRemove(url, out _);
         }
-        if (cancellation.IsCancellationRequested || Services.ShutdownToken.IsCancellationRequested)
+        if (cancellation.IsCancellationRequested || Shutdown.IsCancellationRequested)
             return Task.FromResult<double?>(null);
 
         if (!InFlight.TryGetValue(url, out var probe))
@@ -73,7 +76,7 @@ public static class SurahLengths
         {
             return await probe.WaitAsync(cancellation).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested && !Services.ShutdownToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested && !Shutdown.IsCancellationRequested)
         {
             // Caller scrolled away or left the page: return null without poisoning the shared probe.
             return null;
@@ -84,7 +87,7 @@ public static class SurahLengths
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return null;
         var acquired = false;
-        var shutdown = Services.ShutdownToken;
+        var shutdown = Shutdown.Token;
         try
         {
             await Readers.WaitAsync(shutdown).ConfigureAwait(false);

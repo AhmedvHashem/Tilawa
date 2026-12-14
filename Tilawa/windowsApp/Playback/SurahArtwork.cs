@@ -2,9 +2,9 @@ using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Runtime.InteropServices;
-using TilawaWindows.Core;
-using TilawaWindows.Ui;
 using Windows.Storage.Streams;
+using TilawaWindows.DesignSystem;
+using TilawaWindows.Platform;
 
 namespace TilawaWindows.Playback;
 
