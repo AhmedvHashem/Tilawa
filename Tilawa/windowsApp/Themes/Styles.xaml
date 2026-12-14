@@ -229,21 +229,17 @@
         <Setter Property="IsTextScaleFactorEnabled" Value="False" />
     </Style>
     <Style x:Key="OrnamentTileBorder" TargetType="Border">
-        <Setter Property="Background" Value="{ThemeResource TilawaOrnamentSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource TilawaOrnamentBorderBrush}" />
+        <Setter Property="Background" Value="{ThemeResource TilawaAccentSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource TilawaAccentBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource TilawaCardCornerRadius}" />
         <Setter Property="Width" Value="148" />
         <Setter Property="Height" Value="148" />
     </Style>
     <Style x:Key="OrnamentRule" TargetType="Rectangle">
-        <Setter Property="Fill" Value="{ThemeResource TilawaOrnamentBorderBrush}" />
+        <Setter Property="Fill" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
         <Setter Property="Height" Value="1" />
         <Setter Property="Opacity" Value="0.5" />
-    </Style>
-    <Style x:Key="FavoritesTileBorder" TargetType="Border" BasedOn="{StaticResource OrnamentTileBorder}">
-        <Setter Property="Background" Value="{ThemeResource TilawaAccentSoftBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource TilawaAccentBorderBrush}" />
     </Style>
 
     <!-- Capability badges: a 4px tag, and the pill for the āyah position -->

@@ -933,7 +933,7 @@ def s_history(P):
 
 
 def s_favorites(P):
-    tile = P.ornament_tile(svg("star_fill", 40, "var(--accent-fg)"), 96, "var(--accent-soft)", "var(--accent-fg)")
+    tile = P.collection_tile(favorites=True, size=96)
     rows = [P.surah_row(n, f"{rec} · {style} · {time}", P.more(), on=i == 0, last=i == 5) for i, (n, rec, style, time, _) in enumerate(FAVORITES[:6])]
     more = P.circle("more_h" if P.key == "ios" else "more_v", "More actions")
     body = (P.top("", back=True, actions=[more], large=False) + P.collection_hero(tile, "Pinned collection", "Favorites", "9 surahs · 2 reciters")
@@ -942,7 +942,7 @@ def s_favorites(P):
 
 
 def collection_body(P):
-    tile = P.ornament_tile(svg("stack", 38, "var(--orn-b)", 1.2), 96)
+    tile = P.collection_tile(favorites=False, size=96)
     rows = [P.surah_row(n, f"{rec} · {style} · {time}", (P.star(True, 13) if star else "") + P.more(), last=i == 6,
                         lead_extra=P.queue_lead() if P.key == "android" else "")
             for i, (n, rec, style, time, star) in enumerate(NIGHT[:7])]

@@ -100,14 +100,10 @@ struct CollectionView: View {
 
     private func hero(_ collection: RecitationCollection, playable: [QueueItem], now: Date) -> some View {
         HStack(alignment: .bottom, spacing: 20) {
-            if collection.isFavorites {
-                OrnamentTile(surface: accent.opacity(0.10), ink: accent) {
-                    Image(systemName: "star.fill").font(.system(size: 44)).foregroundStyle(accent)
-                }
-            } else {
-                OrnamentTile {
-                    Image(systemName: "rectangle.stack").font(.system(size: 40)).foregroundStyle(Theme.ornamentBorder)
-                }
+            OrnamentTile(surface: accent.opacity(0.10), ink: accent) {
+                Image(systemName: collection.isFavorites ? "star.fill" : "rectangle.stack")
+                    .font(.system(size: collection.isFavorites ? 44 : 40))
+                    .foregroundStyle(accent)
             }
 
             VStack(alignment: .leading, spacing: 9) {

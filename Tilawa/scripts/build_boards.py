@@ -292,7 +292,10 @@ class Component extends DCLogic {{
                 f'border:1px solid var(--accent-border); box-sizing:border-box; display:flex; align-items:center; justify-content:center; '
                 f'font-family:var(--num-font); font-size:{round(size * 0.44)}px; font-variant-numeric:tabular-nums; color:var(--accent-fg);">{inner}</div>')
 
-    def ornament_tile(self, content, size=120, surface="var(--orn-s)", ink="var(--orn-b)"):
+    def collection_tile(self, favorites, size=120):
+        ink = "var(--accent-fg)"
+        surface = "var(--accent-soft)"
+        content = svg("star_fill", 44 if size == 120 else 40, ink) if favorites else svg("stack", 40 if size == 120 else 38, ink, 1.2)
         rule = (f'<div style="position:absolute; left:14px; right:14px; bottom:12px; display:flex; align-items:center; gap:4px; color:{ink};">'
                 '<div style="flex:1; height:1px; background:currentColor; opacity:0.4;"></div>'
                 '<div style="width:4px; height:4px; border-radius:50%; background:currentColor; opacity:0.5;"></div>'
@@ -644,7 +647,7 @@ class Mac(Platform):
                 f'<div style="flex:1;">Library</div><div title="New Collection">{svg("plus", 11, sw=1.5)}</div></div>',
                 item("star_fill", "Favorites", FAVORITES_COUNT),
                 '<div style="height:1px; margin:8px 10px; background:var(--hairline);"></div>']
-        rows += [item("list", n, c) for n, c in COLLECTIONS]
+        rows += [item("stack", n, c) for n, c in COLLECTIONS]
         return (f'<div style="width:220px; flex-shrink:0; background:var(--sidebar); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); '
                 f'border-right:1px solid var(--hairline); display:flex; flex-direction:column; padding:0 10px; box-sizing:border-box;">'
                 f'<div style="height:52px; display:flex; align-items:center; gap:8px; padding-left:8px; flex-shrink:0;">{lights}<div style="flex:1;"></div>'
@@ -821,7 +824,7 @@ class Win(Platform):
                      f'{svg("plus", 11, sw=1.5)}</div></div>')
         items.append(self.nav_item("star_fill", "Favorites", sel == "Favorites", FAVORITES_COUNT, icon_color="var(--accent-fg)"))
         items.append('<div style="height:1px; margin:6px 4px; background:var(--hairline);"></div>')
-        items += [self.nav_item("list", n, sel == n, c) for n, c in COLLECTIONS]
+        items += [self.nav_item("stack", n, sel == n, c) for n, c in COLLECTIONS]
         items.append('<div style="flex:1;"></div>')
         items.append(self.nav_item("gear", "Settings", sel == "Settings"))
         return (f'<div style="width:240px; flex-shrink:0; padding:4px 6px 12px; display:flex; flex-direction:column; gap:2px; box-sizing:border-box;">'
@@ -964,7 +967,7 @@ class Gnome(Platform):
                 f'<div style="flex:1;"></div><div title="New Collection">{svg("plus", 12, sw=1.5)}</div></div>',
                 item("star_fill", "Favorites", FAVORITES_COUNT),
                 '<div style="height:1px; margin:6px 10px; background:var(--hairline);"></div>']
-        rows += [item("list", n, c, menu=True) for n, c in COLLECTIONS]
+        rows += [item("stack", n, c, menu=True) for n, c in COLLECTIONS]
         return (f'<div style="width:240px; flex-shrink:0; background:var(--sidebar-bg); border-right:1px solid var(--hairline); display:flex; flex-direction:column;">'
                 f'<div style="height:46px; padding:0 8px; display:flex; align-items:center; flex-shrink:0;">'
                 f'<div title="Main Menu (F10)" style="width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center;">'
@@ -1167,9 +1170,7 @@ def s_history(P):
 
 
 def s_favorites(P):
-    linux = P.key == "linux"
-    tile = P.ornament_tile(svg("star_fill", 44, "var(--orn-b)" if linux else "var(--accent-fg)"),
-                           surface="var(--orn-s)" if linux else "var(--accent-soft)", ink="var(--orn-b)" if linux else "var(--accent-fg)")
+    tile = P.collection_tile(favorites=True)
     hero = collection_hero(P, tile, "Pinned collection", "Favorites", "9 recitations · 8 reciters",
                            P.btn("Play All", "play", "primary") + dimmed(P.icon_btn("download", "Download", std=True)))
     rows = [recitation_row(P, n, rec, style, time, True, active=i == 0, added=added, last=i == len(FAVORITES) - 1)
@@ -1183,7 +1184,7 @@ def s_favorites(P):
 def s_collection(P):
     more = P.icon_btn("more_v" if P.key == "linux" else "more_h", "Collection actions", std=P.key == "windows")
     actions = P.btn("Play All", "play", "primary") + dimmed(P.icon_btn("download", "Download", std=True)) + (more if P.key == "windows" else "")
-    hero = collection_hero(P, P.ornament_tile(svg("stack", 40, "var(--orn-b)", 1.2)), "Collection", "Night Recitation",
+    hero = collection_hero(P, P.collection_tile(favorites=False), "Collection", "Night Recitation",
                            "10 recitations · 10 reciters · updated 5 hours ago", actions)
     rows = [recitation_row(P, n, rec, style, time, star, last=i == len(NIGHT) - 1) for i, (n, rec, style, time, star) in enumerate(NIGHT)]
     extra = "" if P.key == "windows" else more

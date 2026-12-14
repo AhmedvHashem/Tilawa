@@ -438,7 +438,7 @@ public static class V
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = new Thickness(0, 0, 0, 26),
             });
-        var tile = new Border { Style = Style(favorites ? "FavoritesTileBorder" : "OrnamentTileBorder"), Child = grid };
+        var tile = new Border { Style = Style("OrnamentTileBorder"), Child = grid };
         AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
         return tile;
     }

@@ -31,7 +31,7 @@ struct Sidebar: View {
                 }
 
                 ForEach(userLibrary.userCollections, id: \.id) { collection in
-                    row(collection.name, "line.3.horizontal", .collection(collection.id), count: collection.items.count) {
+                    row(collection.name, "rectangle.stack", .collection(collection.id), count: collection.items.count) {
                         Button("Rename…") { router.rename(collection) }
                         Button("Delete…", role: .destructive) { deleting = collection }
                     }

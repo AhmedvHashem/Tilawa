@@ -60,7 +60,7 @@ The stdlib generator cross-checks `design/tokens.json` against [Theme.swift](../
 | **ReciterTile** | `ReciterTile` (`ArtworkBackdrop` + gold-leaf `Tilawa Ruqaa Ink`) | `V.BindReciterArtwork` (`ReciterTileInk` style) | `Widgets.AvatarTile`, fitted to its box |
 | **SurahTile** | `SurahTile` / `SurahGlyph` (`surah-name-v4` outlines) | `SurahArtwork` | `SurahArtwork` |
 | **Surah number** | 34pt accent-tinted rounded square | 34px button with an inset `NumberTile` and three bars for the current surah | 34px `Gtk.Label` with accent-tinted `.tilawa-mushaf-tile` |
-| **OrnamentTile** | `OrnamentTile` (`148pt`, gold rule + dot) heading Favorites and collections | `Border` (`TilawaOrnamentSurfaceBrush`, `8px` radius) + hairline/dot rule | `Gtk.Image` with `.tilawa-ornament-tile` and a 12px radius |
+| **OrnamentTile** | Favorites and collections use the selected accent for the icon, rule and dot on a 10% tint (148pt) | Both use the accent icon, soft background and accent border (8px radius) | Both use a symbolic icon in the active accent on a 12% tint with a 12px radius |
 | **CapabilityBadge** | `Tag` (`4pt`) & `CapsuleTag` (`999pt`) | `4px` `Verse Sync` / `Full Audio` tag; pill `Āyah X of Y` badge | `.tilawa-sync-tag` (`4px`); `.tilawa-ayah-pill` (`999px`) |
 | **StateMessage** | `StateMessage` (symbol + title + pill CTA) | Centered Fluent status block (`FontIcon` + `TextBlock` + `AccentButton`) | Centered `Gtk.Box` with a symbolic icon, wrapping text and an optional action |
 
