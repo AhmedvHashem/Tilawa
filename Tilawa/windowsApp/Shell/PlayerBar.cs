@@ -28,7 +28,6 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private readonly TextBlock _elapsed = V.Secondary("", 10.5);
     private readonly TextBlock _duration = V.Secondary("", 10.5);
     private readonly Button _retry;
-    private readonly QueueToggle _queueToggle = new();
     private readonly AyahLens _lens = new();
     private readonly StackPanel _body;
     private QueueItem? _shownItem;
@@ -87,7 +86,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         UpdateVolumeGlyph(Services.Player.Volume);
         speaker.Content = _volumeIcon;
         speaker.Flyout = new Flyout { Content = volume };
-        var trailing = V.HStack(8, _retry, _queueToggle, speaker);
+        var trailing = V.HStack(8, _retry, speaker);
         trailing.HorizontalAlignment = HorizontalAlignment.Right;
         var controls = V.Columns(8, "*", "auto", "*");
         controls.Height = 56;
@@ -144,7 +143,6 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         Services.Player.Changed -= Update;
         Services.Player.Clock.Tick -= UpdateClock;
         Services.Catalog.Changed -= OnCatalogChanged;
-        _queueToggle.Dispose();
         _lens.Dispose();
     }
 

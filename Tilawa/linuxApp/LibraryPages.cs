@@ -476,7 +476,6 @@ internal sealed partial class MainWindow
         private readonly Gtk.Label styles;
         private readonly Gtk.Label syncTag;
         private readonly Gtk.Button favorite;
-        private readonly Gtk.MenuButton menu;
 
         public Gtk.Overlay Root { get; }
         public ReciterInfo? Current => state.Current;
@@ -524,7 +523,7 @@ internal sealed partial class MainWindow
             var controls = Pad(Horizontal(2), 5, 5);
             controls.Halign = Gtk.Align.End;
             controls.Valign = Gtk.Align.Start;
-            favorite = Icon("tilawa-heart-symbolic", "", () =>
+            favorite = Icon("non-starred-symbolic", "", () =>
             {
                 if (cardState.Current is { } reciter && cardState.Owner.TryGetTarget(out var main))
                     main.ChangeLibrary(() => main.library.ToggleFavorite(reciter));
@@ -534,7 +533,7 @@ internal sealed partial class MainWindow
             favorite.AddCssClass("tilawa-card-action");
             controls.Append(favorite);
 
-            menu = MenuButton(Root, "view-more-symbolic", "", (m, item) =>
+            ContextMenu(Root, (m, item) =>
             {
                 if (cardState.Current is not { } reciter || !cardState.Owner.TryGetTarget(out var main)) return;
                 item(m, L.T("Open Reciter"), () => main.OpenReciter(reciter.Key, main.CardEdition(reciter.Key)));
@@ -546,11 +545,7 @@ internal sealed partial class MainWindow
                     item(m, L.T("Shuffle Surahs"), () => main.playback.Shuffle(main.library.Queue(preferred)));
                 }
             });
-            menu.AddCssClass("tilawa-card-action");
-            menu.AddCssClass("circular");
-            controls.Append(menu);
             Root.AddOverlay(controls);
-            Context(Root, menu);
         }
 
         public void Bind(ReciterInfo reciter)
@@ -568,7 +563,6 @@ internal sealed partial class MainWindow
                 UpdateLabel(styles, main.library.ReciterStyles(reciter.Key));
                 syncTag.Visible = main.library.ReciterHasTiming(reciter.Key);
             }
-            menu.TooltipText = L.F("Actions for {0}", reciter.DisplayName);
             RefreshFavorite();
         }
 
@@ -582,7 +576,7 @@ internal sealed partial class MainWindow
         {
             if (state.Current is not { } reciter || !state.Owner.TryGetTarget(out var main)) return;
             var saved = main.library.IsFavorite(reciter.Key);
-            var icon = saved ? "tilawa-heart-filled-symbolic" : "tilawa-heart-symbolic";
+            var icon = saved ? "starred-symbolic" : "non-starred-symbolic";
             if (favorite.IconName != icon) favorite.IconName = icon;
             favorite.TooltipText = saved
                 ? L.F("Remove from Favorites · {0}", reciter.DisplayName)

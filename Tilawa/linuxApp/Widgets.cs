@@ -91,11 +91,11 @@ internal static class Widgets
     public static Gtk.Button Link(string text, Action action, string? arabic = null)
     {
         var button = Gtk.Button.New();
-        if (string.IsNullOrEmpty(arabic)) button.Child = Label(text, "accent");
+        if (string.IsNullOrEmpty(arabic)) button.Child = Label(text);
         else
         {
             var names = Horizontal(8);
-            names.Append(Label(text, "accent"));
+            names.Append(Label(text));
             names.Append(ArabicLabel(arabic, "dimmed"));
             button.Child = names;
         }
@@ -170,12 +170,29 @@ internal static class Widgets
 
     public static Gtk.Widget Status(string icon, string title, string description, Gtk.Widget? action = null)
     {
-        var status = Adw.StatusPage.New();
-        status.IconName = icon;
-        status.Title = title;
-        status.Description = description;
-        status.Child = action;
+        // These messages can live in a virtual list header. Give the list the full
+        // natural height of the content instead of nesting another scroller.
+        var status = Pad(Vertical(10), 32, 16);
         status.Vexpand = true;
+        status.Valign = Gtk.Align.Center;
+        var image = Gtk.Image.NewFromIconName(icon);
+        image.PixelSize = 48;
+        image.AddCssClass("dimmed");
+        status.Append(image);
+        void AddText(string text, string style)
+        {
+            var label = Label(text, style, wrap: true);
+            label.Xalign = 0.5f;
+            label.Justify = Gtk.Justification.Center;
+            status.Append(label);
+        }
+        AddText(title, "title-2");
+        if (description.Length > 0) AddText(description, "dimmed");
+        if (action != null)
+        {
+            action.Halign = Gtk.Align.Center;
+            status.Append(action);
+        }
         return status;
     }
 

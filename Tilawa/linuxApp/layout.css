@@ -102,6 +102,11 @@ listview.tilawa-virtual-page > row:focus-visible .tilawa-boxed-row {
 /* A tile's letter or number in the interface language: serif, unless it is Arabic (.tilawa-arabic below). */
 .tilawa-avatar,
 .tilawa-mushaf-tile { font-family: serif; }
+label.tilawa-mushaf-tile {
+  color: var(--accent-color);
+  background-color: alpha(var(--accent-bg-color), 0.09);
+  border-color: alpha(var(--accent-color), 0.2);
+}
 .tilawa-avatar:not(.tilawa-arabic) { font-weight: normal; }
 .tilawa-avatar.compact { font-size: 18px; border-radius: 8px; }
 .tilawa-card .tilawa-avatar { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
@@ -123,12 +128,9 @@ listview.tilawa-virtual-page > row:focus-visible .tilawa-boxed-row {
   border-top: 1px solid var(--border-color);
 }
 
-.tilawa-arabic,
-.tilawa-ornament-tile {
-
+.tilawa-arabic {
   font-family: "Noto Naskh Arabic", sans-serif;
 }
-.tilawa-ornament-tile { font-size: 34px; }
 .tilawa-reciter-tile {
   font-family: "Tilawa Ruqaa Ink", "Noto Naskh Arabic", serif;
   font-weight: normal;
@@ -141,10 +143,14 @@ listview.tilawa-virtual-page > row:focus-visible .tilawa-boxed-row {
   border: none;
   border-bottom: 1px solid alpha(var(--accent-bg-color), 0.22);
 }
-toggle-group.tilawa-riwayah-tabs > toggle:checked:focus-visible { outline-color: transparent; }
-.tilawa-profile-transport > button { opacity: 0; }
+.tilawa-profile-transport > button,
+.tilawa-playing-bars { opacity: 0; }
+.tilawa-now-playing .tilawa-profile-transport > label { color: transparent; }
+.tilawa-now-playing .tilawa-playing-bars { opacity: 1; }
 .tilawa-profile-surah:hover .tilawa-profile-transport > button,
 .tilawa-profile-transport:focus-within > button { opacity: 1; }
+.tilawa-profile-surah:hover .tilawa-playing-bars,
+.tilawa-profile-transport:focus-within .tilawa-playing-bars,
 .tilawa-profile-surah:hover .tilawa-profile-transport > label,
 .tilawa-profile-transport:focus-within > label { opacity: 0; }
 .tilawa-surah-tile {
@@ -163,6 +169,7 @@ menubutton.tilawa-chip > button {
   padding: 0 12px;
   border-radius: 999px;
 }
+button.tilawa-chip.tilawa-riwayah { padding: 6px 12px; border-radius: 10px; }
 button.tilawa-chip:checked,
 menubutton.tilawa-chip.tilawa-chosen > button {
   background-color: var(--accent-bg-color);
@@ -253,22 +260,21 @@ button.tilawa-player-retry {
 }
 .tilawa-player-byline .tilawa-link:hover,
 .tilawa-player-byline .tilawa-link:active { background: none; }
-.tilawa-player-byline .tilawa-link label.accent { color: inherit; }
 
 /* The āyah lens: a muṣḥaf-tinted band under a hairline, part of the bar. */
 .tilawa-lens-band {
   min-height: 36px;
   background-color: alpha(var(--tilawa-mushaf-bg), 0.62);
-  border-top: 1px solid alpha(var(--tilawa-ornament-border), 0.35);
+  border-top: 1px solid alpha(var(--accent-color), 0.4);
 }
 .tilawa-lens-band button {
   min-width: 24px;
   min-height: 26px;
   padding: 0;
   border-radius: 999px;
-  color: var(--accent-color);
 }
-.tilawa-lens-band button:hover { background-color: alpha(var(--accent-bg-color), 0.15); }
+.tilawa-lens-band button:hover { background-color: alpha(currentColor, 0.08); }
+.tilawa-ayah-lens { color: var(--window-fg-color); }
 .tilawa-lens-accent { color: var(--accent-color); }
 .tilawa-lens-surface { color: var(--tilawa-mushaf-bg); }
 .tilawa-lens-accessible { opacity: 0; }

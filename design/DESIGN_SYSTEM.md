@@ -55,13 +55,13 @@ The stdlib generator cross-checks `design/tokens.json` against [Theme.swift](../
 | **PersistentPlayerBar** | Floating `NSHostingView`, shorter without timing | Root `Grid` bottom row, shorter without timing | `Adw.ToolbarView.AddBottomBar`, shorter without timing, opaque `.tilawa-player-bar` |
 | **SeekBar** | Plain whole-surah scrubber | Plain native `Slider` | Plain native `Gtk.Scale` |
 | **ĀyahLens** | Sliding rule under a fixed center medallion, independent āyah controls | Native drawing surface and accessible adjustment, independent āyah controls | Native drawing surface and accessible adjustment, independent āyah controls |
-| **ReciterCard** | Accent-tinted `4:3` calligraphic tile + hover lift + heart | `8px` `CardBackgroundFillColorDefaultBrush` + border + heart toggle | `.card` (`12px`) with `4:3` `Avatar` + circular overlay heart |
+| **ReciterCard** | Accent-tinted `4:3` calligraphic tile + hover lift + star | `8px` `CardBackgroundFillColorDefaultBrush` + border + star toggle | `.card` (`12px`) with `4:3` `Avatar` + circular overlay star |
 | **SurahRow** | `SurahRow` (`44pt`) in card list | `ListView` item (`44px`), double-tap / Enter plays, `⋯` `MenuFlyout` | `.boxed-list` `Adw.ActionRow` (`50px`), `⋮` `Gtk.MenuButton` |
 | **ReciterTile** | `LetterTile` (accent wash + `Tilawa Ruqaa Ink`) | `Border` (`TilawaAccentSoftBrush` + `Tilawa Ruqaa Ink`) | `Gtk.Label` with `.tilawa-reciter-tile` CSS class |
-| **NumberTile** | `NumberTile` (`28pt` / `52pt` / `72pt`) | `Border` with `TilawaMushafSurfaceBrush` + `TilawaOrnamentBorderBrush` | `Gtk.Box` with `.tilawa-mushaf-tile` CSS class |
-| **OrnamentTile** | `OrnamentTile` (`148pt`, gold rule + dot) | `Border` (`TilawaOrnamentSurfaceBrush`, `8px` radius) + hairline/dot rule | `Gtk.Box` (`.tilawa-ornament-tile`, `12px` radius) + ornament divider |
+| **Surah number** | 34pt accent-tinted rounded square | 34px button with an inset `NumberTile` and three bars for the current surah | 34px `Gtk.Label` with accent-tinted `.tilawa-mushaf-tile` |
+| **OrnamentTile** | `OrnamentTile` (`148pt`, gold rule + dot) | `Border` (`TilawaOrnamentSurfaceBrush`, `8px` radius) + hairline/dot rule | `Gtk.Image` with `.tilawa-ornament-tile` and a 12px radius |
 | **CapabilityBadge** | `Tag` (`4pt`) & `CapsuleTag` (`999pt`) | `4px` `Verse Sync` / `Full Audio` tag; pill `Āyah X of Y` badge | `.tilawa-sync-tag` (`4px`); `.tilawa-ayah-pill` (`999px`) |
-| **StateMessage** | `StateMessage` (symbol + title + pill CTA) | Centered Fluent status block (`FontIcon` + `TextBlock` + `AccentButton`) | Native `Adw.StatusPage` with `.pill.suggested-action` retry |
+| **StateMessage** | `StateMessage` (symbol + title + pill CTA) | Centered Fluent status block (`FontIcon` + `TextBlock` + `AccentButton`) | Centered `Gtk.Box` with a symbolic icon, wrapping text and an optional action |
 
 ---
 

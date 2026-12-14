@@ -117,7 +117,7 @@ internal sealed partial class MainWindow
         back = Icon("go-previous-symbolic", L.T("Back"), Back);
         destinations = Icon("sidebar-show-symbolic", L.T("Show Library"), () => navigation.ShowContent = false);
         searchButton = Icon("system-search-symbolic", L.T("Search"), ToggleSearch);
-        queueButton = Icon("view-list-symbolic", L.T("Show Queue"), ToggleQueue);
+        queueButton = Icon("tilawa-queue-symbolic", L.T("Show Queue"), ToggleQueue);
         clearHistory = Icon("edit-clear-all-symbolic", L.T("Clear History"), ConfirmClearHistory);
         header.PackStart(destinations);
         header.PackStart(back);
@@ -324,7 +324,7 @@ internal sealed partial class MainWindow
                 RefreshRecitersFavorites();
                 reciterProfile?.RefreshFavorite();
                 RefreshHistoryFavorites();
-                if (IsCollection && CurrentRoute == null) RenderCollectionView(keepScroll: true);
+                if (IsCollection && CurrentRoute == null) RefreshCollectionContents();
             }
         };
         library.SessionsChanged += () =>

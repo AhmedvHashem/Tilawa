@@ -366,7 +366,7 @@ internal sealed partial class ReciterCardFactory : IElementFactory
     }
 }
 
-/// <summary>A recyclable reciter card: opens their page. The heart shows on hover and stays while they are a favorite.</summary>
+/// <summary>A recyclable reciter card: opens their page. The star shows on hover and stays while they are a favorite.</summary>
 public sealed partial class ReciterCard : Grid
 {
     private readonly Border _tile;
@@ -376,8 +376,8 @@ public sealed partial class ReciterCard : Grid
     private readonly TextBlock _stylesText = V.Secondary("", 11);
     private readonly Border _syncTag = V.Tag(L.T("Sync"));
     private readonly Button _cardButton;
-    private readonly Button _heart;
-    private readonly FontIcon _heartIcon = V.Icon(Glyph.Heart, 13);
+    private readonly Button _star;
+    private readonly FontIcon _starIcon = V.Icon(Glyph.StarOutline, 13);
     private ReciterItem? _reciter;
     private bool _isHovered;
     private bool _hasFocus;
@@ -424,18 +424,18 @@ public sealed partial class ReciterCard : Grid
             else if (_reciter != null) Services.Router.OpenReciter(_reciter);
         };
 
-        _heart = new Button
+        _star = new Button
         {
-            Style = V.Style("HeartButton"),
-            Content = _heartIcon,
+            Style = V.Style("StarButton"),
+            Content = _starIcon,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(8),
         };
-        _heart.Click += (_, _) => { if (_reciter != null) Services.UserLibrary.ToggleFavorite(_reciter); };
+        _star.Click += (_, _) => { if (_reciter != null) Services.UserLibrary.ToggleFavorite(_reciter); };
 
         Children.Add(_cardButton);
-        Children.Add(_heart);
+        Children.Add(_star);
         PointerEntered += (_, _) => { _isHovered = true; Refresh(); };
         PointerExited += (_, _) => { _isHovered = false; Refresh(); };
         GotFocus += (_, _) => { _hasFocus = true; Refresh(); };
@@ -468,11 +468,11 @@ public sealed partial class ReciterCard : Grid
     private bool? _shownHasSync;
     private string? _shownCardName;
     private string? _shownCardHelp;
-    private bool? _shownHeartVisible;
-    private bool? _shownHeartFavorite;
-    private string? _shownHeartTip;
-    private string? _shownHeartName;
-    private Style? _shownHeartIconStyle;
+    private bool? _shownStarVisible;
+    private bool? _shownStarFavorite;
+    private string? _shownStarTip;
+    private string? _shownStarName;
+    private Style? _shownStarIconStyle;
 
     public void Bind(ReciterItem reciter, EditionItem? selected)
     {
@@ -557,33 +557,33 @@ public sealed partial class ReciterCard : Grid
         _wasFavorite = isFavorite;
         _wasVisible = visible;
 
-        if (_shownHeartVisible != visible)
+        if (_shownStarVisible != visible)
         {
-            _shownHeartVisible = visible;
-            _heart.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            _shownStarVisible = visible;
+            _star.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         }
-        if (_shownHeartFavorite != isFavorite)
+        if (_shownStarFavorite != isFavorite)
         {
-            _shownHeartFavorite = isFavorite;
-            _heartIcon.Glyph = isFavorite ? Glyph.HeartFill : Glyph.Heart;
+            _shownStarFavorite = isFavorite;
+            _starIcon.Glyph = isFavorite ? Glyph.Star : Glyph.StarOutline;
             var style = isFavorite ? V.Style("AccentIcon") : null;
-            if (!ReferenceEquals(_shownHeartIconStyle, style))
+            if (!ReferenceEquals(_shownStarIconStyle, style))
             {
-                _shownHeartIconStyle = style;
-                _heartIcon.Style = style;
+                _shownStarIconStyle = style;
+                _starIcon.Style = style;
             }
             var tip = isFavorite ? L.T("Remove from Favorites") : L.T("Add to Favorites");
-            if (_shownHeartTip != tip)
+            if (_shownStarTip != tip)
             {
-                _shownHeartTip = tip;
-                ToolTipService.SetToolTip(_heart, tip);
+                _shownStarTip = tip;
+                ToolTipService.SetToolTip(_star, tip);
             }
         }
-        var heartName = isFavorite ? L.F("Remove {0} from Favorites", reciter.DisplayName) : L.F("Add {0} to Favorites", reciter.DisplayName);
-        if (_shownHeartName != heartName)
+        var starName = isFavorite ? L.F("Remove {0} from Favorites", reciter.DisplayName) : L.F("Add {0} to Favorites", reciter.DisplayName);
+        if (_shownStarName != starName)
         {
-            _shownHeartName = heartName;
-            AutomationProperties.SetName(_heart, heartName);
+            _shownStarName = starName;
+            AutomationProperties.SetName(_star, starName);
         }
     }
 }

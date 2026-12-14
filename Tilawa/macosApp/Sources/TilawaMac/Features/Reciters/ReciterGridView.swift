@@ -273,7 +273,7 @@ private struct ReciterCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // Beside the card's button, not inside it: the heart shows on hover
+        // Beside the card's button, not inside it: the star shows on hover
         // and stays while the reciter is a favorite.
         .overlay(alignment: .topTrailing) {
             if isHovered || isFavorite {

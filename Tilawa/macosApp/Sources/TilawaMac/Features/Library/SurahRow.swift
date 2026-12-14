@@ -6,7 +6,7 @@ import SwiftUI
 enum SurahColumns {
     static let spacing: CGFloat = 10
     static let dragHandle: CGFloat = 14
-    static let play: CGFloat = 26
+    static let play: CGFloat = 34
     static let riwayah: CGFloat = 72
     static let recording: CGFloat = 92
     static let ayat: CGFloat = 60
@@ -117,7 +117,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
 
     @ViewBuilder
     private func titleColumn(_ title: String) -> some View {
-        let heading = HStack(spacing: 8) {
+        let content = VStack(alignment: .leading, spacing: 2) {
             SurahTitle(
                 title: title,
                 arabic: chapter?.secondaryName,
@@ -126,10 +126,6 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
             )
             .font(.system(size: 13, weight: titleWeight))
             .foregroundStyle(isCurrent ? accent : (isDimmed ? Theme.labelSecondary : .primary))
-            if isCurrent { PlayingBars() }
-        }
-        let content = VStack(alignment: .leading, spacing: 2) {
-            heading
             subtitle
         }
         if let titleWidth {
@@ -400,13 +396,23 @@ struct RowPlayButton: View {
                         .font(.system(size: 10))
                         .foregroundStyle(isCurrent ? accent : .primary)
                 } else {
-                    Text(number.formatted())
-                        .font(.system(size: 11.5, weight: isCurrent ? .semibold : .regular).monospacedDigit())
-                        .foregroundStyle(isCurrent ? accent : (isDimmed ? Theme.labelTertiary : Theme.labelSecondary))
-                        .lineLimit(1)
+                    Group {
+                        if isCurrent {
+                            PlayingBars()
+                        } else {
+                            Text(number.formatted())
+                                .font(.system(size: 13, design: .serif).monospacedDigit())
+                                .foregroundStyle(accent)
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(width: SurahColumns.play, height: SurahColumns.play)
+                    .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(accent.opacity(0.2)) }
+                    .opacity(isDimmed ? 0.65 : 1)
                 }
             }
-            .frame(width: SurahColumns.play, height: 28)
+            .frame(width: SurahColumns.play, height: SurahColumns.play)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -699,7 +705,7 @@ extension View {
     }
 }
 
-/// The heart at the start of every surah row: filled when the recording is a
+/// The star at the start of every surah row: filled when the recording is a
 /// favorite, and a click adds or removes it.
 struct FavoriteButton: View {
     let recording: SurahRecording
@@ -713,7 +719,7 @@ struct FavoriteButton: View {
         Button {
             withAnimation(.snappy(duration: 0.25)) { userLibrary.toggleFavorite(recording) }
         } label: {
-            Image(systemName: isFavorite ? "heart.fill" : "heart")
+            Image(systemName: isFavorite ? "star.fill" : "star")
                 .font(.system(size: 11))
                 .foregroundStyle(isFavorite ? accent : Theme.labelTertiary)
                 .frame(width: 14, height: 28)
@@ -725,7 +731,7 @@ struct FavoriteButton: View {
     }
 }
 
-/// The heart that keeps a reciter in Favorites, in a glass circle: filled in
+/// The star that keeps a reciter in Favorites, in a glass circle: filled in
 /// the accent while the reciter is a favorite.
 struct ReciterFavoriteButton: View {
     let reciter: Reciter
@@ -738,13 +744,13 @@ struct ReciterFavoriteButton: View {
         let isFavorite = userLibrary.isFavorite(reciter)
         let label: LocalizedStringKey = isFavorite ? "Remove from Favorites" : "Add to Favorites"
 
-        let heart = Image(systemName: isFavorite ? "heart.fill" : "heart")
+        let star = Image(systemName: isFavorite ? "star.fill" : "star")
             .font(.system(size: controlSize == .large ? 13 : 11, weight: .semibold))
             .foregroundStyle(isFavorite ? accent : .primary)
         let button = Button {
             withAnimation(.snappy(duration: 0.25)) { userLibrary.toggleFavorite(reciter) }
         } label: {
-            heart
+            star
         }
         .help(label)
         .accessibilityLabel(label)

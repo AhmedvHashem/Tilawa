@@ -138,7 +138,7 @@ struct PlaylistQueueView: View {
         }
     }
 
-    /// The shared surah row, narrowed for the panel: no heart or āyāt, and
+    /// The shared surah row, narrowed for the panel: no star or āyāt, and
     /// the byline under the name.
     private func track<Control: View, Actions: View>(
         _ item: QueueItem, isCurrent: Bool, isSelected: Bool = false, isDimmed: Bool = false, showsDragHandle: Bool = false,

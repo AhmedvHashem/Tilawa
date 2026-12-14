@@ -59,10 +59,10 @@ struct CollectionView: View {
                 hero(collection, playable: playable, now: now)
                 if items.isEmpty && collection.reciters.isEmpty {
                     StateMessage(
-                        symbol: collection.isFavorites ? "heart" : "music.note.list",
+                        symbol: collection.isFavorites ? "star" : "rectangle.stack",
                         title: collection.isFavorites ? "No favorites yet" : "This collection is empty",
                         message: collection.isFavorites
-                            ? "Use the heart on any surah or reciter."
+                            ? "Use the star on any surah or reciter."
                             : "Use ⋯ on any surah and choose Add to Collection."
                     )
                     .frame(height: 240)
@@ -102,11 +102,11 @@ struct CollectionView: View {
         HStack(alignment: .bottom, spacing: 20) {
             if collection.isFavorites {
                 OrnamentTile(surface: accent.opacity(0.10), ink: accent) {
-                    Image(systemName: "heart.fill").font(.system(size: 44)).foregroundStyle(accent)
+                    Image(systemName: "star.fill").font(.system(size: 44)).foregroundStyle(accent)
                 }
             } else {
                 OrnamentTile {
-                    ArabicGlyph(text: "ﷲ", size: 44).foregroundStyle(Theme.ornamentBorder)
+                    Image(systemName: "rectangle.stack").font(.system(size: 40)).foregroundStyle(Theme.ornamentBorder)
                 }
             }
 
@@ -288,7 +288,7 @@ struct CollectionView: View {
     }
 }
 
-/// A favorite reciter in Favorites: opens their page, and the heart removes
+/// A favorite reciter in Favorites: opens their page, and the star removes
 /// them. One that has left the catalog keeps its saved name.
 private struct FavoriteReciterTile: View {
     let favorite: FavoriteReciter
@@ -333,7 +333,7 @@ private struct FavoriteReciterTile: View {
             Button {
                 withAnimation(.snappy(duration: 0.25)) { userLibrary.removeFavoriteReciter(favorite) }
             } label: {
-                Image(systemName: "heart.fill")
+                Image(systemName: "star.fill")
                     .font(.system(size: 12))
                     .foregroundStyle(accent)
                     .frame(width: 28, height: 28)

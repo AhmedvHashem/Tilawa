@@ -139,7 +139,7 @@ Content, in three rows (decided 2026-12-09):
   - The surah's āyāt on a rule that slides under a medallion fixed at its centre. The medallion holds the number of the āyah playing, which is the bar's āyah position, and none during an intro or a gap.
   - A dot marks the end of each āyah, with its number above, as in a muṣḥaf.
   - Dragging slides the rule. Clicking goes to the start of the āyah clicked, or of the āyah whose number was clicked.
-  - Previous and next āyah buttons sit at either end.
+  - Previous and next āyah buttons sit at either end. The buttons and upcoming āyāt use neutral colors. A thin accent line separates the lens from the controls above.
   - The rule shows about three points per second. A short surah is zoomed until all of it fits in half the lens.
 
 An untimed recording has no lens, so its bar is shorter.
@@ -156,7 +156,7 @@ Phones use a compact bar that expands into the primary playback surface.
 
 ### Playback queue
 
-- The far-right toolbar button opens and closes the queue sidebar on macOS. The panel omits a top title and shows three uniform sections in playback order: **Listened** (hidden when empty), **Listening Now**, and **Up Next**. Each row shows the surah number and length.
+- The queue button sits at the far right of the macOS toolbar, at the trailing edge of the Windows title bar (beside Minimize in English and on the left in Arabic), and in the Linux header. Windows and Linux share the same queue icon. The panel omits a top title and shows three uniform sections in playback order: **Listened** (hidden when empty), **Listening Now**, and **Up Next**. Each row shows the surah number and length.
 - **Listened** lists earlier surahs in the current queue, oldest first, above Listening Now. Opening the panel and starting each new surah put Listening Now at the top, as when nothing has played, so Listened is a scroll up. Other queue edits keep the list where it is.
 - Playing a surah from Listened goes back to it and returns subsequent surahs (including the previous current one) to Up Next, the same as pressing Previous that many times.
 - Listened rows cannot be dragged; their menu offers Play, Play Next, Add to Queue, Go to Reciter, Go to Recording, Add/Remove Favorites, and Add to Collection.
@@ -196,7 +196,7 @@ Content:
 - Filter chips: riwayah, recitation style and Verse Sync. A clear control resets them. The chips wrap onto a second row when the window is narrow.
 - The riwayah chips are the four riwayat the most reciters record, and the style chips the three most recorded styles, most first. A More menu after each group lists the rest by full name, and takes the name of the one chosen. The shared core picks them, so every platform offers the same choices (decided 2026-12-11).
 - One card or native list item per reciter with artwork, localized name, available styles and a Verse Sync badge if any edition advertises compatible timing.
-- A heart that appears on a card's artwork on hover, and Add to Favorites in the card's context menu, keep the reciter in Favorites. The heart stays filled while the reciter is a favorite.
+- A star that appears on a card's artwork on hover, and Add to Favorites in the card's context menu, keep the reciter in Favorites. The star stays filled while the reciter is a favorite.
 - Every reciter, always. Featured reciters keep their editorial order at the top of the catalog but have no separate section here; that section is Home.
 - Loading, empty, no-results, network-error and retry states.
 
@@ -212,12 +212,12 @@ Content:
 
 - Title bar with Back and a trailing surah search field (the cover carries the reciter's name). The search filters the open tab and accepts a surah number.
 - A cover with the reciter's Arabic name in gold calligraphy, then the reciter's name in the interface language and a line with the country and the birth and death years.
-- Play, which starts the open tab's recording at its first available surah and queues the rest, and Shuffle. A heart beside them keeps the reciter in Favorites, and removes them again.
+- Play, which starts the open tab's recording at its first available surah and queues the rest, and Shuffle. A star beside them keeps the reciter in Favorites, and removes them again.
 - One tab per riwayah, named by its narrator with the reader beneath it: Ḥafṣ, ʿan ʿĀṣim. The tab shows nothing else (updated 2026-12-11).
 - Under the tabs, a chip for each of the open riwayah's recordings, by style. A riwayah with one recording shows no chips.
-- The tabs scroll with the page (decided 2026-12-11). Arrow keys move between them. When they don't fit they scroll sideways, and an edge fades where more tabs lie beyond it.
+- The tabs scroll with the page. Switching riwayah or recording keeps the page at its current scroll position when space permits. Arrow keys move between them. On Windows and Linux, tabs wrap to keep every riwayah visible. On macOS, they scroll sideways with a fade at the edge where more tabs lie beyond it.
 - Under the chips, a line for the open recording with its name and available-surah count. It also shows a capability badge and a "Default" label on the default recording.
-- The open recording's surahs in muṣḥaf order, without a table header: each row shows the surah number (which becomes the play/pause control on hover), the English and Arabic surah names, and the ayah count beside the length at the trailing edge. A row is marked current only in the tab of the recording that plays it.
+- The open recording's surahs in muṣḥaf order, without a table header: each row shows the surah number in an accent-tinted tile (which becomes the play/pause control on hover), the English and Arabic surah names, and the ayah count beside the length at the trailing edge. A row is marked current only in the tab of the recording that plays it. Across desktop lists and the queue, the current surah shows three sound bars in place of its number until hover reveals the transport control. Only the current surah name uses the accent among row labels. Reciter names and recording details stay neutral.
 - Loading, empty, unavailable and retry states.
 
 Use Tilawa’s order. Prefer Ḥafṣ ʿan ʿĀṣim · Murattal when available, otherwise the most complete recording. Other riwayat follow the classical order of the ten readers. Within a riwayah order styles as Murattal, Mujawwad, Muʿallim.
@@ -275,12 +275,12 @@ Favorites is a pinned collection. It is always present and cannot be removed or 
 Content:
 
 - Title and a filter field.
-- Hero with a collection kicker, the name and a metadata line: item count, reciter count and, for user collections, the last update.
+- Hero with a collection icon (a star for Favorites), a collection kicker, the name and a metadata line: item count, reciter count and, for user collections, the last update.
 - Items join a collection from any surah row's actions menu: Add to Favorites, or Add to Collection with a New Collection choice.
 - Actions: play all, shuffle, and, for a user collection, edit (rename or delete).
-- In Favorites, a Reciters section above the recitations lists favorite reciters, newest first. Each opens the reciter's page, and its heart removes the reciter.
-- A recitations list, without a table header, whose rows show the surah number (which becomes the play/pause control on hover) and follow the canonical column order shared with the reciter surah list: Surah, Reciter, Riwayah, Recording, Āyāt, Time, and (in Favorites) Added last. When the list is narrow, the surah name keeps its room first and the reciter truncates; an Arabic name that cannot fit whole is left out.
-- Favorites and user collections keep a manual order and reorder by dragging or with Move Up and Move Down (Favorites added 2026-12-11). A new favorite lands at the top of Favorites, and a new item at the end of a user collection.
+- In Favorites, a Reciters section above the recitations lists favorite reciters, newest first. Each opens the reciter's page, and its star removes the reciter.
+- A recitations list, without a table header, whose rows show the surah number (which becomes the play/pause control on hover) and follow the canonical column order shared with the reciter surah list: Surah, Reciter, Riwayah, Recording, Āyāt, Time, and (in Favorites) Added last. On narrow Windows collection pages, riwayah, recording and āyah count move below the names. When the list is narrow, the surah name keeps its room first and the reciter truncates; an Arabic name that cannot fit whole is left out.
+- Favorites and user collections keep a manual order and reorder by dragging or with Move Up and Move Down (Favorites added 2026-12-11). A new favorite lands at the top of Favorites, and a new item at the end of a user collection. Edits and reordering keep the list at the current scroll position when space permits.
 
 All three desktop apps use this column order, headerless rows and manual Favorites ordering. Filtering hides drag handles and disables drag reordering.
 
@@ -677,7 +677,7 @@ On every supported platform, a user must be able to:
 |---|---|---|---|---|---|
 | Library navigation | Translucent sidebar with grouped destinations and counts | Adaptive navigation: bar on compact, rail or drawer when wide | `NavigationSplitView` sidebar, tab bar on compact iPhone | `NavigationView` pane with grouped menu items | Adwaita navigation split view |
 | Reciter browsing | Spacious native grid of reciter cards | Adaptive Material grid/list | SwiftUI adaptive grid/list | WinUI adaptive grid | GTK/libadwaita adaptive grid/list |
-| Recording tabs | Riwayah tabs above the surah list, the riwayah's recordings in chips | Scrollable Material 3 tab row | Segmented picker, or a scrolling tab row when it does not fit | WinUI `SelectorBar` | Scrollable Adwaita `ToggleGroup` |
+| Recording tabs | Riwayah tabs above the surah list, the riwayah's recordings in chips | Scrollable Material 3 tab row | Segmented picker, or a scrolling tab row when it does not fit | WinUI toggle buttons in a `WrapPanel` | Grouped GTK toggle buttons in an Adwaita `WrapBox` |
 | Recording surah list | Headerless SwiftUI rows | `LazyColumn` rows with secondary text | Adaptive `List` rows | WinUI `ListView` rows | Adwaita list rows |
 | Persistent player | Bottom bar in the window, always visible | Compact bar above the navigation bar, expandable to a full sheet | Compact bar above the tab bar, expandable to a full sheet | Bottom bar in the window frame | Bottom bar in the Adwaita toolbar view |
 | History | Grouped list with a continue-listening card | Grouped `LazyColumn` with a hero card | Sectioned `List` with a hero card | Grouped `ListView` with a hero card | Adwaita preference-style groups |

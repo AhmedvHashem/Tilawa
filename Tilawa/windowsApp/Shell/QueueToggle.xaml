@@ -5,8 +5,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ToggleButton
         x:Name="Toggle"
-        Width="32"
-        Height="32"
+        Width="{ThemeResource TitleBarBackButtonWidth}"
+        Height="44"
+        Margin="2"
         Padding="0"
         Background="Transparent"
         BorderThickness="0"
@@ -45,8 +46,8 @@
         </ToggleButton.Resources>
         <!-- A play mark leading a list, like Media Player's Play queue; Segoe Fluent Icons has no such glyph. -->
         <PathIcon
-            Width="14"
-            Height="14"
+            Width="16"
+            Height="16"
             Data="M1.75 2.9 C1.75 2.5 2.15 2.3 2.5 2.5 L4.95 3.85 C5.3 4.05 5.3 4.45 4.95 4.65 L2.5 6 C2.15 6.2 1.75 6 1.75 5.6 Z M6.75 3.75 H12.25 A0.5 0.5 0 0 1 12.25 4.75 H6.75 A0.5 0.5 0 0 1 6.75 3.75 Z M1.75 7.25 H12.25 A0.5 0.5 0 0 1 12.25 8.25 H1.75 A0.5 0.5 0 0 1 1.75 7.25 Z M1.75 10.75 H12.25 A0.5 0.5 0 0 1 12.25 11.75 H1.75 A0.5 0.5 0 0 1 1.75 10.75 Z" />
     </ToggleButton>
 </UserControl>

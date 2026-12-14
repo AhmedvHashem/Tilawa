@@ -14,6 +14,18 @@ Baseline reviewed 2026-12-13. Each row summarizes earlier evidence. New requirem
 
 All targets still need [release validation](release-checklist.md). Desktop feature parity describes the established preview experience. Older passes do not cover the changes below.
 
+## Desktop rows and riwayat
+
+2026-12-14, working tree based on `114506e`. Reviewed English dark-mode captures of the native development builds on macOS, Windows and Ubuntu. Ahmad Deban’s page showed accent number tiles on each desktop and all 13 riwayat wrapped on Windows and Linux. A temporary in-memory Windows queue showed aligned Listening Now and Up Next columns beside the reciter page. An empty Linux collection showed the icon, title and instructions. The three Home captures showed favorite stars. The temporary navigation and queue setup was removed.
+
+The three interop smoke runs passed with 246 reciters. Windows passed 116 app assertions and Linux passed 75. Live timed playback, keyboard navigation, Arabic layout and assistive technology were not exercised in this pass.
+
+2026-12-14, follow-up on the same branch. Temporary in-memory changes exercised the English desktop views without writing to the library. The Windows vertical offset stayed at 190 when switching riwayah on Ahmad Deban’s page and at 1550 through a Favorites reorder and removal. The Linux Favorites offset stayed at 3239 through reversal and restoration of the track order. Captures on all three desktops showed the sound indicator in the current row’s number tile with simulated playback state. After removing the temporary test setup, all three apps built. Windows passed 121 assertions including five new list update checks, and Linux passed 75. These checks did not exercise pointer dragging or live playback.
+
+2026-12-14, desktop controls. Windows Debug captures after the RTL correction showed Queue at the left edge in Arabic and beside Minimize in English. The inactive Back arrow was dim and unframed on Home. The narrower Favorites view kept both names visible with metadata below. Enlarged crops showed the full inset outline around both the number and the three bars. Linux Favorites showed the matching queue icon and neutral reciter and recording labels. The current-row previews used temporary state, with no live playback or pointer interaction.
+
+2026-12-14, Windows Debug in English. A temporary in-memory queue with a forced scroll offset showed the top row fading below the toolbar and the Queue button matching Back’s 40 × 44 DIP footprint. The test used no live playback.
+
 ## Kotlin 2.5.0 and Swift Export
 
 2026-12-13, worktree based on `55364e2`, Gradle 9.4.1 and JDK 26. The macOS arm64, Windows x64 and Linux x64 shared test suites each passed 59 tests. The three interop smoke runs loaded 246 reciters and passed the cross-process library checks. Windows passed 77 app assertions and Linux passed 45. The first Windows run encountered an incompatible cached `Tilawa.Core` 0.2.0 from another checkout. After setting a checkout-local NuGet cache, the base and migration builds ran concurrently on both Windows and Linux without cache overrides. Both checkouts passed their app tests and interop smoke checks on both hosts.

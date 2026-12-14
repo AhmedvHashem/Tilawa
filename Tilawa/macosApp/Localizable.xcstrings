@@ -2687,12 +2687,12 @@
         }
       }
     },
-    "Use the heart on any surah or reciter." : {
+    "Use the star on any surah or reciter." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "استخدم القلب بجانب أي سورة أو قارئ."
+            "value" : "استخدم النجمة بجانب أي سورة أو قارئ."
           }
         }
       }

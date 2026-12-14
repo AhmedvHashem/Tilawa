@@ -17,11 +17,10 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <!-- On the window base, like the sidebar, so the page's layer sits between them. It runs
-             up behind the title bar, as macOS's queue does, so it comes before it here. -->
         <Border
             x:Name="QueueHost"
-            Grid.RowSpan="3"
+            Grid.Row="1"
+            Grid.RowSpan="2"
             Grid.Column="1"
             Width="340"
             Visibility="Collapsed" />
@@ -34,6 +33,10 @@
             IsPaneToggleButtonVisible="True"
             BackRequested="OnBackRequested"
             PaneToggleRequested="OnPaneToggleRequested">
+            <TitleBar.Resources>
+                <SolidColorBrush x:Key="TitleBarBackButtonBackgroundDisabled" Color="Transparent" />
+                <x:Double x:Key="TitleBarMinDragRegionWidth">4</x:Double>
+            </TitleBar.Resources>
             <TitleBar.IconSource>
                 <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.ico" />
             </TitleBar.IconSource>

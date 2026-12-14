@@ -33,6 +33,7 @@ public sealed partial class MainWindow : Window
     private readonly Button _updateBannerButton = new();
     private readonly PlayerBar _playerBar;
     private readonly QueuePane _queuePane;
+    private readonly QueueToggle _queueToggle = new();
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _searchDebounce;
     private PageView? _top;
     private TextBox? _searchTextBox;
@@ -48,6 +49,8 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         if (L.IsArabic) Root.FlowDirection = FlowDirection.RightToLeft;
+        // RightHeader mirrors with the queue pane to the left in RTL.
+        AppTitleBar.RightHeader = _queueToggle;
         var titleBarInitialized = false;
         AppTitleBar.Loaded += (_, _) =>
         {
@@ -56,7 +59,7 @@ public sealed partial class MainWindow : Window
                 Descendant(AppTitleBar, "PART_PaneToggleButton") is not { } toggle) return;
             titleBarInitialized = true;
             // WinUI sizes the caption-button gap in pixels as if they were DIPs, so above 100% it is
-            // too wide, and right to left it holds the toggle away from Minimise. Size it in DIPs.
+            // too wide and holds the queue away from Minimise. Size it in DIPs.
             void FitInsets()
             {
                 var scale = AppTitleBar.XamlRoot.RasterizationScale;
@@ -67,8 +70,7 @@ public sealed partial class MainWindow : Window
             FitInsets();
             // On a scale change, and on maximise, where the insets change too.
             AppTitleBar.XamlRoot.Changed += (_, _) => FitInsets();
-            // WinUI's title bar puts Back first. Tilawa puts the sidebar toggle at the edge, then Back,
-            // in focus order too. Right to left, the toggle sits beside the caption buttons.
+            // Keep the sidebar toggle before Back in both layout and focus order.
             Grid.SetColumn(toggle, 1);
             Grid.SetColumn(back, 2);
             bar.Children.Remove(back);
@@ -105,7 +107,6 @@ public sealed partial class MainWindow : Window
         _queuePane = new QueuePane();
         PlayerHost.Child = _playerBar;
         QueueHost.Child = _queuePane;
-        AppTitleBar.SizeChanged += (_, e) => _queuePane.TitleBarHeight = e.NewSize.Height;
         _updateBannerButton.Click += (_, _) => _ = Services.Updates.ApplyUpdateAsync();
         UpdateBanner.ActionButton = _updateBannerButton;
         BuildNavigation();
@@ -270,6 +271,7 @@ public sealed partial class MainWindow : Window
         foreach (var stack in _stacks.Values) stack.Dispose();
         _stacks.Clear();
         _playerBar.Dispose();
+        _queueToggle.Dispose();
         _queuePane.Dispose();
         TrayIcon.Dispose();
     }

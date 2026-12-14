@@ -5,6 +5,7 @@ import SwiftUI
 /// āyah buttons. Each dot marks the end of an āyah, with its number above, as
 /// a muṣḥaf does.
 struct AyahLensBand: View {
+    @Environment(\.tilawaAccent) private var accent
     @ObservedObject var clock: PlaybackClock
     let spans: [AyahSpan]
     let duration: Double
@@ -37,7 +38,7 @@ struct AyahLensBand: View {
         // The timeline keeps its direction in right-to-left languages.
         .environment(\.layoutDirection, .leftToRight)
         .background(Theme.mushafSurface.opacity(0.62))
-        .overlay(alignment: .top) { Theme.ornamentBorder.opacity(0.35).frame(height: 0.5) }
+        .overlay(alignment: .top) { accent.opacity(0.4).frame(height: 0.5) }
     }
 
     private func stepButton(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
@@ -52,7 +53,6 @@ private struct StepButton: View {
     let label: LocalizedStringKey
     let action: () -> Void
     @State private var isHovered = false
-    @Environment(\.tilawaAccent) private var accent
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
@@ -60,11 +60,11 @@ private struct StepButton: View {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))
                 .frame(width: 24, height: 26)
-                .background(isHovered && isEnabled ? accent.opacity(0.15) : .clear, in: Capsule())
+                .background(isHovered && isEnabled ? Color.primary.opacity(0.08) : .clear, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(accent)
+        .foregroundStyle(.primary)
         .opacity(isEnabled ? 1 : 0.4)
         .onHover { isHovered = $0 }
         .help(label)
@@ -159,7 +159,7 @@ private struct AyahLens: View {
             let y = lineY
             func x(_ seconds: Double) -> CGFloat { mid + CGFloat(seconds - time) * pps }
             func dot(at dx: CGFloat, read: Bool) {
-                let color = read ? accent : Theme.ornamentBorder.opacity(0.8)
+                let color = read ? accent : Theme.labelSecondary
                 context.fill(Path(ellipseIn: CGRect(x: dx - 1.7, y: y - 1.7, width: 3.4, height: 3.4)), with: .color(color))
             }
             func band(_ span: AyahSpan, _ color: Color) {
@@ -181,7 +181,7 @@ private struct AyahLens: View {
                 var line = Path()
                 line.move(to: CGPoint(x: start, y: y))
                 line.addLine(to: CGPoint(x: end, y: y))
-                context.stroke(line, with: .color(Theme.ornamentBorder.opacity(0.55)), lineWidth: 1)
+                context.stroke(line, with: .color(Theme.labelSecondary.opacity(0.55)), lineWidth: 1)
                 if start < mid {
                     var read = Path()
                     read.move(to: CGPoint(x: start, y: y))

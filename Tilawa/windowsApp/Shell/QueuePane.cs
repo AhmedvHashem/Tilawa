@@ -41,13 +41,11 @@ public sealed partial class QueuePane : UserControl, IDisposable
     private readonly TextBlock _upNextCount = V.Secondary("", 11);
     private readonly StackPanel _header;
     private readonly VirtualListView _list;
-    private readonly Border _titleBand = new() { Height = 48 };
-    // Reaches a little below the title bar so the list fades out rather than meeting an edge.
-    private const double FadeOverhang = 12;
-    private readonly Border _titleBarFade = new()
+    private const double FadeHeight = 12;
+    private readonly Border _topFade = new()
     {
         Style = V.Style("TitleBarFade"),
-        Height = 48 + FadeOverhang,
+        Height = FadeHeight,
         VerticalAlignment = VerticalAlignment.Top,
         IsHitTestVisible = false,
         Opacity = 0,
@@ -120,8 +118,8 @@ public sealed partial class QueuePane : UserControl, IDisposable
         upNext.Margin = new Thickness(4, 4, 0, 0);
         _empty.Margin = new Thickness(4, 6, 4, 0);
 
-        _header = V.VStack(4, _titleBand, _playedSection, _nowPlayingTitle, _now, upNext, _empty);
-        _header.Padding = new Thickness(12, 0, 12, 4);
+        _header = V.VStack(4, _playedSection, _nowPlayingTitle, _now, upNext, _empty);
+        _header.Padding = new Thickness(12, FadeHeight, 12, 4);
 
         _list = new VirtualListView(
             L.T("Up Next"),
@@ -134,7 +132,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
             Header = _header,
             Footer = _filler,
             ItemsSource = _upcoming,
-            Padding = new Thickness(12, 0, 12, 12),
+            Padding = new Thickness(0, 0, 0, 12),
         };
         ScrollViewer.SetHorizontalScrollMode(_list, ScrollMode.Disabled);
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
@@ -147,11 +145,9 @@ public sealed partial class QueuePane : UserControl, IDisposable
             }
         };
 
-        // The pane runs up behind the transparent title bar: an empty spacer holds the caption band
-        // height and content scrolls under the top fade gradient as it leaves the viewport.
         _list.SizeChanged += HookScroll;
         var root = new Grid();
-        root.Add(_list, _titleBarFade);
+        root.Add(_list, _topFade);
         Content = root;
         AutomationProperties.SetName(this, L.T("Queue"));
         AutomationProperties.SetLandmarkType(this, AutomationLandmarkType.Custom);
@@ -165,16 +161,6 @@ public sealed partial class QueuePane : UserControl, IDisposable
             _pendingAnchor = true;
             Update();
             ScheduleAnchor();
-        }
-    }
-
-    /// <summary>The title bar's height, which the top spacer and fade band match.</summary>
-    public double TitleBarHeight
-    {
-        set
-        {
-            _titleBand.Height = value;
-            _titleBarFade.Height = value + FadeOverhang;
         }
     }
 
@@ -192,7 +178,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
 
     private void OnScrollChanged(object? sender, ScrollViewerViewChangedEventArgs e)
     {
-        if (_scroller != null) _titleBarFade.Opacity = Math.Min(1, _scroller.VerticalOffset / 16);
+        if (_scroller != null) _topFade.Opacity = Math.Min(1, _scroller.VerticalOffset / 16);
     }
 
     public void Dispose()
@@ -462,7 +448,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
         }
         var applied = Math.Min(target, _scroller.ScrollableHeight);
         _scroller.ChangeView(null, applied, null, disableAnimation: true);
-        _titleBarFade.Opacity = Math.Min(1, applied / 16);
+        _topFade.Opacity = Math.Min(1, applied / 16);
         if (pass < 6)
             DispatcherQueue?.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => ApplyAnchor(gen, pass + 1, applied));
         else
@@ -470,12 +456,12 @@ public sealed partial class QueuePane : UserControl, IDisposable
     }
 
     /// <summary>Sizes the room under a short Up Next so Now Playing can still reach the top, and returns
-    /// that offset: Now Playing under the title band, where it is with nothing played, with Played above it.</summary>
+    /// that offset: Now Playing below the fade, where it is with nothing played, with Played above it.</summary>
     private double SizeFiller()
     {
         _list.UpdateLayout();
         var titleTop = _nowPlayingTitle.TransformToVisual(_header).TransformPoint(default).Y;
-        var target = Math.Max(0, titleTop - _titleBand.ActualHeight - _header.Spacing);
+        var target = Math.Max(0, titleTop - _header.Padding.Top);
         // Rows are measured directly: a freshly shown list places its footer, and reports its extent, a pass late.
         double rows = 0;
         for (var i = 0; i < _upcoming.Count; i++)
@@ -513,11 +499,11 @@ public sealed partial class QueuePane : UserControl, IDisposable
         var more = V.MoreButton(menu, L.F("More actions for {0}", item.Chapter.DisplayName));
         more.VerticalAlignment = VerticalAlignment.Center;
 
-        var grid = V.Columns(8, 26, 28, "*", "auto", 28);
+        var grid = V.Columns(8, 26, NumberPlayButton.Size, "*", "auto", 28);
         grid.MinHeight = 52;
         grid.Padding = new Thickness(4, 0, 4, 0);
         playButton = new NumberPlayButton(icon, grid) { VerticalAlignment = VerticalAlignment.Center };
-        playButton.SetNumber(item.Chapter.Id);
+        playButton.SetCurrent(true);
         playButton.Click += (_, _) => Services.NowPlaying.TogglePlay();
         grid.Add(playButton.At(1), text.At(2), length.At(3), more.At(4));
         return grid;
@@ -671,7 +657,7 @@ public sealed partial class PlayedQueueRow : UserControl
 
         _lengthLoader = new QueueLengthLoader(_length);
         _frame = new Grid { MinHeight = 52, Background = TransparentBrush };
-        _playButton = new NumberPlayButton(_playIcon, _frame, "PlayedMutedText") { VerticalAlignment = VerticalAlignment.Center };
+        _playButton = new NumberPlayButton(_playIcon, _frame) { VerticalAlignment = VerticalAlignment.Center };
         _playButton.Click += (_, _) => { if (_entry is { } e) Services.NowPlaying.PlayPlayed(e.Id); };
 
         _title = V.Text("", 13, "SecondaryText");
@@ -695,13 +681,13 @@ public sealed partial class PlayedQueueRow : UserControl
         _more = V.MoreButton(menu, L.T("Queue actions"));
         _more.VerticalAlignment = VerticalAlignment.Center;
 
-        var grid = V.Columns(8, 26, 28, "*", "auto", 28);
+        var grid = V.Columns(8, 26, NumberPlayButton.Size, "*", "auto", 28);
         grid.MinHeight = 52;
         grid.Padding = new Thickness(4, 0, 4, 0);
         grid.Add(_playButton.At(1), text.At(2), _length.At(3), _more.At(4));
 
         _divider.IsHitTestVisible = false;
-        var contentGrid = new Grid { Padding = new Thickness(4, 0, 4, 0) };
+        var contentGrid = new Grid();
         contentGrid.Add(grid, _divider);
 
         _frame.Add(_fill, contentGrid);
@@ -874,7 +860,7 @@ public sealed partial class QueueRow : Grid, IVirtualRow
         _more = V.MoreButton(menu, L.T("Queue actions"));
         _more.VerticalAlignment = VerticalAlignment.Center;
 
-        var grid = V.Columns(8, 26, 28, "*", "auto", 28);
+        var grid = V.Columns(8, 26, NumberPlayButton.Size, "*", "auto", 28);
         grid.MinHeight = 52;
         grid.Padding = new Thickness(4, 0, 4, 0);
         grid.Add(grip.At(0), _playButton.At(1), text.At(2), _length.At(3), _more.At(4));

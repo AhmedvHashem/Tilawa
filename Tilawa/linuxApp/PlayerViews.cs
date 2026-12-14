@@ -919,7 +919,7 @@ internal sealed partial class MainWindow
             link.AddCssClass("flat");
             link.AddCssClass("tilawa-link");
             if (extraClass != null) link.AddCssClass(extraClass);
-            linkLabel = Label("", "accent");
+            linkLabel = Label("", extraClass == "tilawa-row-title" ? null : "dimmed");
             if (noneEllipsize) linkLabel.Ellipsize = Pango.EllipsizeMode.None;
             arabicLabel = ArabicLabel("", "dimmed");
             arabicLabel.Visible = false;
@@ -1014,6 +1014,7 @@ internal sealed partial class MainWindow
             transport.AddCssClass("tilawa-profile-transport");
             transport.Valign = Gtk.Align.Center;
             transport.Child = numberTile;
+            transport.AddOverlay(PlayingBars());
             playButton = Icon("media-playback-start-symbolic", L.T("Play"), () =>
             {
                 if (rowState.Entry is not { } entry || !rowState.Owner.TryGetTarget(out var main)) return;
@@ -1230,7 +1231,9 @@ internal sealed partial class MainWindow
     {
         var bars = Horizontal(2);
         bars.Valign = Gtk.Align.Center;
-        bars.Visible = false;
+        bars.Halign = Gtk.Align.Center;
+        bars.CanTarget = false;
+        bars.AddCssClass("tilawa-playing-bars");
         foreach (var height in new[] { 7, 11, 6 })
         {
             var bar = Vertical(0);
@@ -1356,17 +1359,17 @@ internal sealed partial class MainWindow
         AccessibleName(button, label);
     }
 
-    private static void UpdateHeartButton(Gtk.Button heart, bool isFav)
+    private static void UpdateFavoriteButton(Gtk.Button button, bool isFav)
     {
-        var icon = isFav ? "tilawa-heart-filled-symbolic" : "tilawa-heart-symbolic";
-        if (heart.IconName != icon) heart.IconName = icon;
-        if (isFav) heart.AddCssClass("accent");
-        else heart.RemoveCssClass("accent");
+        var icon = isFav ? "starred-symbolic" : "non-starred-symbolic";
+        if (button.IconName != icon) button.IconName = icon;
+        if (isFav) button.AddCssClass("accent");
+        else button.RemoveCssClass("accent");
         var tip = isFav ? L.T("Remove from Favorites") : L.T("Add to Favorites");
-        if (heart.TooltipText != tip)
+        if (button.TooltipText != tip)
         {
-            heart.TooltipText = tip;
-            AccessibleName(heart, tip);
+            button.TooltipText = tip;
+            AccessibleName(button, tip);
         }
     }
 

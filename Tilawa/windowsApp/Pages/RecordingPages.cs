@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -9,6 +10,8 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using VirtualKey = Windows.System.VirtualKey;
 using TilawaWindows.Core;
 using TilawaWindows.Ui;
 
@@ -19,12 +22,12 @@ public sealed partial class ReciterPage : PageView
 {
     private readonly ReciterItem _reciter;
     private readonly EditionItem[][] _groups;
-    private readonly SelectorBar _riwayat = new();
+    private readonly WrapPanel _riwayat = new();
     private readonly StackPanel _chips = V.HStack(6);
     private readonly ScrollViewer _chipScroll;
     private readonly Grid _summary = V.Columns(8, "auto", "*", "auto");
-    private readonly Button _heart = new() { Style = V.Style("HeartButton"), Width = 32, Height = 32 };
-    private readonly FontIcon _heartIcon = V.Icon(Glyph.Heart, 13);
+    private readonly Button _star = new() { Style = V.Style("StarButton"), Width = 32, Height = 32 };
+    private readonly FontIcon _starIcon = V.Icon(Glyph.StarOutline, 13);
     private readonly TextBlock _playTitle = new();
     private readonly Button _play;
     private readonly Button _shuffle;
@@ -33,6 +36,7 @@ public sealed partial class ReciterPage : PageView
     private EditionItem? _edition;
     private int _groupIndex = -1;
     private List<QueueItem> _queue = [];
+    private readonly ObservableCollection<SurahRowModel> _shown = [];
     private List<SurahRowModel> _models = [];
     private CancellationTokenSource _visibleCts = new();
     private bool _refreshDirty;
@@ -43,10 +47,10 @@ public sealed partial class ReciterPage : PageView
         _groups = Services.Catalog.Editions(reciter).GroupBy(e => e.RiwayahName)
             .Select(group => group.ToArray()).ToArray();
 
-        _heart.Content = _heartIcon;
-        _heart.Click += (_, _) => Services.UserLibrary.ToggleFavorite(reciter);
-        WatchLibrary(RefreshHeart);
-        RefreshHeart();
+        _star.Content = _starIcon;
+        _star.Click += (_, _) => Services.UserLibrary.ToggleFavorite(reciter);
+        WatchLibrary(RefreshStar);
+        RefreshStar();
 
         _play = V.Button(L.T("Play"), null, () => Services.NowPlaying.Play(_queue), accent: true);
         _play.Content = V.HStack(8, V.Icon(Glyph.Play, 12), _playTitle);
@@ -64,15 +68,10 @@ public sealed partial class ReciterPage : PageView
 
         _noMatch.HorizontalAlignment = HorizontalAlignment.Center;
         _noMatch.Margin = new Thickness(0, 34, 0, 34);
-        var headerCard = new Border
-        {
-            Style = V.Style("CardHeaderBorder"),
-            Child = V.VStack(0, _noMatch),
-        };
         var header = new Border
         {
-            Padding = new Thickness(32, 24, 32, 0),
-            Child = V.VStack(14, Hero(), RiwayahHeader(), _chipScroll, _summary, headerCard),
+            Padding = new Thickness(32, 24, 32, 14),
+            Child = V.VStack(14, Hero(), RiwayahHeader(), _chipScroll, _summary, _noMatch),
         };
 
         _list = new VirtualListView(
@@ -83,6 +82,7 @@ public sealed partial class ReciterPage : PageView
             root => ((VirtualSurahRow)root).Unbind())
         {
             Header = header,
+            ItemsSource = _shown,
             Footer = new Border { Height = 32 },
         };
         ScrollViewer.SetHorizontalScrollMode(_list, ScrollMode.Disabled);
@@ -120,7 +120,7 @@ public sealed partial class ReciterPage : PageView
         if (arabic != null) arabic.TextAlignment = TextAlignment.Center;
         var profile = V.VStack(5, name, arabic);
         profile.HorizontalAlignment = HorizontalAlignment.Center;
-        var actions = V.HStack(8, _play, _shuffle, _heart);
+        var actions = V.HStack(8, _play, _shuffle, _star);
         actions.HorizontalAlignment = HorizontalAlignment.Center;
         var hero = V.VStack(16, cover, profile, actions);
         hero.Margin = new Thickness(0, 0, 0, 8);
@@ -143,15 +143,36 @@ public sealed partial class ReciterPage : PageView
         {
             var title = group[0].RiwayahShortName;
             var subtitle = RiwayahSubtitle(group);
-            var item = new SelectorBarItem { Text = subtitle.Length == 0 ? title : $"{title}\n{subtitle}", FontSize = 12, MinHeight = 46 };
-            _riwayat.Items.Add(item);
+            var index = _riwayat.Children.Count;
+            var label = subtitle.Length == 0 ? title : $"{title}\n{subtitle}";
+            var item = new ToggleButton
+            {
+                Style = V.Style("FilterChip"),
+                Content = new TextBlock { Text = label, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
+                MinHeight = 46,
+            };
+            AutomationProperties.SetName(item, label);
+            item.Click += (_, _) =>
+            {
+                if (index == _groupIndex) item.IsChecked = true;
+                else SelectEdition(group[0], index);
+            };
+            _riwayat.Children.Add(item);
         }
-        _riwayat.SelectionChanged += (_, _) =>
+        foreach (var key in new[] { VirtualKey.Left, VirtualKey.Right })
         {
-            if (_riwayat.SelectedItem is not { } selected) return;
-            var index = _riwayat.Items.IndexOf(selected);
-            if (index >= 0 && index != _groupIndex) SelectEdition(_groups[index][0], index);
-        };
+            var arrow = new KeyboardAccelerator { Key = key, ScopeOwner = _riwayat };
+            arrow.Invoked += (_, args) =>
+            {
+                args.Handled = true;
+                var forward = L.IsArabic ? key == VirtualKey.Left : key == VirtualKey.Right;
+                var next = _groupIndex + (forward ? 1 : -1);
+                if (next < 0 || next >= _groups.Length) return;
+                SelectEdition(_groups[next][0], next);
+                ((ToggleButton)_riwayat.Children[next]).Focus(FocusState.Keyboard);
+            };
+            _riwayat.KeyboardAccelerators.Add(arrow);
+        }
         return V.VStack(3, _riwayat, divider);
     }
 
@@ -165,10 +186,20 @@ public sealed partial class ReciterPage : PageView
     private void SelectEdition(EditionItem edition, int groupIndex)
     {
         if (edition == _edition) return;
+        _list.KeepScrollPosition(() => ShowEdition(edition, groupIndex));
+    }
+
+    private void ShowEdition(EditionItem edition, int groupIndex)
+    {
         var groupChanged = groupIndex != _groupIndex;
         _edition = edition;
         _groupIndex = groupIndex;
-        if (_groups.Length > 1) _riwayat.SelectedItem = _riwayat.Items[groupIndex];
+        if (groupChanged)
+            for (var i = 0; i < _riwayat.Children.Count; i++)
+            {
+                var tab = (ToggleButton)_riwayat.Children[i];
+                tab.IsChecked = tab.IsTabStop = i == groupIndex;
+            }
         RefreshChips(groupChanged);
 
         _visibleCts.Cancel();
@@ -237,12 +268,12 @@ public sealed partial class ReciterPage : PageView
         foreach (var chip in _chips.Children.OfType<ToggleButton>()) chip.IsChecked = chip.Tag == _edition;
     }
 
-    private void RefreshHeart()
+    private void RefreshStar()
     {
         var isFavorite = Services.UserLibrary.IsFavorite(_reciter);
-        _heartIcon.Glyph = isFavorite ? Glyph.HeartFill : Glyph.Heart;
-        _heartIcon.Style = isFavorite ? V.Style("AccentIcon") : null;
-        _heart.Tip(isFavorite ? L.T("Remove from Favorites") : L.T("Add to Favorites"));
+        _starIcon.Glyph = isFavorite ? Glyph.Star : Glyph.StarOutline;
+        _starIcon.Style = isFavorite ? V.Style("AccentIcon") : null;
+        _star.Tip(isFavorite ? L.T("Remove from Favorites") : L.T("Add to Favorites"));
     }
 
     protected override void OnQueryChanged() => Filter();
@@ -274,7 +305,7 @@ public sealed partial class ReciterPage : PageView
         if (link.ChapterId is not { } chapterId) return;
         var model = _models.FirstOrDefault(m => m.Recording.ChapterId == chapterId);
         if (model == null) return;
-        if (_list.ItemsSource is IList<SurahRowModel> current && !current.Contains(model)) ResetQuery();
+        if (!_shown.Contains(model)) ResetQuery();
         _list.SelectedItem = model;
         DispatcherQueue.Enqueue(DispatcherQueuePriority.Low, () =>
         {
@@ -285,7 +316,6 @@ public sealed partial class ReciterPage : PageView
 
     private void Filter()
     {
-        var selected = _list.SelectedItem as SurahRowModel;
         var trimmed = Query.Trim();
         List<SurahRowModel> shown;
         if (trimmed.Length == 0)
@@ -309,8 +339,7 @@ public sealed partial class ReciterPage : PageView
                 }
             }
         }
-        _list.ItemsSource = shown;
-        if (selected != null && shown.Contains(selected)) _list.SelectedItem = selected;
+        _list.UpdateRows(_shown, shown);
         _noMatch.Text = _queue.Count == 0 ? L.T("No surahs available in this edition") : L.F("No surah matches “{0}”", Query);
         _noMatch.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }

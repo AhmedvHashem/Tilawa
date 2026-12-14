@@ -426,7 +426,8 @@ public sealed partial class CollectionPage : PageView
     private readonly Border _tableHeaderCard;
     private readonly TextBlock _noMatch = V.Secondary("");
     private readonly Border _footer;
-    private ObservableCollection<SurahRowModel> _shown = [];
+    private readonly ObservableCollection<SurahRowModel> _shown = [];
+    private CollectionInfo? _renderedCollection;
     private readonly VirtualListView _list;
     private readonly List<SurahRowModel> _allModels = [];
     private CancellationTokenSource _visibleCts = new();
@@ -447,19 +448,19 @@ public sealed partial class CollectionPage : PageView
 
         _tableHeaderCard = new Border
         {
-            Style = V.Style("CardHeaderBorder"),
+            Style = V.Style("CardBorder"),
             Child = _noMatch,
         };
         var headerStack = V.VStack(24, LibraryCatalogNotice(), _heroHost, _emptyHost, _recitersHost,
             V.VStack(10, _recitationsSectionHost, _tableHeaderCard));
         var header = new Border
         {
-            Padding = new Thickness(32, 26, 32, 0),
+            Padding = new Thickness(32, 26, 32, 10),
             Child = headerStack,
         };
         _footer = new Border
         {
-            // Space under the card only: the last row draws the card's bottom edge (VirtualListView.CloseCard).
+            // Space under the card only: the last row draws the card's bottom edge (VirtualListView.SetCardEdges).
             Height = 32,
         };
 
@@ -481,7 +482,14 @@ public sealed partial class CollectionPage : PageView
 
         Content = _list;
         WatchLibrary(OnDataChanged);
-        WatchCatalog(OnDataChanged);
+        WatchCatalog(() =>
+        {
+            _renderedCollection = null;
+            _allModels.Clear();
+            _reciterTileCache.Clear();
+            _shownReciterKeys.Clear();
+            OnDataChanged();
+        });
         WatchPlayback(() =>
         {
             if (IsPageVisible) RefreshRealized();
@@ -532,7 +540,7 @@ public sealed partial class CollectionPage : PageView
 
     private void OnDataChanged()
     {
-        if (IsPageVisible) RebuildAll();
+        if (IsPageVisible) _list.KeepScrollPosition(RebuildAll);
         else _dirty = true;
     }
 
@@ -558,11 +566,16 @@ public sealed partial class CollectionPage : PageView
 
     private void RebuildAll()
     {
+        // A star may have changed in another collection. Only its visible
+        // controls need refreshing when this collection is unchanged.
+        if (_renderedCollection != null && ReferenceEquals(Collection, _renderedCollection))
+        {
+            RefreshRealized();
+            return;
+        }
+        _renderedCollection = Collection;
+        var previous = _allModels.ToDictionary(m => m.Key);
         _allModels.Clear();
-        _recitersGrid.Children.Clear();
-        _recitersGrid.RowDefinitions.Clear();
-        _reciterTileCache.Clear();
-        _shownReciterKeys.Clear();
         if (Collection is not { } collection)
         {
             _heroHost.Content = null;
@@ -584,7 +597,7 @@ public sealed partial class CollectionPage : PageView
         if (items.Count == 0 && collection.Reciters.Count == 0)
         {
             _emptyHost.Content = collection.IsFavorites
-                ? V.StateMessage(Glyph.Heart, L.T("No favorites yet"), L.T("Use the heart on any surah or reciter."))
+                ? V.StateMessage(Glyph.StarOutline, L.T("No favorites yet"), L.T("Use the star on any surah or reciter."))
                 : V.StateMessage(Glyph.List, L.T("This collection is empty"), L.T("Use ⋯ on any surah and choose Add to Collection."));
             _recitersHost.Content = null;
             _recitersHost.Visibility = Visibility.Collapsed;
@@ -600,10 +613,16 @@ public sealed partial class CollectionPage : PageView
         foreach (var entry in items)
         {
             var recording = entry.Recording;
+            var addedText = collection.IsFavorites ? Text.Added(entry.AddedAtMs) : null;
+            if (previous.TryGetValue(SurahRow.RowKey(recording), out var existing) &&
+                existing.Recording == recording && existing.TrailingText == addedText)
+            {
+                _allModels.Add(existing);
+                continue;
+            }
             var chapter = catalog.Chapter(recording.ChapterId);
             var item = catalog.Item(recording);
             Action? play = item == null ? null : () => PlayFrom(recording);
-            var addedText = collection.IsFavorites ? Text.Added(entry.AddedAtMs) : null;
             _allModels.Add(new SurahRowModel(
                 recording,
                 chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId),
@@ -711,16 +730,15 @@ public sealed partial class CollectionPage : PageView
             ? _allModels
             : _allModels.Where(m => Services.Catalog.MatchesKey(m.Recording, queryKey, parsedId)).ToList();
 
-        var selected = _list.SelectedItem as SurahRowModel;
-        // A fresh source, as the edition page does: clearing and re-adding left the footer where a longer list had ended.
-        _shown = new ObservableCollection<SurahRowModel>(filtered);
-        _list.ItemsSource = _shown;
-        if (selected != null && filtered.Contains(selected)) _list.SelectedItem = selected;
-        _list.RefreshDividers();
+        _list.UpdateRows(_shown, filtered);
+        foreach (var row in _list.RealizedRows.OfType<VirtualSurahRow>())
+        {
+            row.SetReorderable(CanReorder);
+            row.Refresh();
+        }
 
         _noMatch.Text = L.F("No recitation matches “{0}”", Query);
-        _noMatch.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        _tableHeaderCard.Visibility = Visibility.Visible;
+        _tableHeaderCard.Visibility = filtered.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         _footer.Visibility = Visibility.Visible;
     }
 
@@ -734,7 +752,7 @@ public sealed partial class CollectionPage : PageView
     {
         var tile = collection.IsFavorites
             ? V.OrnamentTile(V.Icon(Glyph.Star, 40, "AccentIcon"), favorites: true)
-            : V.OrnamentTile(new TextBlock { Text = "ﷲ", FontSize = 44, Style = V.Style("OrnamentInk") });
+            : V.OrnamentTile(V.Icon(Glyph.List, 40, "AccentIcon"));
         var reciterCount = collection.Items.Select(i => (i.Recording.Provider, i.Recording.ReciterId)).Distinct().Count();
         var metadata = L.N(collection.Items.Count, "{0} recitation", "{0} recitations") + " · " + L.N(reciterCount, "{0} reciter", "{0} reciters");
         if (!collection.IsFavorites && collection.UpdatedAtMs > 0) metadata += " · " + Text.Updated(collection.UpdatedAtMs);
@@ -775,7 +793,7 @@ public sealed partial class CollectionPage : PageView
         if (start >= 0) Services.NowPlaying.Play(playable, start);
     }
 
-    /// <summary>A favorite reciter: opens their page, and the heart removes them. One that left the catalog keeps its saved name.</summary>
+    /// <summary>A favorite reciter: opens their page, and the star removes them. One that left the catalog keeps its saved name.</summary>
     private static FrameworkElement FavoriteReciterTile(FavoriteReciterInfo favorite)
     {
         var catalog = Services.Catalog;
@@ -800,13 +818,13 @@ public sealed partial class CollectionPage : PageView
         var card = new Button { Style = V.Style("CardButton"), Padding = new Thickness(10), Content = content, IsEnabled = reciter != null };
         card.Named(reciter == null ? L.F("{0}, unavailable", name) : reciter.SecondaryName == null ? name : $"{name}, {reciter.SecondaryName}");
         if (reciter != null) card.Click += (_, _) => Services.Router.OpenReciter(reciter);
-        var heart = V.IconButton(Glyph.HeartFill, L.T("Remove from Favorites"), () => Services.UserLibrary.RemoveFavoriteReciter(favorite), 28, 12);
-        ((FontIcon)heart.Content).Style = V.Style("AccentIcon");
-        AutomationProperties.SetName(heart, L.F("Remove {0} from Favorites", name));
-        heart.HorizontalAlignment = HorizontalAlignment.Right;
-        heart.Margin = new Thickness(0, 0, 8, 0);
+        var star = V.IconButton(Glyph.Star, L.T("Remove from Favorites"), () => Services.UserLibrary.RemoveFavoriteReciter(favorite), 28, 12);
+        ((FontIcon)star.Content).Style = V.Style("AccentIcon");
+        AutomationProperties.SetName(star, L.F("Remove {0} from Favorites", name));
+        star.HorizontalAlignment = HorizontalAlignment.Right;
+        star.Margin = new Thickness(0, 0, 8, 0);
         var tile = new Grid();
-        tile.Add(card, heart);
+        tile.Add(card, star);
         return tile;
     }
 

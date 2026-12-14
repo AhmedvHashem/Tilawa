@@ -6,7 +6,7 @@ using TilawaWindows.Ui;
 
 namespace TilawaWindows.Shell;
 
-/// <summary>Opens and closes the queue pane. Lives in the player bar, beside the volume.</summary>
+/// <summary>Opens and closes the queue pane. Follows the trailing edge of the title bar.</summary>
 public sealed partial class QueueToggle : UserControl, IDisposable
 {
     public QueueToggle()

@@ -74,10 +74,7 @@ internal sealed partial class MainWindow
         private (Track Track, int QueueIndex)[] filteredTracks = [];
         private int currentGroupIndex;
         private int fillVersion;
-        private Adw.ToggleGroup? riwayatToggle;
         private Adw.ToggleGroup? recordingsToggle;
-        private GObject.SignalHandler<GObject.Object, GObject.Object.NotifySignalArgs>? riwayatNotifyHandler;
-        private GObject.SignalHandler<Gtk.Widget>? riwayatMapHandler;
         private GObject.SignalHandler<GObject.Object, GObject.Object.NotifySignalArgs>? recordingsNotifyHandler;
         private GObject.SignalHandler<Gtk.Adjustment>? vadjHandler;
         private Gtk.Adjustment? trackedVadj;
@@ -111,7 +108,7 @@ internal sealed partial class MainWindow
             };
             SetButtonContent(shuffle, "media-playlist-shuffle-symbolic", Label(L.T("Shuffle")));
             AccessibleName(shuffle, L.T("Shuffle"));
-            favorite = Icon("tilawa-heart-symbolic", "", () =>
+            favorite = Icon("non-starred-symbolic", "", () =>
             {
                 if (weakSelf.TryGetTarget(out var self) && self.ownerRef.TryGetTarget(out var main))
                     main.ChangeLibrary(() => main.library.ToggleFavorite(self.reciter));
@@ -299,7 +296,7 @@ internal sealed partial class MainWindow
         {
             if (disposed || !ownerRef.TryGetTarget(out var main)) return;
             var saved = main.library.IsFavorite(reciter.Key);
-            favorite.IconName = saved ? "tilawa-heart-filled-symbolic" : "tilawa-heart-symbolic";
+            favorite.IconName = saved ? "starred-symbolic" : "non-starred-symbolic";
             favorite.TooltipText = saved
                 ? L.F("Remove from Favorites · {0}", reciter.DisplayName)
                 : L.F("Add to Favorites · {0}", reciter.DisplayName);
@@ -344,73 +341,52 @@ internal sealed partial class MainWindow
                 adj.Value = Math.Clamp(value, 0, Math.Max(0, adj.Upper - adj.PageSize));
         }
 
-        private static void ShowActiveTab(Adw.ToggleGroup tabs)
-        {
-            var index = tabs.Active;
-            if (tabs.GetMapped() && index < tabs.GetNToggles()
-                && tabs.GetToggle(index)?.Child is { } child
-                && tabs.GetAncestor(Gtk.Viewport.GetGType()) is Gtk.Viewport inner)
-                inner.ScrollTo(child, null);
-        }
-
         private Gtk.Widget Riwayat(int selected)
         {
             if (groups.Length == 1)
                 return RiwayahLabel(groups[0][0].Edition.DisplayRiwayah);
 
-            var tabs = Adw.ToggleGroup.New();
-            tabs.CanShrink = false;
-            tabs.Halign = Gtk.Align.Start;
-            tabs.AddCssClass("tilawa-riwayah-tabs");
+            var tabs = WrapControls();
+            tabs.ChildSpacing = tabs.LineSpacing = 6;
             AccessibleName(tabs, L.T("Riwayah"));
+            var weakSelf = new WeakReference<ReciterProfile>(this);
+            Gtk.ToggleButton? first = null;
             for (var i = 0; i < groups.Length; i++)
             {
+                var index = i;
                 var name = groups[i][0].Edition.DisplayRiwayah;
-                var tab = Adw.Toggle.New();
-                tab.Label = name;
-                tab.Child = Pad(RiwayahLabel(name), 3, 6);
-                tabs.Add(tab);
+                var tab = Gtk.ToggleButton.New();
+                if (first == null) first = tab;
+                else tab.SetGroup(first);
+                tab.AddCssClass("tilawa-chip");
+                tab.AddCssClass("tilawa-riwayah");
+                tab.Child = RiwayahLabel(name);
+                AccessibleName(tab, name);
+                tab.Active = i == selected;
+                tab.OnToggled += (sender, _) =>
+                {
+                    if (sender is not Gtk.ToggleButton { Active: true }
+                        || !weakSelf.TryGetTarget(out var self) || self.disposed) return;
+                    self.SelectGroup(index, 0);
+                    self.Filter();
+                };
+                var keys = Gtk.EventControllerKey.New();
+                keys.PropagationPhase = Gtk.PropagationPhase.Capture;
+                keys.OnKeyPressed += (controller, args) =>
+                {
+                    if (args.Keyval is not (0xff51 or 0xff53)
+                        || (args.State & (Gdk.ModifierType.AltMask | Gdk.ModifierType.ControlMask | Gdk.ModifierType.SuperMask)) != 0
+                        || controller.GetWidget() is not Gtk.ToggleButton current) return false;
+                    var forward = L.IsArabic ? args.Keyval == 0xff51 : args.Keyval == 0xff53;
+                    if ((forward ? current.GetNextSibling() : current.GetPrevSibling()) is not Gtk.ToggleButton next) return false;
+                    next.GrabFocus();
+                    next.Active = true;
+                    return true;
+                };
+                tab.AddController(keys);
+                tabs.Append(tab);
             }
-            tabs.Active = (uint)selected;
-            var viewport = HorizontalScroll(tabs);
-            var weakTabs = new WeakReference<Adw.ToggleGroup>(tabs);
-            var weakSelf = new WeakReference<ReciterProfile>(this);
-
-            riwayatToggle = tabs;
-            riwayatMapHandler = (_, _) => GLib.Functions.IdleAdd(200, () =>
-            {
-                if (weakTabs.TryGetTarget(out var targetTabs)) ShowActiveTab(targetTabs);
-                return false;
-            });
-            tabs.OnMap += riwayatMapHandler;
-
-            riwayatNotifyHandler = (sender, args) =>
-            {
-                if (args.Pspec.GetName() != "active" || sender is not Adw.ToggleGroup targetTabs) return;
-                if (!weakSelf.TryGetTarget(out var self) || self.disposed || targetTabs.Active >= self.groups.Length) return;
-                self.SelectGroup((int)targetTabs.Active, 0);
-                self.Filter();
-                ShowActiveTab(targetTabs);
-            };
-            tabs.OnNotify += riwayatNotifyHandler;
-
-            var keys = Gtk.EventControllerKey.New();
-            keys.PropagationPhase = Gtk.PropagationPhase.Capture;
-            keys.OnKeyPressed += (controller, args) =>
-            {
-                if (args.Keyval is not (0xff51 or 0xff53)
-                    || (args.State & (Gdk.ModifierType.AltMask | Gdk.ModifierType.ControlMask | Gdk.ModifierType.SuperMask)) != 0
-                    || controller.GetWidget() is not Adw.ToggleGroup targetTabs)
-                    return false;
-                var forward = L.IsArabic ? args.Keyval == 0xff51 : args.Keyval == 0xff53;
-                var next = (int)targetTabs.Active + (forward ? 1 : -1);
-                if (next < 0 || next >= (int)targetTabs.GetNToggles()) return false;
-                targetTabs.GetToggle((uint)next)?.Child?.GetParent()?.GrabFocus();
-                targetTabs.Active = (uint)next;
-                return true;
-            };
-            tabs.AddController(keys);
-            return viewport;
+            return tabs;
         }
 
         private static Gtk.Box RiwayahLabel(string name)
@@ -556,12 +532,6 @@ internal sealed partial class MainWindow
         {
             if (disposed) return;
             disposed = true;
-            if (riwayatToggle != null)
-            {
-                if (riwayatMapHandler != null) riwayatToggle.OnMap -= riwayatMapHandler;
-                if (riwayatNotifyHandler != null) riwayatToggle.OnNotify -= riwayatNotifyHandler;
-                riwayatToggle = null;
-            }
             if (recordingsToggle != null && recordingsNotifyHandler != null)
             {
                 recordingsToggle.OnNotify -= recordingsNotifyHandler;
@@ -601,7 +571,6 @@ internal sealed partial class MainWindow
         private readonly Gtk.Label numberTile;
         private readonly Gtk.Button playButton;
         private readonly Gtk.Label titleLabel;
-        private readonly Gtk.Box playingBars;
         private readonly SecondaryNameView secondaryName;
         private readonly Gtk.Label ayatLabel;
         private readonly Gtk.MenuButton menu;
@@ -619,7 +588,7 @@ internal sealed partial class MainWindow
             Root.AddCssClass("tilawa-profile-surah");
 
             var line = Pad(Horizontal(8), 4, 7);
-            favorite = Icon("tilawa-heart-symbolic", "", () =>
+            favorite = Icon("non-starred-symbolic", "", () =>
             {
                 if (rowState.Track is { } track && rowState.Owner.TryGetTarget(out var main))
                     main.ChangeLibrary(() => main.library.ToggleFavorite(track.Recording));
@@ -638,6 +607,7 @@ internal sealed partial class MainWindow
             transport.AddCssClass("tilawa-profile-transport");
             transport.Valign = Gtk.Align.Center;
             transport.Child = numberTile;
+            transport.AddOverlay(PlayingBars());
             transport.AddOverlay(playButton);
             line.Append(transport);
 
@@ -648,8 +618,6 @@ internal sealed partial class MainWindow
             titleLabel = Label("", "heading");
             titleLabel.AddCssClass("tilawa-row-title");
             titleRow.Append(titleLabel);
-            playingBars = PlayingBars();
-            titleRow.Append(playingBars);
             secondaryName = new SecondaryNameView();
             titleRow.Append(secondaryName.Widget);
             names.Append(titleRow);
@@ -738,7 +706,7 @@ internal sealed partial class MainWindow
         public void RefreshFavorite()
         {
             if (state.Track is not { } track || !state.Owner.TryGetTarget(out var main)) return;
-            UpdateHeartButton(favorite, main.library.IsFavorite(track.Recording));
+            UpdateFavoriteButton(favorite, main.library.IsFavorite(track.Recording));
         }
 
         public void RefreshPlayback()
@@ -748,7 +716,6 @@ internal sealed partial class MainWindow
             var marked = Root.HasCssClass("tilawa-now-playing");
             if (current && !marked) Root.AddCssClass("tilawa-now-playing");
             else if (!current && marked) Root.RemoveCssClass("tilawa-now-playing");
-            if (playingBars.Visible != current) playingBars.Visible = current;
             SetTransport(playButton, current && main.playback.WantsPlayback, track.Chapter.DisplayName);
         }
     }

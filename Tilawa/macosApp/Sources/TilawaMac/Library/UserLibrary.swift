@@ -47,7 +47,7 @@ extension EnvironmentValues {
 /// Listening history. The shared core owns the document and its rules; this
 /// updates in memory immediately on the main actor and persists asynchronously.
 /// Apart from the collections because playback saves progress every 10 seconds,
-/// and only History shows it: every row's heart and menu watch the collections.
+/// and only History shows it: every row's star and menu watch the collections.
 @MainActor
 final class ListeningHistory: ObservableObject {
     @Published private(set) var sessions: [ListeningSession] = []

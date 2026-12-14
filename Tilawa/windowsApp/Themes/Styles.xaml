@@ -12,7 +12,7 @@
     <!-- A selected list row: the accent, as macOS selects; High Contrast uses the system highlight. -->
     <ResourceDictionary.ThemeDictionaries>
         <!-- TilawaTitleBarFadeBrush: the window base (Fluent's SolidBackgroundFillColorBase, which
-             Mica sits on) over the caption buttons, fading out below them. -->
+             Mica sits on) fading out below the toolbar. -->
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="TilawaRowSelectedBrush" Color="{ThemeResource SystemAccentColorDark1}" Opacity="0.2" />
             <SolidColorBrush x:Key="TilawaSurahTileBorderBrush" Color="{ThemeResource SystemAccentColorDark1}" Opacity="0.24" />
@@ -21,7 +21,7 @@
             <SolidColorBrush x:Key="TilawaGoldLeafBrush" Color="#FFE2C88E" />
             <SolidColorBrush x:Key="TilawaPlayedMutedBrush" Color="#90000000" />
             <LinearGradientBrush x:Key="TilawaTitleBarFadeBrush" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Offset="0.5" Color="#FFF3F3F3" />
+                <GradientStop Offset="0" Color="#FFF3F3F3" />
                 <GradientStop Offset="1" Color="#00F3F3F3" />
             </LinearGradientBrush>
         </ResourceDictionary>
@@ -32,7 +32,7 @@
             <SolidColorBrush x:Key="TilawaGoldLeafBrush" Color="#FFE2C88E" />
             <SolidColorBrush x:Key="TilawaPlayedMutedBrush" Color="#87FFFFFF" />
             <LinearGradientBrush x:Key="TilawaTitleBarFadeBrush" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Offset="0.5" Color="#FF202020" />
+                <GradientStop Offset="0" Color="#FF202020" />
                 <GradientStop Offset="1" Color="#00202020" />
             </LinearGradientBrush>
         </ResourceDictionary>
@@ -111,11 +111,11 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource TilawaCardCornerRadius}" />
     </Style>
-    <Style x:Key="CardHeaderBorder" TargetType="Border">
-        <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
-        <Setter Property="BorderThickness" Value="1,1,1,0" />
-        <Setter Property="CornerRadius" Value="8,8,0,0" />
+    <Style x:Key="NumberTile" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource TilawaAccentSoftBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource TilawaAccentBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style x:Key="Hairline" TargetType="Rectangle">
         <Setter Property="Fill" Value="{ThemeResource DividerStrokeColorDefaultBrush}" />
@@ -127,7 +127,7 @@
         <Setter Property="MinHeight" Value="34" />
         <Setter Property="Padding" Value="14,6" />
     </Style>
-    <!-- Over the queue where its list passes under the title bar. -->
+    <!-- At the top of the queue viewport, below the title bar. -->
     <Style x:Key="TitleBarFade" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource TilawaTitleBarFadeBrush}" />
     </Style>
@@ -145,7 +145,7 @@
         <Setter Property="Padding" Value="4,0,4,0" />
     </Style>
     <Style x:Key="LensBandBorder" TargetType="Border">
-        <Setter Property="BorderBrush" Value="{ThemeResource TilawaOrnamentBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource TilawaAccentBorderBrush}" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />
     </Style>
     <Style x:Key="LensMushafBackdrop" TargetType="Border">
@@ -292,7 +292,7 @@
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
     </Style>
-    <Style x:Key="HeartButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+    <Style x:Key="StarButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
         <Setter Property="Width" Value="28" />
         <Setter Property="Height" Value="28" />
         <Setter Property="Padding" Value="0" />
@@ -436,7 +436,7 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <!-- Virtualized lists build their card from a header, these rows and a footer; the row draws its slice so hover stays inside the card. -->
+    <!-- Each row draws its slice of the card so hover stays inside the rounded ends. -->
     <Style x:Key="CardRowItem" TargetType="ListViewItem" BasedOn="{StaticResource RowItem}">
         <Setter Property="Margin" Value="32,0" />
         <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
@@ -484,7 +484,7 @@
         </Setter>
     </Style>
     <Style x:Key="QueueItem" TargetType="ListViewItem" BasedOn="{StaticResource RowItem}">
-        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="Margin" Value="12,0" />
         <Setter Property="MinHeight" Value="52" />
         <Setter Property="CornerRadius" Value="8" />
     </Style>

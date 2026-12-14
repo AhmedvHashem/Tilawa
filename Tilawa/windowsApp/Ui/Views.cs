@@ -23,11 +23,11 @@ namespace TilawaWindows.Ui;
 /// <summary>Segoe Fluent Icons code points.</summary>
 public static class Glyph
 {
-    public const string Play = "", Pause = "", Heart = "", HeartFill = "", More = "",
+    public const string Play = "", Pause = "", StarOutline = "\uE734", More = "",
         Close = "", Chevron = "", Shuffle = "", Previous = "", Next = "",
         Volume = "", Add = "", Home = "", Person = "", History = "",
         List = "", Star = "", Search = "", Warning = "", Music = "",
-        Playing = "", Grip = "", Folder = "", ChevronDown = "";
+        Grip = "", Folder = "", ChevronDown = "";
 }
 
 /// <summary>Builders for the small views every page shares.</summary>

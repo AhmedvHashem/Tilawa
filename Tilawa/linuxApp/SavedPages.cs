@@ -18,7 +18,6 @@ internal sealed partial class MainWindow
         bool IsFavorites,
         bool Reorderable,
         SavedTrack Item,
-        int OriginalIndex,
         int DisplayRowIndex,
         Track? Track,
         Track[] Queue,
@@ -32,7 +31,7 @@ internal sealed partial class MainWindow
     private Gtk.Button? continueResume;
     private Gtk.Label? activeContinuePosition;
     private Gtk.Button? activeContinueResume;
-    private int? selectedCollectionItem;
+    private Collection? renderedCollection;
 
     // Persistent virtualized History view widgets.
     private bool historyViewBuilt;
@@ -477,7 +476,6 @@ internal sealed partial class MainWindow
                 return;
 
             var rowItem = main.collectionItems[rowIndex];
-            item.Activatable = rowItem.Track != null;
             item.Selectable = true;
             item.Focusable = true;
             if (ReferenceEquals(main.boundCollectionHeaderItem, item))
@@ -491,7 +489,7 @@ internal sealed partial class MainWindow
                 main.realizedCollectionRows[handle] = holder;
             }
             if (!ReferenceEquals(item.Child, holder.Root)) item.Child = holder.Root;
-            holder.Bind(rowItem);
+            holder.Bind(rowItem, item);
         };
         factory.OnUnbind += (_, args) =>
         {
@@ -543,17 +541,22 @@ internal sealed partial class MainWindow
     {
         EnsureCollectionView();
         var state = (CollectionId, Query);
-        if (!collectionDirty && selectedCollectionItem == null && lastCollectionState == state)
+        if (!collectionDirty && lastCollectionState == state)
         {
             RefreshCollectionPlayback();
             return;
         }
+        var updating = keepScroll && lastCollectionState == state;
+        var selected = collectionSelection?.GetSelected() ?? uint.MaxValue;
+        var selection = updating && selected > 0 && selected <= collectionItems.Length
+            ? collectionItems[selected - 1].Item.Recording : null;
+        var fill = ++collectionFillVersion;
         collectionDirty = false;
         lastCollectionState = state;
         for (var child = collectionHeaderRoot.GetFirstChild(); child != null; child = collectionHeaderRoot.GetFirstChild())
             collectionHeaderRoot.Remove(child);
 
-        var collection = library.Collections.FirstOrDefault(c => c.Id == CollectionId);
+        var collection = renderedCollection = library.Collections.FirstOrDefault(c => c.Id == CollectionId);
         if (collection == null)
         {
             collectionHeaderRoot.MarginBottom = 0;
@@ -576,7 +579,12 @@ internal sealed partial class MainWindow
 
         var actions = PlayActions(tracks);
         details.Append(actions);
-        collectionHeaderRoot.Append(Hero(Tile(collection.IsFavorites ? "★" : "☰", 102, 102, "tilawa-avatar", "tilawa-ornament-tile"), details));
+        var cover = Gtk.Image.NewFromIconName(collection.IsFavorites ? "starred-symbolic" : "view-list-symbolic");
+        cover.PixelSize = 40;
+        cover.SetSizeRequest(102, 102);
+        cover.Valign = Gtk.Align.Center;
+        cover.AddCssClass("tilawa-ornament-tile");
+        collectionHeaderRoot.Append(Hero(cover, details));
 
         var query = Query;
         var favorites = collection.Reciters.Where(saved => library.Reciter(saved.Key) is { } reciter
@@ -600,29 +608,19 @@ internal sealed partial class MainWindow
                     if (reciter != null && weakMain.TryGetTarget(out var main)) main.OpenReciter(reciter.Key);
                 };
                 var favKey = favorite.Key;
-                row.AddSuffix(Icon("tilawa-heart-filled-symbolic", L.F("Remove from Favorites · {0}", reciter?.DisplayName ?? favorite.DisplayName),
+                row.AddSuffix(Icon("starred-symbolic", L.F("Remove from Favorites · {0}", reciter?.DisplayName ?? favorite.DisplayName),
                     () => { if (weakMain.TryGetTarget(out var main)) main.ChangeLibrary(() => main.library.RemoveFavorite(favKey)); }));
                 reciterList.Append(row);
             }
             collectionHeaderRoot.Append(reciterList);
         }
 
-        var shown = new List<(SavedTrack Item, int OriginalIndex)>(collection.Items.Length);
-        if (collection.IsFavorites)
-        {
-            for (var i = collection.Items.Length - 1; i >= 0; i--)
-                if (MatchesRecording(collection.Items[i].Recording, query)) shown.Add((collection.Items[i], i));
-        }
-        else
-        {
-            for (var i = 0; i < collection.Items.Length; i++)
-                if (MatchesRecording(collection.Items[i].Recording, query)) shown.Add((collection.Items[i], i));
-        }
+        var shown = ordered.Where(item => MatchesRecording(item.Recording, query)).ToList();
         if (collection.Items.Length == 0 && collection.Reciters.Length == 0)
         {
             collectionHeaderRoot.MarginBottom = 0;
             collectionHeaderRoot.Append(collection.IsFavorites
-                ? Status("tilawa-heart-symbolic", L.T("No Favorites Yet"), L.T("Add a surah or reciter to keep it here."))
+                ? Status("non-starred-symbolic", L.T("No Favorites Yet"), L.T("Add a surah or reciter to keep it here."))
                 : Status("view-list-symbolic", L.T("This Collection Is Empty"), L.T("Choose Add to Collection from a surah’s actions menu.")));
             collectionItems = [];
             collectionModel?.Splice(1, collectionModel.GetNItems() - 1, []);
@@ -651,17 +649,15 @@ internal sealed partial class MainWindow
 
         var reorderable = query.Length == 0;
         var built = new CollectionRowItem[shown.Count];
-        uint? focusPos = null;
         for (var i = 0; i < shown.Count; i++)
         {
-            var (item, originalIndex) = shown[i];
+            var item = shown[i];
             var hasPlayable = playableByKey.TryGetValue(item.Recording.Key, out var playable);
             built[i] = new CollectionRowItem(
                 collection.Id,
                 collection.IsFavorites,
                 reorderable,
                 item,
-                originalIndex,
                 i,
                 hasPlayable ? playable.Track : null,
                 tracks,
@@ -669,7 +665,6 @@ internal sealed partial class MainWindow
                 collection.IsFavorites ? Names.RelativeDate(item.AddedAt) : null,
                 i == 0,
                 i == shown.Count - 1);
-            if (selectedCollectionItem == originalIndex) focusPos = (uint)(i + 1);
         }
 
         collectionItems = built;
@@ -678,27 +673,28 @@ internal sealed partial class MainWindow
         for (var i = 0; i < keys.Length; i++) keys[i] = i.ToString(CultureInfo.InvariantCulture);
         if (collectionModel != null && collectionListView != null)
         {
-            var fill = ++collectionFillVersion;
-            if (focusPos != null || (!keepScroll && initialScroll > 0.5)) collectionModel.Splice(1, collectionModel.GetNItems() - 1, keys);
+            if (updating)
+            {
+                // The model stores display positions, not recordings. Keep those
+                // positions alive so GTK retains its scroll anchor and focus.
+                var count = (int)collectionModel.GetNItems() - 1;
+                if (count > built.Length)
+                    collectionModel.Splice((uint)built.Length + 1, (uint)(count - built.Length), []);
+                else if (count < built.Length)
+                    collectionModel.Splice((uint)count + 1, 0, keys[count..]);
+                foreach (var holder in realizedCollectionRows.Values)
+                    holder.Update(built);
+                var index = selection == null ? -1 : Array.FindIndex(built, row => row.Item.Recording.Key == selection.Key);
+                if (index >= 0) collectionSelection?.SetSelected((uint)index + 1);
+                else collectionSelection?.UnselectAll();
+            }
+            else if (!keepScroll && initialScroll > 0.5)
+                collectionModel.Splice(1, collectionModel.GetNItems() - 1, keys);
             else SpliceScreenfulFirst(collectionListView, collectionModel, 1, keys, () => fill == collectionFillVersion);
         }
 
-        if (focusPos is { } targetPos)
+        if (!updating)
         {
-            selectedCollectionItem = null;
-            collectionSelection?.SetSelected(targetPos);
-            var version = ++renderVersion;
-            var expectedId = collection.Id;
-            GLib.Functions.IdleAdd(200, () =>
-            {
-                if (version != renderVersion || !IsCollection || CollectionId != expectedId || CurrentRoute != null) return false;
-                collectionListView?.ScrollTo(targetPos, Gtk.ListScrollFlags.Focus | Gtk.ListScrollFlags.Select, null);
-                return false;
-            });
-        }
-        else
-        {
-            selectedCollectionItem = null;
             collectionSelection?.UnselectAll();
             if (!keepScroll && collectionHost.Vadjustment is { } adj && Math.Abs(adj.Value - initialScroll) > 0.5)
             {
@@ -715,12 +711,22 @@ internal sealed partial class MainWindow
         ScheduleDurationProbe();
     }
 
-    private void MoveCollectionRecording(string collectionId, Recording from, Recording to) => ChangeLibrary(() =>
+    private void MoveCollectionRecording(string collectionId, Recording from, Recording to) =>
+        ChangeLibrary(() => library.MoveRecordingItem(collectionId, from, to));
+
+    private void RefreshCollectionContents()
     {
-        var latest = library.Collections.FirstOrDefault(c => c.Id == collectionId);
-        selectedCollectionItem = latest == null ? null : Array.FindIndex(latest.Items, i => i.Recording.Key == to.Key);
-        library.MoveRecordingItem(collectionId, from, to);
-    });
+        var current = library.Collections.FirstOrDefault(c => c.Id == CollectionId);
+        if (current != null && renderedCollection is { } previous && previous.Id == current.Id
+            && previous.Name == current.Name && previous.UpdatedAt == current.UpdatedAt
+            && previous.Items.SequenceEqual(current.Items) && previous.Reciters.SequenceEqual(current.Reciters))
+        {
+            collectionDirty = false;
+            foreach (var holder in realizedCollectionRows.Values) holder.RefreshFavorite();
+            return;
+        }
+        RenderCollectionView(keepScroll: true);
+    }
 
     private void RefreshCollectionPlayback()
     {
@@ -760,7 +766,6 @@ internal sealed partial class MainWindow
         private readonly Gtk.Label numberTile;
         private readonly Gtk.Button playButton;
         private readonly LinkOrLabel titleLink;
-        private readonly Gtk.Box playingBars;
         private readonly SecondaryNameView secondaryName;
         private readonly LinkOrLabel reciterLink;
         private readonly Gtk.Label riwayahLabel;
@@ -787,7 +792,7 @@ internal sealed partial class MainWindow
             cardBox.AddCssClass("tilawa-boxed-row");
             var line = Pad(Horizontal(8), 4, 7);
 
-            favorite = Icon("tilawa-heart-symbolic", "", () =>
+            favorite = Icon("non-starred-symbolic", "", () =>
             {
                 if (rowState.Item is { } item && rowState.Owner.TryGetTarget(out var main))
                     main.ChangeLibrary(() => main.library.ToggleFavorite(item.Session.Recording));
@@ -806,6 +811,7 @@ internal sealed partial class MainWindow
             transport.AddCssClass("tilawa-profile-transport");
             transport.Valign = Gtk.Align.Center;
             transport.Child = numberTile;
+            transport.AddOverlay(PlayingBars());
             transport.AddOverlay(playButton);
             line.Append(transport);
 
@@ -816,8 +822,6 @@ internal sealed partial class MainWindow
             var titleRow = Horizontal(6);
             titleLink = new LinkOrLabel("heading", "tilawa-row-title");
             titleRow.Append(titleLink.Root);
-            playingBars = PlayingBars();
-            titleRow.Append(playingBars);
             secondaryName = new SecondaryNameView();
             titleRow.Append(secondaryName.Widget);
             names.Append(titleRow);
@@ -983,7 +987,7 @@ internal sealed partial class MainWindow
         public void RefreshFavorite()
         {
             if (state.Item is not { } item || !state.Owner.TryGetTarget(out var main)) return;
-            UpdateHeartButton(favorite, main.library.IsFavorite(item.Session.Recording));
+            UpdateFavoriteButton(favorite, main.library.IsFavorite(item.Session.Recording));
         }
 
         public void RefreshPlayback()
@@ -993,7 +997,6 @@ internal sealed partial class MainWindow
             var marked = cardBox.HasCssClass("tilawa-now-playing");
             if (current && !marked) cardBox.AddCssClass("tilawa-now-playing");
             else if (!current && marked) cardBox.RemoveCssClass("tilawa-now-playing");
-            if (playingBars.Visible != current) playingBars.Visible = current;
             SetTransport(playButton, current && main.playback.WantsPlayback, main.ChapterName(item.Session.Recording));
         }
     }
@@ -1012,7 +1015,6 @@ internal sealed partial class MainWindow
         private readonly Gtk.Label numberTile;
         private readonly Gtk.Button playButton;
         private readonly LinkOrLabel titleLink;
-        private readonly Gtk.Box playingBars;
         private readonly SecondaryNameView secondaryName;
         private readonly LinkOrLabel reciterLink;
         private readonly Gtk.Label riwayahLabel;
@@ -1038,7 +1040,7 @@ internal sealed partial class MainWindow
             grip.AddCssClass("dimmed");
             line.Append(grip);
 
-            favorite = Icon("tilawa-heart-symbolic", "", () =>
+            favorite = Icon("non-starred-symbolic", "", () =>
             {
                 if (rowState.Item is { } item && rowState.Owner.TryGetTarget(out var main))
                     main.ChangeLibrary(() => main.library.ToggleFavorite(item.Item.Recording));
@@ -1057,6 +1059,7 @@ internal sealed partial class MainWindow
             transport.AddCssClass("tilawa-profile-transport");
             transport.Valign = Gtk.Align.Center;
             transport.Child = numberTile;
+            transport.AddOverlay(PlayingBars());
             transport.AddOverlay(playButton);
             line.Append(transport);
 
@@ -1066,8 +1069,6 @@ internal sealed partial class MainWindow
             var titleRow = Horizontal(6);
             titleLink = new LinkOrLabel("heading", "tilawa-row-title");
             titleRow.Append(titleLink.Root);
-            playingBars = PlayingBars();
-            titleRow.Append(playingBars);
             secondaryName = new SecondaryNameView();
             titleRow.Append(secondaryName.Widget);
             names.Append(titleRow);
@@ -1188,8 +1189,25 @@ internal sealed partial class MainWindow
         private static string CollectionDragKey(string collectionId, Recording recording) =>
             $"{collectionId}:{RecordingDragKey(recording)}";
 
-        public void Bind(CollectionRowItem item)
+        private Gtk.ListItem? boundItem;
+
+        public void Update(CollectionRowItem[] rows)
         {
+            if (boundItem == null || state.Item is not { } old || old.DisplayRowIndex >= rows.Length) return;
+            var row = rows[old.DisplayRowIndex];
+            if (row == (old with { Queue = row.Queue, PlayableIndex = row.PlayableIndex }))
+            {
+                state.Item = row;
+                RefreshFavorite();
+                return;
+            }
+            Bind(row, boundItem);
+        }
+
+        public void Bind(CollectionRowItem item, Gtk.ListItem container)
+        {
+            boundItem = container;
+            container.Activatable = item.Track != null;
             state.Item = item;
             if (!state.Owner.TryGetTarget(out var main)) return;
 
@@ -1257,13 +1275,14 @@ internal sealed partial class MainWindow
 
         public void Unbind()
         {
+            boundItem = null;
             state.Item = null;
         }
 
         public void RefreshFavorite()
         {
             if (state.Item is not { } item || !state.Owner.TryGetTarget(out var main)) return;
-            UpdateHeartButton(favorite, main.library.IsFavorite(item.Item.Recording));
+            UpdateFavoriteButton(favorite, main.library.IsFavorite(item.Item.Recording));
         }
 
         public void RefreshPlayback()
@@ -1273,7 +1292,6 @@ internal sealed partial class MainWindow
             var marked = Root.HasCssClass("tilawa-now-playing");
             if (current && !marked) Root.AddCssClass("tilawa-now-playing");
             else if (!current && marked) Root.RemoveCssClass("tilawa-now-playing");
-            if (playingBars.Visible != current) playingBars.Visible = current;
             SetTransport(playButton, current && main.playback.WantsPlayback, main.ChapterName(item.Item.Recording));
         }
     }
