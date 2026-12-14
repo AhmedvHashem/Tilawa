@@ -34,7 +34,10 @@ struct RootView: View {
             .environment(\.tilawaAccent, accent.color)
             .onChange(of: accent) { _ in nowPlaying.player.refreshArtwork() }
             .onReceive(catalog.$isLoaded.filter { $0 }.first()) { _ in
-                nowPlaying.restoreLastSession(from: catalog)
+                // The session Continue offers, so the player and the card agree.
+                if let session = ContinueState(sessions: history.sessions, current: nil, catalog: catalog).resumable {
+                    nowPlaying.restore(session, from: catalog)
+                }
             }
             .onReceive(nowPlaying.$showsLens.removeDuplicates()) { barHeight = PlayerBar.height(showsLens: $0) }
             .task {

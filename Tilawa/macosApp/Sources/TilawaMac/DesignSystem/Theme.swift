@@ -502,6 +502,9 @@ struct SurahGlyph: Shape {
     var widthFill: CGFloat = 0.80
     var heightFill: CGFloat = 0.62
 
+    /// Calligraphy keeps its strokes in right-to-left layouts; shapes mirror by default.
+    var layoutDirectionBehavior: LayoutDirectionBehavior { .fixed }
+
     func path(in rect: CGRect) -> Path {
         guard let (cgPath, bounds) = SurahCalligraphy.glyphPath(for: chapterId) else { return Path() }
         let scale = min((rect.width * widthFill) / bounds.width, (rect.height * heightFill) / bounds.height)

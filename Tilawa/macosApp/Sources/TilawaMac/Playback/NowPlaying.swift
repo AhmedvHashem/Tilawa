@@ -91,6 +91,15 @@ final class NowPlaying: ObservableObject {
         }
         subscriptions.insert(AnyCancellable { center.removeObserver(sleepObserver) })
 
+        // Saving the queue as it changes lets a relaunch restore it rather than the whole edition.
+        $queue.combineLatest($index)
+            .dropFirst()
+            .sink { queue, index in
+                let recordings = queue.map(\.item.recording)
+                LibraryWriteQueue.async { library.saveQueue(recordings: recordings, index: Int32(index ?? -1)) }
+            }
+            .store(in: &subscriptions)
+
         player.onFinish = { [weak self] in self?.advance() }
         // System controls mirror the bar's ⏮ and ⏭, which move by surah.
         player.onNext = { [weak self] in self?.nextSurah() }
@@ -140,11 +149,21 @@ final class NowPlaying: ObservableObject {
 
     // MARK: - Queue
 
-    func restoreLastSession(from catalog: Catalog) {
-        guard queue.isEmpty, let session = history.sessions.first,
-              let item = catalog.item(for: session.recording) else { return }
-        let items = catalog.queue(item.edition)
-        guard let start = items.firstIndex(where: { $0.chapter.id == item.chapter.id }) else { return }
+    /// Opens a session's surah at launch, paused, in the queue it was played from.
+    func restore(_ session: ListeningSession, from catalog: Catalog) {
+        guard queue.isEmpty, let item = catalog.item(for: session.recording) else { return }
+        let items: [QueueItem], start: Int
+        if let saved = LibraryWriteQueue.sync({ library.restoredQueue(recording: session.recording) }) {
+            // Surahs that left the catalog drop out around the restored one.
+            let at = Int(saved.index)
+            let before = saved.recordings[..<at].compactMap(catalog.item(for:))
+            items = before + [item] + saved.recordings[(at + 1)...].compactMap(catalog.item(for:))
+            start = before.count
+        } else {
+            items = catalog.queue(item.edition)
+            guard let index = items.firstIndex(where: { $0.chapter.id == item.chapter.id }) else { return }
+            start = index
+        }
         open(at: start, in: items.map(QueueEntry.init),
              positionMs: session.resumePositionMs(currentRevision: item.edition.revision), autoplay: false)
     }
