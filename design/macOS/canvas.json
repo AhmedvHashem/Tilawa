@@ -1,14 +1,24 @@
 {
   "artboards": [
     {
-      "file": "Main.dc.html",
+      "file": "Home.dc.html",
+      "x": 0,
+      "y": 300,
+      "w": 1280,
+      "h": 800,
+      "title": "Home (macOS)",
+      "page": "app",
+      "radius": 14
+    },
+    {
+      "file": "Reciters.dc.html",
       "x": 1360,
       "y": 300,
       "w": 1280,
       "h": 800,
-      "title": "Reciters",
+      "title": "Reciters (macOS)",
       "page": "app",
-      "radius": 12
+      "radius": 14
     },
     {
       "file": "Reciter-detail.dc.html",
@@ -16,19 +26,99 @@
       "y": 300,
       "w": 1280,
       "h": 800,
-      "title": "Reciter detail",
+      "title": "Reciter page (macOS)",
       "page": "app",
-      "radius": 12
+      "radius": 14
     },
     {
-      "file": "Recording-edition.dc.html",
+      "file": "Queue.dc.html",
       "x": 4080,
       "y": 300,
       "w": 1280,
       "h": 800,
-      "title": "Recording edition",
+      "title": "Queue panel (macOS)",
       "page": "app",
-      "radius": 12
+      "radius": 14
+    },
+    {
+      "file": "Recently-played.dc.html",
+      "x": 0,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "History (macOS)",
+      "page": "app",
+      "radius": 14
+    },
+    {
+      "file": "Favorites.dc.html",
+      "x": 1360,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "Favorites (macOS)",
+      "page": "app",
+      "radius": 14
+    },
+    {
+      "file": "Collection-Night-recitation.dc.html",
+      "x": 2720,
+      "y": 1520,
+      "w": 1280,
+      "h": 800,
+      "title": "Collection — Night Recitation (macOS)",
+      "page": "app",
+      "radius": 14
+    },
+    {
+      "file": "Settings-General.dc.html",
+      "x": 0,
+      "y": 2740,
+      "w": 480,
+      "h": 560,
+      "title": "Settings — General (⌘,) (macOS)",
+      "page": "app",
+      "radius": 14
+    },
+    {
+      "file": "Overflow-menus.dc.html",
+      "x": 560,
+      "y": 2740,
+      "w": 1280,
+      "h": 820,
+      "title": "Overflow menus (⋯) and collection dialogs (macOS)",
+      "page": "app",
+      "radius": 14
+    },
+    {
+      "file": "Reciter-card-Favorite.dc.html",
+      "x": 1920,
+      "y": 2740,
+      "w": 1100,
+      "h": 440,
+      "title": "Reciter card — favorite states (macOS)",
+      "page": "app",
+      "radius": 14
+    },
+    {
+      "file": "Required-states.dc.html",
+      "x": 0,
+      "y": 3860,
+      "w": 1280,
+      "h": 800,
+      "title": "Required states (macOS)",
+      "page": "app",
+      "radius": 14
+    },
+    {
+      "file": "Player-bar-states.dc.html",
+      "x": 1360,
+      "y": 3860,
+      "w": 1280,
+      "h": 940,
+      "title": "Player bar states (macOS)",
+      "page": "app",
+      "radius": 14
     },
     {
       "file": "Reader.dc.html",
@@ -51,16 +141,6 @@
       "radius": 12
     },
     {
-      "file": "Recently-played.dc.html",
-      "x": 1360,
-      "y": 1520,
-      "w": 1280,
-      "h": 800,
-      "title": "History",
-      "page": "app",
-      "radius": 12
-    },
-    {
       "file": "Downloads.dc.html",
       "x": 0,
       "y": 1520,
@@ -68,26 +148,6 @@
       "h": 800,
       "title": "Downloads (later)",
       "page": "later",
-      "radius": 12
-    },
-    {
-      "file": "Favorites.dc.html",
-      "x": 2720,
-      "y": 1520,
-      "w": 1280,
-      "h": 800,
-      "title": "Favorites",
-      "page": "app",
-      "radius": 12
-    },
-    {
-      "file": "Collection-Night-recitation.dc.html",
-      "x": 4080,
-      "y": 1520,
-      "w": 1280,
-      "h": 800,
-      "title": "Collection — Night recitation",
-      "page": "app",
       "radius": 12
     },
     {
@@ -111,15 +171,6 @@
       "radius": 12
     },
     {
-      "file": "Overflow-menus.dc.html",
-      "x": 720,
-      "y": 2740,
-      "w": 908,
-      "h": 500,
-      "title": "Overflow menus (⋯)",
-      "page": "app"
-    },
-    {
       "file": "Reciter-card-Glass-row.dc.html",
       "x": 0,
       "y": 2740,
@@ -138,60 +189,11 @@
       "title": "1d Reciter card — Portrait (used in Reciters)",
       "page": "later",
       "radius": 14
-    },
-    {
-      "file": "Required-states.dc.html",
-      "x": 1040,
-      "y": 2740,
-      "w": 755,
-      "h": 542,
-      "title": "1h Required states",
-      "page": "later"
-    },
-    {
-      "file": "Home.dc.html",
-      "x": 0,
-      "y": 300,
-      "w": 1280,
-      "h": 800,
-      "title": "Home",
-      "page": "app",
-      "radius": 12
-    },
-    {
-      "file": "Queue.dc.html",
-      "x": 0,
-      "y": 1520,
-      "w": 1280,
-      "h": 800,
-      "title": "Queue panel",
-      "page": "app",
-      "radius": 12
-    },
-    {
-      "file": "Settings-General.dc.html",
-      "x": 0,
-      "y": 2740,
-      "w": 640,
-      "h": 400,
-      "title": "Settings — General",
-      "page": "app",
-      "radius": 12
-    },
-    {
-      "file": "Reciter-card-Favorite.dc.html",
-      "x": 2168,
-      "y": 2740,
-      "w": 1100,
-      "h": 440,
-      "title": "Reciter card — favorite states",
-      "page": "app",
-      "radius": 14
     }
   ],
   "annotations": [
     {
-      "id": "t1",
+      "id": "mt1",
       "x": 0,
       "y": 0,
       "w": 240,
@@ -201,11 +203,68 @@
       "page": "app"
     },
     {
-      "id": "s1",
+      "id": "ms1",
       "x": 5440,
       "y": 300,
-      "w": 380,
-      "text": "Home → Reciters → a reciter’s editions → the surahs inside one edition.\n\nHome: the featured reciters. Reciters: the whole catalog, with glass filter chips for riwayah, style and Verse Sync. Reciter detail: one reciter and their editions, grouped by riwayah, with a heart beside Play that keeps the reciter in Favorites. Recording edition: every surah in one edition; rows carry a heart, play/pause, the English and Arabic names and ⋯, and a double-click plays.\n\nThe player bar floats over every screen; the far-right toolbar button opens the queue.\n\nThis page matches the macOS app’s code as of 24 November 2026. Names and counts are sample data.",
+      "w": 400,
+      "text": "macOS is the reference. Liquid Glass sidebar and toolbar controls; the selected sidebar item fills with the accent; capsule buttons; 12pt cards with a soft shadow. Turn off Liquid Glass to see the flat fallbacks.\n\nHome, as on the phones: Continue listening, Recently played and Favorites (surahs, then reciters), each with See All, then the featured reciters, which fill Home before anything is played or starred. Reciters is the whole catalog with riwayah and recording filters, More for the rest, and Verse Sync. Cards carry calligraphic artwork: the family name in Tilawa Ruqaa Ink, gold leaf over obsidian with an accent glow.\n\nThe reciter page holds everything one click from listening: the calligraphic cover, the favorite star, Start and a round Download icon (dimmed until downloads exist), then one tab per riwayah (Ḥafṣ ʿan ʿĀṣim first) with recording chips when a riwayah has more than one. The open recording lists every surah inline. There is no separate recording page.\n\nThe player bar is the same on every screen: the time rule on top, Play and the surah pager (previous, current and next surah in calligraphy) in the middle, and the āyah lens along the bottom for a timed recording.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "mt2",
+      "x": 0,
+      "y": 1220,
+      "w": 240,
+      "maxW": 4000,
+      "text": "2 · History and collections",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "ms2",
+      "x": 4080,
+      "y": 1520,
+      "w": 400,
+      "text": "Queue: Listening Now, then Up Next with handles, a count and Clear. History: Continue listening resumes the surah in the player (āyah and time left, Pause or Resume); sessions below group by day with listened time over duration and a remove button. Favorites keeps reciters above the recitations; collections reorder by handle. Rows carry the star, an accent number tile (three bars while playing), English and Arabic names, recording details and the row menu.\n\nThe queue opens from the toolbar’s far-right button as a pane beside the page. History’s Clear History and a collection’s ⋯ live in the toolbar.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "mt3",
+      "x": 0,
+      "y": 2440,
+      "w": 240,
+      "maxW": 3100,
+      "text": "3 · Settings, menus, reciter card",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "ms3",
+      "x": 3100,
+      "y": 2740,
+      "w": 400,
+      "text": "Settings (⌘,) is one General pane: Language, Appearance, Accent color, Updates when Sparkle is configured and Privacy when this build can send crash reports.\n\nMenus are NSMenus; Add to Collection opens beside. Alerts put the default button on the right.\n\nReciter card: a star appears on hover and stays filled while the reciter is a favorite.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "mt4",
+      "x": 0,
+      "y": 3560,
+      "w": 240,
+      "maxW": 2640,
+      "text": "4 · Required states and player",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "ms4",
+      "x": 2720,
+      "y": 3860,
+      "w": 400,
+      "text": "Required states: content region only, one panel per state PRODUCT.md names as mandatory.\n\nPlayer bar states follow the engine’s reported state, never the last button pressed.\n\nTokens: design/tokens.json; Theme.swift is checked against it by Tilawa/scripts/generate_tokens.py.",
       "fill": "gray",
       "page": "app"
     },
@@ -227,25 +286,6 @@
       "text": "Later feature: the reader and focus mode left v1 on 2026-11-23 and stay here for reference.\n\nIn the app the “Āyah 1 of 7” chip in the player bar shows the position only; it opens nothing.",
       "fill": "gray",
       "page": "later"
-    },
-    {
-      "id": "t3",
-      "x": 0,
-      "y": 1220,
-      "w": 240,
-      "maxW": 5360,
-      "text": "2 · Queue, History, Collections",
-      "kind": "title1",
-      "page": "app"
-    },
-    {
-      "id": "s3",
-      "x": 5440,
-      "y": 1520,
-      "w": 380,
-      "text": "Queue panel: opens from the far-right toolbar button. Now Playing and Up Next scroll under the toolbar; drag a grip to reorder, or use ⋯ for Move Up, Move Down and Remove.\n\nHistory: the surah in the player sits in Continue listening (live position, Pause or Resume, no progress bar) and joins the list only once another surah replaces it. Rows can be removed one by one.\n\nCollections: Favorites is pinned and always present. It also keeps reciters, in a Reciters section above the recitations; the sidebar count includes them. Your collections sit below a thin line and can be reordered, renamed and deleted from the toolbar’s ⋯; their rows carry a drag grip.",
-      "fill": "gray",
-      "page": "app"
     },
     {
       "id": "t4",
@@ -272,7 +312,7 @@
       "y": 2440,
       "w": 240,
       "maxW": 1795,
-      "text": "Explorations: reciter card, required states",
+      "text": "Explorations: reciter card",
       "kind": "title1",
       "page": "later"
     },
@@ -284,25 +324,6 @@
       "text": "Reciter card: today the whole card floods #007AFF on hover and every label flips to white — a selection treatment doing a hover's job, and it destroys the photograph. These keep the portrait legible and use a quieter selected state.\n1c Glass row: closest to today's shape. Dense, scannable, fits a 3-up grid. Selected = accent ring, not a fill.\n1d Portrait card: gives the photograph real estate and room for style + capability metadata. Best when the catalogue has good imagery.\n\n1h Required states: content region only, at the size it appears inside the shell. Each one is a state PRODUCT.md names as mandatory.",
       "fill": "gray",
       "page": "later"
-    },
-    {
-      "id": "t6",
-      "x": 0,
-      "y": 2440,
-      "w": 240,
-      "maxW": 3268,
-      "text": "3 · Settings, menus, reciter card",
-      "kind": "title1",
-      "page": "app"
-    },
-    {
-      "id": "s6",
-      "x": 1708,
-      "y": 2740,
-      "w": 380,
-      "text": "Settings › General: Appearance (System, Light, Dark) and Accent (System, Green, Gold). Both apply at once.\n\nOverflow menus: what ⋯ opens in each context, as the app has them. History rows add Remove from History; rows in your own collections add Remove from Collection. ▸ opens a submenu.\n\nReciter card: a glass heart appears on hover and stays filled while the reciter is a favorite; right-click offers Add to Favorites or Remove from Favorites.",
-      "fill": "gray",
-      "page": "app"
     }
   ],
   "launch": {

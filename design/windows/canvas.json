@@ -26,24 +26,14 @@
       "y": 300,
       "w": 1280,
       "h": 800,
-      "title": "Reciter detail (Windows)",
-      "page": "app",
-      "radius": 8
-    },
-    {
-      "file": "Recording-edition.dc.html",
-      "x": 4080,
-      "y": 300,
-      "w": 1280,
-      "h": 800,
-      "title": "Recording edition (Windows)",
+      "title": "Reciter page (Windows)",
       "page": "app",
       "radius": 8
     },
     {
       "file": "Queue.dc.html",
-      "x": 0,
-      "y": 1520,
+      "x": 4080,
+      "y": 300,
       "w": 1280,
       "h": 800,
       "title": "Queue panel (Windows)",
@@ -52,7 +42,7 @@
     },
     {
       "file": "Recently-played.dc.html",
-      "x": 1360,
+      "x": 0,
       "y": 1520,
       "w": 1280,
       "h": 800,
@@ -62,7 +52,7 @@
     },
     {
       "file": "Favorites.dc.html",
-      "x": 2720,
+      "x": 1360,
       "y": 1520,
       "w": 1280,
       "h": 800,
@@ -72,11 +62,11 @@
     },
     {
       "file": "Collection-Night-recitation.dc.html",
-      "x": 4080,
+      "x": 2720,
       "y": 1520,
       "w": 1280,
       "h": 800,
-      "title": "Collection — Night recitation (Windows)",
+      "title": "Collection — Night Recitation (Windows)",
       "page": "app",
       "radius": 8
     },
@@ -135,7 +125,7 @@
       "x": 2720,
       "y": 3860,
       "w": 1280,
-      "h": 800,
+      "h": 940,
       "title": "Player bar states (Windows)",
       "page": "app",
       "radius": 8
@@ -156,8 +146,8 @@
       "id": "ws1",
       "x": 5440,
       "y": 300,
-      "w": 380,
-      "text": "Windows translates macOS behavior into Fluent 2 without copying macOS chrome:\n\n• Window: 8px radius, integrated TitleBar with Back (Alt+Left), the AutoSuggestBox for the page’s search (Ctrl+F), the queue toggle and caption buttons.\n• NavigationView on Mica: leading 3px accent bar on the selected item, Library group with Favorites and collections, Settings pinned to the footer.\n• Controls: 4px buttons and ToggleButton filter chips, 8px cards and ListView rows (44px, 52px with a subtitle). Double-click or Enter plays.\n• Player bar: 84px DesktopAcrylic row of the root Grid.\n\nSample data: Al-Huthaify and Al Muaiqly carry no Sync badge (Full Audio editions 74 and 102). Abdul Basit’s Featured edition is 51, Mujawwad.",
+      "w": 400,
+      "text": "Windows translates macOS behavior into Fluent 2 without copying macOS chrome: an integrated TitleBar with the pane toggle, Back (Alt+Left), the page’s search box (Ctrl+F), the queue toggle and caption buttons; NavigationView on Mica with a 3px accent bar and Settings in the footer; 4px controls, 8px cards, ListView rows of 44px (52px with a subtitle).\n\nHome, as on the phones: Continue listening, Recently played and Favorites (surahs, then reciters), each with See All, then the featured reciters, which fill Home before anything is played or starred. Reciters is the whole catalog with riwayah and recording filters, More for the rest, and Verse Sync. Cards carry calligraphic artwork: the family name in Tilawa Ruqaa Ink, gold leaf over obsidian with an accent glow.\n\nThe reciter page holds everything one click from listening: the calligraphic cover, the favorite star, Start and a round Download icon (dimmed until downloads exist), then one tab per riwayah (Ḥafṣ ʿan ʿĀṣim first) with recording chips when a riwayah has more than one. The open recording lists every surah inline. There is no separate recording page.\n\nThe player bar is the same on every screen: the time rule on top, Play and the surah pager (previous, current and next surah in calligraphy) in the middle, and the āyah lens along the bottom for a timed recording.",
       "fill": "gray",
       "page": "app"
     },
@@ -166,17 +156,17 @@
       "x": 0,
       "y": 1220,
       "w": 240,
-      "maxW": 5360,
-      "text": "2 · Queue, History, Collections",
+      "maxW": 4000,
+      "text": "2 · History and collections",
       "kind": "title1",
       "page": "app"
     },
     {
       "id": "ws2",
-      "x": 5440,
+      "x": 4080,
       "y": 1520,
-      "w": 380,
-      "text": "Queue: the titlebar toggle opens a 340px pane beside the page: Now Playing, then Up Next with grips, ⋯ and Clear.\n\nHistory: the surah in the player sits in Continue listening (live āyah and time left, Pause or Resume, no progress bar). Day groups below; each row removes itself.\n\nFavorites keeps reciters above the recitations. A user collection reorders by grip, and a recording that left the catalog stays listed as Unavailable.",
+      "w": 400,
+      "text": "Queue: Listening Now, then Up Next with handles, a count and Clear. History: Continue listening resumes the surah in the player (āyah and time left, Pause or Resume); sessions below group by day with listened time over duration and a remove button. Favorites keeps reciters above the recitations; collections reorder by handle. Rows carry the star, an accent number tile (three bars while playing), English and Arabic names, recording details and the row menu.\n\nThe titlebar toggle opens a 330px queue pane. History’s heading carries Clear History, and its rows add a riwayah tag and ⋯.",
       "fill": "gray",
       "page": "app"
     },
@@ -194,8 +184,8 @@
       "id": "ws3",
       "x": 3900,
       "y": 2740,
-      "w": 380,
-      "text": "Settings is a NavigationView page (Ctrl+,) of SettingsCards: App theme (System, Light, Dark) and Accent color (System, Green, Gold). Both apply at once.\n\nMenus are MenuFlyouts with accelerators; Add to Collection is a MenuFlyoutSubItem. ContentDialogs put the primary button on the left.\n\nReciter card: a heart button appears on hover and stays filled while the reciter is a favorite.",
+      "w": 400,
+      "text": "Settings is a NavigationView page (Ctrl+,) of SettingsCards: App theme, Accent color, Language, Updates and Privacy.\n\nMenus are MenuFlyouts with accelerators; Add to Collection is a MenuFlyoutSubItem. ContentDialogs put the primary button on the left.\n\nReciter card: a star appears on hover and stays filled while the reciter is a favorite.",
       "fill": "gray",
       "page": "app"
     },
@@ -205,7 +195,7 @@
       "y": 3560,
       "w": 240,
       "maxW": 4000,
-      "text": "4 · UI kit and required states",
+      "text": "4 · Required states and player",
       "kind": "title1",
       "page": "app"
     },
@@ -213,8 +203,8 @@
       "id": "ws4",
       "x": 4080,
       "y": 3860,
-      "w": 380,
-      "text": "Required states: content region only. Each one is a state PRODUCT.md names as mandatory. Offline uses an InfoBar; History and collections stay readable.\n\nPlayer bar states: the bar reflects the engine’s reported state, never the last button pressed. Ayah marks appear only for a timed recording under 120 āyāt.\n\nTokens: TilawaTokens.xaml (Light, Dark, HighContrast) from Tilawa/scripts/generate_tokens.py.",
+      "w": 400,
+      "text": "Required states: content region only. Offline uses an InfoBar; History and collections stay readable.\n\nPlayer bar states follow MediaPlayer’s reported state.\n\nTokens: TilawaTokens.xaml (Light, Dark, HighContrast) from Tilawa/scripts/generate_tokens.py.",
       "fill": "gray",
       "page": "app"
     }

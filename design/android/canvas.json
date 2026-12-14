@@ -1,0 +1,222 @@
+{
+  "artboards": [
+    {
+      "file": "Home.dc.html",
+      "x": 0,
+      "y": 300,
+      "w": 412,
+      "h": 1390,
+      "title": "Home (Android)",
+      "page": "app",
+      "radius": 44
+    },
+    {
+      "file": "Reciters.dc.html",
+      "x": 532,
+      "y": 300,
+      "w": 412,
+      "h": 915,
+      "title": "Reciters (Android)",
+      "page": "app",
+      "radius": 44
+    },
+    {
+      "file": "Reciter-detail.dc.html",
+      "x": 1064,
+      "y": 300,
+      "w": 412,
+      "h": 915,
+      "title": "Reciter page (Android)",
+      "page": "app",
+      "radius": 44
+    },
+    {
+      "file": "Now-Playing.dc.html",
+      "x": 1596,
+      "y": 300,
+      "w": 412,
+      "h": 915,
+      "title": "Now Playing (Android)",
+      "page": "app",
+      "radius": 44
+    },
+    {
+      "file": "Queue.dc.html",
+      "x": 2128,
+      "y": 300,
+      "w": 412,
+      "h": 915,
+      "title": "Queue (Android)",
+      "page": "app",
+      "radius": 44
+    },
+    {
+      "file": "Library.dc.html",
+      "x": 0,
+      "y": 2110,
+      "w": 412,
+      "h": 915,
+      "title": "Library (Android)",
+      "page": "app",
+      "radius": 44
+    },
+    {
+      "file": "History.dc.html",
+      "x": 532,
+      "y": 2110,
+      "w": 412,
+      "h": 915,
+      "title": "History (Android)",
+      "page": "app",
+      "radius": 44
+    },
+    {
+      "file": "Favorites.dc.html",
+      "x": 1064,
+      "y": 2110,
+      "w": 412,
+      "h": 915,
+      "title": "Favorites (Android)",
+      "page": "app",
+      "radius": 44
+    },
+    {
+      "file": "Collection-Night-recitation.dc.html",
+      "x": 1596,
+      "y": 2110,
+      "w": 412,
+      "h": 915,
+      "title": "Collection — Night Recitation (Android)",
+      "page": "app",
+      "radius": 44
+    },
+    {
+      "file": "Settings.dc.html",
+      "x": 2128,
+      "y": 2110,
+      "w": 412,
+      "h": 915,
+      "title": "Settings (Android)",
+      "page": "app",
+      "radius": 44
+    },
+    {
+      "file": "Menus.dc.html",
+      "x": 0,
+      "y": 3445,
+      "w": 2300,
+      "h": 1035,
+      "title": "Menus and dialogs (Android)",
+      "page": "app",
+      "radius": 28
+    },
+    {
+      "file": "Player-states.dc.html",
+      "x": 2420,
+      "y": 3445,
+      "w": 1868,
+      "h": 1256,
+      "title": "Player states (Android)",
+      "page": "app",
+      "radius": 28
+    },
+    {
+      "file": "Required-states.dc.html",
+      "x": 0,
+      "y": 5121,
+      "w": 1812,
+      "h": 1486,
+      "title": "Required states (Android)",
+      "page": "app",
+      "radius": 28
+    }
+  ],
+  "annotations": [
+    {
+      "id": "at1",
+      "x": 0,
+      "y": 0,
+      "w": 240,
+      "maxW": 2540,
+      "text": "1 · Listen",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "as1",
+      "x": 2660,
+      "y": 300,
+      "w": 400,
+      "text": "Android expresses Tilawa in Jetpack Compose and Material 3: a navigation bar with pill indicators, the compact player as a tonal card above it, a SearchBar on Home and Reciters, the Reciters filter menu in the top app bar as on iOS, FilterChips for recordings, a scrollable tab row for riwayāt and LazyColumn rows. Accent System means dynamic color.\n\nThree tabs — Home, Reciters, Library — with the compact player above them on every screen. Home opens on Continue listening, then Recently played, Favorites (surahs, then reciters) and the Featured reciters; with nothing played or starred yet, Featured reciters lead.\n\nThe reciter page keeps the desktop page whole on Now Playing’s background, dark in either appearance: the calligraphy, the favorite star, Start and a round Download icon (dimmed until downloads exist), a tab per riwayah, recording chips, and every surah inline. A tap plays a row; a long press opens its menu.\n\nNow Playing is the expanded player: the surah’s calligraphy on the background, with no box around it, the time scrubber, the transport and, for a timed recording, the āyah lens. The queue is a sheet over it with the desktop’s sections: Listened (a scroll up), Listening Now, Up Next with Clear.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "at2",
+      "x": 0,
+      "y": 1810,
+      "w": 240,
+      "maxW": 2540,
+      "text": "2 · Library and settings",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "as2",
+      "x": 2660,
+      "y": 2110,
+      "w": 400,
+      "text": "Library holds History, Favorites and the user’s collections. History opens on Continue listening, then sessions by day with listened time; a row is removed by swipe or its menu. Favorites lists reciters above the surahs, as on desktop; collections reorder by drag.\n\nSettings is a full screen from Home’s gear: Theme, Accent color, App language (per-app language), Privacy, About.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "at3",
+      "x": 0,
+      "y": 3145,
+      "w": 240,
+      "maxW": 4288,
+      "text": "3 · Menus and player",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "as3",
+      "x": 4408,
+      "y": 3445,
+      "w": 400,
+      "text": "Row actions are a modal bottom sheet headed by the row; Add to collection is a second sheet. Dialogs are Material 3 AlertDialogs with text buttons.\n\nThe player follows Media3’s reported state. The media notification and system media controls come from the MediaSession.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "at4",
+      "x": 0,
+      "y": 4821,
+      "w": 240,
+      "maxW": 1812,
+      "text": "4 · Required states",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "as4",
+      "x": 1932,
+      "y": 5121,
+      "w": 400,
+      "text": "Required states, one panel per state PRODUCT.md names as mandatory, in the phone’s content region.",
+      "fill": "gray",
+      "page": "app"
+    }
+  ],
+  "launch": {
+    "view": "canvas",
+    "page": "app"
+  },
+  "pages": [
+    {
+      "id": "app",
+      "name": "Android — Material 3"
+    }
+  ]
+}

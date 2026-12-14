@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reciter page (Android)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,300..800&amp;family=Noto+Serif:wght@500&amp;family=Amiri+Quran&amp;family=Scheherazade+New:wght@400;500&amp;family=Noto+Naskh+Arabic:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+  @font-face { font-family: "Tilawa Ruqaa Ink"; src: url("../fonts/TilawaRuqaaInk-Regular.ttf") format("truetype"); }
+  @font-face { font-family: "Surah Names"; src: url("../fonts/surah-name-v4.ttf") format("truetype"); }
+  :root {
+    --mushaf: #FDFBF7;
+    --orn-s: #FBF6EC;
+    --orn-b: #B08A3E;
+    --orn-t: #6B5220;
+    --bg: #F8FAF8;
+    --card: #ECEFEC;
+    --card-hi: #E6E9E6;
+    --card-low: #F2F4F2;
+    --board: #DCE2DE;
+    --label: #191C1B;
+    --label2: #414846;
+    --label3: #717876;
+    --outline: #717876;
+    --hairline: #C1C8C5;
+    --seg: #E1E3E1;
+    --subtle: rgba(25,28,27,0.06);
+    --danger: #BA1A1A;
+    --acc-c: #CDE9DB;
+    --on-acc-c: #0B3A2B;
+    --num-font: 'Noto Serif', Georgia, serif;
+    --np-acc: #3FBF8F;
+    --np-glow: rgba(63,191,143,0.30);
+    --accent: #1B7A5A;
+    --accent-fg: #1B7A5A;
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(27,122,90,0.12);
+    --accent-wash: rgba(27,122,90,0.08);
+    --accent-border: rgba(27,122,90,0.30);
+    --glow: rgba(27,122,90,0.22);
+    --glow-edge: rgba(27,122,90,0.03);
+    --quran: 'Amiri Quran', 'Scheherazade New', serif;
+  }
+  body { margin: 0; background: #E4E9E6; font-family: "Roboto Flex", Roboto, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+</style>
+</helmet>
+<div style="{{ theme }}">
+<div data-screen-label="Reciter" style="position:relative; width:412px; height:915px; overflow:hidden; background:var(--bg); color:var(--label); font-family:"Roboto Flex", Roboto, system-ui, sans-serif;"><div style="position:absolute; inset:0; display:flex; flex-direction:column; overflow:hidden; background:radial-gradient(120% 55% at 50% 24%, var(--np-glow), rgba(0,0,0,0) 72%), linear-gradient(#121315, #070708); --mushaf:#17140F; --orn-s:#211B12; --orn-b:#C9A45C; --orn-t:#E2C88E; --bg:#111413; --card:#1D201F; --card-hi:#272B29; --card-low:#191C1B; --board:#232826; --label:#E1E3E1; --label2:#C1C8C5; --label3:#8B9290; --outline:#8B9290; --hairline:#414846; --seg:#323634; --subtle:rgba(225,227,225,0.08); --danger:#FFB4AB; --acc-c:#2F4A3F; --on-acc-c:#CDE9DB; --num-font:'Noto Serif', Georgia, serif; --np-acc:#3FBF8F; --np-glow:rgba(63,191,143,0.30); --accent-fg:var(--np-acc); --accent-soft:color-mix(in srgb, var(--np-acc) 18%, transparent); --accent-wash:color-mix(in srgb, var(--np-acc) 12%, transparent); --accent-border:color-mix(in srgb, var(--np-acc) 42%, transparent); color:var(--label);"><div style="height:236px; display:flex; align-items:center; justify-content:center; flex-shrink:0;"><span dir="rtl" style="display:inline-block; font-family:'Tilawa Ruqaa Ink', var(--quran); font-size:96px; line-height:1; color:#E2C88E; white-space:nowrap; transform:translateY(-0.11em);">عبد الباسط</span></div><div style="position:absolute; z-index:12; top:40px; left:0; right:0;"><div style="display:flex; align-items:center; height:64px; padding:0 4px; flex-shrink:0;"><div title="Back" style="width:48px; height:48px; flex-shrink:0; display:flex; align-items:center; justify-content:center; color:#FFFFFF;"><svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M13 8H3.4M7.4 3.8 3.2 8l4.2 4.2"></path></svg></div><div style="flex:1; min-width:0; padding-left:4px; font-size:22px; font-weight:400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div><div title="More actions" style="width:48px; height:48px; flex-shrink:0; display:flex; align-items:center; justify-content:center; color:#FFFFFF;"><svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div></div><div style="text-align:center; padding:16px 16px 4px; flex-shrink:0;"><div style="font-size:25px; font-weight:500;">Abdul Basit Abdul Samad</div><span style="font-family:var(--quran); font-size:16px; line-height:1.5; color:var(--label2); white-space:nowrap;">عبد الباسط عبد الصمد</span><div style="display:flex; gap:10px; justify-content:center; margin-top:12px;"><div title="Remove from Favorites" style="width:44px; height:44px; border-radius:50%; flex-shrink:0; box-shadow:inset 0 0 0 1px var(--outline); display:flex; align-items:center; justify-content:center; color:var(--accent-fg);"><svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M8 1.9 9.9 5.8l4.2.6-3 3 .7 4.2L8 11.6l-3.8 2 .7-4.2-3-3 4.2-.6Z"></path></svg></div><div style="height:44px; padding:0 22px; border-radius:999px; display:flex; align-items:center; gap:8px; font-size:15px; font-weight:500; white-space:nowrap; flex-shrink:0; background:var(--accent); color:var(--on-accent);"><svg width="14" height="14" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M3.4 1.8v8.4L10.4 6 3.4 1.8Z"></path></svg>Start</div><div title="Download" style="opacity:0.45; width:44px; height:44px; border-radius:50%; flex-shrink:0; box-shadow:inset 0 0 0 1px var(--outline); display:flex; align-items:center; justify-content:center; color:var(--label);"><svg width="20" height="20" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M7 1.8v7.6M3.9 6.4 7 9.5l3.1-3.1M2.2 12.2h9.6"></path></svg></div></div></div><div role="tablist" style="display:flex; margin-top:10px; padding:0 4px; border-bottom:1px solid var(--hairline); flex-shrink:0;"><div style="display:flex; flex-direction:column; align-items:center; padding:12px 18px 0; color:var(--accent-fg);"><div style="display:flex; align-items:baseline; gap:5px; font-size:14px; font-weight:600;">Ḥafṣ<span style="font-size:12px; font-weight:400;">ʿan ʿĀṣim</span></div><div style="height:3px; width:100%; margin-top:12px; border-radius:3px 3px 0 0; background:var(--accent);"></div></div><div style="display:flex; flex-direction:column; align-items:center; padding:12px 18px 0; color:var(--label2);"><div style="display:flex; align-items:baseline; gap:5px; font-size:14px; font-weight:500;">Warsh<span style="font-size:12px; font-weight:400;">ʿan Nāfiʿ</span></div><div style="height:3px; width:100%; margin-top:12px; border-radius:3px 3px 0 0; background:transparent;"></div></div></div><div style="display:flex; gap:8px; padding:10px 16px 2px; flex-shrink:0;"><div style="height:32px; padding:0 12px; border-radius:8px; display:flex; align-items:center; gap:7px; font-size:14px; font-weight:500; white-space:nowrap; flex-shrink:0; background:var(--acc-c); color:var(--on-acc-c);"><svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M2.4 6.2 4.9 8.6 9.6 3.6"></path></svg>Murattal</div><div style="height:32px; padding:0 16px; border-radius:8px; display:flex; align-items:center; gap:7px; font-size:14px; font-weight:500; white-space:nowrap; flex-shrink:0; box-shadow:inset 0 0 0 1px var(--outline); color:var(--label2);">Mujawwad</div></div><div style="display:flex; align-items:center; gap:8px; padding:8px 18px 8px; font-size:13px; color:var(--label2); flex-shrink:0;"><div style="display:flex; align-items:center; gap:4px; padding:2px 7px; border-radius:6px; background:var(--acc-c); color:var(--on-acc-c); font-size:11px; font-weight:600; white-space:nowrap; flex-shrink:0;">Default</div><span>Murattal · 114 surahs</span><div style="flex:1;"></div><div style="display:flex; align-items:center; gap:4px; padding:2px 7px; border-radius:6px; background:var(--acc-c); color:var(--on-acc-c); font-size:11px; font-weight:600; white-space:nowrap; flex-shrink:0;"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M1 6h1M3.5 3v6M6 1.2v9.6M8.5 3.4v5.2M11 6h-1"></path></svg>Verse Sync</div></div><div style="display:flex; flex-direction:column; flex-shrink:0;"><div style="position:relative; display:flex; align-items:center; gap:16px; min-height:72px; padding:8px 16px; box-sizing:border-box; flex-shrink:0;"><div style="width:40px; height:40px; border-radius:12px; flex-shrink:0; background:var(--acc-c); color:var(--on-acc-c); display:flex; align-items:center; justify-content:center; font-family:var(--num-font); font-size:16px; font-variant-numeric:tabular-nums lining-nums;">1</div><div style="flex:1; min-width:0; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:6px; min-width:0; overflow:hidden; white-space:nowrap;"><span style="font-size:16px; font-weight:400; color:var(--label);">Al-Fatihah</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">الفاتحة</span></div><div style="margin-top:2px;"><div style="font-size:14px; font-weight:400; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">7 āyāt · 0:59</div></div></div><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:var(--accent-fg);"><path d="M8 1.9 9.9 5.8l4.2.6-3 3 .7 4.2L8 11.6l-3.8 2 .7-4.2-3-3 4.2-.6Z"></path></svg><div title="More actions" style="display:flex; color:var(--label2); flex-shrink:0;"><svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:16px; min-height:72px; padding:8px 16px; box-sizing:border-box; flex-shrink:0;"><div style="width:40px; height:40px; border-radius:12px; flex-shrink:0; background:var(--acc-c); color:var(--on-acc-c); display:flex; align-items:center; justify-content:center; font-family:var(--num-font); font-size:16px; font-variant-numeric:tabular-nums lining-nums;">2</div><div style="flex:1; min-width:0; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:6px; min-width:0; overflow:hidden; white-space:nowrap;"><span style="font-size:16px; font-weight:400; color:var(--label);">Al-Baqarah</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">البقرة</span></div><div style="margin-top:2px;"><div style="font-size:14px; font-weight:400; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">286 āyāt · 1:54:10</div></div></div><div title="More actions" style="display:flex; color:var(--label2); flex-shrink:0;"><svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:16px; min-height:72px; padding:8px 16px; box-sizing:border-box; flex-shrink:0;"><div style="width:40px; height:40px; border-radius:12px; flex-shrink:0; background:var(--acc-c); color:var(--on-acc-c); display:flex; align-items:center; justify-content:center; font-family:var(--num-font); font-size:16px; font-variant-numeric:tabular-nums lining-nums;">3</div><div style="flex:1; min-width:0; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:6px; min-width:0; overflow:hidden; white-space:nowrap;"><span style="font-size:16px; font-weight:400; color:var(--label);">Ali 'Imran</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">آل عمران</span></div><div style="margin-top:2px;"><div style="font-size:14px; font-weight:400; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">200 āyāt · 1:04:22</div></div></div><div title="More actions" style="display:flex; color:var(--label2); flex-shrink:0;"><svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:16px; min-height:72px; padding:8px 16px; box-sizing:border-box; flex-shrink:0;"><div style="width:40px; height:40px; border-radius:12px; flex-shrink:0; background:var(--acc-c); color:var(--on-acc-c); display:flex; align-items:center; justify-content:center; font-family:var(--num-font); font-size:16px; font-variant-numeric:tabular-nums lining-nums;">4</div><div style="flex:1; min-width:0; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:6px; min-width:0; overflow:hidden; white-space:nowrap;"><span style="font-size:16px; font-weight:400; color:var(--label);">An-Nisa</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">النساء</span></div><div style="margin-top:2px;"><div style="font-size:14px; font-weight:400; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">176 āyāt · 1:09:48</div></div></div><div title="More actions" style="display:flex; color:var(--label2); flex-shrink:0;"><svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:16px; min-height:72px; padding:8px 16px; box-sizing:border-box; flex-shrink:0;"><div style="width:40px; height:40px; border-radius:12px; flex-shrink:0; background:var(--acc-c); color:var(--on-acc-c); display:flex; align-items:center; justify-content:center; font-family:var(--num-font); font-size:16px; font-variant-numeric:tabular-nums lining-nums;">5</div><div style="flex:1; min-width:0; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:6px; min-width:0; overflow:hidden; white-space:nowrap;"><span style="font-size:16px; font-weight:400; color:var(--label);">Al-Ma'idah</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">المائدة</span></div><div style="margin-top:2px;"><div style="font-size:14px; font-weight:400; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">120 āyāt · 52:41</div></div></div><div title="More actions" style="display:flex; color:var(--label2); flex-shrink:0;"><svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:16px; min-height:72px; padding:8px 16px; box-sizing:border-box; flex-shrink:0;"><div style="width:40px; height:40px; border-radius:12px; flex-shrink:0; background:var(--acc-c); color:var(--on-acc-c); display:flex; align-items:center; justify-content:center; font-family:var(--num-font); font-size:16px; font-variant-numeric:tabular-nums lining-nums;">6</div><div style="flex:1; min-width:0; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:6px; min-width:0; overflow:hidden; white-space:nowrap;"><span style="font-size:16px; font-weight:400; color:var(--label);">Al-An'am</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">الأنعام</span></div><div style="margin-top:2px;"><div style="font-size:14px; font-weight:400; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">165 āyāt · 57:03</div></div></div><div title="More actions" style="display:flex; color:var(--label2); flex-shrink:0;"><svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div><div style="position:relative; display:flex; align-items:center; gap:16px; min-height:72px; padding:8px 16px; box-sizing:border-box; flex-shrink:0;"><div style="width:40px; height:40px; border-radius:12px; flex-shrink:0; background:var(--acc-c); color:var(--on-acc-c); display:flex; align-items:center; justify-content:center; font-family:var(--num-font); font-size:16px; font-variant-numeric:tabular-nums lining-nums;">7</div><div style="flex:1; min-width:0; line-height:1.3;"><div style="display:flex; align-items:baseline; gap:6px; min-width:0; overflow:hidden; white-space:nowrap;"><span style="font-size:16px; font-weight:400; color:var(--label);">Al-A'raf</span><span style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); white-space:nowrap;">الأعراف</span></div><div style="margin-top:2px;"><div style="font-size:14px; font-weight:400; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">206 āyāt · 1:06:35</div></div></div><div title="More actions" style="display:flex; color:var(--label2); flex-shrink:0;"><svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="3.5" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="8" cy="12.5" r="1.3"></circle></svg></div></div></div></div><div title="Now Playing" style="position:absolute; z-index:20; left:8px; right:8px; bottom:112px; height:66px; border-radius:18px; background:var(--card-hi); display:flex; align-items:center; gap:12px; padding:0 14px 0 9px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,0.12);"><div style="position:relative; width:48px; height:48px; border-radius:12px; overflow:hidden; flex-shrink:0; background:radial-gradient(circle at 50% 50%, var(--glow) 0%, var(--glow-edge) 72%), #121214; box-shadow:inset 0 0 0 1px var(--accent-border); display:flex; align-items:center; justify-content:center;"><span style="display:inline-block; font-family:'Surah Names'; font-size:25px; line-height:1; white-space:nowrap; background:linear-gradient(#F0DEAE, #C9A45C); -webkit-background-clip:text; background-clip:text; color:transparent;">&#xE002;</span></div><div style="flex:1; min-width:0; line-height:1.3;"><div style="font-size:14px; font-weight:600; color:var(--label); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Al-Baqarah</div><div style="font-size:12.5px; font-weight:400; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Saad Al-Ghamdi · Āyah 172 of 286</div></div><div style="width:48px; height:42px; border-radius:14px; background:var(--acc-c); color:var(--on-acc-c); display:flex; align-items:center; justify-content:center;"><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><rect x="3.4" y="2.6" width="3.2" height="10.8" rx="0.8"></rect><rect x="9.4" y="2.6" width="3.2" height="10.8" rx="0.8"></rect></svg></div><div style="display:flex;"><svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><rect x="11.5" y="3.2" width="1.9" height="9.6" rx="0.6"></rect><path d="M2.6 3.6v8.8L9.8 8 2.6 3.6Z"></path></svg></div><div style="position:absolute; left:0; bottom:0; height:3px; width:51%; background:var(--accent);"></div></div><div role="tablist" style="position:absolute; z-index:20; left:0; right:0; bottom:0; height:104px; padding:12px 0 24px; box-sizing:border-box; background:var(--card); display:flex;"><div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; font-weight:500; color:var(--label2);"><div style="width:64px; height:32px; border-radius:16px; display:flex; align-items:center; justify-content:center;"><svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M2.6 7.4 8 3l5.4 4.4"></path><path d="M4.2 6.2v7h7.6v-7"></path></svg></div><div>Home</div></div><div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; font-weight:700; color:var(--label);"><div style="width:64px; height:32px; border-radius:16px; display:flex; align-items:center; justify-content:center; background:var(--acc-c); color:var(--on-acc-c);"><svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="8" cy="5.4" r="2.8"></circle><path d="M2.8 13.8c0-2.6 2.3-4.2 5.2-4.2s5.2 1.6 5.2 4.2"></path></svg></div><div>Reciters</div></div><div style="flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; font-weight:500; color:var(--label2);"><div style="width:64px; height:32px; border-radius:16px; display:flex; align-items:center; justify-content:center;"><svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><rect x="2.2" y="2.4" width="3" height="11.2" rx=".8"></rect><rect x="6.2" y="2.4" width="3" height="11.2" rx=".8"></rect><path d="m10.4 3.4 2.6-.6 1.9 10.2-2.6.6Z"></path></svg></div><div>Library</div></div></div><div style="position:absolute; z-index:40; top:0; left:0; right:0; height:40px; display:flex; align-items:center; justify-content:space-between; padding:0 22px 0 26px; box-sizing:border-box; color:#FFFFFF; font-size:14px; font-weight:500; pointer-events:none;"><div>9:41</div><div style="display:flex; gap:6px; align-items:center;"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 3.2c2.6 0 5 1 6.8 2.6L8 13.4 1.2 5.8A10.2 10.2 0 0 1 8 3.2Z"></path></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M14.4 2.4v11.2H3.2Z"></path></svg><svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor"><rect x="1" y="2.4" width="8" height="12.4" rx="1.6"></rect><rect x="3.4" y="1" width="3.2" height="2" rx=".6"></rect></svg></div></div><div style="position:absolute; z-index:41; top:14px; left:50%; margin-left:-6px; width:12px; height:12px; border-radius:50%; background:#000000;"></div><div style="position:absolute; z-index:40; bottom:9px; left:50%; margin-left:-54px; width:108px; height:4px; border-radius:2px; background:var(--label); opacity:0.6;"></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["Light","Dark"],"default":"Light","tsType":"string","section":"Appearance"},"accent":{"editor":"enum","options":["System","Green","Gold"],"default":"Green","tsType":"string","section":"Appearance"},"readerFont":{"editor":"enum","options":["Amiri Quran","Scheherazade New"],"default":"Amiri Quran","tsType":"string","section":"Typography"},"$preview":{"width":412,"height":915}}'>
+const ACCENTS = {"System": {"light": "#3F5F90", "dark": "#A8C8FF", "onLight": "#FFFFFF", "onDark": "#0A305F", "cLight": "#D6E3FF", "cDark": "#3A4760", "oncLight": "#0F1C2E", "oncDark": "#D6E3FF"}, "Green": {"light": "#1B7A5A", "dark": "#8AD8B5", "onLight": "#FFFFFF", "onDark": "#003826", "cLight": "#CDE9DB", "cDark": "#2F4A3F", "oncLight": "#0B3A2B", "oncDark": "#CDE9DB"}, "Gold": {"light": "#97762B", "dark": "#E8C46E", "onLight": "#FFFFFF", "onDark": "#3D2E00", "cLight": "#F6E3BA", "cDark": "#56451A", "oncLight": "#2A1F04", "oncDark": "#F6E3BA"}};
+const RGBA = (hex, a) => {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+class Component extends DCLogic {
+  themeVars() {
+    const dark = (this.props.appearance ?? "Light") === "Dark";
+    const glass = true;
+    const font = this.props.readerFont ?? "Amiri Quran";
+    const vars = dark ? {
+      "--mushaf": "#17140F",
+      "--orn-s": "#211B12",
+      "--orn-b": "#C9A45C",
+      "--orn-t": "#E2C88E",
+      "--bg": "#111413",
+      "--card": "#1D201F",
+      "--card-hi": "#272B29",
+      "--card-low": "#191C1B",
+      "--board": "#232826",
+      "--label": "#E1E3E1",
+      "--label2": "#C1C8C5",
+      "--label3": "#8B9290",
+      "--outline": "#8B9290",
+      "--hairline": "#414846",
+      "--seg": "#323634",
+      "--subtle": "rgba(225,227,225,0.08)",
+      "--danger": "#FFB4AB",
+      "--acc-c": "#2F4A3F",
+      "--on-acc-c": "#CDE9DB",
+      "--num-font": "'Noto Serif', Georgia, serif",
+      "--np-acc": "#3FBF8F",
+      "--np-glow": "rgba(63,191,143,0.30)",
+    } : {
+      "--mushaf": "#FDFBF7",
+      "--orn-s": "#FBF6EC",
+      "--orn-b": "#B08A3E",
+      "--orn-t": "#6B5220",
+      "--bg": "#F8FAF8",
+      "--card": "#ECEFEC",
+      "--card-hi": "#E6E9E6",
+      "--card-low": "#F2F4F2",
+      "--board": "#DCE2DE",
+      "--label": "#191C1B",
+      "--label2": "#414846",
+      "--label3": "#717876",
+      "--outline": "#717876",
+      "--hairline": "#C1C8C5",
+      "--seg": "#E1E3E1",
+      "--subtle": "rgba(25,28,27,0.06)",
+      "--danger": "#BA1A1A",
+      "--acc-c": "#CDE9DB",
+      "--on-acc-c": "#0B3A2B",
+      "--num-font": "'Noto Serif', Georgia, serif",
+      "--np-acc": "#3FBF8F",
+      "--np-glow": "rgba(63,191,143,0.30)",
+    };
+    const pick = ACCENTS[this.props.accent ?? "Green"] ?? ACCENTS.Green;
+    const acc = dark ? pick.dark : pick.light;
+    const fg = dark ? (pick.darkFg ?? pick.dark) : pick.light;
+    vars["--accent"] = acc;
+    vars["--accent-fg"] = fg;
+    vars["--on-accent"] = dark ? pick.onDark : pick.onLight;
+    vars["--accent-soft"] = RGBA(fg, dark ? 0.18 : 0.12);
+    vars["--accent-wash"] = RGBA(fg, dark ? 0.12 : 0.08);
+    vars["--accent-border"] = RGBA(fg, dark ? 0.42 : 0.30);
+    vars["--glow"] = RGBA(acc, dark ? 0.16 : 0.22);
+    vars["--glow-edge"] = RGBA(acc, 0.03);
+    vars["--np-acc"] = pick.dark;
+    vars["--np-glow"] = RGBA(pick.dark, 0.30);
+    if (pick.cLight) {
+      vars["--acc-c"] = dark ? pick.cDark : pick.cLight;
+      vars["--on-acc-c"] = dark ? pick.oncDark : pick.oncLight;
+    }
+    vars["--quran"] = `'${font}', 'Amiri Quran', serif`;
+    return vars;
+  }
+  renderVals() { return { theme: this.themeVars() }; }
+}
+</script>
+</body>
+</html>

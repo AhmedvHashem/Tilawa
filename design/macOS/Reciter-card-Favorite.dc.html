@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reciter card — favorite states</title>
+<title>Reciter card — favorite states (macOS)</title>
 <script src="./_runtime/react.js"></script>
 <script src="./_runtime/react-dom.js"></script>
 <script src="./_runtime/support.js"></script>
@@ -15,158 +15,133 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
 <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&amp;family=Scheherazade+New:wght@400;500&amp;family=Noto+Naskh+Arabic:wght@400;500&amp;display=swap" rel="stylesheet">
 <style>
+  @font-face { font-family: "Tilawa Ruqaa Ink"; src: url("../fonts/TilawaRuqaaInk-Regular.ttf") format("truetype"); }
+  @font-face { font-family: "Surah Names"; src: url("../fonts/surah-name-v4.ttf") format("truetype"); }
   :root {
-    --wall: linear-gradient(152deg, #E6DED2 0%, #D9DCE2 46%, #C8CFD7 100%);
-    --chrome: rgba(247,246,249,0.66);
-    --sidebar: rgba(250,249,252,0.58);
-    --player: rgba(252,251,253,0.62);
-    --card: rgba(255,255,255,0.58);
-    --card-hi: rgba(255,255,255,0.86);
-    --content: #FFFFFF;
     --mushaf: #FDFBF7;
-    --ink: #1A1613;
-    --label: #000000;
-    --label2: #8A8A8E;
-    --label3: rgba(0,0,0,0.35);
-    --hairline: rgba(0,0,0,0.12);
-    --accent: #007AFF;
-    --accent-soft: rgba(0,122,255,0.12);
-    --accent-wash: rgba(0,122,255,0.10);
-    --accent-glow: rgba(0,122,255,0.35);
-    --artwork: #34C759;
     --orn-s: #FBF6EC;
     --orn-b: #B08A3E;
     --orn-t: #6B5220;
-    --orn-sub: #8A6E33;
-    --field: rgba(255,255,255,0.5);
+    --content: #FFFFFF;
+    --sidebar: rgba(236,236,239,0.82);
+    --player: rgba(236,236,236,0.86);
+    --pager: rgba(255,255,255,0.74);
+    --octa: #ECECEC;
+    --card: #FFFFFF;
+    --ctrl: rgba(255,255,255,0.8);
+    --field: rgba(0,0,0,0.045);
+    --flyout: rgba(246,246,248,0.9);
+    --dialog: #F2F2F4;
+    --subtle: rgba(0,0,0,0.04);
+    --subtle-sel: rgba(0,0,0,0.07);
+    --label: #1D1D1F;
+    --label2: #606065;
+    --label3: rgba(0,0,0,0.42);
+    --hairline: rgba(0,0,0,0.12);
+    --stroke: rgba(0,0,0,0.2);
     --seg: rgba(120,120,128,0.14);
+    --danger: #D70015;
+    --card-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 8px 24px -12px rgba(0,0,0,0.16);
     --blur: saturate(180%) blur(26px);
-    --edge: inset 0 1px 0 rgba(255,255,255,0.6), inset 0 0 0 0.5px rgba(255,255,255,0.3);
-    --edge-card: inset 0 1px 0 rgba(255,255,255,0.7), inset 0 0 0 0.5px rgba(255,255,255,0.35), 0 1px 3px rgba(0,0,0,0.05), 0 8px 24px -12px rgba(0,0,0,0.18);
-    --quran: 'Scheherazade New', 'Amiri Quran', serif;
+    --num-font: ui-serif, 'New York', 'Times New Roman', serif;
+    --accent: #1B7A5A;
+    --accent-fg: #1B7A5A;
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(27,122,90,0.12);
+    --accent-wash: rgba(27,122,90,0.08);
+    --accent-border: rgba(27,122,90,0.30);
+    --glow: rgba(27,122,90,0.22);
+    --glow-edge: rgba(27,122,90,0.03);
+    --quran: 'Amiri Quran', 'Scheherazade New', serif;
   }
-  body { margin: 0; background: #E9E8EC; font-family: -apple-system, "system-ui", "SF Pro Text", "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
-  a { color: #007AFF; text-decoration: none; }
-  a:hover { color: #0067C0; }
+  body { margin: 0; background: #E9E8EC; font-family: -apple-system, "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 </style>
 </helmet>
 <div style="{{ theme }}">
-<div style="display:flex; flex-direction:row; gap:28px; align-items:flex-start; box-sizing:border-box; width:1100px; height:440px; padding:24px; background:#E9E8EC;"><div style="display:flex; flex-direction:column; gap:10px; width:232px;"><div style="display:flex; flex-direction:column; gap:3px;"><div style="font-size:13px; font-weight:600; color:#1A1613;">At rest</div><div style="font-size:12px; line-height:1.5; color:#5D5D5D;">No heart: the grid stays calm.</div></div><div style="display:flex; flex-direction:column; border-radius:12px; overflow:hidden; background:var(--card); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--edge-card);"><div style="position:relative; width:100%; aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; overflow:hidden; background:var(--t0-bg);"><div dir="rtl" style="font-family:var(--quran); font-size:60px; line-height:1; opacity:0.9; color:var(--t0-ink);">م</div><div style="position:absolute; inset:0; box-shadow:inset 0 -0.5px 0 var(--hairline);"></div></div><div style="display:flex; flex-direction:column; gap:3px; padding:11px 12px 12px;"><div style="font-size:13px; font-weight:600; color:var(--label); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Mishary Rashid Alafasy</div><div style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">مشاري راشد العفاسي</div><div style="display:flex; align-items:center; gap:6px; padding-top:1px;"><div style="font-size:11px; color:var(--label2);">Murattal</div><div style="display:flex; align-items:center; gap:3px; padding:1px 5px; border-radius:4px; background:var(--accent-soft); color:var(--accent);"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M1 6h1M3.5 3v6M6 1.2v9.6M8.5 3.4v5.2M11 6h-1"></path></svg><div style="font-size:10px; font-weight:600;">Sync</div></div></div></div></div></div><div style="display:flex; flex-direction:column; gap:10px; width:232px;"><div style="display:flex; flex-direction:column; gap:3px;"><div style="font-size:13px; font-weight:600; color:#1A1613;">Hover</div><div style="font-size:12px; line-height:1.5; color:#5D5D5D;">A glass heart appears on the artwork.</div></div><div style="display:flex; flex-direction:column; border-radius:12px; overflow:hidden; background:var(--card); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--edge-card);"><div style="position:relative; width:100%; aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; overflow:hidden; background:var(--t0-bg);"><div dir="rtl" style="font-family:var(--quran); font-size:60px; line-height:1; opacity:0.9; color:var(--t0-ink);">م</div><div style="position:absolute; inset:0; box-shadow:inset 0 -0.5px 0 var(--hairline);"></div><div title="Add to Favorites" style="position:absolute; top:8px; right:8px; width:28px; height:28px; border-radius:999px; display:flex; align-items:center; justify-content:center; background:var(--chrome); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--edge-card);"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:var(--label);"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg></div></div><div style="display:flex; flex-direction:column; gap:3px; padding:11px 12px 12px;"><div style="font-size:13px; font-weight:600; color:var(--label); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Mishary Rashid Alafasy</div><div style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">مشاري راشد العفاسي</div><div style="display:flex; align-items:center; gap:6px; padding-top:1px;"><div style="font-size:11px; color:var(--label2);">Murattal</div><div style="display:flex; align-items:center; gap:3px; padding:1px 5px; border-radius:4px; background:var(--accent-soft); color:var(--accent);"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M1 6h1M3.5 3v6M6 1.2v9.6M8.5 3.4v5.2M11 6h-1"></path></svg><div style="font-size:10px; font-weight:600;">Sync</div></div></div></div></div></div><div style="display:flex; flex-direction:column; gap:10px; width:232px;"><div style="display:flex; flex-direction:column; gap:3px;"><div style="font-size:13px; font-weight:600; color:#1A1613;">In Favorites</div><div style="font-size:12px; line-height:1.5; color:#5D5D5D;">The filled heart stays, so favorites read at a glance.</div></div><div style="display:flex; flex-direction:column; border-radius:12px; overflow:hidden; background:var(--card); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--edge-card);"><div style="position:relative; width:100%; aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; overflow:hidden; background:var(--t0-bg);"><div dir="rtl" style="font-family:var(--quran); font-size:60px; line-height:1; opacity:0.9; color:var(--t0-ink);">م</div><div style="position:absolute; inset:0; box-shadow:inset 0 -0.5px 0 var(--hairline);"></div><div title="Remove from Favorites" style="position:absolute; top:8px; right:8px; width:28px; height:28px; border-radius:999px; display:flex; align-items:center; justify-content:center; background:var(--chrome); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--edge-card);"><svg width="13" height="13" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:var(--accent);"><path d="M7 12.1 2.3 7.6a2.9 2.9 0 0 1 4.1-4.1L7 4.1l.6-.6a2.9 2.9 0 1 1 4.1 4.1L7 12.1Z"></path></svg></div></div><div style="display:flex; flex-direction:column; gap:3px; padding:11px 12px 12px;"><div style="font-size:13px; font-weight:600; color:var(--label); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Mishary Rashid Alafasy</div><div style="font-family:var(--quran); font-size:14px; line-height:1.5; color:var(--label2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">مشاري راشد العفاسي</div><div style="display:flex; align-items:center; gap:6px; padding-top:1px;"><div style="font-size:11px; color:var(--label2);">Murattal</div><div style="display:flex; align-items:center; gap:3px; padding:1px 5px; border-radius:4px; background:var(--accent-soft); color:var(--accent);"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><path d="M1 6h1M3.5 3v6M6 1.2v9.6M8.5 3.4v5.2M11 6h-1"></path></svg><div style="font-size:10px; font-weight:600;">Sync</div></div></div></div></div></div><div style="display:flex; flex-direction:column; gap:10px; width:220px;"><div style="display:flex; flex-direction:column; gap:3px;"><div style="font-size:13px; font-weight:600; color:#1A1613;">Right-click</div><div style="font-size:12px; line-height:1.5; color:#5D5D5D;">Add to Favorites, or Remove from Favorites once added.</div></div><div style="display:flex; flex-direction:column; padding:5px 0; border-radius:9px; background:var(--chrome); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); box-shadow:var(--edge-card), 0 14px 34px -8px rgba(0,0,0,0.3);"><div style="display:flex; align-items:center; gap:10px; height:26px; margin:0 5px; padding:0 8px; border-radius:5px; background:var(--accent); color:#FFFFFF;"><div style="font-size:12.5px; white-space:nowrap;">Add to Favorites</div><div style="flex:1;"></div></div></div></div></div>
+<div data-screen-label="Reciter card — macOS" style="position:relative; width:1100px; height:440px; overflow:hidden; box-sizing:border-box; padding:28px 32px; border-radius:14px; background:var(--content); color:var(--label);"><div style="display:flex; gap:28px; align-items:flex-start;"><div style="width:230px; display:flex; flex-direction:column; gap:10px;"><div style="height:44px;"><div style="font-size:13px; font-weight:700;">At rest</div><div style="font-size:11.5px; color:var(--label2); line-height:1.4;">No star: the grid stays calm.</div></div><div style="position:relative;"><div style="border-radius:12px; overflow:hidden; background:var(--card); border:1px solid var(--hairline); display:flex; flex-direction:column; box-shadow:var(--card-shadow);"><div style="position:relative; width:100%; height:auto; aspect-ratio:4/3; border-radius:0px; overflow:hidden; flex-shrink:0; background:radial-gradient(circle at 50% 50%, var(--glow) 0%, var(--glow-edge) 72%), #121214; box-shadow:inset 0 0 0 1px var(--accent-border); display:flex; align-items:center; justify-content:center;"><span dir="rtl" style="display:inline-block; font-family:'Tilawa Ruqaa Ink', var(--quran); font-size:50px; line-height:1; color:#E2C88E; white-space:nowrap; transform:translateY(-0.11em);">العفاسي</span></div><div style="padding:10px 12px 11px; display:flex; flex-direction:column; gap:4px; min-width:0; border-top:1px solid var(--hairline);"><div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Mishary Rashid Alafasy</div><div style="display:flex; align-items:center; gap:6px; min-width:0;"><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Murattal</div><div style="display:flex; align-items:center; gap:4px; padding:1px 6px; border-radius:4px; background:var(--accent-soft); color:var(--accent-fg); font-size:10.5px; font-weight:600; white-space:nowrap; flex-shrink:0;"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M1 6h1M3.5 3v6M6 1.2v9.6M8.5 3.4v5.2M11 6h-1"></path></svg>Sync</div></div></div></div></div></div><div style="width:230px; display:flex; flex-direction:column; gap:10px;"><div style="height:44px;"><div style="font-size:13px; font-weight:700;">Hover</div><div style="font-size:11.5px; color:var(--label2); line-height:1.4;">A star button appears on the artwork.</div></div><div style="position:relative;"><div style="border-radius:12px; overflow:hidden; background:var(--card); border:1px solid var(--hairline); display:flex; flex-direction:column; box-shadow:var(--card-shadow); box-shadow:0 6px 18px rgba(0,0,0,0.16); transform:translateY(-2px);"><div style="position:relative; width:100%; height:auto; aspect-ratio:4/3; border-radius:0px; overflow:hidden; flex-shrink:0; background:radial-gradient(circle at 50% 50%, var(--glow) 0%, var(--glow-edge) 72%), #121214; box-shadow:inset 0 0 0 1px var(--accent-border); display:flex; align-items:center; justify-content:center;"><span dir="rtl" style="display:inline-block; font-family:'Tilawa Ruqaa Ink', var(--quran); font-size:50px; line-height:1; color:#E2C88E; white-space:nowrap; transform:translateY(-0.11em);">العفاسي</span><div title="Add to Favorites" style="position:absolute; top:8px; right:8px; width:26px; height:26px; border-radius:999px; background:rgba(0,0,0,0.38); display:flex; align-items:center; justify-content:center;"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:#FFFFFF;"><path d="M8 1.9 9.9 5.8l4.2.6-3 3 .7 4.2L8 11.6l-3.8 2 .7-4.2-3-3 4.2-.6Z"></path></svg></div></div><div style="padding:10px 12px 11px; display:flex; flex-direction:column; gap:4px; min-width:0; border-top:1px solid var(--hairline);"><div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Mishary Rashid Alafasy</div><div style="display:flex; align-items:center; gap:6px; min-width:0;"><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Murattal</div><div style="display:flex; align-items:center; gap:4px; padding:1px 6px; border-radius:4px; background:var(--accent-soft); color:var(--accent-fg); font-size:10.5px; font-weight:600; white-space:nowrap; flex-shrink:0;"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M1 6h1M3.5 3v6M6 1.2v9.6M8.5 3.4v5.2M11 6h-1"></path></svg>Sync</div></div></div></div></div></div><div style="width:230px; display:flex; flex-direction:column; gap:10px;"><div style="height:44px;"><div style="font-size:13px; font-weight:700;">In Favorites</div><div style="font-size:11.5px; color:var(--label2); line-height:1.4;">The filled star stays, so favorites read at a glance.</div></div><div style="position:relative;"><div style="border-radius:12px; overflow:hidden; background:var(--card); border:1px solid var(--hairline); display:flex; flex-direction:column; box-shadow:var(--card-shadow);"><div style="position:relative; width:100%; height:auto; aspect-ratio:4/3; border-radius:0px; overflow:hidden; flex-shrink:0; background:radial-gradient(circle at 50% 50%, var(--glow) 0%, var(--glow-edge) 72%), #121214; box-shadow:inset 0 0 0 1px var(--accent-border); display:flex; align-items:center; justify-content:center;"><span dir="rtl" style="display:inline-block; font-family:'Tilawa Ruqaa Ink', var(--quran); font-size:50px; line-height:1; color:#E2C88E; white-space:nowrap; transform:translateY(-0.11em);">العفاسي</span><div title="Remove from Favorites" style="position:absolute; top:8px; right:8px; width:26px; height:26px; border-radius:999px; background:rgba(0,0,0,0.38); display:flex; align-items:center; justify-content:center;"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:var(--accent-fg);"><path d="M8 1.9 9.9 5.8l4.2.6-3 3 .7 4.2L8 11.6l-3.8 2 .7-4.2-3-3 4.2-.6Z"></path></svg></div></div><div style="padding:10px 12px 11px; display:flex; flex-direction:column; gap:4px; min-width:0; border-top:1px solid var(--hairline);"><div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Mishary Rashid Alafasy</div><div style="display:flex; align-items:center; gap:6px; min-width:0;"><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Murattal</div><div style="display:flex; align-items:center; gap:4px; padding:1px 6px; border-radius:4px; background:var(--accent-soft); color:var(--accent-fg); font-size:10.5px; font-weight:600; white-space:nowrap; flex-shrink:0;"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M1 6h1M3.5 3v6M6 1.2v9.6M8.5 3.4v5.2M11 6h-1"></path></svg>Sync</div></div></div></div></div></div><div style="width:230px; display:flex; flex-direction:column; gap:10px;"><div style="height:44px;"><div style="font-size:13px; font-weight:700;">Context menu</div><div style="font-size:11.5px; color:var(--label2); line-height:1.4;">Add to Favorites, or Remove from Favorites once added.</div></div><div style="position:relative;"><div style="border-radius:12px; overflow:hidden; background:var(--card); border:1px solid var(--hairline); display:flex; flex-direction:column; box-shadow:var(--card-shadow);"><div style="position:relative; width:100%; height:auto; aspect-ratio:4/3; border-radius:0px; overflow:hidden; flex-shrink:0; background:radial-gradient(circle at 50% 50%, var(--glow) 0%, var(--glow-edge) 72%), #121214; box-shadow:inset 0 0 0 1px var(--accent-border); display:flex; align-items:center; justify-content:center;"><span dir="rtl" style="display:inline-block; font-family:'Tilawa Ruqaa Ink', var(--quran); font-size:50px; line-height:1; color:#E2C88E; white-space:nowrap; transform:translateY(-0.11em);">العفاسي</span></div><div style="padding:10px 12px 11px; display:flex; flex-direction:column; gap:4px; min-width:0; border-top:1px solid var(--hairline);"><div style="font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Mishary Rashid Alafasy</div><div style="display:flex; align-items:center; gap:6px; min-width:0;"><div style="font-size:11.5px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Murattal</div><div style="display:flex; align-items:center; gap:4px; padding:1px 6px; border-radius:4px; background:var(--accent-soft); color:var(--accent-fg); font-size:10.5px; font-weight:600; white-space:nowrap; flex-shrink:0;"><svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M1 6h1M3.5 3v6M6 1.2v9.6M8.5 3.4v5.2M11 6h-1"></path></svg>Sync</div></div></div></div><div style="position:absolute; left:96px; top:118px;"><div style="width:190px; flex-shrink:0; padding:5px; border-radius:10px; background:var(--flyout); backdrop-filter:var(--blur); -webkit-backdrop-filter:var(--blur); border:1px solid var(--hairline); box-sizing:border-box; box-shadow:0 12px 32px rgba(0,0,0,0.2);"><div style="display:flex; align-items:center; gap:12px; height:24px; padding:0 10px; border-radius:6px; font-size:13px; background:var(--accent); color:var(--on-accent);" style-hover="background:var(--subtle);"><div style="flex:1; white-space:nowrap;">Add to Favorites</div></div></div></div></div></div></div></div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"appearance": {"editor": "enum", "options": ["Light", "Dark"], "default": "Light", "tsType": "string", "section": "Appearance"}, "accent": {"editor": "enum", "options": ["Blue", "Green", "Gold"], "default": "Blue", "tsType": "string", "section": "Appearance"}, "liquidGlass": {"editor": "boolean", "default": true, "tsType": "boolean", "section": "Appearance"}, "readerFont": {"editor": "enum", "options": ["Scheherazade New", "Amiri Quran", "Noto Naskh Arabic"], "default": "Scheherazade New", "tsType": "string", "section": "Reader"}, "$preview": {"width": 1100, "height": 440}}'>
-const ACCENTS = {
-  Blue:  { light: "#007AFF", dark: "#0A84FF" },
-  Green: { light: "#1B7A5A", dark: "#3FBF8F" },
-  Gold:  { light: "#97762B", dark: "#D8B463" },
-};
-
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["Light","Dark"],"default":"Light","tsType":"string","section":"Appearance"},"accent":{"editor":"enum","options":["System","Green","Gold"],"default":"Green","tsType":"string","section":"Appearance"},"liquidGlass":{"editor":"boolean","default":true,"tsType":"boolean","section":"Appearance"},"readerFont":{"editor":"enum","options":["Amiri Quran","Scheherazade New"],"default":"Amiri Quran","tsType":"string","section":"Typography"},"$preview":{"width":1100,"height":440}}'>
+const ACCENTS = {"System": {"light": "#007AFF", "dark": "#0A84FF", "onLight": "#FFFFFF", "onDark": "#FFFFFF"}, "Green": {"light": "#1B7A5A", "dark": "#3FBF8F", "onLight": "#FFFFFF", "onDark": "#FFFFFF"}, "Gold": {"light": "#97762B", "dark": "#D8B463", "onLight": "#FFFFFF", "onDark": "#FFFFFF"}};
 const RGBA = (hex, a) => {
-  const h = hex.replace("#", "");
-  const n = parseInt(h.length === 3 ? h.split("").map(c => c + c).join("") : h, 16);
+  const n = parseInt(hex.replace("#", ""), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
-
-const TILES = [
-  { bg: "#DEE9E2", ink: "#2F6B52", dbg: "#1E2B25", dink: "#6FBF9B" },
-  { bg: "#EFE7D4", ink: "#8A6B23", dbg: "#2C271B", dink: "#C8A65C" },
-  { bg: "#E0E3EE", ink: "#414C7A", dbg: "#1F2333", dink: "#8A97C8" },
-  { bg: "#EDE1DA", ink: "#7E4F3C", dbg: "#2C221D", dink: "#C08B72" },
-  { bg: "#DAE7E9", ink: "#2E6470", dbg: "#1B2729", dink: "#6FA8B2" },
-  { bg: "#E8DFE7", ink: "#6A4566", dbg: "#271F26", dink: "#B189A8" },
-];
-
 class Component extends DCLogic {
   themeVars() {
     const dark = (this.props.appearance ?? "Light") === "Dark";
     const glass = this.props.liquidGlass ?? true;
-    const font = this.props.readerFont ?? "Scheherazade New";
-
-    const light = {
-      "--wall": "linear-gradient(152deg, #E6DED2 0%, #D9DCE2 46%, #C8CFD7 100%)",
-      "--chrome": glass ? "rgba(247,246,249,0.66)" : "#F1F0F4",
-      "--sidebar": glass ? "rgba(250,249,252,0.58)" : "#F1F0F4",
-      "--player": glass ? "rgba(252,251,253,0.62)" : "#ECECEC",
-      "--card": glass ? "rgba(255,255,255,0.58)" : "#FFFFFF",
-      "--card-hi": "#FFFFFF",
-      "--content": "#FFFFFF",
-      "--mushaf": "#FDFBF7",
-      "--ink": "#1A1613",
-      "--label": "#000000",
-      "--label2": "#8A8A8E",
-      "--label3": "rgba(0,0,0,0.35)",
-      "--hairline": "rgba(0,0,0,0.12)",
-      "--accent": "#007AFF",
-      "--accent-soft": "rgba(0,122,255,0.12)",
-      "--accent-wash": "rgba(0,122,255,0.10)",
-      "--artwork": "#34C759",
-      "--orn-s": "#FBF6EC",
-      "--orn-b": "#B08A3E",
-      "--orn-t": "#6B5220",
-      "--orn-sub": "#8A6E33",
-      "--field": glass ? "rgba(255,255,255,0.5)" : "#FFFFFF",
-      "--seg": "rgba(120,120,128,0.14)",
-      "--edge": glass
-        ? "inset 0 1px 0 rgba(255,255,255,0.6), inset 0 0 0 0.5px rgba(255,255,255,0.3)"
-        : "inset 0 0 0 0.5px rgba(0,0,0,0.10)",
-      "--edge-card": glass
-        ? "inset 0 1px 0 rgba(255,255,255,0.7), inset 0 0 0 0.5px rgba(255,255,255,0.35), 0 1px 3px rgba(0,0,0,0.05), 0 8px 24px -12px rgba(0,0,0,0.18)"
-        : "0 1px 3px rgba(0,0,0,0.08), 0 6px 16px -10px rgba(0,0,0,0.18)",
-    };
-
-    const darkVars = {
-      "--wall": "linear-gradient(152deg, #221F1B 0%, #191A1E 46%, #101216 100%)",
-      "--chrome": glass ? "rgba(44,44,48,0.62)" : "#1F1F22",
-      "--sidebar": glass ? "rgba(38,38,42,0.55)" : "#1B1B1E",
-      "--player": glass ? "rgba(48,48,52,0.6)" : "#232326",
-      "--card": glass ? "rgba(255,255,255,0.09)" : "#2A2A2E",
-      "--card-hi": "rgba(255,255,255,0.2)",
-      "--content": "#141416",
+    const font = this.props.readerFont ?? "Amiri Quran";
+    const vars = dark ? {
       "--mushaf": "#17140F",
-      "--ink": "#EDE6D8",
-      "--label": "#FFFFFF",
-      "--label2": "#98989D",
-      "--label3": "rgba(255,255,255,0.4)",
-      "--hairline": "rgba(255,255,255,0.14)",
-      "--accent": "#0A84FF",
-      "--accent-soft": "rgba(10,132,255,0.22)",
-      "--accent-wash": "rgba(10,132,255,0.20)",
-      "--artwork": "#30D158",
       "--orn-s": "#211B12",
       "--orn-b": "#C9A45C",
       "--orn-t": "#E2C88E",
-      "--orn-sub": "#B69A63",
-      "--field": glass ? "rgba(255,255,255,0.1)" : "#2A2A2E",
+      "--content": "#141416",
+      "--sidebar": glass ? "rgba(30,30,33,0.82)" : "#1E1E21",
+      "--player": glass ? "rgba(35,35,38,0.88)" : "#232326",
+      "--pager": glass ? "rgba(255,255,255,0.06)" : "#2C2C30",
+      "--octa": "#232326",
+      "--card": "#232326",
+      "--ctrl": glass ? "rgba(255,255,255,0.08)" : "#2C2C30",
+      "--field": "rgba(255,255,255,0.07)",
+      "--flyout": glass ? "rgba(40,40,44,0.92)" : "#28282C",
+      "--dialog": "#262629",
+      "--subtle": "rgba(255,255,255,0.05)",
+      "--subtle-sel": "rgba(255,255,255,0.09)",
+      "--label": "#FFFFFF",
+      "--label2": "#98989D",
+      "--label3": "rgba(255,255,255,0.42)",
+      "--hairline": "rgba(255,255,255,0.14)",
+      "--stroke": "rgba(255,255,255,0.24)",
       "--seg": "rgba(255,255,255,0.12)",
-      "--edge": glass
-        ? "inset 0 1px 0 rgba(255,255,255,0.14), inset 0 0 0 0.5px rgba(255,255,255,0.08)"
-        : "inset 0 0 0 0.5px rgba(255,255,255,0.08)",
-      "--edge-card": glass
-        ? "inset 0 1px 0 rgba(255,255,255,0.16), inset 0 0 0 0.5px rgba(255,255,255,0.1), 0 8px 24px -12px rgba(0,0,0,0.6)"
-        : "0 1px 3px rgba(0,0,0,0.4), 0 6px 16px -10px rgba(0,0,0,0.6)",
+      "--danger": "#FF6961",
+      "--card-shadow": "0 1px 2px rgba(0,0,0,0.4), 0 8px 24px -12px rgba(0,0,0,0.6)",
+      "--blur": glass ? "saturate(180%) blur(26px)" : "none",
+      "--num-font": "ui-serif, 'New York', 'Times New Roman', serif",
+    } : {
+      "--mushaf": "#FDFBF7",
+      "--orn-s": "#FBF6EC",
+      "--orn-b": "#B08A3E",
+      "--orn-t": "#6B5220",
+      "--content": "#FFFFFF",
+      "--sidebar": glass ? "rgba(236,236,239,0.82)" : "#ECECEF",
+      "--player": glass ? "rgba(236,236,236,0.86)" : "#ECECEC",
+      "--pager": glass ? "rgba(255,255,255,0.74)" : "#FFFFFF",
+      "--octa": "#ECECEC",
+      "--card": "#FFFFFF",
+      "--ctrl": glass ? "rgba(255,255,255,0.8)" : "#FFFFFF",
+      "--field": "rgba(0,0,0,0.045)",
+      "--flyout": glass ? "rgba(246,246,248,0.9)" : "#F6F6F8",
+      "--dialog": "#F2F2F4",
+      "--subtle": "rgba(0,0,0,0.04)",
+      "--subtle-sel": "rgba(0,0,0,0.07)",
+      "--label": "#1D1D1F",
+      "--label2": "#606065",
+      "--label3": "rgba(0,0,0,0.42)",
+      "--hairline": "rgba(0,0,0,0.12)",
+      "--stroke": "rgba(0,0,0,0.2)",
+      "--seg": "rgba(120,120,128,0.14)",
+      "--danger": "#D70015",
+      "--card-shadow": "0 1px 2px rgba(0,0,0,0.05), 0 8px 24px -12px rgba(0,0,0,0.16)",
+      "--blur": glass ? "saturate(180%) blur(26px)" : "none",
+      "--num-font": "ui-serif, 'New York', 'Times New Roman', serif",
     };
-
-    const vars = dark ? darkVars : light;
-    vars["--orn-sub"] = dark ? "#B69A63" : "#8A6E33";
-    vars["--blur"] = glass ? "saturate(180%) blur(26px)" : "none";
+    const pick = ACCENTS[this.props.accent ?? "Green"] ?? ACCENTS.Green;
+    const acc = dark ? pick.dark : pick.light;
+    const fg = dark ? (pick.darkFg ?? pick.dark) : pick.light;
+    vars["--accent"] = acc;
+    vars["--accent-fg"] = fg;
+    vars["--on-accent"] = dark ? pick.onDark : pick.onLight;
+    vars["--accent-soft"] = RGBA(fg, dark ? 0.18 : 0.12);
+    vars["--accent-wash"] = RGBA(fg, dark ? 0.12 : 0.08);
+    vars["--accent-border"] = RGBA(fg, dark ? 0.42 : 0.30);
+    vars["--glow"] = RGBA(acc, dark ? 0.16 : 0.22);
+    vars["--glow-edge"] = RGBA(acc, 0.03);
     vars["--quran"] = `'${font}', 'Amiri Quran', serif`;
-    TILES.forEach((t, i) => {
-      vars[`--t${i}-bg`] = dark ? t.dbg : t.bg;
-      vars[`--t${i}-ink`] = dark ? t.dink : t.ink;
-    });
-
-    const pick = ACCENTS[this.props.accent ?? "Blue"] ?? ACCENTS.Blue;
-    const accent = dark ? pick.dark : pick.light;
-    vars["--accent"] = accent;
-    vars["--accent-soft"] = RGBA(accent, dark ? 0.22 : 0.12);
-    vars["--accent-wash"] = RGBA(accent, dark ? 0.20 : 0.10);
-    vars["--accent-glow"] = RGBA(accent, dark ? 0.45 : 0.35);
     return vars;
   }
-
-  renderVals() {
-    return { theme: this.themeVars() };
-  }
+  renderVals() { return { theme: this.themeVars() }; }
 }
 </script>
 </body>

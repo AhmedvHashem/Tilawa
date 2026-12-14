@@ -11,7 +11,7 @@ Tilawa enforces **functional parity, not pixel parity** ([PRODUCT.md](../.ai/PRO
 - **20% Shared Tilawa Domain Identity:** One canonical spec ([design/tokens.json](tokens.json)) owns Tilawa's calm, respectful character:
   - Custom **Green** (`#1B7A5A` / `#3FBF8F`) and **Gold** (`#97762B` / `#D8B463`) accents (alongside each OS's **System** accent).
   - Warm **Mushaf** (`#FDFBF7` / `#17140F`) and **Ornament** (`#FBF6EC` / `#211B12`, `#B08A3E` / `#C9A45C`) surfaces.
-  - Accent-tinted **Reciter `LetterTile`** artwork set in bundled `Tilawa Ruqaa Ink` (derived from Aref Ruqaa Ink so ink strokes tint with the active app accent).
+  - **Calligraphic artwork**: a reciter's family name in bundled `Tilawa Ruqaa Ink` (derived from Aref Ruqaa Ink), and a surah's name in the bundled QUL `surah-name-v4` face, both in gold leaf (`#F0DEAE` → `#C9A45C`) over obsidian `#121214` with an accent-tinted radial glow.
   - **Quran typography** (`Amiri Quran` primary, `Scheherazade New` alternate) with `1.5` Arabic-name line height and Arabic-Indic numerals (`١..١١٤`) for surah tiles.
 
 ### Token Generation
@@ -57,9 +57,10 @@ The stdlib generator cross-checks `design/tokens.json` against [Theme.swift](../
 | **ĀyahLens** | Sliding rule under a fixed center medallion, independent āyah controls | Native drawing surface and accessible adjustment, independent āyah controls | Native drawing surface and accessible adjustment, independent āyah controls |
 | **ReciterCard** | Accent-tinted `4:3` calligraphic tile + hover lift + star | `8px` `CardBackgroundFillColorDefaultBrush` + border + star toggle | `.card` (`12px`) with `4:3` `Avatar` + circular overlay star |
 | **SurahRow** | `SurahRow` (`44pt`) in card list | `ListView` item (`44px`), double-tap / Enter plays, `⋯` `MenuFlyout` | `.boxed-list` `Adw.ActionRow` (`50px`), `⋮` `Gtk.MenuButton` |
-| **ReciterTile** | `LetterTile` (accent wash + `Tilawa Ruqaa Ink`) | `Border` (`TilawaAccentSoftBrush` + `Tilawa Ruqaa Ink`) | `Gtk.Label` with `.tilawa-reciter-tile` CSS class |
+| **ReciterTile** | `ReciterTile` (`ArtworkBackdrop` + gold-leaf `Tilawa Ruqaa Ink`) | `V.BindReciterArtwork` (`ReciterTileInk` style) | `Widgets.AvatarTile`, fitted to its box |
+| **SurahTile** | `SurahTile` / `SurahGlyph` (`surah-name-v4` outlines) | `SurahArtwork` | `SurahArtwork` |
 | **Surah number** | 34pt accent-tinted rounded square | 34px button with an inset `NumberTile` and three bars for the current surah | 34px `Gtk.Label` with accent-tinted `.tilawa-mushaf-tile` |
-| **OrnamentTile** | `OrnamentTile` (`148pt`, gold rule + dot) | `Border` (`TilawaOrnamentSurfaceBrush`, `8px` radius) + hairline/dot rule | `Gtk.Image` with `.tilawa-ornament-tile` and a 12px radius |
+| **OrnamentTile** | `OrnamentTile` (`148pt`, gold rule + dot) heading Favorites and collections | `Border` (`TilawaOrnamentSurfaceBrush`, `8px` radius) + hairline/dot rule | `Gtk.Image` with `.tilawa-ornament-tile` and a 12px radius |
 | **CapabilityBadge** | `Tag` (`4pt`) & `CapsuleTag` (`999pt`) | `4px` `Verse Sync` / `Full Audio` tag; pill `Āyah X of Y` badge | `.tilawa-sync-tag` (`4px`); `.tilawa-ayah-pill` (`999px`) |
 | **StateMessage** | `StateMessage` (symbol + title + pill CTA) | Centered Fluent status block (`FontIcon` + `TextBlock` + `AccentButton`) | Centered `Gtk.Box` with a symbolic icon, wrapping text and an optional action |
 
@@ -72,4 +73,26 @@ The stdlib generator cross-checks `design/tokens.json` against [Theme.swift](../
    - **Linux (GTK 4 / Gir.Core):** Call `Pango.Layout.GetPixelExtents(out var inkRect, out var logicalRect)` and shift by `(logicalRect.Height / 2.0) - (inkRect.Y + inkRect.Height / 2.0)` on the `Gtk.Label`.
 2. **Plain Scrubber and Separate Āyah Lens:** The 2026-12-09 player decision supersedes the old fewer-than-120-markers rule. Every recording uses the same plain whole-surah scrubber. Valid timing adds a separate lens, drawing only the visible interval of long surahs such as Al-Baqarah. Timing failure hides the lens without blocking audio. See [PlayerBar.swift](../Tilawa/macosApp/Sources/TilawaMac/Features/Player/PlayerBar.swift) and [AyahLens.swift](../Tilawa/macosApp/Sources/TilawaMac/Features/Player/AyahLens.swift).
 3. **5 Hz Playback Clock Isolation:** Per [TECH.md](../.ai/TECH.md), bind the position timer only to controls displaying the playback clock, including the seek row, lens and live Continue position. Never re-render the root window, navigation shell or surah list on playback ticks.
-4. **Viewing the Claude Design Bundles:** Run `python3 -m http.server` inside `design/windows/` or `design/linux/` (or open the interactive explorer artifact) to preview Light/Dark, System/Green/Gold accents, and Mica toggles live.
+4. **Viewing the design boards:** `python3 Tilawa/scripts/build_boards.py` generates the as-built boards for all three desktops. Run `python3 -m http.server -d design` and open `/macOS/Home.dc.html`, `/windows/…` or `/linux/…` to preview Light/Dark, System/Green/Gold accents and the Liquid Glass or Mica toggle. Serve `design/` rather than one platform folder, because the boards load the calligraphy from `design/fonts`.
+
+---
+
+## 5. Phones for T4 (Android) & T5 (iOS)
+
+The phone journey was chosen on 2026-12-14. `python3 Tilawa/scripts/build_mobile_boards.py` generates the boards in `design/ios` and `design/android` from the desktop boards' icons, sample data and calligraphy.
+
+- **Tabs:** Home, Reciters, Library. The compact player sits above the tab or navigation bar on every screen and expands into Now Playing.
+- **Home:** Continue listening, Recently played, Favorites (surahs, then reciters), then Featured reciters. With nothing played or starred, Featured reciters fill Home. The desktop apps use the same order.
+- **Now Playing:** the surah's calligraphy on the obsidian artwork palette in light and dark, with no box around it, then the scrubber, transport and, for a timed recording, the āyah lens. The queue is a sheet over it.
+- **Reciter page:** Now Playing's background, dark in light and dark, with the reciter's calligraphy on it and no cover box. The favorite star, Start and a round Download icon (dimmed until downloads exist) sit under the name.
+
+| Tilawa Component | iOS 26 (SwiftUI) | Android (Jetpack Compose, Material 3) |
+|---|---|---|
+| **NavigationShell** | `TabView` with a Liquid Glass tab bar and the search tab | `NavigationBar` with pill indicators |
+| **PersistentPlayerBar** | `tabViewBottomAccessory` glass capsule | Tonal card above the `NavigationBar`, progress along its edge |
+| **Now Playing** | Full-screen sheet with a grabber | Full-screen destination with collapse, output switcher and Up next |
+| **Recording tabs** | Segmented `Picker` + capsule chips | `PrimaryScrollableTabRow` + `FilterChip` |
+| **SurahRow** | Inset grouped `List` row, context menu on long press | `ListItem` in a `LazyColumn`, `ModalBottomSheet` of actions on long press |
+| **Search and filter** | `.searchable` + toolbar filter `Menu` | `SearchBar` + top app bar filter `DropdownMenu`, as on iOS |
+| **Surah number** | 34pt accent-tinted square, serif numerals | 40dp tonal square (`secondaryContainer`), serif numerals |
+| **System playback** | `MPNowPlayingInfoCenter`, lock screen and Control Center | `MediaSession` media notification |

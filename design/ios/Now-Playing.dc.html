@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Now Playing (iOS)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&amp;family=Scheherazade+New:wght@400;500&amp;family=Noto+Naskh+Arabic:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+  @font-face { font-family: "Tilawa Ruqaa Ink"; src: url("../fonts/TilawaRuqaaInk-Regular.ttf") format("truetype"); }
+  @font-face { font-family: "Surah Names"; src: url("../fonts/surah-name-v4.ttf") format("truetype"); }
+  :root {
+    --mushaf: #FDFBF7;
+    --orn-s: #FBF6EC;
+    --orn-b: #B08A3E;
+    --orn-t: #6B5220;
+    --bg: #F2F2F7;
+    --card: #FFFFFF;
+    --sheet: #F2F2F7;
+    --sheet-card: #FFFFFF;
+    --board: #DCDCE1;
+    --label: #000000;
+    --label2: rgba(60,60,67,0.6);
+    --label3: rgba(60,60,67,0.3);
+    --hairline: rgba(60,60,67,0.18);
+    --seg: rgba(118,118,128,0.12);
+    --seg-on: #FFFFFF;
+    --subtle: rgba(0,0,0,0.04);
+    --danger: #FF3B30;
+    --glass: rgba(255,255,255,0.62);
+    --glass-edge: inset 0 0 0 0.5px rgba(0,0,0,0.06), inset 0 1px 1px rgba(255,255,255,0.9);
+    --glass-shadow: 0 6px 22px rgba(0,0,0,0.12);
+    --blur: saturate(180%) blur(18px);
+    --menu: rgba(247,247,249,0.86);
+    --menu-sep: rgba(0,0,0,0.07);
+    --num-font: ui-serif, 'New York', 'Times New Roman', serif;
+    --np-acc: #3FBF8F;
+    --np-glow: rgba(63,191,143,0.30);
+    --accent: #1B7A5A;
+    --accent-fg: #1B7A5A;
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(27,122,90,0.12);
+    --accent-wash: rgba(27,122,90,0.08);
+    --accent-border: rgba(27,122,90,0.30);
+    --glow: rgba(27,122,90,0.22);
+    --glow-edge: rgba(27,122,90,0.03);
+    --quran: 'Amiri Quran', 'Scheherazade New', serif;
+  }
+  body { margin: 0; background: #E9E8EC; font-family: -apple-system, "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+</style>
+</helmet>
+<div style="{{ theme }}">
+<div data-screen-label="Now Playing" style="position:relative; width:393px; height:852px; overflow:hidden; background:var(--bg); color:var(--label); font-family:-apple-system, "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif;"><div style="position:absolute; inset:0; display:flex; flex-direction:column; color:#FFFFFF; background:radial-gradient(120% 55% at 50% 24%, var(--np-glow), rgba(0,0,0,0) 72%), linear-gradient(#121315, #070708);"><div style="width:38px; height:5px; border-radius:3px; background:rgba(255,255,255,0.35); margin:64px auto 0; flex-shrink:0;"></div><div style="flex:1; min-height:0; display:flex; align-items:center; justify-content:center;"><div style="width:300px; height:300px; display:flex; align-items:center; justify-content:center;"><span style="display:inline-block; font-family:'Surah Names'; font-size:186px; line-height:1; white-space:nowrap; background:linear-gradient(#F0DEAE, #C9A45C); -webkit-background-clip:text; background-clip:text; color:transparent;">&#xE002;</span></div></div><div style="display:flex; align-items:center; gap:12px; padding:0 28px; flex-shrink:0;"><div style="flex:1; min-width:0;"><div style="display:flex; align-items:baseline; gap:8px;"><span style="font-size:22px; font-weight:700;">Al-Baqarah</span><span style="font-family:var(--quran); font-size:18px; line-height:1.5; color:rgba(255,255,255,0.62); white-space:nowrap;">البقرة</span></div><div style="font-size:15px; color:rgba(255,255,255,0.62); margin-top:1px;">Saad Al-Ghamdi · Murattal · Ḥafṣ</div></div><div title="Remove from Favorites" style="display:flex;"><svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:var(--np-acc);"><path d="M8 1.9 9.9 5.8l4.2.6-3 3 .7 4.2L8 11.6l-3.8 2 .7-4.2-3-3 4.2-.6Z"></path></svg></div></div><div title="Seek" style="padding:18px 28px 0; flex-shrink:0;"><div style="position:relative; height:7px; border-radius:4px; background:rgba(255,255,255,0.2);"><div style="position:absolute; left:0; top:0; bottom:0; width:51%; border-radius:4px; background:rgba(255,255,255,0.88);"></div></div><div style="display:flex; justify-content:space-between; font-size:12px; color:rgba(255,255,255,0.62); margin-top:7px; font-variant-numeric:tabular-nums;"><span>59:49</span><span>−57:47</span></div></div><div style="display:flex; align-items:center; justify-content:center; gap:46px; padding:14px 0 4px; flex-shrink:0;"><div title="Previous" style="display:flex;"><svg width="32" height="32" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><rect x="2.6" y="3.2" width="1.9" height="9.6" rx="0.6"></rect><path d="M13.4 3.6v8.8L6.2 8l7.2-4.4Z"></path></svg></div><div title="Pause" style="width:72px; height:72px; border-radius:50%; background:#FFFFFF; color:#121315; display:flex; align-items:center; justify-content:center; flex-shrink:0;"><svg width="30" height="30" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><rect x="3.4" y="2.6" width="3.2" height="10.8" rx="0.8"></rect><rect x="9.4" y="2.6" width="3.2" height="10.8" rx="0.8"></rect></svg></div><div title="Next" style="display:flex;"><svg width="32" height="32" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><rect x="11.5" y="3.2" width="1.9" height="9.6" rx="0.6"></rect><path d="M2.6 3.6v8.8L9.8 8 2.6 3.6Z"></path></svg></div></div><div style="text-align:center; font-size:12px; font-weight:600; color:var(--np-acc); margin-top:8px; flex-shrink:0;">Āyah 172 of 286</div><div style="display:flex; align-items:center; gap:2px; height:46px; padding:0 12px; color:rgba(255,255,255,0.6); flex-shrink:0;"><div title="Previous Āyah" style="width:26px; height:26px; display:flex; align-items:center; justify-content:center;"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M10 3 5 8l5 5"></path></svg></div><div title="Āyah lens: drag to seek by āyah" style="position:relative; flex:1; height:100%;"><div style="position:absolute; left:0; right:0; top:25px; height:1px; background:rgba(255,255,255,0.2);"></div><div style="position:absolute; left:0; width:50%; top:24.5px; height:2px; border-radius:1px; background:var(--np-acc);"></div><div style="position:absolute; left:7.8%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--np-acc);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;">163</div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:18.6%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--np-acc);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;">164</div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:24.4%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--np-acc);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;"></div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:26.6%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--np-acc);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;">166</div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:31.2%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--np-acc);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;"></div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:35%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--np-acc);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;">168</div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:39%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--np-acc);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;"></div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:43.2%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--np-acc);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;"></div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:47%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:var(--np-acc);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;"></div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:55.6%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:rgba(255,255,255,0.55);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;"></div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:62.6%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:rgba(255,255,255,0.55);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;">174</div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:65.6%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:rgba(255,255,255,0.55);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;"></div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:68.4%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:rgba(255,255,255,0.55);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;"></div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:81.6%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:rgba(255,255,255,0.55);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;">177</div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:89.4%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:rgba(255,255,255,0.55);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;"></div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div style="position:absolute; left:91.6%; top:8px; transform:translateX(-50%); display:flex; flex-direction:column; align-items:center; gap:4px; color:rgba(255,255,255,0.55);"><div style="height:11px; font-size:9px; line-height:11px; font-variant-numeric:tabular-nums;">179</div><div style="width:3px; height:3px; border-radius:50%; background:currentColor;"></div></div><div title="Āyah 172 of 286" style="position:absolute; left:50%; top:12px; margin-left:-14px; width:28px; height:28px;"><svg width="28" height="28" viewBox="0 0 24 24" style="position:absolute; inset:0;" fill="#101113" stroke="var(--np-acc)" stroke-width="1.1"><g><rect x="5" y="5" width="14" height="14"></rect><rect x="5" y="5" width="14" height="14" transform="rotate(45 12 12)"></rect></g></svg><div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:8.5px; font-weight:700; color:var(--np-acc);">172</div></div></div><div title="Next Āyah" style="width:26px; height:26px; display:flex; align-items:center; justify-content:center;"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M6 3.5 10.5 8 6 12.5"></path></svg></div></div><div style="display:flex; justify-content:space-between; align-items:center; padding:20px 54px 0; margin-bottom:44px; color:rgba(255,255,255,0.78); flex-shrink:0;"><div title="More actions" style="display:flex;"><svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><circle cx="3.5" cy="8" r="1.3"></circle><circle cx="8" cy="8" r="1.3"></circle><circle cx="12.5" cy="8" r="1.3"></circle></svg></div><div title="AirPlay" style="display:flex;"><svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M4.4 11.4H3a1.2 1.2 0 0 1-1.2-1.2V3.6A1.2 1.2 0 0 1 3 2.4h10a1.2 1.2 0 0 1 1.2 1.2v6.6a1.2 1.2 0 0 1-1.2 1.2h-1.4"></path><path d="M8 9.6 11 13.6H5Z" fill="currentColor"></path></svg></div><div title="Queue" style="display:flex;"><svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M2.4 4h11.2M2.4 8h6.4M2.4 12h6.4"></path><path d="M11 8.4v4.4l3-2.2Z" fill="currentColor"></path></svg></div></div></div><div style="position:absolute; z-index:40; top:0; left:0; right:0; height:54px; display:flex; align-items:center; justify-content:space-between; padding:2px 32px 0 52px; box-sizing:border-box; color:#FFFFFF; pointer-events:none;"><div style="font-size:17px; font-weight:600;">9:41</div><div style="display:flex; gap:6px; align-items:center;"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"></rect><rect x="5" y="5.5" width="3" height="6.5" rx="1"></rect><rect x="10" y="3" width="3" height="9" rx="1"></rect><rect x="15" y="0" width="3" height="12" rx="1"></rect></svg><svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.2-1.3A10.4 10.4 0 0 0 8 .4 10.4 10.4 0 0 0 .8 3.3L2 4.6a8.6 8.6 0 0 1 6-2.4Zm0 3.6c1.3 0 2.5.5 3.4 1.3l1.2-1.3A6.6 6.6 0 0 0 8 4a6.6 6.6 0 0 0-4.6 1.8l1.2 1.3c.9-.8 2.1-1.3 3.4-1.3Zm0 3.6c.4 0 .8.1 1.1.4L8 11.8 6.9 9.8c.3-.3.7-.4 1.1-.4Z"></path></svg><svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".4"></rect><rect x="2" y="2" width="19" height="9" rx="2" fill="currentColor"></rect><path d="M25 4.5v4c.8-.3 1.4-1.1 1.4-2s-.6-1.7-1.4-2Z" fill="currentColor" opacity=".45"></path></svg></div></div><div style="position:absolute; z-index:41; top:11px; left:50%; margin-left:-63px; width:126px; height:37px; border-radius:20px; background:#000000;"></div><div style="position:absolute; z-index:40; bottom:8px; left:50%; margin-left:-70px; width:140px; height:5px; border-radius:3px; background:#FFFFFF;"></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["Light","Dark"],"default":"Light","tsType":"string","section":"Appearance"},"accent":{"editor":"enum","options":["System","Green","Gold"],"default":"Green","tsType":"string","section":"Appearance"},"liquidGlass":{"editor":"boolean","default":true,"tsType":"boolean","section":"Appearance"},"readerFont":{"editor":"enum","options":["Amiri Quran","Scheherazade New"],"default":"Amiri Quran","tsType":"string","section":"Typography"},"$preview":{"width":393,"height":852}}'>
+const ACCENTS = {"System": {"light": "#007AFF", "dark": "#0A84FF", "onLight": "#FFFFFF", "onDark": "#FFFFFF"}, "Green": {"light": "#1B7A5A", "dark": "#3FBF8F", "onLight": "#FFFFFF", "onDark": "#FFFFFF"}, "Gold": {"light": "#97762B", "dark": "#D8B463", "onLight": "#FFFFFF", "onDark": "#FFFFFF"}};
+const RGBA = (hex, a) => {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+class Component extends DCLogic {
+  themeVars() {
+    const dark = (this.props.appearance ?? "Light") === "Dark";
+    const glass = this.props.liquidGlass ?? true;
+    const font = this.props.readerFont ?? "Amiri Quran";
+    const vars = dark ? {
+      "--mushaf": "#17140F",
+      "--orn-s": "#211B12",
+      "--orn-b": "#C9A45C",
+      "--orn-t": "#E2C88E",
+      "--bg": "#000000",
+      "--card": "#1C1C1E",
+      "--sheet": "#1C1C1E",
+      "--sheet-card": "#2C2C2E",
+      "--board": "#2A2A2E",
+      "--label": "#FFFFFF",
+      "--label2": "rgba(235,235,245,0.6)",
+      "--label3": "rgba(235,235,245,0.3)",
+      "--hairline": "rgba(84,84,88,0.65)",
+      "--seg": "rgba(118,118,128,0.24)",
+      "--seg-on": "#636366",
+      "--subtle": "rgba(255,255,255,0.05)",
+      "--danger": "#FF453A",
+      "--glass": glass ? "rgba(44,44,46,0.62)" : "#2C2C2E",
+      "--glass-edge": glass ? "inset 0 0 0 0.5px rgba(255,255,255,0.14), inset 0 1px 1px rgba(255,255,255,0.08)" : "inset 0 0 0 0.5px rgba(255,255,255,0.12)",
+      "--glass-shadow": "0 6px 22px rgba(0,0,0,0.5)",
+      "--blur": glass ? "saturate(180%) blur(18px)" : "none",
+      "--menu": glass ? "rgba(37,37,40,0.88)" : "#252528",
+      "--menu-sep": "rgba(0,0,0,0.35)",
+      "--num-font": "ui-serif, 'New York', 'Times New Roman', serif",
+      "--np-acc": "#3FBF8F",
+      "--np-glow": "rgba(63,191,143,0.30)",
+    } : {
+      "--mushaf": "#FDFBF7",
+      "--orn-s": "#FBF6EC",
+      "--orn-b": "#B08A3E",
+      "--orn-t": "#6B5220",
+      "--bg": "#F2F2F7",
+      "--card": "#FFFFFF",
+      "--sheet": "#F2F2F7",
+      "--sheet-card": "#FFFFFF",
+      "--board": "#DCDCE1",
+      "--label": "#000000",
+      "--label2": "rgba(60,60,67,0.6)",
+      "--label3": "rgba(60,60,67,0.3)",
+      "--hairline": "rgba(60,60,67,0.18)",
+      "--seg": "rgba(118,118,128,0.12)",
+      "--seg-on": "#FFFFFF",
+      "--subtle": "rgba(0,0,0,0.04)",
+      "--danger": "#FF3B30",
+      "--glass": glass ? "rgba(255,255,255,0.62)" : "#FFFFFF",
+      "--glass-edge": glass ? "inset 0 0 0 0.5px rgba(0,0,0,0.06), inset 0 1px 1px rgba(255,255,255,0.9)" : "inset 0 0 0 0.5px rgba(0,0,0,0.1)",
+      "--glass-shadow": "0 6px 22px rgba(0,0,0,0.12)",
+      "--blur": glass ? "saturate(180%) blur(18px)" : "none",
+      "--menu": glass ? "rgba(247,247,249,0.86)" : "#F7F7F9",
+      "--menu-sep": "rgba(0,0,0,0.07)",
+      "--num-font": "ui-serif, 'New York', 'Times New Roman', serif",
+      "--np-acc": "#3FBF8F",
+      "--np-glow": "rgba(63,191,143,0.30)",
+    };
+    const pick = ACCENTS[this.props.accent ?? "Green"] ?? ACCENTS.Green;
+    const acc = dark ? pick.dark : pick.light;
+    const fg = dark ? (pick.darkFg ?? pick.dark) : pick.light;
+    vars["--accent"] = acc;
+    vars["--accent-fg"] = fg;
+    vars["--on-accent"] = dark ? pick.onDark : pick.onLight;
+    vars["--accent-soft"] = RGBA(fg, dark ? 0.18 : 0.12);
+    vars["--accent-wash"] = RGBA(fg, dark ? 0.12 : 0.08);
+    vars["--accent-border"] = RGBA(fg, dark ? 0.42 : 0.30);
+    vars["--glow"] = RGBA(acc, dark ? 0.16 : 0.22);
+    vars["--glow-edge"] = RGBA(acc, 0.03);
+    vars["--np-acc"] = pick.dark;
+    vars["--np-glow"] = RGBA(pick.dark, 0.30);
+    if (pick.cLight) {
+      vars["--acc-c"] = dark ? pick.cDark : pick.cLight;
+      vars["--on-acc-c"] = dark ? pick.oncDark : pick.oncLight;
+    }
+    vars["--quran"] = `'${font}', 'Amiri Quran', serif`;
+    return vars;
+  }
+  renderVals() { return { theme: this.themeVars() }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,222 @@
+{
+  "artboards": [
+    {
+      "file": "Home.dc.html",
+      "x": 0,
+      "y": 300,
+      "w": 393,
+      "h": 1350,
+      "title": "Home (iOS)",
+      "page": "app",
+      "radius": 55
+    },
+    {
+      "file": "Reciters.dc.html",
+      "x": 513,
+      "y": 300,
+      "w": 393,
+      "h": 852,
+      "title": "Reciters (iOS)",
+      "page": "app",
+      "radius": 55
+    },
+    {
+      "file": "Reciter-detail.dc.html",
+      "x": 1026,
+      "y": 300,
+      "w": 393,
+      "h": 852,
+      "title": "Reciter page (iOS)",
+      "page": "app",
+      "radius": 55
+    },
+    {
+      "file": "Now-Playing.dc.html",
+      "x": 1539,
+      "y": 300,
+      "w": 393,
+      "h": 852,
+      "title": "Now Playing (iOS)",
+      "page": "app",
+      "radius": 55
+    },
+    {
+      "file": "Queue.dc.html",
+      "x": 2052,
+      "y": 300,
+      "w": 393,
+      "h": 852,
+      "title": "Queue (iOS)",
+      "page": "app",
+      "radius": 55
+    },
+    {
+      "file": "Library.dc.html",
+      "x": 0,
+      "y": 2070,
+      "w": 393,
+      "h": 852,
+      "title": "Library (iOS)",
+      "page": "app",
+      "radius": 55
+    },
+    {
+      "file": "History.dc.html",
+      "x": 513,
+      "y": 2070,
+      "w": 393,
+      "h": 852,
+      "title": "History (iOS)",
+      "page": "app",
+      "radius": 55
+    },
+    {
+      "file": "Favorites.dc.html",
+      "x": 1026,
+      "y": 2070,
+      "w": 393,
+      "h": 852,
+      "title": "Favorites (iOS)",
+      "page": "app",
+      "radius": 55
+    },
+    {
+      "file": "Collection-Night-recitation.dc.html",
+      "x": 1539,
+      "y": 2070,
+      "w": 393,
+      "h": 852,
+      "title": "Collection — Night Recitation (iOS)",
+      "page": "app",
+      "radius": 55
+    },
+    {
+      "file": "Settings.dc.html",
+      "x": 2052,
+      "y": 2070,
+      "w": 393,
+      "h": 852,
+      "title": "Settings (iOS)",
+      "page": "app",
+      "radius": 55
+    },
+    {
+      "file": "Menus.dc.html",
+      "x": 0,
+      "y": 3342,
+      "w": 2205,
+      "h": 972,
+      "title": "Menus and dialogs (iOS)",
+      "page": "app",
+      "radius": 28
+    },
+    {
+      "file": "Player-states.dc.html",
+      "x": 2325,
+      "y": 3342,
+      "w": 1792,
+      "h": 1096,
+      "title": "Player states (iOS)",
+      "page": "app",
+      "radius": 28
+    },
+    {
+      "file": "Required-states.dc.html",
+      "x": 0,
+      "y": 4858,
+      "w": 1736,
+      "h": 1486,
+      "title": "Required states (iOS)",
+      "page": "app",
+      "radius": 28
+    }
+  ],
+  "annotations": [
+    {
+      "id": "it1",
+      "x": 0,
+      "y": 0,
+      "w": 240,
+      "maxW": 2445,
+      "text": "1 · Listen",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "is1",
+      "x": 2565,
+      "y": 300,
+      "w": 400,
+      "text": "iOS 26 expresses Tilawa in SwiftUI and Liquid Glass: a floating glass tab bar with the search tab, the player as the tab view’s bottom accessory, glass toolbar buttons, large titles, inset grouped lists and a segmented riwayah picker. Turn off Liquid Glass to see Reduce Transparency.\n\nThree tabs — Home, Reciters, Library — with the compact player above them on every screen. Home opens on Continue listening, then Recently played, Favorites (surahs, then reciters) and the Featured reciters; with nothing played or starred yet, Featured reciters lead.\n\nThe reciter page keeps the desktop page whole on Now Playing’s background, dark in either appearance: the calligraphy, the favorite star, Start and a round Download icon (dimmed until downloads exist), a tab per riwayah, recording chips, and every surah inline. A tap plays a row; a long press opens its menu.\n\nNow Playing is the expanded player: the surah’s calligraphy on the background, with no box around it, the time scrubber, the transport and, for a timed recording, the āyah lens. The queue is a sheet over it with the desktop’s sections: Listened (a scroll up), Listening Now, Up Next with Clear.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "it2",
+      "x": 0,
+      "y": 1770,
+      "w": 240,
+      "maxW": 2445,
+      "text": "2 · Library and settings",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "is2",
+      "x": 2565,
+      "y": 2070,
+      "w": 400,
+      "text": "Library holds History, Favorites and the user’s collections. History opens on Continue listening, then sessions by day with listened time; a row is removed by swipe or its menu. Favorites lists reciters above the surahs, as on desktop; collections reorder by drag.\n\nSettings is a sheet from Home’s gear: Appearance, Accent color, Language (iOS Settings owns it), Privacy, About.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "it3",
+      "x": 0,
+      "y": 3042,
+      "w": 240,
+      "maxW": 4117,
+      "text": "3 · Menus and player",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "is3",
+      "x": 4237,
+      "y": 3342,
+      "w": 400,
+      "text": "Menus are context menus on the lifted row, with SF Symbols on the trailing edge; Add to Collection opens in place. Alerts use iOS 26 capsule buttons.\n\nThe player follows AVPlayer’s reported state. The lock screen and Control Center show Now Playing through MPNowPlayingInfoCenter and MPRemoteCommandCenter.",
+      "fill": "gray",
+      "page": "app"
+    },
+    {
+      "id": "it4",
+      "x": 0,
+      "y": 4558,
+      "w": 240,
+      "maxW": 1736,
+      "text": "4 · Required states",
+      "kind": "title1",
+      "page": "app"
+    },
+    {
+      "id": "is4",
+      "x": 1856,
+      "y": 4858,
+      "w": 400,
+      "text": "Required states, one panel per state PRODUCT.md names as mandatory, in the phone’s content region.",
+      "fill": "gray",
+      "page": "app"
+    }
+  ],
+  "launch": {
+    "view": "canvas",
+    "page": "app"
+  },
+  "pages": [
+    {
+      "id": "app",
+      "name": "iPhone — iOS 26"
+    }
+  ]
+}

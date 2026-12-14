@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings (Android)</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,300..800&amp;family=Noto+Serif:wght@500&amp;family=Amiri+Quran&amp;family=Scheherazade+New:wght@400;500&amp;family=Noto+Naskh+Arabic:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+  @font-face { font-family: "Tilawa Ruqaa Ink"; src: url("../fonts/TilawaRuqaaInk-Regular.ttf") format("truetype"); }
+  @font-face { font-family: "Surah Names"; src: url("../fonts/surah-name-v4.ttf") format("truetype"); }
+  :root {
+    --mushaf: #FDFBF7;
+    --orn-s: #FBF6EC;
+    --orn-b: #B08A3E;
+    --orn-t: #6B5220;
+    --bg: #F8FAF8;
+    --card: #ECEFEC;
+    --card-hi: #E6E9E6;
+    --card-low: #F2F4F2;
+    --board: #DCE2DE;
+    --label: #191C1B;
+    --label2: #414846;
+    --label3: #717876;
+    --outline: #717876;
+    --hairline: #C1C8C5;
+    --seg: #E1E3E1;
+    --subtle: rgba(25,28,27,0.06);
+    --danger: #BA1A1A;
+    --acc-c: #CDE9DB;
+    --on-acc-c: #0B3A2B;
+    --num-font: 'Noto Serif', Georgia, serif;
+    --np-acc: #3FBF8F;
+    --np-glow: rgba(63,191,143,0.30);
+    --accent: #1B7A5A;
+    --accent-fg: #1B7A5A;
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(27,122,90,0.12);
+    --accent-wash: rgba(27,122,90,0.08);
+    --accent-border: rgba(27,122,90,0.30);
+    --glow: rgba(27,122,90,0.22);
+    --glow-edge: rgba(27,122,90,0.03);
+    --quran: 'Amiri Quran', 'Scheherazade New', serif;
+  }
+  body { margin: 0; background: #E4E9E6; font-family: "Roboto Flex", Roboto, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+</style>
+</helmet>
+<div style="{{ theme }}">
+<div data-screen-label="Settings" style="position:relative; width:412px; height:915px; overflow:hidden; background:var(--bg); color:var(--label); font-family:"Roboto Flex", Roboto, system-ui, sans-serif;"><div style="position:absolute; inset:0; display:flex; flex-direction:column; overflow:hidden;"><div style="height:40px; flex-shrink:0;"></div><div style="display:flex; align-items:center; height:64px; padding:0 4px; flex-shrink:0;"><div title="Back" style="width:48px; height:48px; flex-shrink:0; display:flex; align-items:center; justify-content:center; color:var(--label2);"><svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; color:currentColor;"><path d="M13 8H3.4M7.4 3.8 3.2 8l4.2 4.2"></path></svg></div><div style="flex:1; min-width:0; padding-left:4px; font-size:22px; font-weight:400; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Settings</div></div><div style="display:flex; align-items:baseline; padding:14px 20px 6px; font-size:14px; font-weight:600; color:var(--accent-fg); flex-shrink:0;"><div>Appearance</div></div><div style="position:relative; display:flex; align-items:center; gap:16px; min-height:72px; padding:8px 16px; box-sizing:border-box; flex-shrink:0;"><div style="flex:1; min-width:0; line-height:1.3;"><div style="font-size:16px;">Theme</div><div style="margin-top:2px;"><div style="font-size:14px; font-weight:400; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">System default</div></div></div></div><div style="position:relative; display:flex; align-items:center; gap:16px; min-height:56px; padding:8px 16px; box-sizing:border-box; flex-shrink:0;"><div style="flex:1; min-width:0; line-height:1.3;"><div style="font-size:16px;">Accent color</div></div><div style="display:flex; gap:14px; align-items:center; padding-right:4px;"><div title="System" style="width:30px; height:30px; border-radius:50%; background:conic-gradient(#3F5F90 0 25%, #1B7A5A 0 50%, #97762B 0 75%, #8C4A60 0);"></div><div title="Green" style="width:30px; height:30px; border-radius:50%; background:#1B7A5A; box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--label3);"></div><div title="Gold" style="width:30px; height:30px; border-radius:50%; background:#97762B;"></div></div></div><div style="display:flex; align-items:baseline; padding:14px 20px 6px; font-size:14px; font-weight:600; color:var(--accent-fg); flex-shrink:0;"><div>Language</div></div><div style="position:relative; display:flex; align-items:center; gap:16px; min-height:72px; padding:8px 16px; box-sizing:border-box; flex-shrink:0;"><div style="flex:1; min-width:0; line-height:1.3;"><div style="font-size:16px;">App language</div><div style="margin-top:2px;"><div style="font-size:14px; font-weight:400; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">English</div></div></div></div><div style="display:flex; align-items:baseline; padding:14px 20px 6px; font-size:14px; font-weight:600; color:var(--accent-fg); flex-shrink:0;"><div>Privacy</div></div><div style="position:relative; display:flex; align-items:center; gap:16px; min-height:72px; padding:8px 16px; box-sizing:border-box; flex-shrink:0;"><div style="flex:1; min-width:0; line-height:1.3;"><div style="font-size:16px;">Share crash reports</div><div style="margin-top:2px;"><div style="font-size:14px; font-weight:400; color:var(--label2); line-height:1.4;">Crash reports and anonymous launch counts, with your phone’s model and Android version. Never what you listen to or search for.</div></div></div><div role="switch" style="width:52px; height:32px; border-radius:16px; flex-shrink:0; position:relative; background:var(--seg); box-shadow:inset 0 0 0 2px var(--outline);"><div style="position:absolute; border-radius:50%; left:8px; width:16px; height:16px; top:8px; background:var(--outline);"></div></div></div><div style="display:flex; align-items:baseline; padding:14px 20px 6px; font-size:14px; font-weight:600; color:var(--accent-fg); flex-shrink:0;"><div>About</div></div><div style="position:relative; display:flex; align-items:center; gap:16px; min-height:72px; padding:8px 16px; box-sizing:border-box; flex-shrink:0;"><div style="flex:1; min-width:0; line-height:1.3;"><div style="font-size:16px;">Version</div><div style="margin-top:2px;"><div style="font-size:14px; font-weight:400; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">0.2.0</div></div></div></div></div><div style="position:absolute; z-index:40; top:0; left:0; right:0; height:40px; display:flex; align-items:center; justify-content:space-between; padding:0 22px 0 26px; box-sizing:border-box; color:var(--label); font-size:14px; font-weight:500; pointer-events:none;"><div>9:41</div><div style="display:flex; gap:6px; align-items:center;"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 3.2c2.6 0 5 1 6.8 2.6L8 13.4 1.2 5.8A10.2 10.2 0 0 1 8 3.2Z"></path></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M14.4 2.4v11.2H3.2Z"></path></svg><svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor"><rect x="1" y="2.4" width="8" height="12.4" rx="1.6"></rect><rect x="3.4" y="1" width="3.2" height="2" rx=".6"></rect></svg></div></div><div style="position:absolute; z-index:41; top:14px; left:50%; margin-left:-6px; width:12px; height:12px; border-radius:50%; background:#000000;"></div><div style="position:absolute; z-index:40; bottom:9px; left:50%; margin-left:-54px; width:108px; height:4px; border-radius:2px; background:var(--label); opacity:0.6;"></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"appearance":{"editor":"enum","options":["Light","Dark"],"default":"Light","tsType":"string","section":"Appearance"},"accent":{"editor":"enum","options":["System","Green","Gold"],"default":"Green","tsType":"string","section":"Appearance"},"readerFont":{"editor":"enum","options":["Amiri Quran","Scheherazade New"],"default":"Amiri Quran","tsType":"string","section":"Typography"},"$preview":{"width":412,"height":915}}'>
+const ACCENTS = {"System": {"light": "#3F5F90", "dark": "#A8C8FF", "onLight": "#FFFFFF", "onDark": "#0A305F", "cLight": "#D6E3FF", "cDark": "#3A4760", "oncLight": "#0F1C2E", "oncDark": "#D6E3FF"}, "Green": {"light": "#1B7A5A", "dark": "#8AD8B5", "onLight": "#FFFFFF", "onDark": "#003826", "cLight": "#CDE9DB", "cDark": "#2F4A3F", "oncLight": "#0B3A2B", "oncDark": "#CDE9DB"}, "Gold": {"light": "#97762B", "dark": "#E8C46E", "onLight": "#FFFFFF", "onDark": "#3D2E00", "cLight": "#F6E3BA", "cDark": "#56451A", "oncLight": "#2A1F04", "oncDark": "#F6E3BA"}};
+const RGBA = (hex, a) => {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+class Component extends DCLogic {
+  themeVars() {
+    const dark = (this.props.appearance ?? "Light") === "Dark";
+    const glass = true;
+    const font = this.props.readerFont ?? "Amiri Quran";
+    const vars = dark ? {
+      "--mushaf": "#17140F",
+      "--orn-s": "#211B12",
+      "--orn-b": "#C9A45C",
+      "--orn-t": "#E2C88E",
+      "--bg": "#111413",
+      "--card": "#1D201F",
+      "--card-hi": "#272B29",
+      "--card-low": "#191C1B",
+      "--board": "#232826",
+      "--label": "#E1E3E1",
+      "--label2": "#C1C8C5",
+      "--label3": "#8B9290",
+      "--outline": "#8B9290",
+      "--hairline": "#414846",
+      "--seg": "#323634",
+      "--subtle": "rgba(225,227,225,0.08)",
+      "--danger": "#FFB4AB",
+      "--acc-c": "#2F4A3F",
+      "--on-acc-c": "#CDE9DB",
+      "--num-font": "'Noto Serif', Georgia, serif",
+      "--np-acc": "#3FBF8F",
+      "--np-glow": "rgba(63,191,143,0.30)",
+    } : {
+      "--mushaf": "#FDFBF7",
+      "--orn-s": "#FBF6EC",
+      "--orn-b": "#B08A3E",
+      "--orn-t": "#6B5220",
+      "--bg": "#F8FAF8",
+      "--card": "#ECEFEC",
+      "--card-hi": "#E6E9E6",
+      "--card-low": "#F2F4F2",
+      "--board": "#DCE2DE",
+      "--label": "#191C1B",
+      "--label2": "#414846",
+      "--label3": "#717876",
+      "--outline": "#717876",
+      "--hairline": "#C1C8C5",
+      "--seg": "#E1E3E1",
+      "--subtle": "rgba(25,28,27,0.06)",
+      "--danger": "#BA1A1A",
+      "--acc-c": "#CDE9DB",
+      "--on-acc-c": "#0B3A2B",
+      "--num-font": "'Noto Serif', Georgia, serif",
+      "--np-acc": "#3FBF8F",
+      "--np-glow": "rgba(63,191,143,0.30)",
+    };
+    const pick = ACCENTS[this.props.accent ?? "Green"] ?? ACCENTS.Green;
+    const acc = dark ? pick.dark : pick.light;
+    const fg = dark ? (pick.darkFg ?? pick.dark) : pick.light;
+    vars["--accent"] = acc;
+    vars["--accent-fg"] = fg;
+    vars["--on-accent"] = dark ? pick.onDark : pick.onLight;
+    vars["--accent-soft"] = RGBA(fg, dark ? 0.18 : 0.12);
+    vars["--accent-wash"] = RGBA(fg, dark ? 0.12 : 0.08);
+    vars["--accent-border"] = RGBA(fg, dark ? 0.42 : 0.30);
+    vars["--glow"] = RGBA(acc, dark ? 0.16 : 0.22);
+    vars["--glow-edge"] = RGBA(acc, 0.03);
+    vars["--np-acc"] = pick.dark;
+    vars["--np-glow"] = RGBA(pick.dark, 0.30);
+    if (pick.cLight) {
+      vars["--acc-c"] = dark ? pick.cDark : pick.cLight;
+      vars["--on-acc-c"] = dark ? pick.oncDark : pick.oncLight;
+    }
+    vars["--quran"] = `'${font}', 'Amiri Quran', serif`;
+    return vars;
+  }
+  renderVals() { return { theme: this.themeVars() }; }
+}
+</script>
+</body>
+</html>
