@@ -75,7 +75,7 @@ Every desktop app is built natively for its operating system while sharing the s
         <source media="(prefers-color-scheme: light)" srcset="docs/images/macos-edition-queue-light.png" />
         <img src="docs/images/macos-edition-queue-light.png" alt="Tilawa on macOS playing Al-Baqarah by Saad Al-Ghamdi with Verse Sync and the queue open" width="640" />
       </picture>
-      <br /><sub><strong>Recording edition and queue</strong></sub>
+      <br /><sub><strong>Reciter profile and queue</strong></sub>
     </td>
     <td align="center">
       <picture>
@@ -114,7 +114,7 @@ Every desktop app is built natively for its operating system while sharing the s
         <source media="(prefers-color-scheme: light)" srcset="docs/images/windows-edition-queue-light.png" />
         <img src="docs/images/windows-edition-queue-light.png" alt="Tilawa on Windows playing Al-Baqarah by Saad Al-Ghamdi with Verse Sync and the queue open" width="640" />
       </picture>
-      <br /><sub><strong>Recording edition and queue</strong></sub>
+      <br /><sub><strong>Reciter profile and queue</strong></sub>
     </td>
     <td align="center">
       <picture>
@@ -153,7 +153,7 @@ Every desktop app is built natively for its operating system while sharing the s
         <source media="(prefers-color-scheme: light)" srcset="docs/images/linux-edition-queue-light.png" />
         <img src="docs/images/linux-edition-queue-light.png" alt="Tilawa on Linux playing Al-Baqarah by Saad Al-Ghamdi with Verse Sync and the queue open" width="640" />
       </picture>
-      <br /><sub><strong>Recording edition and queue</strong></sub>
+      <br /><sub><strong>Reciter profile and queue</strong></sub>
     </td>
     <td align="center">
       <picture>
