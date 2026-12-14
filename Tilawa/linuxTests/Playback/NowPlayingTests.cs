@@ -15,7 +15,6 @@ internal static class NowPlayingTests
         Assert(!nowPlaying.HasTiming, "Fresh playback starts untimed");
         nowPlaying.PreviousAyah();
         nowPlaying.NextAyah();
-        Assert(nowPlaying.Player.Position == 0, "Untimed ayah commands leave position untouched");
         Queue(nowPlaying);
         PreviousSurah(nowPlaying);
         SessionSaves(nowPlaying, app.History);

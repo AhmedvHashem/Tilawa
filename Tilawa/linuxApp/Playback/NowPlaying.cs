@@ -25,6 +25,8 @@ internal sealed class NowPlaying : IDisposable
     private long lastSaved;
     private PlaybackState observed;
     private bool disposed;
+    private Guid[] savedQueue = [];
+    private int savedIndex = -1;
 
     /// <param name="loadAudio">False in tests: the queue works without streams or GStreamer.</param>
     public NowPlaying(QuranLibrary core, ListeningHistory history, bool loadAudio = true)
@@ -37,6 +39,16 @@ internal sealed class NowPlaying : IDisposable
         Player.Seeked += PlayerSeeked;
         Player.Finished += Advance;
         Player.Sleeping += Pause;
+        Changed += SaveQueueIfChanged;
+    }
+
+    /// <summary>Saves the queue when its surahs or place change, so a relaunch restores it rather than the whole edition.</summary>
+    private void SaveQueueIfChanged()
+    {
+        if (index == savedIndex && queue.Select(entry => entry.Id).SequenceEqual(savedQueue)) return;
+        savedIndex = index;
+        savedQueue = queue.Select(entry => entry.Id).ToArray();
+        history.SaveQueue(queue.Select(entry => entry.Item.Recording).ToArray(), index);
     }
 
     public PlaybackController Player { get; } = new();

@@ -132,7 +132,8 @@ internal sealed class Catalog(QuranLibrary core) : IDisposable
                     Reciters: reciters,
                     Ordered: ordered,
                     ReciterById: reciters.ToDictionary(r => r.Key),
-                    EditionById: ordered.ToDictionary(e => e.Key),
+                    // A moshaf listed under two reciters repeats its key; the first wins, as on Windows.
+                    EditionById: ordered.DistinctBy(e => e.Key).ToDictionary(e => e.Key),
                     EditionsByReciter: byReciter,
                     PreferredByReciter: preferred,
                     StylesByReciter: styles,

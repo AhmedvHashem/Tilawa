@@ -54,6 +54,20 @@ internal sealed record RecordingActions(
             History.ResumePosition(session, track), autoplay);
     }
 
+    /// <summary>Opens a session's surah at launch, paused, in the queue it was played from, or else in its edition.</summary>
+    public void Restore(QueueItem track, Session session)
+    {
+        if (History.RestoredQueue(track.Recording) is not { } saved)
+        {
+            Resume(track, session, autoplay: false);
+            return;
+        }
+        // Surahs that left the catalog drop out around the restored one.
+        var before = saved.Recordings.Take(saved.Index).Select(Catalog.Resolve).OfType<QueueItem>().ToArray();
+        var after = saved.Recordings.Skip(saved.Index + 1).Select(Catalog.Resolve).OfType<QueueItem>();
+        NowPlaying.Play([.. before, track, .. after], before.Length, History.ResumePosition(session, track), autoplay: false);
+    }
+
     /// <summary>Go to Reciter and Go to Recording, for what the catalog still has.</summary>
     public void AppendLinks(Gio.Menu model, Action<Gio.Menu, string, Action> add, Recording recording)
     {

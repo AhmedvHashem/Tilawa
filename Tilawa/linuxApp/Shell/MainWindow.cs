@@ -263,9 +263,10 @@ internal sealed class MainWindow
 
         library.Catalog.Changed += () =>
         {
-            if (library.Catalog.Loaded && !nowPlaying.CanPlay && library.History.Sessions.FirstOrDefault() is { } last
+            // The session Continue offers, so the player and the card agree.
+            if (library.Catalog.Loaded && !nowPlaying.CanPlay && ContinueCard.Target(actions).Unfinished is { } last
                 && library.Catalog.Resolve(last.Recording) is { } track)
-                actions.Resume(track, last, autoplay: false);
+                actions.Restore(track, last);
             recitersPage.ResetCatalog();
             homePage.ResetCatalog();
             historyPage.MarkDirty();

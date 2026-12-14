@@ -14,6 +14,17 @@ internal sealed class ListeningHistory
         lock (storeLock) ReadSessionsLocked();
     }
 
+    /// <summary>The saved queue at <paramref name="recording"/>, the surah a relaunch restores; null restores its edition.</summary>
+    public SavedQueue? RestoredQueue(Recording recording)
+    {
+        lock (storeLock)
+        {
+            using var native = recording.ToCore();
+            using var saved = core.RestoredQueue(native);
+            return saved == null ? null : new SavedQueue(CoreValues.Copy(saved.Recordings, Recording.Read), saved.Index);
+        }
+    }
+
     private readonly Lock saveQueueLock = new();
     private Task sessionSaveChain = Task.CompletedTask;
     private Session[] sessions = [];
@@ -131,6 +142,30 @@ internal sealed class ListeningHistory
             }, TaskScheduler.Default);
         }
         SessionsChanged?.Invoke();
+    }
+
+    /// <summary>Saves the queue and the surah it is on; an empty queue clears it.</summary>
+    public void SaveQueue(Recording[] recordings, int index)
+    {
+        lock (saveQueueLock)
+        {
+            sessionSaveChain = sessionSaveChain.ContinueWith(_ =>
+            {
+                try
+                {
+                    lock (storeLock)
+                    {
+                        var natives = recordings.Select(recording => recording.ToCore()).ToArray();
+                        try { core.SaveQueue(natives, index); }
+                        finally { foreach (var native in natives) native.Dispose(); }
+                    }
+                }
+                catch (Exception error)
+                {
+                    Console.Error.WriteLine(error);
+                }
+            }, TaskScheduler.Default);
+        }
     }
 
     private void ReadSessionsLocked()

@@ -23,6 +23,8 @@ internal sealed record Recording(
 }
 
 internal sealed record Session(Recording Recording, long Position, long Duration, int? Ayah, double Heard, long PlayedAt);
+/// <summary>The queue saved at quit, at the most recently played surah, which a relaunch restores.</summary>
+internal sealed record SavedQueue(Recording[] Recordings, int Index);
 internal sealed record SavedReciter(CatalogKey Key, string Name, string? Arabic = null, string? Artwork = null)
 {
     public string DisplayName => L.IsArabic ? Arabic ?? Name : Name;
