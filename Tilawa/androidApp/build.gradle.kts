@@ -21,7 +21,21 @@ android {
         minSdk = libs.versions.android.min.get().toInt()
         targetSdk = libs.versions.android.target.get().toInt()
         versionCode = 1
-        versionName = "1.0"
+        versionName = "0.2.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        val sentryDsn = providers.gradleProperty("sentryDsn")
+            .orElse(providers.environmentVariable("SENTRY_DSN_ANDROID"))
+            .orElse("")
+            .get()
+            .replace("\"", "\\\"")
+        buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
+    }
+    buildFeatures {
+        buildConfig = true
+    }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
     packaging {
         resources {
@@ -52,6 +66,8 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
     // Android View
     implementation(libs.androidx.activity)
@@ -65,6 +81,12 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.material3.adaptive.navigation.suite)
+    implementation(libs.androidx.material.icons.core)
+
+    // Media3
+    implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.session)
 
     debugImplementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.androidx.ui.tooling)
@@ -79,6 +101,9 @@ dependencies {
 
     androidTestImplementation(libs.testing.androidx.junit)
     androidTestImplementation(libs.testing.androidx.espresso)
+    androidTestImplementation(libs.testing.kotlin)
+    androidTestImplementation(libs.testing.kotlin.coroutines)
+    androidTestImplementation(libs.asserting.truth)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.testing.androidx.compose.junit4)
 }
