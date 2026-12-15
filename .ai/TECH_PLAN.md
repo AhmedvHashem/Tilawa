@@ -194,19 +194,21 @@ Goal: reproduce the canonical behavior with Android-native Compose and Media3 pa
 
 Tasks:
 
-- [ ] Prove the [mobile first journey](verification/parity.md#mobile-first-journey) before completing the library.
-- [ ] Implement consent, release health and first-audio reporting with the [privacy constraints](decisions/privacy.md).
-- [ ] Replace the template UI with the canonical destinations and the persistent player bar.
-- [ ] Use Material 3 adaptive layouts: phone navigation on compact widths and list/detail or supporting panes when space permits.
-- [ ] Use Android ViewModel and lifecycle-aware Flow collection around the direct shared API.
-- [ ] Implement application-level playback in a Media3 `MediaSessionService` with ExoPlayer.
-- [ ] Connect the UI through a media controller rather than owning ExoPlayer in a composable.
-- [ ] Provide media notification, audio focus, noisy-route/headset handling and system transport controls.
-- [ ] Bind the library destinations to the shared durable store.
-- [ ] Implement every required state from `PRODUCT.md`, including no results and offline recovery.
-- [ ] Add one Compose navigation/UI journey test plus one playback-service lifecycle test.
+- [ ] Prove the [mobile first journey](verification/parity.md#mobile-first-journey) before completing the library (emulator + physical Pixel 6 compact/landscape journeys, cold-launch privacy, OS keyguard locked-screen pause/play and locked-screen `Al-Fatihah` → `Al-Baqarah` auto-advance with `isForeground=true`, force-stop resume, Arabic RTL, and Wi-Fi outage Retry verified; live external call/audio-focus interruption and physical headset unplug remain open).
+- [ ] Implement consent, release health and first-audio reporting with the [privacy constraints](decisions/privacy.md) (local logs, `FirstAudioTimer`, and SDK+DSN-gated consent UI wired; `Diagnostics.isAvailable` stays `false` until `sentry-android` and a release DSN are added, matching [TECH.md](TECH.md#monitoring-and-diagnostics)).
+- [x] Replace the template UI with the canonical destinations and the persistent player bar.
+- [ ] Use Material 3 adaptive layouts: phone navigation on compact widths and list/detail or supporting panes where screen size allows (`NavigationRail` + adaptive multi-column grids verified at `600dp+` landscape on `Pixel_10`; two-pane list/detail tablet verification remains open).
+- [x] Use Android ViewModel and lifecycle-aware Flow collection (`collectAsStateWithLifecycle`) around the shared `Catalog`, `ListeningHistory`, `UserLibrary`, and `NowPlaying` adapters.
+- [x] Implement application-level playback in Media3 `TilawaPlaybackService` (`MediaSessionService`) with ExoPlayer.
+- [x] Connect the UI through `PlaybackController` (`MediaController`) rather than owning ExoPlayer in a composable.
+- [x] Provide media notification (with calligraphy artwork), audio focus, noisy-route/headset handling and system transport controls (`TilawaPlaybackService` + `TilawaForwardingPlayer` via `ForwardingSimpleBasePlayer` + trusted-controller `onConnect`).
+- [x] Bind the library destinations (History, Favorites, custom collections) to the shared durable store (with `android:allowBackup="false"`, `android:fullBackupContent="false"`, and Android 12+ `dataExtractionRules` keeping local listening data off backup/transfer).
+- [x] Implement every required state from `PRODUCT.md`, including no results and offline recovery.
+- [x] Add Compose navigation/UI journey and gesture tests (`MobileJourneyUiTest`, `AyahLensGestureTest`), playback-service disconnect/lifecycle tests (`TilawaPlaybackServiceTest`), an isolated durable-store round-trip test (`DurableStoreRoundTripTest` via `tilawa.state.dir`), and 35 JVM unit tests (all 7 instrumented tests re-verified on physical Pixel 6 / Android 17).
 
-Acceptance: the full v1 journey passes on a phone-sized emulator and one expanded-width emulator/device.
+Acceptance: compact phone, OS keyguard locked-screen controls, locked-screen surah auto-advance (`isForeground=true`), and landscape `NavigationRail` verified on `Pixel_10` and physical Pixel 6 (Android 17); full T4 acceptance still requires Sentry Android SDK + DSN, tablet two-pane hardware verification, live external audio-focus/call interruption and headset-unplug pass, live TalkBack spoken pass, and release signing.
+
+Status: active. See [Android verification evidence](verification/parity.md#t4).
 
 ## T5 — Implement iOS v1
 
@@ -214,18 +216,20 @@ Goal: reproduce the canonical behavior with SwiftUI and Apple media/background A
 
 Tasks:
 
-- [ ] Prove the [mobile first journey](verification/parity.md#mobile-first-journey) before completing the library.
-- [ ] Implement consent, release health and first-audio reporting with the [privacy constraints](decisions/privacy.md).
-- [ ] Build Swift-facing adapters only where the exported API still needs presentation-friendly shaping.
-- [ ] Replace the template with the canonical screens and the persistent player bar.
-- [ ] Use `NavigationStack` on compact devices and `NavigationSplitView` where the device/window supports it.
-- [ ] Add an application-owned AVPlayer controller with observed playback/buffering/failure state.
-- [ ] Add `AVAudioSession`, Now Playing and remote-command integration.
-- [ ] Bind the library destinations to the shared durable store.
-- [ ] Implement every required state from `PRODUCT.md`, including no results and offline recovery.
-- [ ] Add one XCUITest for the primary journey and a focused test for player lifecycle.
+- [ ] Prove the [mobile first journey](verification/parity.md#mobile-first-journey) before completing the library (simulator compact + regular `NavigationSplitView` journeys, background playback, terminate/relaunch resume, and Retry verified; physical Lock Screen widget controls and live system audio-interruption pass on device remain open).
+- [ ] Implement consent, release health and first-audio reporting with the [privacy constraints](decisions/privacy.md) (local `os.Logger`, `FirstAudio`, and SDK+DSN-gated consent UI wired; `Diagnostics.isAvailable` stays `false` until `sentry-cocoa` and a release DSN are linked, matching [TECH.md](TECH.md#monitoring-and-diagnostics)).
+- [x] Build Swift-facing adapters only where the exported API still needs presentation-friendly shaping (`Catalog`, `ListeningHistory`, `UserLibrary`, and `NowPlaying` around `QuranLibrary` and `ListeningRules`).
+- [x] Replace the template with the canonical screens and the persistent player bar (`App/`, `Shell/`, `Features/`, `Components/`, `DesignSystem/`).
+- [x] Use `NavigationStack` on compact devices (`TabView` + `.tabViewBottomAccessory`) and `NavigationSplitView` + detail `.safeAreaInset` where the device/window supports it.
+- [x] Add an application-owned AVPlayer controller with observed playback/buffering/failure state (`PlaybackController`).
+- [x] Add `AVAudioSession`, Now Playing and remote-command integration (`PlaybackController` with intent-guarded serial `audioSessionQueue`, `MPNowPlayingInfoCenter`, and `MPRemoteCommandCenter`).
+- [x] Bind the library destinations to the shared durable store (`History`, `Favorites`, and custom collections via `LibraryWriteQueue` + `UserLibrary`/`ListeningHistory`, with `Application Support/Tilawa` excluded from iCloud Backup).
+- [x] Implement every required state from `PRODUCT.md`, including no results and offline recovery.
+- [x] Add one isolated deterministic XCUITest for the primary journey (`MobileJourneyUITests` using `TILAWA_TEST_ISOLATION_ID` + local WAV fixture, including live seekbar drag verification) and focused tests for player lifecycle (`PlaybackControllerLifecycleTests`, 5 tests), plus 31 additional `iosAppTests` unit tests (36/36 total, isolated via `TILAWA_STATE_DIR`).
 
-Acceptance: the full v1 journey passes on an iPhone simulator/device and an iPad or regular-width simulator.
+Acceptance: compact iPhone and regular iPad layouts verified on `iPhone 18 Pro` and `iPad Pro 13-inch (M5)` simulators (iOS 27.0), with all 36 `iosAppTests` (including real `AVAudioSession`/`AVPlayer` lifecycle tests) passing on physical `iPhone 13 Pro Max` (iOS 27.2.1); full T5 acceptance still requires Sentry Cocoa SDK + DSN, physical iPad hardware, manual Lock Screen media widget + live system interruption + background surah auto-advance + AirPods unplug + airplane-mode Retry pass on device, live VoiceOver spoken pass, and release signing.
+
+Status: active. See [iOS verification evidence](verification/parity.md#t5).
 
 ## T6 — Implement Windows v1
 
