@@ -6,8 +6,12 @@ import kotlinx.io.files.Path
 
 private var stateDirectory: Path? = null
 
-internal actual fun tilawaStateDirectory(): Path = checkNotNull(stateDirectory) {
-    "Tilawa storage is not initialized. TilawaStorageInitializer runs through androidx.startup."
+internal actual fun tilawaStateDirectory(): Path {
+    val override = System.getProperty("tilawa.state.dir")?.takeIf { it.isNotBlank() }
+    if (override != null) return Path(override)
+    return checkNotNull(stateDirectory) {
+        "Tilawa storage is not initialized. TilawaStorageInitializer runs through androidx.startup."
+    }
 }
 
 /** Captures the application's private files directory at process start. */
