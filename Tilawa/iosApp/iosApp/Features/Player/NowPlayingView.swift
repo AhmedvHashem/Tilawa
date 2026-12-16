@@ -82,6 +82,11 @@ private struct NowPlayingContent: View {
         }
         .preferredColorScheme(.dark)
         .environment(\.colorScheme, .dark)
+        .onChange(of: nowPlaying.errorMessage) { _, message in
+            if let message, !message.isEmpty {
+                AccessibilityNotification.Announcement(message).post()
+            }
+        }
     }
 
     private func portraitBody(item: QueueItem, stageAccent: Color) -> some View {
@@ -267,6 +272,7 @@ private struct NowPlayingContent: View {
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .layoutPriority(1)
+                        .accessibilityAddTraits(.isHeader)
                     if let arabic = item.chapter.secondaryName {
                         Text(arabic)
                             .arabic(18, relativeTo: .title3)

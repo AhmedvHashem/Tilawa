@@ -20,8 +20,15 @@ android {
         applicationId = "com.hashem.tilawa"
         minSdk = libs.versions.android.min.get().toInt()
         targetSdk = libs.versions.android.target.get().toInt()
-        versionCode = 1
-        versionName = "0.2.0"
+        versionCode = providers.gradleProperty("tilawaVersionCode")
+            .orElse(providers.environmentVariable("TILAWA_VERSION_CODE"))
+            .map { it.toInt() }
+            .orElse(1)
+            .get()
+        versionName = providers.gradleProperty("tilawaVersionName")
+            .orElse(providers.environmentVariable("TILAWA_VERSION_NAME"))
+            .orElse("0.2.0")
+            .get()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         val sentryDsn = providers.gradleProperty("sentryDsn")
@@ -30,6 +37,25 @@ android {
             .get()
             .replace("\"", "\\\"")
         buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
+    }
+    signingConfigs {
+        val storeFilePath = providers.gradleProperty("releaseStoreFile")
+            .orElse(providers.environmentVariable("RELEASE_STORE_FILE"))
+            .orNull
+        if (!storeFilePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(storeFilePath)
+                storePassword = providers.gradleProperty("releaseStorePassword")
+                    .orElse(providers.environmentVariable("RELEASE_STORE_PASSWORD"))
+                    .orNull
+                keyAlias = providers.gradleProperty("releaseKeyAlias")
+                    .orElse(providers.environmentVariable("RELEASE_KEY_ALIAS"))
+                    .orNull
+                keyPassword = providers.gradleProperty("releaseKeyPassword")
+                    .orElse(providers.environmentVariable("RELEASE_KEY_PASSWORD"))
+                    .orNull
+            }
+        }
     }
     buildFeatures {
         buildConfig = true
@@ -44,7 +70,9 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -87,6 +115,9 @@ dependencies {
     // Media3
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
+
+    // Opt-in diagnostics (auto-init disabled in AndroidManifest.xml)
+    implementation(libs.sentry.android)
 
     debugImplementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.androidx.ui.tooling)

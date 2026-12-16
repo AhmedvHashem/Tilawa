@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,6 +98,7 @@ fun HistoryScreen(
     onOpenReciter: (provider: String, reciterId: Int) -> Unit,
     onOpenRecording: (provider: String, reciterId: Int, editionId: Int, chapterId: Int) -> Unit,
     onOpenActions: (SurahActionRequest) -> Unit,
+    showBackButton: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val sessions by history.sessions.collectAsStateWithLifecycle()
@@ -145,11 +148,13 @@ fun HistoryScreen(
         TopAppBar(
             title = { Text(stringResource(R.string.history_title)) },
             navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
-                    )
+                if (showBackButton) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                        )
+                    }
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
@@ -370,12 +375,14 @@ fun HistoryScreen(
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(
-                                        start = 20.dp,
-                                        end = 20.dp,
-                                        top = 14.dp,
-                                        bottom = 4.dp,
-                                    ),
+                                    modifier = Modifier
+                                        .padding(
+                                            start = 20.dp,
+                                            end = 20.dp,
+                                            top = 14.dp,
+                                            bottom = 4.dp,
+                                        )
+                                        .semantics { heading() },
                                 )
                             }
 

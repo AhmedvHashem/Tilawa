@@ -39,6 +39,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,6 +58,11 @@ import com.hashem.tilawa.library.ListeningHistory
 import com.hashem.tilawa.library.UserLibrary
 import kotlinx.coroutines.launch
 
+sealed interface LibrarySelection {
+    data object History : LibrarySelection
+    data class Collection(val collectionId: String) : LibrarySelection
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
@@ -65,6 +73,7 @@ fun LibraryScreen(
     onOpenFavorites: () -> Unit,
     onOpenCollection: (String) -> Unit,
     onNewCollection: () -> Unit,
+    selectedDestination: LibrarySelection? = null,
     modifier: Modifier = Modifier,
 ) {
     val catalogState by catalog.state.collectAsStateWithLifecycle()
@@ -116,6 +125,7 @@ fun LibraryScreen(
                     iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                     title = stringResource(R.string.history_title),
                     count = formatNumber(sessions.size, isArabic),
+                    isSelected = selectedDestination == LibrarySelection.History,
                     onClick = onOpenHistory,
                 )
             }
@@ -127,6 +137,7 @@ fun LibraryScreen(
                     iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                     title = stringResource(R.string.home_favorites),
                     count = formatNumber(favoritesCount, isArabic),
+                    isSelected = favorites != null && selectedDestination == LibrarySelection.Collection(favorites.id),
                     onClick = onOpenFavorites,
                 )
             }
@@ -137,7 +148,9 @@ fun LibraryScreen(
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                        .semantics { heading() },
                 )
             }
 
@@ -152,6 +165,7 @@ fun LibraryScreen(
                     iconTint = TilawaTheme.brand.ornamentBorder,
                     title = collection.name,
                     count = formatNumber(collection.items.size, isArabic),
+                    isSelected = selectedDestination == LibrarySelection.Collection(collection.id),
                     onClick = { onOpenCollection(collection.id) },
                     trailingAction = if (userCollections.size > 1) {
                         {
@@ -223,6 +237,7 @@ private fun LibraryDestinationRow(
     title: String,
     count: String?,
     onClick: () -> Unit,
+    isSelected: Boolean = false,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     trailingAction: (@Composable () -> Unit)? = null,
 ) {
@@ -231,10 +246,20 @@ private fun LibraryDestinationRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = if (isSelected) 8.dp else 0.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (isSelected) {
+                    MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                } else {
+                    Color.Transparent
+                }
+            )
+            .semantics { selected = isSelected }
             .clickable(onClick = onClick)
             .padding(
-                start = 16.dp,
-                end = if (trailingAction != null) 4.dp else 16.dp,
+                start = if (isSelected) 8.dp else 16.dp,
+                end = if (trailingAction != null) 4.dp else if (isSelected) 8.dp else 16.dp,
                 top = 10.dp,
                 bottom = 10.dp,
             ),

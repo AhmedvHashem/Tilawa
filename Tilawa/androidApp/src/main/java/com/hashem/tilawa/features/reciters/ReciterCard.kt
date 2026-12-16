@@ -1,5 +1,6 @@
 package com.hashem.tilawa.features.reciters
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -33,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,6 +62,7 @@ fun ReciterCard(
     onOpen: () -> Unit,
     onPlay: (() -> Unit)?,
     onToggleFavorite: () -> Unit,
+    isSelected: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val isArabic = isArabicUi()
@@ -67,10 +71,20 @@ fun ReciterCard(
     Box(modifier = modifier) {
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = if (isSelected) {
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
+            border = if (isSelected) {
+                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                null
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
+                .semantics { selected = isSelected }
                 .combinedClickable(
                     onClick = onOpen,
                     onLongClick = { showMenu = true },

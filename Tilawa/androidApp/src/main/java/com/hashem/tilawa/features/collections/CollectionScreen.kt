@@ -109,6 +109,7 @@ fun CollectionScreen(
     onOpenReciter: (provider: String, reciterId: Int) -> Unit,
     onOpenRecording: (provider: String, reciterId: Int, editionId: Int, chapterId: Int) -> Unit,
     onOpenActions: (SurahActionRequest) -> Unit,
+    showBackButton: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val collections by userLibrary.collections.collectAsStateWithLifecycle()
@@ -141,11 +142,13 @@ fun CollectionScreen(
         TopAppBar(
             title = {},
             navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
-                    )
+                if (showBackButton) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                        )
+                    }
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(

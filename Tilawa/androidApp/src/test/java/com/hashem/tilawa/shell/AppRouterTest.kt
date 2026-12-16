@@ -99,4 +99,21 @@ class AppRouterTest {
         assertThat(router.state.value.stacks[AppTab.HOME]).containsExactly(AppRoute.History)
         assertThat(router.state.value.stacks[AppTab.LIBRARY]).containsExactly(AppRoute.Collection("col-2"))
     }
+
+    @Test
+    fun twoPaneReplaceFlagsKeepSingleDetailAndLibrarySelectionDepth() {
+        val router = AppRouter()
+
+        router.selectTab(AppTab.RECITERS)
+        router.openReciter("mp3quran.net", 51, replaceDetail = true)
+        router.openReciter("mp3quran.net", 118, replaceDetail = true)
+        assertThat(router.state.value.currentStack).hasSize(1)
+        assertThat((router.state.value.currentRoute as AppRoute.ReciterDetail).reciterId).isEqualTo(118)
+
+        router.selectTab(AppTab.LIBRARY)
+        router.openFavorites(replaceLibrary = true)
+        router.openCollection("col-1", replaceLibrary = true)
+        router.openHistory(replaceLibrary = true)
+        assertThat(router.state.value.currentStack).containsExactly(AppRoute.History)
+    }
 }

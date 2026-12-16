@@ -1,6 +1,6 @@
 import Foundation
 import os
-import Sentry
+import SentrySwift
 
 /// Local logs always; crash reports and release health only when the listener
 /// agrees.

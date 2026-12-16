@@ -63,6 +63,8 @@
     <string name="reciter_no_surahs_in_edition">لا سور متاحة في هذا التسجيل</string>
     <string name="reciter_no_surah_match">لا سورة تطابق «%1$s»</string>
     <string name="reciter_no_surah_match_hint">ابحث بالاسم أو الرقم بالعربية أو الإنجليزية.</string>
+    <string name="reciters_select_title">اختر قارئًا</string>
+    <string name="reciters_select_message">اختر قارئًا من القائمة لتصفح تسجيلاته وسوره.</string>
     <string name="surah_of_114">%1$s من ١١٤ سورة</string>
     <string name="surah_fallback_name">السورة %1$s</string>
 

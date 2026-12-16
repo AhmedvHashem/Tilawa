@@ -94,13 +94,14 @@ class AppRouter {
         }
     }
 
-    fun openReciter(provider: String, reciterId: Int) {
+    fun openReciter(provider: String, reciterId: Int, replaceDetail: Boolean = false) {
         push(
-            AppRoute.ReciterDetail(
+            route = AppRoute.ReciterDetail(
                 provider = provider,
                 reciterId = reciterId,
                 entryId = allocateEntryId(),
-            )
+            ),
+            replaceMatchingDetail = replaceDetail,
         )
     }
 
@@ -109,28 +110,30 @@ class AppRouter {
         reciterId: Int,
         editionId: Int,
         chapterId: Int? = null,
+        replaceDetail: Boolean = false,
     ) {
         push(
-            AppRoute.ReciterDetail(
+            route = AppRoute.ReciterDetail(
                 provider = provider,
                 reciterId = reciterId,
                 initialEditionId = editionId,
                 initialChapterId = chapterId,
                 entryId = allocateEntryId(),
-            )
+            ),
+            replaceMatchingDetail = replaceDetail,
         )
     }
 
-    fun openHistory() {
-        push(AppRoute.History)
+    fun openHistory(replaceLibrary: Boolean = false) {
+        push(AppRoute.History, replaceLibraryRoot = replaceLibrary)
     }
 
-    fun openFavorites() {
-        push(AppRoute.Collection(RecitationCollection.FAVORITES_ID))
+    fun openFavorites(replaceLibrary: Boolean = false) {
+        push(AppRoute.Collection(RecitationCollection.FAVORITES_ID), replaceLibraryRoot = replaceLibrary)
     }
 
-    fun openCollection(collectionId: String) {
-        push(AppRoute.Collection(collectionId))
+    fun openCollection(collectionId: String, replaceLibrary: Boolean = false) {
+        push(AppRoute.Collection(collectionId), replaceLibraryRoot = replaceLibrary)
     }
 
     fun openSettings() {
@@ -214,21 +217,26 @@ class AppRouter {
         return handled
     }
 
-    private fun push(route: AppRoute) {
+    private fun push(
+        route: AppRoute,
+        replaceMatchingDetail: Boolean = false,
+        replaceLibraryRoot: Boolean = false,
+    ) {
         _state.update { current ->
             val stack = current.currentStack
-            val nextStack = if (route is AppRoute.ReciterDetail &&
-                stack.lastOrNull().let {
-                    it is AppRoute.ReciterDetail &&
-                        it.provider == route.provider &&
-                        it.reciterId == route.reciterId
-                }
-            ) {
-                stack.dropLast(1) + route
-            } else if (stack.lastOrNull() == route) {
-                stack
-            } else {
-                stack + route
+            val nextStack = when {
+                replaceMatchingDetail && route is AppRoute.ReciterDetail && stack.lastOrNull() is AppRoute.ReciterDetail ->
+                    stack.dropLast(1) + route
+                replaceLibraryRoot && (route is AppRoute.History || route is AppRoute.Collection) ->
+                    listOf(route)
+                route is AppRoute.ReciterDetail &&
+                    stack.lastOrNull().let {
+                        it is AppRoute.ReciterDetail &&
+                            it.provider == route.provider &&
+                            it.reciterId == route.reciterId
+                    } -> stack.dropLast(1) + route
+                stack.lastOrNull() == route -> stack
+                else -> stack + route
             }
             current.copy(
                 stacks = current.stacks + (current.currentTab to nextStack),

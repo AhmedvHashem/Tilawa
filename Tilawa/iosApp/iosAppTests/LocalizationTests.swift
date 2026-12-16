@@ -40,7 +40,7 @@ final class LocalizationTests: XCTestCase {
     }
 
     func testDiagnosticsUnavailableWithoutSentrySDK() {
-        #if !canImport(Sentry)
+        #if !canImport(SentrySwift)
         XCTAssertFalse(Diagnostics.isAvailable, "Diagnostics must stay disabled when Sentry SDK is not linked")
         #endif
     }

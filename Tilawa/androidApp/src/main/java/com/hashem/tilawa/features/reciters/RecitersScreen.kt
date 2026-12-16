@@ -85,6 +85,7 @@ fun RecitersScreen(
     focusSearchToken: Int,
     onOpenReciter: (Reciter, RecitationEdition?) -> Unit,
     onPlayEdition: (RecitationEdition) -> Unit,
+    selectedReciterKey: CatalogKey? = null,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -317,6 +318,7 @@ fun RecitersScreen(
                             hasSync = catalog.hasSync(reciter),
                             isFavorite = favoriteReciterKeys.contains(CatalogKey(reciter.provider, reciter.id)),
                             resolvedEdition = resolved,
+                            isSelected = selectedReciterKey == CatalogKey(reciter.provider, reciter.id),
                             onOpen = {
                                 val openEdition = if (state.isFiltering) {
                                     state.filteredEditions[CatalogKey(reciter.provider, reciter.id)]

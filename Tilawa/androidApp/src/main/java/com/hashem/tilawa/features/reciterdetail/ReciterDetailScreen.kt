@@ -112,6 +112,7 @@ fun ReciterDetailScreen(
     surahLengths: SurahLengths,
     onBack: () -> Unit,
     onOpenActions: (SurahActionRequest) -> Unit,
+    showBackButton: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val catalogState by catalog.state.collectAsStateWithLifecycle()
@@ -169,12 +170,14 @@ fun ReciterDetailScreen(
                         .statusBarsPadding()
                         .padding(horizontal = 6.dp, vertical = 4.dp),
                 ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                            tint = Color.White,
-                        )
+                    if (showBackButton) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = stringResource(R.string.action_back),
+                                tint = Color.White,
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.weight(1f))
                     IconButton(

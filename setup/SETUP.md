@@ -94,6 +94,8 @@ On Ubuntu, run `./setup/dev-linux.sh --flatpak-smoke` for the headless Flatpak a
 
 The macOS runner exports the local Swift package to `Tilawa/shared/build/SwiftPackage/Release` before SwiftPM resolves it. iOS runs `:shared:embedSwiftExportForXcode` directly from Xcode. The minimum versions are macOS 15 and iOS 18. Run `:shared:packNuget` on Windows or Linux. Applying the NuGet generator on macOS would also export its C# bridge through Swift Export.
 
+Both Apple apps build Sentry from source through `SentrySPM`. If a macOS build reports duplicate Sentry declarations after switching from the binary SDK, check the “previous definition” path. If it points into an old `Sentry.framework` in SwiftPM’s build products, run `(cd Tilawa/macosApp && swift package clean)` once before rebuilding.
+
 ### Design token edit (`design/tokens.json`)
 Regenerate the platform outputs on macOS.
 
@@ -112,6 +114,29 @@ ANDROID_CLI_APKSIM=1 android apksim -- Tilawa/androidApp/build/outputs/apk/debug
 ```
 
 The command stays attached and prints the app log, and closing the window exits it. Run `android update` first, because older CLIs lack the command. The first run downloads a runtime of about 600 MB once. `apksim` has no system UI, a fixed UTC clock and no intents to other apps, and `android layout` does not work in it, though `android screen capture` does. Use an emulator (`android emulator start Pixel_10`) for media notifications, background playback, audio focus and anything else that needs the full system.
+
+### Mobile release builds from macOS
+
+Run from the repository root. Keep signing credentials outside Git. Use the public client DSN from the matching Sentry project in `ahmed-hashem`. Omitting the DSN disables remote diagnostics and hides the consent prompt. Leave it unset for automated tests.
+
+**Android** uses `SENTRY_DSN_ANDROID` for `tilawa-android`. Set `RELEASE_STORE_FILE` to the absolute path of the Play upload keystore and supply `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` in the build environment. Without the keystore the build produces unsigned artifacts. Set `TILAWA_VERSION_CODE` and `TILAWA_VERSION_NAME` for each release.
+
+```sh
+(cd Tilawa && ./gradlew :androidApp:assembleRelease :androidApp:bundleRelease)
+```
+
+Keep the APK, AAB and matching `mapping/release/mapping.txt` under `Tilawa/androidApp/build/outputs` together for symbolication. Run instrumentation on a disposable emulator. Gradle's connected test teardown can uninstall the app and erase its sandbox on a connected phone.
+
+**iOS** uses `SENTRY_DSN_IOS` for `tilawa-ios`. Pass the public DSN as a build setting so the archive includes it in `SentryDSN`.
+
+```sh
+xcodebuild -project Tilawa/iosApp/iosApp.xcodeproj -scheme iosApp \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -archivePath "$HOME/Library/Developer/Xcode/Archives/Tilawa-$(date +%Y%m%d-%H%M%S).xcarchive" \
+  SENTRY_DSN_IOS="$SENTRY_DSN_IOS" archive
+```
+
+Keep the archive and its dSYMs. Use Organizer to validate distribution signing before TestFlight. A successful development-signed archive alone does not verify distribution.
 
 ### Build and check Windows and Ubuntu from macOS
 ```bash

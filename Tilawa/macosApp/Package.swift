@@ -11,7 +11,8 @@ let package = Package(
         .executable(name: "TilawaMac", targets: ["TilawaMac"])
     ],
     dependencies: [
-        .package(name: "Shared", path: "../shared/build/SwiftPackage/Release")
+        .package(name: "Shared", path: "../shared/build/SwiftPackage/Release"),
+        .package(url: "https://github.com/getsentry/sentry-cocoa.git", exact: "9.35.0")
     ],
     targets: [
         .executableTarget(
@@ -21,7 +22,11 @@ let package = Package(
         ),
         .executableTarget(
             name: "TilawaMac",
-            dependencies: [.product(name: "SharedLibrary", package: "Shared"), "Sentry", "Sparkle"],
+            dependencies: [
+                .product(name: "SharedLibrary", package: "Shared"),
+                .product(name: "SentrySPM", package: "sentry-cocoa"),
+                "Sparkle",
+            ],
             path: "Sources/TilawaMac",
             resources: [
                 .process("Resources")
@@ -41,8 +46,6 @@ let package = Package(
                     ["-Xlinker", "-rpath", "-Xlinker", "@executable_path"],
                     .when(configuration: .debug)
                 ),
-                // Sentry's C++ crash handler.
-                .linkedLibrary("c++"),
             ]
         ),
         // Native feature tests, mirroring Sources/TilawaMac's folders. Run with `swift test`.
@@ -50,14 +53,6 @@ let package = Package(
             name: "TilawaMacTests",
             dependencies: ["TilawaMac", .product(name: "SharedLibrary", package: "Shared")],
             path: "Tests/TilawaMacTests"
-        ),
-        // Opt-in crash reports and release health (Diagnostics.swift). The release
-        // XCFramework sentry-cocoa's own manifest points at: depending on that
-        // package instead clones its whole git history.
-        .binaryTarget(
-            name: "Sentry",
-            url: "https://github.com/getsentry/sentry-cocoa/releases/download/9.35.0/Sentry.xcframework.zip",
-            checksum: "6c460f79c18f8dc2c694f8367e2a5d5edb0e54e4f9a4cfe5ea6c7f9d21fc242b"
         ),
         // Signed in-app updates for notarized direct macOS builds (Updates.swift).
         // Uses the official Sparkle 2.10.1 XCFramework zip to avoid cloning its git history.

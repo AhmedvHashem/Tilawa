@@ -63,6 +63,8 @@
     <string name="reciter_no_surahs_in_edition">No surahs available in this edition</string>
     <string name="reciter_no_surah_match">No surah matches “%1$s”</string>
     <string name="reciter_no_surah_match_hint">Search by name or number in English or Arabic.</string>
+    <string name="reciters_select_title">Select a reciter</string>
+    <string name="reciters_select_message">Choose a reciter from the list to browse recordings and surahs.</string>
     <string name="surah_of_114">%1$s of 114 surahs</string>
     <string name="surah_fallback_name">Surah %1$s</string>
 

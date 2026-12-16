@@ -44,6 +44,7 @@ class AppDependencies(context: Context) {
     )
 
     init {
+        Diagnostics.attach(appContext)
         Diagnostics.applyConsent(preferences.shareDiagnostics.value == true)
         catalog.ensureLoading()
     }

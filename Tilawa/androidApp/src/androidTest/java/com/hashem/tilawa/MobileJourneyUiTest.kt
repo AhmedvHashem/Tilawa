@@ -1,7 +1,11 @@
 package com.hashem.tilawa
 
 import android.content.Context
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -47,6 +51,7 @@ import com.hashem.tilawa.playback.PlaybackState
 import com.hashem.tilawa.playback.QueueStore
 import com.hashem.tilawa.playback.SurahLengths
 import com.hashem.tilawa.shell.AppRouter
+import com.hashem.tilawa.shell.AppTab
 import com.hashem.tilawa.shell.TilawaRoot
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -194,15 +199,17 @@ class MobileJourneyUiTest {
         val router = AppRouter()
 
         composeTestRule.setContent {
-            TilawaRoot(
-                catalog = catalog,
-                history = history,
-                userLibrary = userLibrary,
-                nowPlaying = nowPlaying,
-                surahLengths = SurahLengths(),
-                preferences = preferences,
-                router = router,
-            )
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(412.dp, 850.dp))) {
+                TilawaRoot(
+                    catalog = catalog,
+                    history = history,
+                    userLibrary = userLibrary,
+                    nowPlaying = nowPlaying,
+                    surahLengths = SurahLengths(),
+                    preferences = preferences,
+                    router = router,
+                )
+            }
         }
 
         // 1. Home loads featured reciters
@@ -266,6 +273,98 @@ class MobileJourneyUiTest {
         composeTestRule.onNodeWithContentDescription("Retry").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithContentDescription("Pause").onFirst().assertIsDisplayed()
+    }
+
+    @Test
+    fun tabletWidthRendersTwoPaneListDetailOnRecitersAndLibraryTabs() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val executor = ImmediateUiWriteExecutor()
+
+        val basit = Reciter(51, "Abdul Basit Abdul Samad", "عبد الباسط عبد الصمد", DEFAULT_PROVIDER)
+        val hafs = Riwayah(1, "Ḥafṣ ʿan ʿĀṣim", "حفص عن عاصم")
+        val edition = RecitationEdition(
+            id = 53,
+            reciterId = 51,
+            riwayah = hafs,
+            style = "Murattal",
+            serverBaseUrl = "https://example.invalid/53/",
+            availableSurahs = setOf(1, 2),
+            hasTiming = true,
+            isFeatured = true,
+            provider = DEFAULT_PROVIDER,
+            revision = "v1",
+            arabicStyle = "مرتل",
+        )
+        val chapters = listOf(
+            Chapter(1, "Al-Fatihah", "The Opener", "الفاتحة", 7, RevelationPlace.MAKKAH),
+            Chapter(2, "Al-Baqarah", "The Cow", "البقرة", 286, RevelationPlace.MADINAH),
+        )
+        val catalog = Catalog(
+            object : CatalogSource {
+                override suspend fun reciters() = RecitersResult(listOf(basit), null)
+                override suspend fun allEditions() = EditionsResult(
+                    editions = listOf(edition),
+                    failure = null,
+                    filterRiwayat = listOf(hafs),
+                    filterStyles = listOf("Murattal"),
+                )
+
+                override suspend fun chapters() = chapters
+            }
+        )
+        val history = ListeningHistory(InMemoryUiHistoryStore(), executor)
+        val userLibrary = UserLibrary(InMemoryUiCollectionsStore(), executor)
+        val engine = FakeUiPlaybackEngine()
+        val nowPlaying = NowPlaying(
+            engine = engine,
+            history = history,
+            writeExecutor = executor,
+            queueStore = InMemoryUiQueueStore(),
+            streamSource = { _, _ -> SurahResult(null, null) },
+            timingSource = { _, _ -> emptyList() },
+            ayahAtLookup = { _, _, _ -> null },
+            nextAyahStartLookup = { _, _, _ -> null },
+            previousAyahStartLookup = { _, _, _ -> null },
+            artworkRenderer = { null },
+            metadataFormatter = { item ->
+                PlaybackMetadata(item.chapter.id, item.chapter.name, item.reciter.name, item.edition.style)
+            },
+            failureFormatter = { context.getString(R.string.player_failed_banner) },
+            scope = scope,
+            workDispatcher = Dispatchers.Main.immediate,
+        )
+        val router = AppRouter()
+        router.selectTab(AppTab.RECITERS)
+
+        composeTestRule.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(1024.dp, 768.dp))) {
+                TilawaRoot(
+                    catalog = catalog,
+                    history = history,
+                    userLibrary = userLibrary,
+                    nowPlaying = nowPlaying,
+                    surahLengths = SurahLengths(),
+                    preferences = AppPreferences(context),
+                    router = router,
+                )
+            }
+        }
+
+        // Reciters tab shows list pane and detail placeholder side-by-side
+        composeTestRule.onNodeWithText("Select a reciter").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Abdul Basit Abdul Samad").performClick()
+        composeTestRule.waitForIdle()
+
+        // Both list filter summary and detail surah list remain visible simultaneously
+        composeTestRule.onNodeWithText("Al-Fatihah").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Filter").assertIsDisplayed()
+
+        // Library tab shows Library list and History detail side-by-side
+        composeTestRule.onNodeWithText("Library").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithText("History").onFirst().assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.history_empty_title)).assertIsDisplayed()
     }
 }
 

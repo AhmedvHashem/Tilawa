@@ -53,7 +53,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -372,7 +375,9 @@ private fun NowPlayingControlsColumn(
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .semantics { heading() },
                     )
                     val secondary = item.chapter.secondaryName(isArabic)
                     if (!secondary.isNullOrBlank()) {
@@ -429,7 +434,8 @@ private fun NowPlayingControlsColumn(
             color = Color(0x2EFF6961),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = horizontalPad, vertical = 8.dp),
+                .padding(horizontal = horizontalPad, vertical = 8.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
