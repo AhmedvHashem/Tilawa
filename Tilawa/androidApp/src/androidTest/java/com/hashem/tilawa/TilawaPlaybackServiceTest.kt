@@ -3,6 +3,7 @@ package com.hashem.tilawa
 import android.content.ComponentName
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -168,6 +169,9 @@ class TilawaPlaybackServiceTest {
             try {
                 val forwarding = TilawaForwardingPlayer(
                     wrapped = exo,
+                    pendingAutoplay = { null },
+                    onPendingAutoplay = { error("No pending load") },
+                    isAppController = { false },
                     onNext = { nextCalls += 1 },
                     onPrevious = { prevCalls += 1 },
                     hasNext = { nextAvailable },
@@ -203,6 +207,53 @@ class TilawaPlaybackServiceTest {
                 assertThat(prevCalls).isEqualTo(2)
 
                 forwarding.removeListener(listener)
+            } finally {
+                exo.release()
+            }
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    @Test
+    fun transportCommandsDuringResolutionLeaveRetainedItemPaused() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<TilawaApplication>()
+        withContext(Dispatchers.Main) {
+            val exo = ExoPlayer.Builder(app).build()
+            try {
+                exo.setMediaItem(MediaItem.fromUri("https://example.invalid/old.mp3"))
+                exo.playWhenReady = true
+                var pending: Boolean? = true
+                var internalCommand = true
+                val forwarding = TilawaForwardingPlayer(
+                    wrapped = exo,
+                    pendingAutoplay = { pending },
+                    onPendingAutoplay = { pending = it },
+                    isAppController = { internalCommand },
+                    onNext = {},
+                    onPrevious = {},
+                    hasNext = { false },
+                    hasPrevious = { false },
+                )
+                forwarding.pause()
+                assertThat(exo.playWhenReady).isFalse()
+                assertThat(pending).isTrue()
+                assertThat(forwarding.playbackState).isEqualTo(Player.STATE_BUFFERING)
+                assertThat(forwarding.playWhenReady).isTrue()
+
+                internalCommand = false
+                forwarding.pause()
+                assertThat(pending).isFalse()
+                forwarding.play()
+                assertThat(pending).isTrue()
+                assertThat(exo.playWhenReady).isFalse()
+                forwarding.pause()
+                assertThat(forwarding.playWhenReady).isFalse()
+                assertThat(pending).isFalse()
+
+                pending = null
+                forwarding.notifyCommandsChanged()
+                forwarding.play()
+                assertThat(exo.playWhenReady).isTrue()
             } finally {
                 exo.release()
             }

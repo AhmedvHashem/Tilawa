@@ -78,6 +78,12 @@ class TilawaPlaybackService : MediaSessionService() {
 
         val wrapper = TilawaForwardingPlayer(
             wrapped = exoPlayer,
+            pendingAutoplay = { dependencies.nowPlaying.state.value.run { if (isLoading) pendingAutoplay else null } },
+            onPendingAutoplay = dependencies.nowPlaying::setPendingAutoplay,
+            isAppController = {
+                val caller = mediaSession?.controllerForCurrentRequest
+                caller?.uid == Process.myUid() && caller.connectionHints.getBoolean(APP_CONTROLLER)
+            },
             onNext = { dependencies.nowPlaying.nextSurah() },
             onPrevious = { dependencies.nowPlaying.previousSurah() },
             hasNext = { dependencies.nowPlaying.state.value.hasNextSurah },
@@ -148,6 +154,8 @@ class TilawaPlaybackService : MediaSessionService() {
     }
 
     companion object {
+        internal const val APP_CONTROLLER = "com.hashem.tilawa.APP_CONTROLLER"
+
         @VisibleForTesting
         @Volatile
         internal var activeInstanceForTest: TilawaPlaybackService? = null
@@ -162,6 +170,9 @@ class TilawaPlaybackService : MediaSessionService() {
 @OptIn(UnstableApi::class)
 internal class TilawaForwardingPlayer(
     wrapped: Player,
+    private val pendingAutoplay: () -> Boolean?,
+    private val onPendingAutoplay: (Boolean) -> Unit,
+    private val isAppController: () -> Boolean,
     private val onNext: () -> Unit,
     private val onPrevious: () -> Unit,
     private val hasNext: () -> Boolean,
@@ -190,9 +201,23 @@ internal class TilawaForwardingPlayer(
                 remove(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
             }
         }.build()
-        return base.buildUpon()
-            .setAvailableCommands(commands)
-            .build()
+        val state = base.buildUpon().setAvailableCommands(commands)
+        // Report the requested transport state without making the retained item play.
+        val autoplay = pendingAutoplay()
+        if (autoplay != null && !base.timeline.isEmpty && base.playerError == null) {
+            state.setPlaybackState(STATE_BUFFERING)
+                .setPlayWhenReady(autoplay, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        }
+        return state.build()
+    }
+
+    override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        // The app's own transition pause can arrive asynchronously after open().
+        if (pendingAutoplay() == null || isAppController()) {
+            return super.handleSetPlayWhenReady(playWhenReady)
+        }
+        onPendingAutoplay(playWhenReady)
+        return Futures.immediateVoidFuture()
     }
 
     override fun handleSeek(

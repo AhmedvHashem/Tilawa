@@ -101,6 +101,53 @@ class NowPlayingTest {
     }
 
     @Test
+    fun retryAfterPausedRestartStartsAtZero() = runTest(UnconfinedTestDispatcher()) {
+        val identity = RecordingIdentity("mp3quran.net", 53, 51, 1, "Murattal", "v1")
+        val (nowPlaying, engine, _) = createNowPlaying(this, streamSource = { chapterId, _ ->
+            SurahResult(
+                PlaybackTrack(identity, chapterId, "https://example.invalid/$chapterId.mp3", emptyList(), null, TextAvailability.AUDIO_ONLY),
+                null,
+            )
+        })
+        nowPlaying.play(listOf(TestFixtures.queueItem(1)), positionMs = 5_000L)
+        advanceUntilIdle()
+        engine.emitClock(elapsedMs = 8_000L, durationMs = 30_000L)
+        nowPlaying.pause()
+        nowPlaying.previousSurah()
+        assertThat(engine.restartCount).isEqualTo(1)
+        engine.emitState(PlaybackState.Failed("Network drop"))
+        nowPlaying.retry()
+        advanceUntilIdle()
+        assertThat(engine.loadCalls).hasSize(2)
+        assertThat(engine.loadCalls.last().startAtMs).isEqualTo(0L)
+    }
+
+    @Test
+    fun lastTransportCommandDuringNextControlsAutoplay() = runTest(UnconfinedTestDispatcher()) {
+        val gate = CompletableDeferred<Unit>()
+        val identity = RecordingIdentity("mp3quran.net", 53, 51, 1, "Murattal", "v1")
+        val (nowPlaying, engine, _) = createNowPlaying(this, streamSource = { chapterId, _ ->
+            if (chapterId == 2) gate.await()
+            SurahResult(
+                PlaybackTrack(identity, chapterId, "https://example.invalid/$chapterId.mp3", emptyList(), null, TextAvailability.AUDIO_ONLY),
+                null,
+            )
+        })
+        nowPlaying.play(listOf(TestFixtures.queueItem(1), TestFixtures.queueItem(2)))
+        advanceUntilIdle()
+        nowPlaying.nextSurah()
+        assertThat(nowPlaying.state.value.pendingAutoplay).isTrue()
+        nowPlaying.setPendingAutoplay(false)
+        nowPlaying.setPendingAutoplay(true)
+        assertThat(engine.state.value).isEqualTo(PlaybackState.Paused)
+        nowPlaying.setPendingAutoplay(false)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertThat(engine.loadCalls).hasSize(2)
+        assertThat(engine.loadCalls.last().autoplay).isFalse()
+    }
+
+    @Test
     fun rapidSelectionIgnoresStaleStreamResponses() = runTest(UnconfinedTestDispatcher()) {
         val surah1Gate = CompletableDeferred<SurahResult>()
         val surah2Gate = CompletableDeferred<SurahResult>()

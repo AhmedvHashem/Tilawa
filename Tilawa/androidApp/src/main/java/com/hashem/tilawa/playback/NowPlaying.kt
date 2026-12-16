@@ -189,7 +189,6 @@ class NowPlaying(
     private var loadGeneration = 0L
     private var activeLoadJob: Job? = null
     private var activeArtworkJob: Job? = null
-    private var autoplayOnLoad = true
     private var restoredPaused = false
     private var engineLoadedForCurrentTrack = false
     private var historySuppressedForCurrent = false
@@ -308,7 +307,6 @@ class NowPlaying(
         activeLoadJob?.cancel()
         activeArtworkJob?.cancel()
         loadGeneration += 1
-        autoplayOnLoad = false
         restoredPaused = true
         engineLoadedForCurrentTrack = false
         historySuppressedForCurrent = false
@@ -436,11 +434,7 @@ class NowPlaying(
         when {
             currentState.errorMessage != null -> retry()
             currentState.current == null -> advance()
-            currentState.isLoading -> {
-                autoplayOnLoad = !autoplayOnLoad
-                restoredPaused = !autoplayOnLoad
-                _state.value = currentState.copy(pendingAutoplay = autoplayOnLoad)
-            }
+            currentState.isLoading -> setPendingAutoplay(!currentState.pendingAutoplay)
             !engineLoadedForCurrentTrack -> {
                 val index = currentState.index ?: return
                 val resumeAt = lastKnownPositionMs.takeIf { it > 0L } ?: pendingPositionMs
@@ -454,11 +448,7 @@ class NowPlaying(
         val currentState = _state.value
         when {
             currentState.errorMessage != null -> retry()
-            currentState.isLoading -> {
-                autoplayOnLoad = true
-                restoredPaused = false
-                _state.value = currentState.copy(pendingAutoplay = true)
-            }
+            currentState.isLoading -> setPendingAutoplay(true)
             !engineLoadedForCurrentTrack -> {
                 val index = currentState.index ?: return
                 val resumeAt = lastKnownPositionMs.takeIf { it > 0L } ?: pendingPositionMs
@@ -469,15 +459,20 @@ class NowPlaying(
     }
 
     fun pause() {
-        val currentState = _state.value
-        if (currentState.isLoading) {
-            autoplayOnLoad = false
-            restoredPaused = true
-            _state.value = currentState.copy(pendingAutoplay = false)
-        }
-        if (engineLoadedForCurrentTrack || engine.state.value.isActive) {
+        if (_state.value.isLoading) {
+            setPendingAutoplay(false)
+        } else if (engineLoadedForCurrentTrack || engine.state.value.isActive) {
             engine.pause()
         }
+    }
+
+    // The retained Media3 item is already paused by open(). Only change the next load.
+    internal fun setPendingAutoplay(autoplay: Boolean) {
+        val current = _state.value
+        if (!current.isLoading || current.pendingAutoplay == autoplay) return
+        restoredPaused = !autoplay
+        _state.value = current.copy(pendingAutoplay = autoplay)
+        engine.notifyQueueCommandsChanged()
     }
 
     fun nextSurah() = advance()
@@ -487,12 +482,11 @@ class NowPlaying(
         val elapsedMs = _playbackClock.value.elapsedMs
         if (rules.previousSurahGoesBack(elapsedMs, idx)) {
             open(newIndex = idx - 1)
-        } else if (engineLoadedForCurrentTrack) {
-            engine.restart()
         } else {
             pendingPositionMs = 0L
             lastKnownPositionMs = 0L
             _playbackClock.value = _playbackClock.value.copy(elapsedMs = 0L)
+            if (engineLoadedForCurrentTrack) engine.restart()
         }
     }
 
@@ -596,7 +590,6 @@ class NowPlaying(
         loadGeneration += 1
         val generation = loadGeneration
 
-        autoplayOnLoad = autoplay
         restoredPaused = !autoplay
         engineLoadedForCurrentTrack = false
         historySuppressedForCurrent = false
@@ -628,11 +621,11 @@ class NowPlaying(
         persistQueue(targetQueue, newIndex)
 
         activeLoadJob = scope.launch {
-            loadItem(item = item, generation = generation, positionMs = pendingPositionMs)
+            loadItem(item = item, generation = generation)
         }
     }
 
-    private suspend fun loadItem(item: QueueItem, generation: Long, positionMs: Long) {
+    private suspend fun loadItem(item: QueueItem, generation: Long) {
         if (generation != loadGeneration) return
         val artworkDeferred = scope.async(workDispatcher) {
             try {
@@ -660,9 +653,11 @@ class NowPlaying(
                     showsLens = false,
                     errorMessage = failureFormatter(result.failure),
                 )
+                engine.notifyQueueCommandsChanged()
                 return
             }
 
+            val autoplay = _state.value.pendingAutoplay
             val initialSpans = track.timing?.toAyahSpans().orEmpty()
             _state.value = _state.value.copy(
                 spans = initialSpans,
@@ -681,8 +676,8 @@ class NowPlaying(
             engine.load(
                 url = track.trackUrl,
                 metadata = metadata,
-                startAtMs = positionMs,
-                autoplay = autoplayOnLoad,
+                startAtMs = pendingPositionMs,
+                autoplay = autoplay,
             )
             if (readyArtwork == null && !artworkDeferred.isCancelled) {
                 handedOffArtwork = true
@@ -736,6 +731,7 @@ class NowPlaying(
                     QuranFailure(QuranErrorCode.NETWORK, true, "Load failed")
                 ),
             )
+            engine.notifyQueueCommandsChanged()
         } finally {
             if (!handedOffArtwork) {
                 artworkDeferred.cancel()

@@ -2,6 +2,7 @@ package com.hashem.tilawa.playback
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.VisibleForTesting
@@ -348,6 +349,7 @@ class PlaybackController(
             ComponentName(context, TilawaPlaybackService::class.java),
         )
         val future = MediaController.Builder(context, sessionToken)
+            .setConnectionHints(Bundle().apply { putBoolean(TilawaPlaybackService.APP_CONTROLLER, true) })
             .setListener(controllerListener)
             .buildAsync()
         controllerFuture = future
