@@ -71,26 +71,39 @@ struct PlayerBar: View {
     // MARK: - Centre
 
     private var title: some View {
-        VStack(spacing: 1) {
+        Group {
             if let item = nowPlaying.current {
-                SurahCalligraphyLink(item: item)
-                if let error = nowPlaying.errorMessage {
-                    Text(error).foregroundStyle(.red)
-                } else {
-                    // The calligraphy names the surah in Arabic, so the Arabic
-                    // interface needs only the reciter.
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        if !Interface.isArabic {
-                            SurahTitle(title: item.chapter.displayName, recording: item.recording)
-                            Text(verbatim: "·")
+                // Leading balancer matches the star's width so calligraphy stays dead-centre
+                // and the star stays in place as surah names change.
+                HStack(spacing: 2) {
+                    Color.clear
+                        .frame(width: 24, height: 1)
+                        .accessibilityHidden(true)
+                    VStack(spacing: 1) {
+                        SurahCalligraphyLink(item: item)
+                        if let error = nowPlaying.errorMessage {
+                            Text(error).foregroundStyle(.red)
+                        } else {
+                            // The calligraphy names the surah in Arabic, so the Arabic
+                            // interface needs only the reciter.
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                if !Interface.isArabic {
+                                    SurahTitle(title: item.chapter.displayName, recording: item.recording)
+                                    Text(verbatim: "·")
+                                }
+                                ReciterName(recording: item.recording)
+                            }
                         }
-                        ReciterName(recording: item.recording)
                     }
+                    .frame(maxWidth: .infinity)
+                    FavoriteButton(recording: item.recording, name: item.chapter.displayName, glyphSize: 12, width: 24)
                 }
             } else {
-                Text("No surah selected")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("Choose a reciter to start listening")
+                VStack(spacing: 1) {
+                    Text("No surah selected")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("Choose a reciter to start listening")
+                }
             }
         }
         .font(.system(size: 11))
@@ -118,7 +131,7 @@ struct PlayerBar: View {
             .disabled(isEmpty)
             title
                 .environment(\.layoutDirection, direction)
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 4)
                 .frame(width: 224)
             NeighbourButton(
                 item: nowPlaying.nextItem, edge: .trailing, label: "Next Surah",

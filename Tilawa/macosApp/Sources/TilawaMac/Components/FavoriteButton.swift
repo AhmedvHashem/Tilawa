@@ -6,6 +6,8 @@ import SwiftUI
 struct FavoriteButton: View {
     let recording: SurahRecording
     let name: String
+    var glyphSize: CGFloat = 11
+    var width: CGFloat = 14
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var userLibrary: UserLibrary
@@ -17,9 +19,9 @@ struct FavoriteButton: View {
             withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { userLibrary.toggleFavorite(recording) }
         } label: {
             Image(systemName: isFavorite ? "star.fill" : "star")
-                .font(.system(size: 11))
+                .font(.system(size: glyphSize))
                 .foregroundStyle(isFavorite ? accent : Theme.labelTertiary)
-                .frame(width: 14, height: 28)
+                .frame(width: width, height: 28)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressFeedback(.favorite))

@@ -23,7 +23,9 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private readonly Button _previous;
     private readonly Button _next;
     private readonly Button _play;
+    private readonly Button _favorite;
     private readonly FontIcon _playIcon = V.Icon(Glyph.Play, 15);
+    private readonly FontIcon _favoriteIcon = V.Icon(Glyph.StarOutline, 12, "TertiaryIcon");
     private readonly FontIcon _volumeIcon = V.Icon(Glyph.Volume, 14);
     private readonly ProgressRing _ring = new() { IsActive = false, Style = V.Style("OnAccentRing") };
     private readonly Slider _seek = new() { Minimum = 0, Maximum = 1, StepFrequency = 0.1, SmallChange = 5, LargeChange = 30, IsThumbToolTipEnabled = false };
@@ -34,6 +36,8 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private readonly AyahLens _lens;
     private readonly StackPanel _body;
     private QueueItem? _shownItem;
+    private bool? _shownFavorite;
+    private string? _shownFavoriteTitle;
     private int? _shownPreviousChapterId;
     private int? _shownNextChapterId;
     private string _shownPreviousStatus = "";
@@ -75,10 +79,34 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         time.FlowDirection = FlowDirection.LeftToRight;
         time.Add(_elapsed.At(0), _seek.At(1), _duration.At(2));
 
+        _favorite = new Button
+        {
+            Style = V.Style("SubtleButton"),
+            Width = 28,
+            Height = 28,
+            MinWidth = 0,
+            MinHeight = 0,
+            CornerRadius = new CornerRadius(14),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Content = _favoriteIcon,
+            Visibility = Visibility.Collapsed,
+        };
+        _favorite.Click += (_, _) =>
+        {
+            if (_actions.NowPlaying.Current is { } current) _actions.Library.ToggleFavorite(current.Recording);
+        };
+
         var pager = V.Columns(0, 108, 224, 108);
         pager.FlowDirection = FlowDirection.LeftToRight;
-        _title.FlowDirection = L.IsArabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        pager.Add(_previous.At(0), _title.At(1), _next.At(2));
+        var titleDirection = L.IsArabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        // Equal 28 px outer columns keep the calligraphy dead-centre while the circular star stays in place.
+        var titleSlot = V.Columns(2, 28, "*", 28);
+        titleSlot.Margin = new Thickness(2, 0, 2, 0);
+        titleSlot.FlowDirection = titleDirection;
+        _title.FlowDirection = titleDirection;
+        titleSlot.Add(_title.At(1), _favorite.At(2));
+        pager.Add(_previous.At(0), titleSlot.At(1), _next.At(2));
         var capsule = new Border { Style = V.Style("PagerCapsuleBorder"), Child = pager };
         _retry = V.Button(L.T("Retry"), null, now.Retry);
         var volume = new Slider { Width = 140, Minimum = 0, Maximum = 100, Value = _actions.NowPlaying.Player.Volume * 100 };
@@ -107,6 +135,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         _actions.NowPlaying.Player.Changed += Update;
         _actions.NowPlaying.Player.Clock.Tick += UpdateClock;
         _actions.Catalog.Changed += OnCatalogChanged;
+        _actions.Library.Changed += UpdateFavorite;
         Update();
     }
 
@@ -137,6 +166,8 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private void OnCatalogChanged()
     {
         _shownItem = null;
+        _shownFavorite = null;
+        _shownFavoriteTitle = null;
         _shownPreviousChapterId = -1;
         _shownNextChapterId = -1;
         Update();
@@ -148,6 +179,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         _actions.NowPlaying.Player.Changed -= Update;
         _actions.NowPlaying.Player.Clock.Tick -= UpdateClock;
         _actions.Catalog.Changed -= OnCatalogChanged;
+        _actions.Library.Changed -= UpdateFavorite;
         _lens.Dispose();
     }
 
@@ -176,6 +208,8 @@ public sealed partial class PlayerBar : UserControl, IDisposable
             {
                 _byline = null;
                 _title.ContextFlyout = null;
+                Grid.SetColumn(_title, 0);
+                Grid.SetColumnSpan(_title, 3);
                 var emptyTitle = V.Text(L.T("No surah selected"), 13, semibold: true);
                 emptyTitle.TextAlignment = TextAlignment.Center;
                 var emptySubtitle = V.Secondary(L.T("Choose a reciter to start listening"), 10.5);
@@ -186,21 +220,43 @@ public sealed partial class PlayerBar : UserControl, IDisposable
             }
             else
             {
+                Grid.SetColumn(_title, 1);
+                Grid.SetColumnSpan(_title, 1);
                 _title.ContextFlyout ??= V.Menu(items =>
                 {
                     if (_actions.NowPlaying.Current is { } current) _actions.Menu(items, current.Recording, _actions.NowPlaying.Player.Play);
                 });
-                var calligraphy = V.Link(Calligraphy(item.Chapter.Id, 22, 210), () => _actions.Router.OpenRecording(item.Edition, item.Chapter.Id), item.Chapter.DisplayName);
+                var calligraphy = V.Link(Calligraphy(item.Chapter.Id, 22, 160), () => _actions.Router.OpenRecording(item.Edition, item.Chapter.Id), item.Chapter.DisplayName);
                 calligraphy.HorizontalAlignment = HorizontalAlignment.Stretch;
                 calligraphy.HorizontalContentAlignment = HorizontalAlignment.Center;
-                var byline = L.IsArabic ? V.HStack(4, _actions.ReciterName(item.Recording, 10.5)) : V.HStack(4,
-                    V.Link(item.Chapter.DisplayName, () => _actions.Router.OpenRecording(item.Edition, item.Chapter.Id), 10.5), V.Secondary("·", 10.5), _actions.ReciterName(item.Recording, 10.5));
-                byline.HorizontalAlignment = HorizontalAlignment.Center;
-                byline.FlowDirection = L.IsArabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+                var byline = new Grid
+                {
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    FlowDirection = L.IsArabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+                };
+                if (L.IsArabic)
+                {
+                    byline.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    byline.Add(_actions.ReciterName(item.Recording, 10.5).At(0));
+                }
+                else
+                {
+                    byline.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    byline.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    byline.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    var dot = V.Secondary("·", 10.5);
+                    dot.Margin = new Thickness(4, 0, 4, 0);
+                    dot.VerticalAlignment = VerticalAlignment.Center;
+                    byline.Add(
+                        V.Link(item.Chapter.DisplayName, () => _actions.Router.OpenRecording(item.Edition, item.Chapter.Id), 10.5).At(0),
+                        dot.At(1),
+                        _actions.ReciterName(item.Recording, 10.5).At(2));
+                }
                 _byline = byline;
                 _title.Content = V.VStack(1, calligraphy, byline, _error);
             }
         }
+        UpdateFavorite();
         var previousItem = now.PreviousItem;
         var previousId = previousItem?.Chapter.Id;
         if (previousId != _shownPreviousChapterId)
@@ -255,6 +311,27 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         _lens.Visibility = item != null && (now.HasTiming || now.IsTimingLoading) ? Visibility.Visible : Visibility.Collapsed;
         _lens.Refresh();
         UpdateClock();
+    }
+
+    private void UpdateFavorite()
+    {
+        var item = _actions.NowPlaying.Current;
+        if (item == null)
+        {
+            _favorite.Visibility = Visibility.Collapsed;
+            _shownFavorite = null;
+            _shownFavoriteTitle = null;
+            return;
+        }
+        _favorite.Visibility = Visibility.Visible;
+        var isFavorite = _actions.Library.IsFavorite(item.Recording);
+        var title = item.Chapter.DisplayName;
+        if (_shownFavorite == isFavorite && _shownFavoriteTitle == title) return;
+        _shownFavorite = isFavorite;
+        _shownFavoriteTitle = title;
+        _favoriteIcon.Glyph = isFavorite ? Glyph.Star : Glyph.StarOutline;
+        _favoriteIcon.Style = V.Style(isFavorite ? "AccentIcon" : "TertiaryIcon");
+        _favorite.Tip(isFavorite ? L.F("Remove {0} from Favorites", title) : L.F("Add {0} to Favorites", title));
     }
 
     private FrameworkElement Calligraphy(int id, double height, double maxWidth)

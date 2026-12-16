@@ -67,8 +67,10 @@ struct PressFeedback: ButtonStyle {
             case .icon, .secondary:
                 Capsule().fill(fill)
             case .favorite:
-                Circle().fill(accent.opacity(pressed ? 0.24 : hovered ? 0.14 : 0))
+                Circle()
+                    .fill(accent)
                     .frame(width: 24, height: 24)
+                    .opacity(pressed ? 0.24 : hovered ? 0.14 : 0)
             case .primary:
                 Capsule().fill(pressed ? Color.black.opacity(0.14) : Color.white.opacity(hovered ? 0.1 : 0))
             case .tab:

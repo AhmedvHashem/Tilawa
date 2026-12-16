@@ -252,6 +252,16 @@ button.tilawa-player-retry {
   background: none;
 }
 .tilawa-player-title > button:hover { opacity: 0.75; }
+/* The quiet circular star tucked beside the current surah inside the pager slot. */
+button.circular.tilawa-player-favorite {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 9999px;
+}
+button.circular.tilawa-player-favorite:not(.accent) { opacity: 0.62; }
+button.circular.tilawa-player-favorite:not(.accent):hover,
+button.circular.tilawa-player-favorite:not(.accent):focus-visible { opacity: 1; }
 /* The byline is secondary text; its links show only under the pointer, with an underline. */
 .tilawa-player-byline .tilawa-link {
   min-height: 0;

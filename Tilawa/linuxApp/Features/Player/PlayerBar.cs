@@ -13,11 +13,14 @@ internal sealed class PlayerBar : IDisposable
     private readonly Action<string, Gtk.AccessibleAnnouncementPriority> announce;
     private readonly Action playbackChanged;
     private readonly Action clockChanged;
+    private readonly Action libraryChanged;
     private readonly Gtk.Box playerNames = Vertical(1);
     private Gtk.Button playerPlay = null!;
     private readonly Gtk.Spinner playerSpinner = Gtk.Spinner.New();
     private Gtk.Button playerPrevious = null!;
     private Gtk.Button playerNext = null!;
+    private Gtk.Box playerFavoriteSpacer = null!;
+    private Gtk.Button playerFavorite = null!;
     private Gtk.Button playerRetry = null!;
     private Gtk.VolumeButton volumeButton = null!;
     private readonly Gtk.Scale seek = Gtk.Scale.NewWithRange(Gtk.Orientation.Horizontal, 0, 1, 0.01);
@@ -58,6 +61,7 @@ internal sealed class PlayerBar : IDisposable
     {
         nowPlaying.Changed -= playbackChanged;
         nowPlaying.ClockChanged -= clockChanged;
+        app.UserLibrary.CollectionsChanged -= libraryChanged;
     }
 
     private Gtk.DrawingArea CalligraphyGlyph(int width, int height, Func<int?> chapterId, int align = 0)
@@ -94,8 +98,9 @@ internal sealed class PlayerBar : IDisposable
         this.app = app;
         nowPlaying = app.NowPlaying;
         this.announce = announce;
+        var weakSelf = new WeakReference<PlayerBar>(this);
         previousCalligraphy = CalligraphyGlyph(62, 15, () => previousChapterId, align: -1);
-        currentCalligraphy = CalligraphyGlyph(210, 22, () => currentChapterId, align: 0);
+        currentCalligraphy = CalligraphyGlyph(140, 22, () => currentChapterId, align: 0);
         nextCalligraphy = CalligraphyGlyph(62, 15, () => nextChapterId, align: 1);
 
         Root.AddCssClass("tilawa-player-surface");
@@ -152,11 +157,12 @@ internal sealed class PlayerBar : IDisposable
         pager.AddCssClass("tilawa-surah-pager");
         pager.Valign = Gtk.Align.Center;
         playerPrevious = Neighbour(L.T("Previous Surah"), "media-skip-backward-symbolic", previousCalligraphy, leading: true, nowPlaying.PreviousSurah);
+        var titleDirection = L.IsArabic ? Gtk.TextDirection.Rtl : Gtk.TextDirection.Ltr;
         var current = Vertical(1);
         current.AddCssClass("tilawa-player-title");
-        current.SetSizeRequest(224, -1);
+        current.Hexpand = true;
         current.Valign = Gtk.Align.Center;
-        current.SetDirection(L.IsArabic ? Gtk.TextDirection.Rtl : Gtk.TextDirection.Ltr);
+        current.SetDirection(titleDirection);
         playerCurrentLink = Gtk.Button.New();
         playerCurrentLink.AddCssClass("flat");
         playerCurrentLink.Halign = Gtk.Align.Center;
@@ -174,11 +180,35 @@ internal sealed class PlayerBar : IDisposable
         {
             if (nowPlaying.Current is { } entry) app.Populate(model, item, entry.Item.Recording, nowPlaying.Play);
         });
+        playerFavoriteSpacer = Horizontal(0);
+        playerFavoriteSpacer.SetSizeRequest(28, -1);
+        playerFavoriteSpacer.Visible = false;
+        playerFavorite = Icon("non-starred-symbolic", "", () =>
+        {
+            if (weakSelf.TryGetTarget(out var self) && self.nowPlaying.Current is { } currentEntry)
+                self.app.ChangeLibrary(() => self.app.UserLibrary.ToggleFavorite(currentEntry.Item.Recording));
+        });
+        playerFavorite.AddCssClass("circular");
+        playerFavorite.AddCssClass("tilawa-player-favorite");
+        playerFavorite.Valign = Gtk.Align.Center;
+        playerFavorite.Visible = false;
+        // Equal 28 px outer slots keep the calligraphy dead-centre while the circular star stays in place.
+        var titleSlot = Horizontal(2);
+        titleSlot.SetSizeRequest(220, -1);
+        titleSlot.MarginStart = titleSlot.MarginEnd = 2;
+        titleSlot.Hexpand = false;
+        titleSlot.Valign = Gtk.Align.Center;
+        titleSlot.SetDirection(titleDirection);
+        titleSlot.Append(playerFavoriteSpacer);
+        titleSlot.Append(current);
+        titleSlot.Append(playerFavorite);
         // The slot keeps its width, so long names truncate instead of widening the pager.
+        // Hexpand = false stops current's Hexpand from stretching the pager across the bar.
         var title = Adw.Clamp.New();
         title.MaximumSize = 224;
         title.TighteningThreshold = 224;
-        title.Child = current;
+        title.Hexpand = false;
+        title.Child = titleSlot;
         playerNext = Neighbour(L.T("Next Surah"), "media-skip-forward-symbolic", nextCalligraphy, leading: false, nowPlaying.NextSurah);
         pager.Append(playerPrevious);
         pager.Append(title);
@@ -223,11 +253,12 @@ internal sealed class PlayerBar : IDisposable
         Root.Append(time);
         Root.Append(controls);
         Root.Append(lensContainer);
-        var weakSelf = new WeakReference<PlayerBar>(this);
         playbackChanged = () => { if (weakSelf.TryGetTarget(out var self)) self.Refresh(); };
         clockChanged = () => { if (weakSelf.TryGetTarget(out var self)) self.UpdateClock(); };
+        libraryChanged = () => { if (weakSelf.TryGetTarget(out var self)) self.RefreshFavorite(); };
         nowPlaying.Changed += playbackChanged;
         nowPlaying.ClockChanged += clockChanged;
+        app.UserLibrary.CollectionsChanged += libraryChanged;
         Refresh();
     }
 
@@ -363,7 +394,23 @@ internal sealed class PlayerBar : IDisposable
         previousAyah.Sensitive = nextAyah.Sensitive = nowPlaying.HasTiming;
         lens.Refresh();
         if (volumeButton.Value != nowPlaying.Player.Volume) volumeButton.Value = nowPlaying.Player.Volume;
+        RefreshFavorite();
         UpdateClock();
+    }
+
+    private void RefreshFavorite()
+    {
+        var entry = nowPlaying.Current;
+        var hasItem = entry != null;
+        playerFavoriteSpacer.Visible = hasItem;
+        playerFavorite.Visible = hasItem;
+        if (entry == null) return;
+        var isFavorite = app.UserLibrary.IsFavorite(entry.Item.Recording);
+        UpdateFavoriteButton(playerFavorite, isFavorite);
+        var name = entry.Item.Chapter.DisplayName;
+        AccessibleName(playerFavorite, isFavorite
+            ? L.F("Remove from Favorites · {0}", name)
+            : L.F("Add to Favorites · {0}", name));
     }
 
     private void UpdateClock()
