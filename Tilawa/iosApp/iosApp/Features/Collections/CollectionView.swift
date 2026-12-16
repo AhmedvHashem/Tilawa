@@ -213,7 +213,7 @@ struct CollectionView: View {
 
             HStack(spacing: 12) {
                 PillButton(title: "Play All", symbol: "play.fill", isPrimary: true) {
-                    playback.play(playable)
+                    playback.play(playable, title: collection.title)
                 }
                 .disabled(playable.isEmpty)
 
@@ -320,7 +320,7 @@ struct CollectionView: View {
         let isUnavailable = catalog.isLoaded && item == nil
         let play = { () -> Void in
             guard let item, let start = playable.firstIndex(of: item) else { return }
-            playback.play(playable, startingAt: start)
+            playback.play(playable, startingAt: start, title: collection.title)
         }
 
         return SurahRow(

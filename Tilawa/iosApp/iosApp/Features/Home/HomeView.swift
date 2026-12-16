@@ -200,7 +200,7 @@ struct HomeView: View {
                             let isUnavailable = catalog.isLoaded && item == nil
                             let play = { () -> Void in
                                 guard let item, let start = playable.firstIndex(of: item) else { return }
-                                playback.play(playable, startingAt: start)
+                                playback.play(playable, startingAt: start, title: favorites.title)
                             }
                             SurahRow(
                                 recording: entry.recording,

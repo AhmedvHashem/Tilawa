@@ -389,7 +389,11 @@ fun CollectionScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Button(
-                            onClick = { if (playable.isNotEmpty()) nowPlaying.play(playable) },
+                            onClick = {
+                                if (playable.isNotEmpty()) {
+                                    nowPlaying.play(playable, title = collection.displayTitle(context))
+                                }
+                            },
                             enabled = playable.isNotEmpty(),
                             shape = CircleShape,
                             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 10.dp),
@@ -566,7 +570,7 @@ fun CollectionScreen(
                             onClick = {
                                 if (queueItem != null) {
                                     val start = playable.indexOf(queueItem).coerceAtLeast(0)
-                                    nowPlaying.play(playable, startingAt = start)
+                                    nowPlaying.play(playable, startingAt = start, title = collection.displayTitle(context))
                                 }
                             },
                             onMoreClick = {

@@ -60,6 +60,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -241,10 +243,18 @@ class MobileJourneyUiTest {
         composeTestRule.onAllNodesWithText("Al-Fatihah").onFirst().assertIsDisplayed()
 
         // 5. Expand Now Playing and verify Ayah Lens + Queue
-        composeTestRule.onAllNodesWithText("Al-Fatihah").onFirst().performClick()
-        composeTestRule.onNodeWithText("Up next").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Al-Fatihah").onFirst().performTouchInput { swipeUp(endY = top - height * 5) }
+        composeTestRule.onNodeWithContentDescription("Up next").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Previous Āyah").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Next Āyah").assertIsDisplayed()
+
+        // Open the queue in place, then return to the player from its handle
+        composeTestRule.onNodeWithContentDescription("Up next").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Up Next", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Queue").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithContentDescription("Up next").assertIsDisplayed()
 
         // Simulate listening progress to 15s and pause midway
         composeTestRule.runOnUiThread {

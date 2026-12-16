@@ -88,6 +88,7 @@
     <string name="player_time_left">يتبقى %1$s</string>
     <string name="player_time_of">%1$s من %2$s</string>
     <string name="player_up_next">التالية</string>
+    <string name="player_audio_output">مخرج الصوت</string>
     <string name="player_output_phone">هذا الهاتف</string>
     <string name="player_failed_banner">تعذّر التشغيل. تحقق من اتصالك.</string>
     <string name="player_failed_mini">تعذّر التشغيل · انقر لإعادة المحاولة</string>

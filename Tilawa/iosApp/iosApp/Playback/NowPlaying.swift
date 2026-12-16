@@ -34,6 +34,8 @@ final class NowPlaying: ObservableObject {
 
     @Published private var queue: [QueueEntry] = []
     @Published private var index: Int?
+    /// The name a queue was started under, such as a collection's title.
+    @Published private var queueTitle: String?
     @Published private(set) var spans: [AyahSpan] = []
     @Published private(set) var showsLens = false
     @Published private(set) var isLoading = false
@@ -186,6 +188,16 @@ final class NowPlaying: ObservableObject {
     var previousItem: QueueItem? { index.flatMap { $0 > 0 ? queue[$0 - 1].item : nil } }
     var nextItem: QueueItem? { upcoming.first?.item }
 
+    /// The queue's title, else the recording all its surahs share ("Reciter · Recording"), else "Queue".
+    /// ponytail: the title isn't saved with the queue, so a restored collection queue shows its recording or "Queue".
+    var queueName: String {
+        if let queueTitle { return queueTitle }
+        guard let first = queue.first?.item,
+              queue.allSatisfy({ $0.item.edition.id == first.edition.id && $0.item.edition.provider == first.edition.provider })
+        else { return String(localized: "Queue") }
+        return "\(first.reciter.displayName) · \(first.edition.recordingName)"
+    }
+
     var canPlay: Bool { !queue.isEmpty }
     var ayah: Int32? { player.clock.ayah }
     var hasTiming: Bool { !spans.isEmpty }
@@ -245,7 +257,8 @@ final class NowPlaying: ObservableObject {
         )
     }
 
-    func play(_ items: [QueueItem], startingAt start: Int = 0, positionMs: Int64 = 0) {
+    func play(_ items: [QueueItem], startingAt start: Int = 0, positionMs: Int64 = 0, title: String? = nil) {
+        queueTitle = title
         open(at: start, in: items.map { QueueEntry(item: $0) }, positionMs: positionMs)
     }
 
@@ -580,8 +593,8 @@ struct PlaybackActions {
 
     @MainActor func resumeOrPlay() { nowPlaying?.resumeOrPlay() }
 
-    @MainActor func play(_ items: [QueueItem], startingAt start: Int = 0, positionMs: Int64 = 0) {
-        nowPlaying?.play(items, startingAt: start, positionMs: positionMs)
+    @MainActor func play(_ items: [QueueItem], startingAt start: Int = 0, positionMs: Int64 = 0, title: String? = nil) {
+        nowPlaying?.play(items, startingAt: start, positionMs: positionMs, title: title)
     }
 
     @MainActor func enqueue(_ item: QueueItem, next: Bool = false) {

@@ -48,7 +48,6 @@ final class AppRouter: ObservableObject {
 
     @Published var recordingLink: RecordingLink?
     @Published var showsNowPlaying = false
-    @Published var showsQueue = false
     @Published var showsSettings = false
     @Published var naming: Naming?
 
@@ -128,7 +127,6 @@ final class AppRouter: ObservableObject {
     }
 
     private func dismissModals() {
-        showsQueue = false
         showsNowPlaying = false
         showsSettings = false
     }
@@ -192,10 +190,6 @@ struct Navigator {
 
     @MainActor func openNowPlaying() {
         router?.showsNowPlaying = true
-    }
-
-    @MainActor func openQueue() {
-        router?.showsQueue = true
     }
 
     @MainActor func openSettings() {
