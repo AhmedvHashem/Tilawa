@@ -4,11 +4,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +14,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.AlertDialog
@@ -38,16 +41,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -79,7 +88,6 @@ import com.hashem.tilawa.features.library.LibraryScreen
 import com.hashem.tilawa.features.library.LibrarySelection
 import com.hashem.tilawa.features.player.MiniPlayerBar
 import com.hashem.tilawa.features.player.NowPlayingScreen
-import com.hashem.tilawa.features.player.QueueSheet
 import com.hashem.tilawa.features.reciterdetail.ReciterDetailScreen
 import com.hashem.tilawa.features.reciterdetail.ReciterDetailViewModel
 import com.hashem.tilawa.features.reciters.RecitersScreen
@@ -95,6 +103,8 @@ import com.hashem.tilawa.platform.Diagnostics
 import com.hashem.tilawa.playback.NowPlaying
 import com.hashem.tilawa.playback.SurahLengths
 import kotlinx.coroutines.launch
+
+private val SheetSpec = spring<Float>(stiffness = Spring.StiffnessMediumLow)
 
 @Composable
 fun TilawaRoot(
@@ -221,6 +231,25 @@ fun TilawaRoot(
                     }
                 }
 
+                // Now Playing slides up as a sheet from the mini player: 0 rests on the mini player, 1 shows
+                // the player. Taps and Back animate it; drags on either move it with the finger.
+                val expansion = remember { Animatable(if (routerState.isNowPlayingExpanded) 1f else 0f) }
+                LaunchedEffect(routerState.isNowPlayingExpanded) {
+                    expansion.animateTo(if (routerState.isNowPlayingExpanded) 1f else 0f, SheetSpec)
+                }
+                val isSheetShown by remember { derivedStateOf { expansion.value > 0f } }
+                var miniBar by remember { mutableStateOf(Rect.Zero) }
+                val sheetTop = WindowInsets.statusBars.union(WindowInsets.displayCutout).getTop(LocalDensity.current)
+                val sheetTravel = if (miniBar.height > 0f) miniBar.top - sheetTop else constraints.maxHeight * 0.8f
+                val onSheetSwipe: (Float) -> Unit = { delta ->
+                    scope.launch { expansion.snapTo((expansion.value - delta / sheetTravel).coerceIn(0f, 1f)) }
+                }
+                val onSheetSwipeEnd: suspend (Float) -> Unit = { velocity ->
+                    val opens = expansion.value > 0.3f || velocity < -1000f
+                    if (opens) router.expandNowPlaying() else router.collapseNowPlaying()
+                    expansion.animateTo(if (opens) 1f else 0f, SheetSpec)
+                }
+
                 Box(modifier = Modifier.fillMaxSize()) {
                     NavigationSuiteScaffold(
                         layoutType = layoutType,
@@ -288,37 +317,37 @@ fun TilawaRoot(
                                         if (measured > 0.dp) miniPlayerHeight = measured
                                     },
                             ) {
-                                MiniPlayerBar(
-                                    nowPlaying = nowPlaying,
-                                    onExpand = router::expandNowPlaying,
-                                    modifier = if (isTwoPaneTablet) Modifier.widthIn(max = 560.dp) else Modifier,
-                                )
+                                // The sheet's copy takes over as soon as Now Playing leaves its resting place.
+                                if (!routerState.isNowPlayingExpanded) {
+                                    MiniPlayerBar(
+                                        nowPlaying = nowPlaying,
+                                        onExpand = router::expandNowPlaying,
+                                        onSwipe = onSheetSwipe,
+                                        onSwipeEnd = onSheetSwipeEnd,
+                                        modifier = Modifier
+                                            .let { if (isTwoPaneTablet) it.widthIn(max = 560.dp) else it }
+                                            .onGloballyPositioned { miniBar = it.boundsInRoot() }
+                                            .graphicsLayer { alpha = if (expansion.value > 0f) 0f else 1f },
+                                    )
+                                }
                             }
                         }
                     }
 
-                    AnimatedVisibility(
-                        visible = routerState.isNowPlayingExpanded,
-                        enter = slideInVertically { it } + fadeIn(),
-                        exit = slideOutVertically { it } + fadeOut(),
-                    ) {
+                    if (isSheetShown || routerState.isNowPlayingExpanded) {
                         NowPlayingScreen(
                             nowPlaying = nowPlaying,
                             userLibrary = userLibrary,
-                            onCollapse = router::collapseNowPlaying,
-                            onOpenQueue = router::openQueue,
-                            onOpenReciter = router::openReciter,
-                            onOpenRecording = router::openRecording,
-                            onOpenActions = { activeActionRequest = it },
-                        )
-                    }
-
-                    if (routerState.isQueueOpen) {
-                        QueueSheet(
-                            nowPlaying = nowPlaying,
-                            userLibrary = userLibrary,
                             surahLengths = surahLengths,
-                            onDismiss = router::closeQueue,
+                            expansion = expansion,
+                            miniBar = miniBar,
+                            sheetTravel = sheetTravel,
+                            isQueueOpen = routerState.isQueueOpen,
+                            onQueueOpenChange = { open -> if (open) router.openQueue() else router.closeQueue() },
+                            onExpand = router::expandNowPlaying,
+                            onCollapse = router::collapseNowPlaying,
+                            onBarSwipe = onSheetSwipe,
+                            onBarSwipeEnd = onSheetSwipeEnd,
                             onOpenReciter = router::openReciter,
                             onOpenRecording = router::openRecording,
                             onOpenActions = { activeActionRequest = it },

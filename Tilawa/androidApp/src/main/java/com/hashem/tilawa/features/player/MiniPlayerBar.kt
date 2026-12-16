@@ -2,6 +2,9 @@ package com.hashem.tilawa.features.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -58,26 +64,43 @@ fun MiniPlayerBar(
     nowPlaying: NowPlaying,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Applied to the tile's calligraphy, which flies into Now Playing. */
+    artGlyphModifier: Modifier = Modifier,
+    /** The card's background and shadow; 0 lets the bar blend into the screen behind it. */
+    containerAlpha: () -> Float = { 1f },
+    /** Vertical drag on the bar, in pixels (negative is up), so Now Playing can follow the finger. */
+    onSwipe: (Float) -> Unit = {},
+    onSwipeEnd: suspend (velocity: Float) -> Unit = {},
 ) {
     val state by nowPlaying.state.collectAsStateWithLifecycle()
     val playerState by nowPlaying.playbackState.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
     val item = state.current
 
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 2.dp,
-        shadowElevation = 2.dp,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .graphicsLayer {
+                shadowElevation = 2.dp.toPx() * containerAlpha()
+                shape = RoundedCornerShape(18.dp)
+                clip = true
+            }
+            .drawBehind { drawRect(containerColor.copy(alpha = containerColor.alpha * containerAlpha())) }
             .clickable(
                 enabled = item != null,
                 onClick = {
                     if (state.errorMessage != null) nowPlaying.retry() else onExpand()
                 },
+            )
+            .draggable(
+                state = rememberDraggableState(onSwipe),
+                orientation = Orientation.Vertical,
+                enabled = item != null && state.errorMessage == null,
+                onDragStopped = { velocity -> onSwipeEnd(velocity) },
             ),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -93,6 +116,7 @@ fun MiniPlayerBar(
                     chapterId = item?.chapter?.id,
                     size = 48.dp,
                     cornerRadius = 12.dp,
+                    glyphModifier = artGlyphModifier,
                 )
 
                 Column(

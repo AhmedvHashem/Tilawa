@@ -88,6 +88,7 @@
     <string name="player_time_left">%1$s left</string>
     <string name="player_time_of">%1$s of %2$s</string>
     <string name="player_up_next">Up next</string>
+    <string name="player_audio_output">Audio output</string>
     <string name="player_output_phone">This phone</string>
     <string name="player_failed_banner">Couldn’t play. Check your connection.</string>
     <string name="player_failed_mini">Couldn’t play · Tap to retry</string>

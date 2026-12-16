@@ -66,6 +66,8 @@ data class NowPlayingState(
     val pendingAutoplay: Boolean = false,
     val hideFromContinue: Boolean = false,
     val errorMessage: String? = null,
+    /** The name the queue was started under, such as a collection's title. */
+    val queueTitle: String? = null,
 ) {
     val currentEntry: QueueEntry?
         get() = index?.let { queue.getOrNull(it) }
@@ -329,13 +331,14 @@ class NowPlaying(
         )
     }
 
-    fun play(items: List<QueueItem>, startingAt: Int = 0, positionMs: Long = 0L) {
+    fun play(items: List<QueueItem>, startingAt: Int = 0, positionMs: Long = 0L, title: String? = null) {
         if (items.isEmpty() || startingAt !in items.indices) return
         open(
             newIndex = startingAt,
             items = items.map { QueueEntry(item = it) },
             positionMs = positionMs,
             autoplay = true,
+            title = title,
         )
     }
 
@@ -580,8 +583,10 @@ class NowPlaying(
         items: List<QueueEntry>? = null,
         positionMs: Long = 0L,
         autoplay: Boolean = true,
+        title: String? = null,
     ) {
         val targetQueue = items ?: _state.value.queue
+        val queueTitle = if (items != null) title else _state.value.queueTitle
         if (newIndex !in targetQueue.indices) return
 
         saveSession()
@@ -616,6 +621,7 @@ class NowPlaying(
             pendingAutoplay = autoplay,
             hideFromContinue = false,
             errorMessage = null,
+            queueTitle = queueTitle,
         )
         engine.notifyQueueCommandsChanged()
         persistQueue(targetQueue, newIndex)

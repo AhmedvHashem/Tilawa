@@ -315,7 +315,11 @@ fun HomeScreen(
                             onClick = {
                                 if (item != null) {
                                     val idx = favPlayableQueue.indexOf(item).coerceAtLeast(0)
-                                    nowPlaying.play(favPlayableQueue, startingAt = idx)
+                                    nowPlaying.play(
+                                        favPlayableQueue,
+                                        startingAt = idx,
+                                        title = context.getString(R.string.home_favorites),
+                                    )
                                 }
                             },
                             onMoreClick = {

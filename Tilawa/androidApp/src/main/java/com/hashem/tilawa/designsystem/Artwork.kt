@@ -348,6 +348,8 @@ fun SurahArtworkTile(
     modifier: Modifier = Modifier,
     size: Dp = 48.dp,
     cornerRadius: Dp = 12.dp,
+    /** Applied to the calligraphy alone, so it can hand off to a copy flying elsewhere. */
+    glyphModifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     val accent = TilawaTheme.stage.stageAccent
@@ -370,7 +372,7 @@ fun SurahArtworkTile(
             ObsidianGlowBackdrop(modifier = Modifier.fillMaxSize(), glowColor = accent)
             SurahCalligraphyGlyph(
                 chapterId = chapterId,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(glyphModifier),
                 fallbackText = chapterId.toString(),
             )
         } else {
