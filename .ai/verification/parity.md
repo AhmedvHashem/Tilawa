@@ -2,19 +2,21 @@
 
 ## Platform matrix
 
-Baseline reviewed 2026-12-13. Each row summarizes earlier evidence. New requirements remain open until exercised on the target. Record the date, build, OS, package, language, input or assistive technology, scenario, result and remaining gaps for each new run.
+Matrix updated 2026-12-16. Each row summarizes earlier evidence. New requirements remain open until exercised on the target. Record the date, build, OS, package, language, input or assistive technology, scenario, result and remaining gaps for each new run.
 
 | Target | Evidence | Next proof |
 |---|---|---|
 | [macOS](#t3) | Signed local release, playback restart, Arabic captures and offline History, spoken VoiceOver passed | Same-process recovery, live contrast and scaling |
-| [Android](#t4) | Debug APK (`Pixel_10` Android 17), emulator journey (EN/AR RTL, compact & landscape), 39 JVM + 8 emulator tests (isolated `tilawa.state.dir`), spoken TalkBack passed | App diagnostics payload verification, live audio-focus/interruption pass, physical tablet, release signing |
+| [Android](#t4) | Debug APK (`Pixel_10` Android 17), emulator journey (EN/AR RTL, compact & landscape), 41 JVM + 9 emulator tests (isolated `tilawa.state.dir`), spoken TalkBack passed | App diagnostics payload verification, live audio-focus/interruption pass, physical tablet, release signing |
 | [iOS](#t5) | Debug simulator build (`iPhone 18 Pro` & `iPad Pro 13-inch (M5)`, iOS 27.0), simulator journey (EN/AR RTL, compact & regular `NavigationSplitView`), 39 unit + 1 isolated local-fixture UI test (`TILAWA_STATE_DIR`), spoken VoiceOver passed | App diagnostics payload verification, physical iPad, physical Lock Screen widget, live interruption & background auto-advance on device, release signing |
 | [Windows](#t6) | Clean MSIX, bilingual History and offline recovery, spoken Narrator passed | Full installed journey and contrast checks |
-| [Linux](#t7) | GNOME 51 Flatpak, isolated Wayland and X11, simulated sleep, spoken Orca passed | Physical sleep/wake |
+| [Linux](#t7) | GNOME 51 Flatpak, isolated Wayland and X11, simulated sleep, spoken Orca passed | Physical sleep/wake and immediate network recovery |
 
 **Manual screen-reader verification, 2026-12-16.** The user confirmed spoken feedback worked on all five platforms using TalkBack on Android, VoiceOver on iOS and macOS, Narrator on Windows and Orca on Linux. This result supersedes the pending speech checks in earlier test notes. Specific builds, languages and individual flows were not recorded.
 
 All targets still need [release validation](release-checklist.md). Desktop feature parity describes the established preview experience. Older passes do not cover the changes below.
+
+**Android playback regression checks, 2026-12-16.** On [2681bdc](https://github.com/AhmedvHashem/Tilawa/commit/2681bdc77ffb3f7d2ebab549f939f36dd680b3da), 41 JVM tests and 9 instrumented tests on the tablet emulator passed. New cases cover Play and Pause while the next stream loads and Retry after restarting a paused surah. Physical headset testing remains open.
 
 ### Build tool and Sentry verification (2026-12-16)
 
@@ -30,7 +32,7 @@ Gradle 9.6.0 and AGP 9.5.3 passed the shared macOS suite (71 tests) and the Wind
 | Windows x64 | MinGW shared tests, NuGet generation, WinUI build, 125 native assertions and interop smoke passed. A running debug instance locked the original DLL. After flushing Mutagen the same `dev-win.ps1 -BuildOnly` runner used `OutputPath=bin\AlignmentCheck` for the application and tests. |
 | Ubuntu x64 | Linux shared tests, NuGet generation, GTK build, 81 native assertions and interop smoke passed. |
 
-Both C# suites exercise English and Arabic search, provider collisions, chip changes and reuse of the selection when only the search changes. Dependency, resource string and Quran integrity checks passed. These runs did not exercise installed UI navigation, audible playback or performance. Verify the [reference journey](../PORT_ALIGNMENT_PLAN.md#before-starting-mobile) on all three desktops. The follow-up below supersedes the previous Linux-only handling of zero-surah recordings.
+Both C# suites exercise English and Arabic search, provider collisions, chip changes and reuse of the selection when only the search changes. Dependency, resource string and Quran integrity checks passed. These runs did not exercise installed UI navigation, audible playback or performance. Verify the [reference journey](../PORT_ALIGNMENT_PLAN.md#reference-journey) on all three desktops. The follow-up below supersedes the previous Linux-only handling of zero-surah recordings.
 
 ### Desktop recording journey
 

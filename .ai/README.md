@@ -15,6 +15,11 @@ Start with [agent instructions](../AGENTS.md) and the [setup runners](../setup/S
 
 ## Platform status
 
-As of 2026-12-13 the three desktop previews share the established macOS feature set. See [desktop listening checks](verification/parity.md#desktop-listening-checks) and [isolated desktop checks](verification/parity.md#isolated-desktop-checks) for restart, offline, accessibility and packaging results. Android and iOS have catalog prototypes. See the [platform matrix](verification/parity.md#platform-matrix) for the remaining checks.
+As of 2026-12-16, all five native apps implement the v1 listening journey. The [next milestone](ROADMAP.md#committed-for-v1) is to verify feature parity (P11) and installed release packages (T8).
+
+- **macOS, Windows and Linux** ship desktop previews. macOS remains the reference for playback, recording selection and resume. See the [desktop checks](verification/parity.md#isolated-desktop-checks) for packaging and recovery results.
+- **Android and iOS** have working development builds with browsing, playback, queues and a persistent library. [PR #29](https://github.com/AhmedvHashem/Tilawa/pull/29) merged both apps. Device testing, diagnostics checks and release signing remain open.
+
+Spoken screen-reader feedback was confirmed on all five platforms. The [platform matrix](verification/parity.md#platform-matrix) lists the evidence and remaining checks for each target.
 
 Keep phase IDs stable. Update the specifications when behavior or ownership changes, the plans when tasks change, and the evidence log after testing. A roadmap proposal alone never expands v1.

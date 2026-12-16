@@ -1,18 +1,18 @@
 # Aligning Tilawa’s five native apps
 
-2026-12-15 · All three desktop ports follow the common layout and share Kotlin playback rules · Mobile foundations next
+2026-12-16 · All five apps use the common feature layout. Installed-app parity and release validation remain open.
 
 **Use macOS as the starting point for feature structure and app ownership.** Borrow Windows’ explicit page cleanup and native tests. Use the shared Kotlin core as the authority for product rules. The goal is that a developer following a feature can find the same entry point, state owner, core operation and tests on every platform.
 
 This plan fits the existing [technical phases](TECH_PLAN.md) and [mobile-first roadmap](ROADMAP.md). [TECH.md](TECH.md) remains authoritative for architecture and [PRODUCT.md](PRODUCT.md) for behavior. Promote conventions to TECH.md as the pilot proves them. Keep current project roots, native toolkits, bridges and storage formats.
 
-## Before starting mobile
+## Reference journey
 
-Follow [the feature conventions](TECH.md#native-feature-conventions). The [desktop journey checks](verification/parity.md#desktop-recording-journey) cover Reciters → Reciter Detail → Playback in English and Arabic. They verify the queued edition and Back. Keep missing-recording and empty-edition cases in the shared fixtures. The [desktop alignment checks](verification/parity.md#desktop-architecture-alignment) cover every remaining desktop feature, so T4 and T5 can follow the same layout. Track the macOS visual pass and catalog timing comparison separately.
+Follow [the feature conventions](TECH.md#native-feature-conventions). The [desktop journey checks](verification/parity.md#desktop-recording-journey) cover Reciters → Reciter Detail → Playback in English and Arabic, including the queued edition and Back. Keep missing-recording and empty-edition cases in the shared fixtures. Use the [desktop alignment checks](verification/parity.md#desktop-architecture-alignment) and [mobile journey](verification/parity.md#mobile-first-journey) to compare behavior across ports. Track the macOS visual pass and catalog timing comparison separately.
 
 ## Initial assessment
 
-This pre-migration assessment (2026-12-14) weighs feature cohesion, dependency direction, lifecycle ownership and ability to test behavior in isolation. It assesses the source, not release readiness. The two mobile prototypes do not yet exercise enough of the application to rank against desktop.
+This pre-migration assessment (2026-12-14) weighs feature cohesion, dependency direction, lifecycle ownership and ability to test behavior in isolation. It assesses the source, not release readiness. At the time, the mobile prototypes covered too little of the application to compare with desktop.
 
 | Port | What works | First improvement |
 |---|---|---|
@@ -131,7 +131,7 @@ The three desktop ports now have a `RecitersViewModel` ([macOS](../Tilawa/macosA
 
 ### 4. Prove playback, then migrate the remaining features · T2–T8
 
-- [ ] Complete the [mobile first journey](verification/parity.md#mobile-first-journey) before broadening mobile scope. Keep the Android player in its media service and the iOS player at app scope. Verify system controls, interruptions, rapid track changes, relaunch and retry. (Simulator/emulator journeys and automated suites verified; physical lock-screen controls, live hardware interruptions, and screen-reader passes remain open in [parity.md](verification/parity.md#platform-matrix).)
+- [ ] Finish [mobile playback verification](verification/parity.md#platform-matrix). Keep the Android player in its media service and the iOS player at app scope. Android passed locked-screen playback checks. Verify iOS Lock Screen controls and background auto-advance on device, then test live interruptions and headset disconnection on both platforms.
 - [x] Extract Linux `NowPlaying` and `PlaybackController` behind the existing queue tests. Keep GStreamer, sleep and MPRIS handling native. [PlaybackPolicy](../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/domain/policy/PlaybackPolicy.kt) now decides the Previous-surah window, session saving and āyah navigation for all three desktops. Queue list edits stay native.
 - [x] Migrate Home and History together, then Collections including Favorites, Player UI and Settings, on all three desktops. Move shared rows and cards into Components. Preserve safe resume, unavailable saved items, manual ordering and offline access. Check that timing failure never delays audio.
 - [x] Finish replacing global lookups and window-owned feature logic on desktop. Windows retired `Services` and Linux retired its partial `MainWindow`. Keep debugging, packaging and generated resources platform-local. Update TECH.md and the [parity log](verification/parity.md) with accepted conventions, exceptions and actual results.

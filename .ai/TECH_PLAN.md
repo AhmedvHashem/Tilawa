@@ -2,7 +2,7 @@
 
 Use the [architecture](TECH.md) and [product specification](PRODUCT.md) for current requirements. See the [product plan](PRODUCT_PLAN.md) for P0–P11 and the [platform baseline](README.md#platform-status) for delivery status. See [verification history](verification/parity.md) for dated runs.
 
-The [port alignment plan](PORT_ALIGNMENT_PLAN.md) coordinates work across T1–T8. Before expanding the mobile prototypes, verify Reciters → Reciter Detail → Playback across all three desktops. Continue the remaining desktop migration alongside T4 and T5.
+The [port alignment plan](PORT_ALIGNMENT_PLAN.md) coordinates work across T1–T8. The [desktop recording journey](verification/parity.md#desktop-recording-journey) established the reference for Android and iOS. Both mobile apps now implement that journey. Finish the outstanding device checks in T4 and T5 and verify all five installed apps in T8.
 
 ## Planning rules
 
@@ -205,7 +205,7 @@ Tasks:
 - [x] Provide media notification (with calligraphy artwork), audio focus, noisy-route/headset handling and system transport controls (`TilawaPlaybackService` + `TilawaForwardingPlayer` via `ForwardingSimpleBasePlayer` + trusted-controller `onConnect`).
 - [x] Bind the library destinations (History, Favorites, custom collections) to the shared durable store (with `android:allowBackup="false"`, `android:fullBackupContent="false"`, and Android 12+ `dataExtractionRules` keeping local listening data off backup/transfer).
 - [x] Implement every required state from `PRODUCT.md`, including no results and offline recovery.
-- [x] Add Compose navigation/UI journey and gesture tests (`MobileJourneyUiTest`, `AyahLensGestureTest`), playback-service disconnect/lifecycle tests (`TilawaPlaybackServiceTest`), an isolated durable-store round-trip test (`DurableStoreRoundTripTest` via `tilawa.state.dir`), and 39 JVM tests and 8 emulator tests (7 earlier instrumented tests on Pixel 6).
+- [x] Add Compose navigation/UI journey and gesture tests (`MobileJourneyUiTest`, `AyahLensGestureTest`), playback-service disconnect/lifecycle tests (`TilawaPlaybackServiceTest`), an isolated durable-store round-trip test (`DurableStoreRoundTripTest` via `tilawa.state.dir`), and 41 JVM tests and 9 emulator tests (7 earlier instrumented tests on Pixel 6).
 
 Acceptance: compact phone, OS keyguard locked-screen controls, locked-screen surah auto-advance (`isForeground=true`), and landscape `NavigationRail` verified on `Pixel_10` and physical Pixel 6 (Android 17); full T4 acceptance still requires consented app payload verification, tablet two-pane hardware verification, live external audio-focus/call interruption and headset-unplug pass, and release signing.
 
