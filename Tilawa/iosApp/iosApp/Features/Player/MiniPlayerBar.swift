@@ -6,15 +6,40 @@ import SwiftUI
 struct MiniPlayerBar: View {
     @ObservedObject var nowPlaying: NowPlaying
     @ObservedObject private var player: PlaybackController
-    var usesSystemGlassContainer: Bool = false
+    /// Takes the tab bar accessory's metrics, where the system draws the glass.
+    var usesSystemGlassContainer: Bool
+    /// Whether the bar draws its own glass. Off where the system draws it, or where the bar blends into the stage.
+    var showsGlass: Bool
+    /// Replaces opening Now Playing, for the copy that heads the queue.
+    var onOpen: (() -> Void)?
+    var openIdentifier: String
+    /// Reports the tile's frame in the named space, for the calligraphy that flies from it.
+    var tileSpace: String?
+    var onTileFrame: ((CGRect) -> Void)?
+    var hidesTileGlyph: Bool
 
     @Environment(\.navigator) private var navigator
     @Environment(\.tilawaAccent) private var accent
 
-    init(nowPlaying: NowPlaying, usesSystemGlassContainer: Bool = false) {
+    init(
+        nowPlaying: NowPlaying,
+        usesSystemGlassContainer: Bool = false,
+        showsGlass: Bool? = nil,
+        onOpen: (() -> Void)? = nil,
+        openIdentifier: String = "mini_player_open",
+        tileSpace: String? = nil,
+        onTileFrame: ((CGRect) -> Void)? = nil,
+        hidesTileGlyph: Bool = false
+    ) {
         self.nowPlaying = nowPlaying
         self._player = ObservedObject(wrappedValue: nowPlaying.player)
         self.usesSystemGlassContainer = usesSystemGlassContainer
+        self.showsGlass = showsGlass ?? !usesSystemGlassContainer
+        self.onOpen = onOpen
+        self.openIdentifier = openIdentifier
+        self.tileSpace = tileSpace
+        self.onTileFrame = onTileFrame
+        self.hidesTileGlyph = hidesTileGlyph
     }
 
     var body: some View {
@@ -24,11 +49,11 @@ struct MiniPlayerBar: View {
             .frame(minHeight: usesSystemGlassContainer ? 48 : 54)
             .contentShape(Rectangle())
 
-        if usesSystemGlassContainer {
-            content
-        } else {
+        if showsGlass {
             content
                 .tilawaGlass(in: Capsule())
+        } else {
+            content
         }
     }
 
@@ -38,6 +63,8 @@ struct MiniPlayerBar: View {
                 if nowPlaying.errorMessage != nil {
                     TilawaHaptics.impact(.medium)
                     nowPlaying.retry()
+                } else if let onOpen {
+                    onOpen()
                 } else if nowPlaying.current != nil {
                     navigator.openNowPlaying()
                 } else {
@@ -45,7 +72,12 @@ struct MiniPlayerBar: View {
                 }
             } label: {
                 HStack(spacing: 10) {
-                    SurahTile(chapterId: nowPlaying.current?.chapter.id, size: 34, radius: 9)
+                    SurahTile(chapterId: nowPlaying.current?.chapter.id, size: 34, radius: 9, showsGlyph: !hidesTileGlyph)
+                        .onGeometryChange(for: CGRect.self) { proxy in
+                            tileSpace.map { proxy.frame(in: .named($0)) } ?? .zero
+                        } action: { frame in
+                            onTileFrame?(frame)
+                        }
 
                     VStack(alignment: .leading, spacing: 1) {
                         if let item = nowPlaying.current {
@@ -82,7 +114,7 @@ struct MiniPlayerBar: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("mini_player_open")
+            .accessibilityIdentifier(openIdentifier)
             .accessibilityHint(
                 nowPlaying.errorMessage != nil
                     ? Text("Retry")
@@ -145,6 +177,30 @@ struct MiniPlayerBar: View {
             }
             .environment(\.layoutDirection, .leftToRight)
         }
+    }
+}
+
+/// The resting mini player. It reports where it sits so Now Playing can slide out of it, hides while Now
+/// Playing is out, and a vertical drag on it pulls Now Playing up under the finger.
+struct MiniPlayerDock: View {
+    @ObservedObject var sheet: PlayerSheetModel
+    /// Observed so the swipe turns on once a restored session loads after launch.
+    @ObservedObject var nowPlaying: NowPlaying
+    var usesSystemGlassContainer = false
+
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
+        MiniPlayerBar(nowPlaying: nowPlaying, usesSystemGlassContainer: usesSystemGlassContainer)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                sheet.miniFrame = frame
+                sheet.miniUsesSystemGlass = usesSystemGlassContainer
+            }
+            .opacity(sheet.hidesDock ? 0 : 1)
+            .highPriorityGesture(
+                sheet.dragGesture(router: router),
+                including: nowPlaying.current == nil || nowPlaying.errorMessage != nil ? .subviews : .all
+            )
     }
 }
 

@@ -58,15 +58,16 @@ final class MobileJourneyUITests: XCTestCase {
         XCTAssertTrue(miniOpen.label.contains("Al-Fatihah"))
         XCTAssertEqual(playPauseButton.value as? String, "Playing")
 
-        // Open Now Playing and inspect Queue sheet
-        miniOpen.tap()
+        // Swipe Now Playing up out of the mini player, open the queue in place, then return to the player
+        miniOpen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
         let queueButton = app.buttons["now_playing_queue_button"]
         XCTAssertTrue(queueButton.waitForExistence(timeout: 10))
         queueButton.tap()
-        XCTAssertTrue(app.navigationBars["Queue"].waitForExistence(timeout: 5))
-        let closeQueue = app.buttons["Close"]
-        XCTAssertTrue(closeQueue.waitForExistence(timeout: 5))
-        closeQueue.tap()
+        let queueHeader = app.buttons["now_playing_queue_header"]
+        wait(for: [expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: queueHeader)], timeout: 5)
+        queueHeader.tap()
+        wait(for: [expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: queueButton)], timeout: 5)
 
         // Drag the seekbar forward on the 25s fixture WAV and verify playback actually seeks past 0:10
         let scrubber = app.otherElements["now_playing_scrubber"]
@@ -105,5 +106,10 @@ final class MobileJourneyUITests: XCTestCase {
         let restoredPlayPause = app.buttons["mini_player_play_pause"]
         XCTAssertTrue(restoredPlayPause.waitForExistence(timeout: 10))
         wait(for: [expectation(for: NSPredicate(format: "value == %@", "Paused"), evaluatedWith: restoredPlayPause)], timeout: 10)
+
+        // The restored mini player swipes Now Playing up on the launch tab, without visiting another tab first
+        restoredMini.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+        XCTAssertTrue(app.buttons["now_playing_queue_button"].waitForExistence(timeout: 5))
     }
 }

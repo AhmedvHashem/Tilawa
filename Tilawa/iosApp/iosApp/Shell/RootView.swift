@@ -9,6 +9,9 @@ struct RootView: View {
     @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.system
     @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
     @AppStorage(Diagnostics.consentKey) private var shareDiagnostics: Bool?
+    /// Held without observing, so a drag on Now Playing doesn't re-render the whole shell each frame.
+    @State private var playerSheet = PlayerSheetModel()
+    @State private var playerCoversScreen = false
 
     var body: some View {
         let isCompact = horizontalSizeClass != .regular
@@ -19,9 +22,21 @@ struct RootView: View {
                 regularShell
             }
         }
-        .onAppear { router.isCompact = isCompact }
+        .accessibilityHidden(playerCoversScreen)
+        // Now Playing slides over everything, tab bar included, out of the mini player.
+        .overlay {
+            NowPlayingView(sheet: playerSheet)
+                .tint(accent.darkStageColor)
+        }
+        .onChange(of: router.showsNowPlaying) { _, open in playerSheet.settle(open: open) }
+        .onReceive(playerSheet.$coversScreen.removeDuplicates()) { playerCoversScreen = $0 }
+        .onAppear {
+            router.isCompact = isCompact
+            if router.showsNowPlaying { playerSheet.settle(open: true) }
+        }
         .onChange(of: isCompact) { _, next in router.isCompact = next }
-        .preferredColorScheme(appearance.preferredColorScheme)
+        // The stage is always dark; once it covers the screen the status bar follows it.
+        .preferredColorScheme(playerCoversScreen ? .dark : appearance.preferredColorScheme)
         .tint(accent.color)
         .environment(\.tilawaAccent, accent.color)
         .environment(\.tilawaAccentChoice, accent)
@@ -49,21 +64,6 @@ struct RootView: View {
         .task {
             await dependencies.catalog.load()
         }
-        .fullScreenCover(isPresented: $router.showsNowPlaying) {
-            NowPlayingView()
-                .environmentObject(dependencies.catalog)
-                .environmentObject(dependencies.userLibrary)
-                .environmentObject(dependencies.history)
-                .environmentObject(dependencies.nowPlaying)
-                .environmentObject(router)
-                .environment(\.navigator, Navigator(router))
-                .environment(\.playbackActions, dependencies.playbackActions)
-                .environment(\.listeningHistory, dependencies.history)
-                .environment(\.surahLengths, dependencies.surahLengths)
-                .environment(\.tilawaAccent, accent.color)
-                .environment(\.tilawaAccentChoice, accent)
-                .tint(accent.darkStageColor)
-        }
         .sheet(isPresented: $router.showsSettings) {
             SettingsView()
                 .preferredColorScheme(appearance.preferredColorScheme)
@@ -80,7 +80,7 @@ struct RootView: View {
         .tilawaCollectionNamingAlert(
             router: router,
             userLibrary: dependencies.userLibrary,
-            isActiveHost: !router.showsNowPlaying && !router.showsQueue
+            isActiveHost: true
         )
     }
 
@@ -114,11 +114,11 @@ struct RootView: View {
         if #available(iOS 26.0, *) {
             tabs
                 .tabViewBottomAccessory {
-                    MiniPlayerBar(nowPlaying: dependencies.nowPlaying, usesSystemGlassContainer: true)
+                    MiniPlayerDock(sheet: playerSheet, nowPlaying: dependencies.nowPlaying, usesSystemGlassContainer: true)
                 }
         } else {
             tabs.safeAreaInset(edge: .bottom, spacing: 0) {
-                MiniPlayerBar(nowPlaying: dependencies.nowPlaying)
+                MiniPlayerDock(sheet: playerSheet, nowPlaying: dependencies.nowPlaying)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 6)
             }
@@ -160,7 +160,7 @@ struct RootView: View {
     }
 
     private var regularMiniPlayerBar: some View {
-        MiniPlayerBar(nowPlaying: dependencies.nowPlaying)
+        MiniPlayerDock(sheet: playerSheet, nowPlaying: dependencies.nowPlaying)
             .frame(maxWidth: 560)
             .padding(.horizontal, 20)
             .padding(.bottom, 12)

@@ -20,6 +20,8 @@ struct SurahTile: View {
     var size: CGFloat = 62
     var radius: CGFloat = 12
     var shadowed: Bool = false
+    /// Off while a copy of the calligraphy flies in from or out to this tile.
+    var showsGlyph: Bool = true
 
     @Environment(\.tilawaAccent) private var accent
     @Environment(\.colorSchemeContrast) private var contrast
@@ -32,6 +34,7 @@ struct SurahTile: View {
                 if SurahCalligraphy.glyphPath(for: chapterId) != nil {
                     SurahGlyph(chapterId: chapterId)
                         .fill(Theme.goldLeafGradient)
+                        .opacity(showsGlyph ? 1 : 0)
                 } else {
                     Text(chapterId.localizedString)
                         .font(.system(size: size * 0.42, design: .serif))
