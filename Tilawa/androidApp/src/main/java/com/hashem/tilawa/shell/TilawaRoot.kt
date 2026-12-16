@@ -1,0 +1,732 @@
+package com.hashem.tilawa.shell
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.hashem.tilawa.R
+import com.hashem.tilawa.app.AppDependencies
+import com.hashem.tilawa.components.ContinueState
+import com.hashem.tilawa.components.StateMessage
+import com.hashem.tilawa.components.SurahActionRequest
+import com.hashem.tilawa.components.SurahActionSheetsHost
+import com.hashem.tilawa.designsystem.LocalMiniPlayerInset
+import com.hashem.tilawa.designsystem.ObsidianGlowBackdrop
+import com.hashem.tilawa.designsystem.TilawaDarkStageTheme
+import com.hashem.tilawa.designsystem.TilawaIcons
+import com.hashem.tilawa.designsystem.TilawaTheme
+import com.hashem.tilawa.features.collections.CollectionScreen
+import com.hashem.tilawa.features.history.HistoryScreen
+import com.hashem.tilawa.features.history.HistoryViewModel
+import com.hashem.tilawa.features.home.HomeScreen
+import com.hashem.tilawa.features.library.LibraryScreen
+import com.hashem.tilawa.features.library.LibrarySelection
+import com.hashem.tilawa.features.player.MiniPlayerBar
+import com.hashem.tilawa.features.player.NowPlayingScreen
+import com.hashem.tilawa.features.player.QueueSheet
+import com.hashem.tilawa.features.reciterdetail.ReciterDetailScreen
+import com.hashem.tilawa.features.reciterdetail.ReciterDetailViewModel
+import com.hashem.tilawa.features.reciters.RecitersScreen
+import com.hashem.tilawa.features.reciters.RecitersViewModel
+import com.hashem.tilawa.features.settings.SettingsScreen
+import com.hashem.tilawa.library.Catalog
+import com.hashem.tilawa.library.CatalogKey
+import com.hashem.tilawa.library.ListeningHistory
+import com.hashem.tilawa.library.UserLibrary
+import com.hashem.tilawa.platform.AppearanceChoice
+import com.hashem.tilawa.platform.AppPreferences
+import com.hashem.tilawa.platform.Diagnostics
+import com.hashem.tilawa.playback.NowPlaying
+import com.hashem.tilawa.playback.SurahLengths
+import kotlinx.coroutines.launch
+
+@Composable
+fun TilawaRoot(
+    dependencies: AppDependencies,
+    router: AppRouter,
+    modifier: Modifier = Modifier,
+) {
+    TilawaRoot(
+        catalog = dependencies.catalog,
+        history = dependencies.history,
+        userLibrary = dependencies.userLibrary,
+        nowPlaying = dependencies.nowPlaying,
+        surahLengths = dependencies.surahLengths,
+        preferences = dependencies.preferences,
+        router = router,
+        modifier = modifier,
+    )
+}
+
+@Composable
+fun TilawaRoot(
+    catalog: Catalog,
+    history: ListeningHistory,
+    userLibrary: UserLibrary,
+    nowPlaying: NowPlaying,
+    surahLengths: SurahLengths,
+    preferences: AppPreferences,
+    router: AppRouter,
+    modifier: Modifier = Modifier,
+) {
+    val appearance by preferences.appearance.collectAsStateWithLifecycle()
+    val accent by preferences.accent.collectAsStateWithLifecycle()
+    val shareDiagnostics by preferences.shareDiagnostics.collectAsStateWithLifecycle()
+    val catalogState by catalog.state.collectAsStateWithLifecycle()
+    val routerState by router.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val activeLocaleTag = LocalConfiguration.current.locales[0]?.toLanguageTag().orEmpty()
+
+    var activeActionRequest by remember { mutableStateOf<SurahActionRequest?>(null) }
+    var attemptedRestore by remember { mutableStateOf(false) }
+
+    LaunchedEffect(activeLocaleTag) {
+        nowPlaying.refreshPresentation()
+    }
+
+    LaunchedEffect(catalog) {
+        catalog.load()
+    }
+
+    LaunchedEffect(catalogState.isLoaded) {
+        if (catalogState.isLoaded && !attemptedRestore) {
+            attemptedRestore = true
+            if (nowPlaying.state.value.current == null) {
+                ContinueState.resolve(
+                    sessions = history.sessions.value,
+                    current = null,
+                    catalog = catalog,
+                ).resumable?.let { session ->
+                    nowPlaying.restore(session, catalog)
+                }
+            }
+        }
+    }
+
+    BackHandler(enabled = activeActionRequest != null || routerState.canPopBack) {
+        if (activeActionRequest != null) {
+            activeActionRequest = null
+        } else {
+            router.popBack()
+        }
+    }
+
+    val recitersViewModel: RecitersViewModel = viewModel(
+        key = "reciters-vm",
+        factory = RecitersViewModel.factory(catalog),
+    )
+    val historyViewModel: HistoryViewModel = viewModel(
+        key = "history-vm",
+        factory = HistoryViewModel.factory(history, catalog),
+    )
+    val routeStores: RouteViewModelStores = viewModel(key = "route-stores")
+
+    LaunchedEffect(routerState.stacks) {
+        val activeEntryIds = routerState.stacks.values
+            .asSequence()
+            .flatten()
+            .filterIsInstance<AppRoute.ReciterDetail>()
+            .map { it.entryId }
+            .toSet()
+        routeStores.retainOnly(activeEntryIds)
+    }
+
+    TilawaTheme(appearance = appearance, accent = accent) {
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            modifier = modifier.fillMaxSize(),
+        ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val isExpandedWidth = maxWidth >= 600.dp
+                val isTwoPaneTablet = maxWidth >= 840.dp && maxHeight >= 480.dp
+                val layoutType = if (isExpandedWidth) {
+                    NavigationSuiteType.NavigationRail
+                } else {
+                    NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
+                }
+                val isNavigationBar = layoutType == NavigationSuiteType.NavigationBar
+                val isDarkTheme = when (appearance) {
+                    AppearanceChoice.SYSTEM -> isSystemInDarkTheme()
+                    AppearanceChoice.LIGHT -> false
+                    AppearanceChoice.DARK -> true
+                }
+                val showsTwoPaneReciters = isTwoPaneTablet &&
+                    routerState.currentTab == AppTab.RECITERS &&
+                    (routerState.currentRoute == null || routerState.currentRoute is AppRoute.ReciterDetail)
+                val isDarkStage = routerState.isNowPlayingExpanded ||
+                    (!showsTwoPaneReciters && routerState.currentRoute is AppRoute.ReciterDetail)
+                val view = LocalView.current
+                if (!view.isInEditMode) {
+                    SideEffect {
+                        val activity = view.context.findActivity() ?: return@SideEffect
+                        val controller = WindowInsetsControllerCompat(activity.window, view)
+                        controller.isAppearanceLightStatusBars = !(isDarkTheme || isDarkStage)
+                        controller.isAppearanceLightNavigationBars = !(isDarkTheme || routerState.isNowPlayingExpanded)
+                    }
+                }
+
+                Box(modifier = Modifier.fillMaxSize()) {
+                    NavigationSuiteScaffold(
+                        layoutType = layoutType,
+                        containerColor = MaterialTheme.colorScheme.background,
+                        navigationSuiteItems = {
+                            AppTab.entries.forEach { tab ->
+                                val selected = routerState.currentTab == tab
+                                val icon = when (tab) {
+                                    AppTab.HOME -> Icons.Rounded.Home
+                                    AppTab.RECITERS -> TilawaIcons.People
+                                    AppTab.LIBRARY -> TilawaIcons.LibraryMusic
+                                }
+                                item(
+                                    selected = selected,
+                                    onClick = { router.selectTab(tab) },
+                                    icon = { Icon(icon, contentDescription = null) },
+                                    label = { Text(stringResource(tab.labelRes)) },
+                                )
+                            }
+                        },
+                    ) {
+                        val density = LocalDensity.current
+                        var miniPlayerHeight by remember { mutableStateOf(78.dp) }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .let { base ->
+                                    if (isNavigationBar) base else base.navigationBarsPadding()
+                                },
+                        ) {
+                            CompositionLocalProvider(LocalMiniPlayerInset provides miniPlayerHeight) {
+                                ActiveDestinationContent(
+                                    routerState = routerState,
+                                    router = router,
+                                    catalog = catalog,
+                                    history = history,
+                                    userLibrary = userLibrary,
+                                    nowPlaying = nowPlaying,
+                                    surahLengths = surahLengths,
+                                    preferences = preferences,
+                                    recitersViewModel = recitersViewModel,
+                                    historyViewModel = historyViewModel,
+                                    routeStores = routeStores,
+                                    isExpandedWidth = isExpandedWidth,
+                                    isTwoPaneTablet = isTwoPaneTablet,
+                                    onOpenActions = { activeActionRequest = it },
+                                )
+                            }
+
+                            Box(
+                                contentAlignment = Alignment.BottomCenter,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color.Transparent,
+                                                MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
+                                            ),
+                                        ),
+                                    )
+                                    .onSizeChanged { size ->
+                                        val measured = with(density) { size.height.toDp() }
+                                        if (measured > 0.dp) miniPlayerHeight = measured
+                                    },
+                            ) {
+                                MiniPlayerBar(
+                                    nowPlaying = nowPlaying,
+                                    onExpand = router::expandNowPlaying,
+                                    modifier = if (isTwoPaneTablet) Modifier.widthIn(max = 560.dp) else Modifier,
+                                )
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = routerState.isNowPlayingExpanded,
+                        enter = slideInVertically { it } + fadeIn(),
+                        exit = slideOutVertically { it } + fadeOut(),
+                    ) {
+                        NowPlayingScreen(
+                            nowPlaying = nowPlaying,
+                            userLibrary = userLibrary,
+                            onCollapse = router::collapseNowPlaying,
+                            onOpenQueue = router::openQueue,
+                            onOpenReciter = router::openReciter,
+                            onOpenRecording = router::openRecording,
+                            onOpenActions = { activeActionRequest = it },
+                        )
+                    }
+
+                    if (routerState.isQueueOpen) {
+                        QueueSheet(
+                            nowPlaying = nowPlaying,
+                            userLibrary = userLibrary,
+                            surahLengths = surahLengths,
+                            onDismiss = router::closeQueue,
+                            onOpenReciter = router::openReciter,
+                            onOpenRecording = router::openRecording,
+                            onOpenActions = { activeActionRequest = it },
+                        )
+                    }
+
+                    SurahActionSheetsHost(
+                        request = activeActionRequest,
+                        catalog = catalog,
+                        userLibrary = userLibrary,
+                        onDismiss = { activeActionRequest = null },
+                        onNewCollection = { recording -> router.showNewCollection(addingRecording = recording) },
+                    )
+
+                    routerState.namingDialog?.let { naming ->
+                        CollectionNamingDialog(
+                            naming = naming,
+                            onDismiss = router::dismissNamingDialog,
+                            onConfirm = { enteredName ->
+                                router.dismissNamingDialog()
+                                if (naming.collectionId != null) {
+                                    userLibrary.rename(naming.collectionId, enteredName)
+                                } else {
+                                    scope.launch {
+                                        val created = userLibrary.create(
+                                            named = enteredName,
+                                            addingRecording = naming.addingRecording,
+                                        ) ?: return@launch
+                                        if (naming.addingRecording == null) {
+                                            router.openCollection(
+                                                collectionId = created.id,
+                                                replaceLibrary = isTwoPaneTablet && routerState.currentTab == AppTab.LIBRARY,
+                                            )
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+
+                    if (Diagnostics.isAvailable && shareDiagnostics == null) {
+                        AlertDialog(
+                            onDismissRequest = { preferences.setShareDiagnostics(false) },
+                            title = { Text(stringResource(R.string.settings_consent_title)) },
+                            text = { Text(stringResource(R.string.settings_consent_message)) },
+                            confirmButton = {
+                                TextButton(onClick = { preferences.setShareDiagnostics(true) }) {
+                                    Text(stringResource(R.string.settings_consent_share))
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { preferences.setShareDiagnostics(false) }) {
+                                    Text(stringResource(R.string.settings_consent_dont_share))
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveDestinationContent(
+    routerState: RouterState,
+    router: AppRouter,
+    catalog: Catalog,
+    history: ListeningHistory,
+    userLibrary: UserLibrary,
+    nowPlaying: NowPlaying,
+    surahLengths: SurahLengths,
+    preferences: AppPreferences,
+    recitersViewModel: RecitersViewModel,
+    historyViewModel: HistoryViewModel,
+    routeStores: RouteViewModelStores,
+    isExpandedWidth: Boolean,
+    isTwoPaneTablet: Boolean,
+    onOpenActions: (SurahActionRequest) -> Unit,
+) {
+    val route = routerState.currentRoute
+
+    // Tablet two-pane list/detail on Reciters tab (width >= 840dp & height >= 480dp)
+    if (isTwoPaneTablet &&
+        routerState.currentTab == AppTab.RECITERS &&
+        (route == null || route is AppRoute.ReciterDetail)
+    ) {
+        val activeDetail: AppRoute.ReciterDetail? = route
+        Row(modifier = Modifier.fillMaxSize()) {
+            RecitersScreen(
+                viewModel = recitersViewModel,
+                catalog = catalog,
+                userLibrary = userLibrary,
+                focusSearchToken = routerState.focusRecitersSearchToken,
+                selectedReciterKey = activeDetail?.let { CatalogKey(it.provider, it.reciterId) },
+                onOpenReciter = { reciter, edition ->
+                    if (edition != null) {
+                        router.openRecording(reciter.provider, reciter.id, edition.id, replaceDetail = true)
+                    } else {
+                        router.openReciter(reciter.provider, reciter.id, replaceDetail = true)
+                    }
+                },
+                onPlayEdition = { edition ->
+                    val queue = catalog.queue(edition)
+                    if (queue.isNotEmpty()) nowPlaying.play(queue)
+                },
+                modifier = Modifier.weight(0.42f),
+            )
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Box(modifier = Modifier.weight(0.58f)) {
+                if (activeDetail != null) {
+                    key(activeDetail.entryId) {
+                        val entryOwner = routeStores.ownerFor(activeDetail.entryId)
+                        val detailVm: ReciterDetailViewModel = viewModel(
+                            viewModelStoreOwner = entryOwner,
+                            key = "reciter-${activeDetail.entryId}",
+                            factory = ReciterDetailViewModel.factory(
+                                provider = activeDetail.provider,
+                                reciterId = activeDetail.reciterId,
+                                catalog = catalog,
+                                initialEditionId = activeDetail.initialEditionId,
+                                initialChapterId = activeDetail.initialChapterId,
+                            ),
+                        )
+                        ReciterDetailScreen(
+                            viewModel = detailVm,
+                            catalog = catalog,
+                            userLibrary = userLibrary,
+                            nowPlaying = nowPlaying,
+                            surahLengths = surahLengths,
+                            onBack = { router.popBack() },
+                            onOpenActions = onOpenActions,
+                            showBackButton = false,
+                        )
+                    }
+                } else {
+                    TilawaDarkStageTheme {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            ObsidianGlowBackdrop(modifier = Modifier.fillMaxSize(), isHeroStage = true)
+                            StateMessage(
+                                icon = TilawaIcons.People,
+                                title = stringResource(R.string.reciters_select_title),
+                                message = stringResource(R.string.reciters_select_message),
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    // Tablet two-pane list/detail on Library tab (width >= 840dp & height >= 480dp)
+    if (isTwoPaneTablet &&
+        routerState.currentTab == AppTab.LIBRARY &&
+        (route == null || route is AppRoute.History || route is AppRoute.Collection)
+    ) {
+        val activeLibrarySelection = when (route) {
+            is AppRoute.Collection -> LibrarySelection.Collection(route.collectionId)
+            else -> LibrarySelection.History
+        }
+        Row(modifier = Modifier.fillMaxSize()) {
+            LibraryScreen(
+                catalog = catalog,
+                history = history,
+                userLibrary = userLibrary,
+                selectedDestination = activeLibrarySelection,
+                onOpenHistory = { router.openHistory(replaceLibrary = true) },
+                onOpenFavorites = { router.openFavorites(replaceLibrary = true) },
+                onOpenCollection = { router.openCollection(it, replaceLibrary = true) },
+                onNewCollection = { router.showNewCollection() },
+                modifier = Modifier.weight(0.36f),
+            )
+            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Box(modifier = Modifier.weight(0.64f)) {
+                when (route) {
+                    is AppRoute.Collection -> key(route.collectionId) {
+                        CollectionScreen(
+                            collectionId = route.collectionId,
+                            catalog = catalog,
+                            userLibrary = userLibrary,
+                            nowPlaying = nowPlaying,
+                            surahLengths = surahLengths,
+                            onBack = { router.popBack() },
+                            onRenameCollection = router::showRenameCollection,
+                            onDeletedCollection = { deletedId ->
+                                router.removeCollectionRoutes(deletedId)
+                            },
+                            onOpenReciter = router::openReciter,
+                            onOpenRecording = router::openRecording,
+                            onOpenActions = onOpenActions,
+                            showBackButton = false,
+                        )
+                    }
+
+                    else -> HistoryScreen(
+                        viewModel = historyViewModel,
+                        history = history,
+                        catalog = catalog,
+                        userLibrary = userLibrary,
+                        nowPlaying = nowPlaying,
+                        onBack = { router.popBack() },
+                        onOpenReciter = router::openReciter,
+                        onOpenRecording = router::openRecording,
+                        onOpenActions = onOpenActions,
+                        showBackButton = false,
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    when (route) {
+        null -> {
+            when (routerState.currentTab) {
+                AppTab.HOME -> HomeScreen(
+                    catalog = catalog,
+                    history = history,
+                    userLibrary = userLibrary,
+                    nowPlaying = nowPlaying,
+                    surahLengths = surahLengths,
+                    isExpandedWidth = isExpandedWidth,
+                    onSearchTap = { router.openRecitersCatalog(focusSearch = true) },
+                    onOpenSettings = router::openSettings,
+                    onOpenHistory = router::openHistory,
+                    onOpenFavorites = router::openFavorites,
+                    onSeeAllReciters = { router.openRecitersCatalog(focusSearch = false) },
+                    onOpenReciter = router::openReciter,
+                    onOpenRecording = router::openRecording,
+                    onOpenActions = onOpenActions,
+                )
+
+                AppTab.RECITERS -> RecitersScreen(
+                    viewModel = recitersViewModel,
+                    catalog = catalog,
+                    userLibrary = userLibrary,
+                    focusSearchToken = routerState.focusRecitersSearchToken,
+                    onOpenReciter = { reciter, edition ->
+                        if (edition != null) {
+                            router.openRecording(reciter.provider, reciter.id, edition.id)
+                        } else {
+                            router.openReciter(reciter.provider, reciter.id)
+                        }
+                    },
+                    onPlayEdition = { edition ->
+                        val queue = catalog.queue(edition)
+                        if (queue.isNotEmpty()) nowPlaying.play(queue)
+                    },
+                )
+
+                AppTab.LIBRARY -> LibraryScreen(
+                    catalog = catalog,
+                    history = history,
+                    userLibrary = userLibrary,
+                    onOpenHistory = router::openHistory,
+                    onOpenFavorites = router::openFavorites,
+                    onOpenCollection = router::openCollection,
+                    onNewCollection = { router.showNewCollection() },
+                )
+            }
+        }
+
+        is AppRoute.ReciterDetail -> {
+            key(route.entryId) {
+                val entryOwner = routeStores.ownerFor(route.entryId)
+                val detailVm: ReciterDetailViewModel = viewModel(
+                    viewModelStoreOwner = entryOwner,
+                    key = "reciter-${route.entryId}",
+                    factory = ReciterDetailViewModel.factory(
+                        provider = route.provider,
+                        reciterId = route.reciterId,
+                        catalog = catalog,
+                        initialEditionId = route.initialEditionId,
+                        initialChapterId = route.initialChapterId,
+                    ),
+                )
+                ReciterDetailScreen(
+                    viewModel = detailVm,
+                    catalog = catalog,
+                    userLibrary = userLibrary,
+                    nowPlaying = nowPlaying,
+                    surahLengths = surahLengths,
+                    onBack = { router.popBack() },
+                    onOpenActions = onOpenActions,
+                )
+            }
+        }
+
+        is AppRoute.History -> HistoryScreen(
+            viewModel = historyViewModel,
+            history = history,
+            catalog = catalog,
+            userLibrary = userLibrary,
+            nowPlaying = nowPlaying,
+            onBack = { router.popBack() },
+            onOpenReciter = router::openReciter,
+            onOpenRecording = router::openRecording,
+            onOpenActions = onOpenActions,
+        )
+
+        is AppRoute.Collection -> key(route.collectionId) {
+            CollectionScreen(
+                collectionId = route.collectionId,
+                catalog = catalog,
+                userLibrary = userLibrary,
+                nowPlaying = nowPlaying,
+                surahLengths = surahLengths,
+                onBack = { router.popBack() },
+                onRenameCollection = router::showRenameCollection,
+                onDeletedCollection = { deletedId ->
+                    router.removeCollectionRoutes(deletedId)
+                },
+                onOpenReciter = router::openReciter,
+                onOpenRecording = router::openRecording,
+                onOpenActions = onOpenActions,
+            )
+        }
+
+        is AppRoute.Settings -> SettingsScreen(
+            preferences = preferences,
+            onBack = { router.popBack() },
+            onAccentChanged = nowPlaying::refreshPresentation,
+        )
+    }
+}
+
+@Composable
+private fun CollectionNamingDialog(
+    naming: CollectionNamingState,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var name by remember(naming) { mutableStateOf(naming.initialName) }
+    val isCreating = naming.collectionId == null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(
+                    if (isCreating) R.string.library_new_collection else R.string.library_rename_collection
+                )
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (isCreating) {
+                    Text(
+                        text = stringResource(R.string.library_new_collection_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.library_collection_name)) },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.trim().isNotEmpty(),
+                onClick = { onConfirm(name) },
+            ) {
+                Text(stringResource(if (isCreating) R.string.action_create else R.string.action_rename))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
+internal class RouteViewModelStores : ViewModel() {
+    private val owners = LinkedHashMap<Long, EntryViewModelStoreOwner>()
+
+    fun ownerFor(entryId: Long): ViewModelStoreOwner =
+        owners.getOrPut(entryId) { EntryViewModelStoreOwner() }
+
+    fun retainOnly(activeIds: Set<Long>) {
+        val iterator = owners.entries.iterator()
+        while (iterator.hasNext()) {
+            val (id, owner) = iterator.next()
+            if (id !in activeIds) {
+                owner.clear()
+                iterator.remove()
+            }
+        }
+    }
+
+    override fun onCleared() {
+        owners.values.forEach { it.clear() }
+        owners.clear()
+    }
+
+    private class EntryViewModelStoreOwner : ViewModelStoreOwner {
+        override val viewModelStore: ViewModelStore = ViewModelStore()
+        fun clear() = viewModelStore.clear()
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}

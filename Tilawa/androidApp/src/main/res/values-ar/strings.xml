@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">تلاوة</string>
+
+    <!-- Navigation & Destinations -->
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_reciters">القرّاء</string>
+    <string name="nav_library">المكتبة</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_collapse">طيّ</string>
+    <string name="action_close">إغلاق</string>
+    <string name="action_see_all">عرض الكل</string>
+    <string name="action_show_history">السجل</string>
+    <string name="action_more">إجراءات أخرى</string>
+    <string name="action_filter">تصفية</string>
+    <string name="action_clear">مسح</string>
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="action_try_again">إعادة المحاولة</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_create">إنشاء</string>
+    <string name="action_rename">إعادة التسمية</string>
+    <string name="action_delete">حذف</string>
+
+    <!-- Home -->
+    <string name="home_search_placeholder">البحث عن القرّاء والسور</string>
+    <string name="home_continue_listening">متابعة الاستماع</string>
+    <string name="home_recently_played">تم تشغيلها مؤخرًا</string>
+    <string name="home_favorites">المفضلة</string>
+    <string name="home_featured_reciters">قرّاء مميزون</string>
+    <string name="home_surahs">السور</string>
+    <string name="home_reciters">القرّاء</string>
+    <string name="home_no_featured">لا قرّاء مميزين في الفهرس حاليًا.</string>
+    <string name="offline_banner_title">أنت غير متصل</string>
+    <string name="offline_banner_subtitle">السجل والمفضلة والمجموعات ما زالت تعمل.</string>
+
+    <!-- Reciters & Filters -->
+    <string name="reciters_search_placeholder">البحث في %1$s قارئ</string>
+    <string name="reciters_search_default">البحث عن قارئ</string>
+    <string name="reciters_all_riwayat">كل الروايات</string>
+    <string name="reciters_all_recordings">كل التسجيلات</string>
+    <string name="reciters_more_riwayat">روايات أخرى</string>
+    <string name="reciters_more_recordings">تسجيلات أخرى</string>
+    <string name="reciters_verse_sync_only">مزامنة الآيات فقط</string>
+    <string name="reciters_clear_filters">مسح عوامل التصفية</string>
+    <string name="reciters_no_match_title">لا قرّاء مطابقون</string>
+    <string name="reciters_no_match_message">جرّب اسمًا آخر، أو امسح عوامل التصفية.</string>
+    <string name="reciters_empty_title">لا قرّاء متاحون</string>
+    <string name="reciters_empty_message">لا يضم الفهرس أي قارئ حاليًا.</string>
+    <string name="catalog_error_title">تعذّر الوصول إلى الفهرس</string>
+    <string name="catalog_error_message">تحقق من اتصالك ثم حاول مرة أخرى. السجل والمجموعات ما زالت تعمل.</string>
+
+    <!-- Reciter Detail -->
+    <string name="reciter_find_surah">البحث عن سورة</string>
+    <string name="reciter_start">ابدأ</string>
+    <string name="reciter_play_available">تشغيل السور المتاحة</string>
+    <string name="reciter_download">تنزيل</string>
+    <string name="reciter_default_badge">الافتراضي</string>
+    <string name="reciter_verse_sync">مزامنة الآيات</string>
+    <string name="reciter_full_audio">تلاوة كاملة</string>
+    <string name="reciter_sync_short">مزامنة</string>
+    <string name="reciter_recording_unavailable">لم يعد هذا التسجيل متاحًا.</string>
+    <string name="reciter_no_recordings">لا تسجيلات متاحة</string>
+    <string name="reciter_no_surahs_in_edition">لا سور متاحة في هذا التسجيل</string>
+    <string name="reciter_no_surah_match">لا سورة تطابق «%1$s»</string>
+    <string name="reciter_no_surah_match_hint">ابحث بالاسم أو الرقم بالعربية أو الإنجليزية.</string>
+    <string name="reciters_select_title">اختر قارئًا</string>
+    <string name="reciters_select_message">اختر قارئًا من القائمة لتصفح تسجيلاته وسوره.</string>
+    <string name="surah_of_114">%1$s من ١١٤ سورة</string>
+    <string name="surah_fallback_name">السورة %1$s</string>
+
+    <!-- Player & Queue -->
+    <string name="player_no_surah_selected">لم تُختر سورة</string>
+    <string name="player_choose_reciter">اختر قارئًا لتبدأ الاستماع</string>
+    <string name="player_playing_from">التشغيل من</string>
+    <string name="player_play">تشغيل</string>
+    <string name="player_pause">إيقاف مؤقت</string>
+    <string name="player_resume">متابعة</string>
+    <string name="player_loading">جارٍ التحميل</string>
+    <string name="player_position">موضع التشغيل</string>
+    <string name="player_previous_surah">السورة السابقة</string>
+    <string name="player_next_surah">السورة التالية</string>
+    <string name="player_previous_ayah">الآية السابقة</string>
+    <string name="player_next_ayah">الآية التالية</string>
+    <string name="player_ayah_position">الآية %1$s من %2$s</string>
+    <string name="player_ayah_short">الآية %1$s</string>
+    <string name="player_ayah_label">الآية</string>
+    <string name="player_stopped_at">توقف عند %1$s</string>
+    <string name="player_time_left">يتبقى %1$s</string>
+    <string name="player_time_of">%1$s من %2$s</string>
+    <string name="player_up_next">التالية</string>
+    <string name="player_output_phone">هذا الهاتف</string>
+    <string name="player_failed_banner">تعذّر التشغيل. تحقق من اتصالك.</string>
+    <string name="player_failed_mini">تعذّر التشغيل · انقر لإعادة المحاولة</string>
+    <string name="player_failed_generic">تعذّر التشغيل</string>
+    <string name="player_seek">تقديم أو ترجيع</string>
+    <string name="player_ayah_lens_description">عدسة الآيات: اسحب للتنقل بين الآيات</string>
+    <string name="queue_title">قائمة التشغيل</string>
+    <string name="queue_listened">استمعت إليها</string>
+    <string name="queue_listening_now">تستمع الآن</string>
+    <string name="queue_up_next">التالية</string>
+    <string name="queue_empty_title">لا سور تالية</string>
+    <string name="queue_empty_message">اختر «تشغيل التالي» أو «إضافة إلى قائمة التشغيل» من قائمة أي سورة.</string>
+    <string name="queue_clear_upcoming">مسح السور التالية</string>
+
+    <!-- Actions & Menus -->
+    <string name="action_play_next">تشغيل التالي</string>
+    <string name="action_add_to_queue">إضافة إلى قائمة التشغيل</string>
+    <string name="action_go_to_reciter">الانتقال إلى القارئ</string>
+    <string name="action_go_to_recording">الانتقال إلى التسجيل</string>
+    <string name="action_add_to_favorites">إضافة إلى المفضلة</string>
+    <string name="action_remove_from_favorites">إزالة من المفضلة</string>
+    <string name="action_add_to_collection">إضافة إلى مجموعة</string>
+    <string name="action_remove_from_collection">إزالة من المجموعة</string>
+    <string name="action_remove_from_history">إزالة من السجل</string>
+    <string name="action_remove_from_queue">إزالة من قائمة التشغيل</string>
+    <string name="action_move_up">نقل للأعلى</string>
+    <string name="action_move_down">نقل للأسفل</string>
+    <string name="action_remove">إزالة</string>
+
+    <!-- Library, History & Collections -->
+    <string name="library_collections">المجموعات</string>
+    <string name="library_new_collection">مجموعة جديدة</string>
+    <string name="library_rename_collection">إعادة تسمية المجموعة</string>
+    <string name="library_collection_name">الاسم</string>
+    <string name="library_new_collection_message">سمِّ المجموعة. يمكنك إعادة تسميتها لاحقًا.</string>
+    <string name="library_rename_action">إعادة التسمية…</string>
+    <string name="library_delete_action">حذف…</string>
+    <string name="library_delete_collection_title">حذف «%1$s»؟</string>
+    <string name="library_delete_collection_message">تبقى تلاواتها في السجل والمفضلة. لا يمكن التراجع عن هذا.</string>
+    <string name="library_collection_missing">لم تعد هذه المجموعة موجودة</string>
+    <string name="library_pinned_collection">مجموعة مثبّتة</string>
+    <string name="library_collection_kicker">مجموعة</string>
+    <string name="library_play_all">تشغيل الكل</string>
+    <string name="library_recitations">التلاوات</string>
+    <string name="library_filter_placeholder">تصفية في المجموعة</string>
+    <string name="library_favorites_empty_title">لا مفضلة بعد</string>
+    <string name="library_favorites_empty_message">استخدم النجمة بجانب أي سورة أو قارئ.</string>
+    <string name="library_collection_empty_title">هذه المجموعة فارغة</string>
+    <string name="library_collection_empty_message">أضف سورة من قائمتها باختيار «إضافة إلى مجموعة».</string>
+    <string name="library_no_favorite_match">لا شيء في المفضلة يطابق «%1$s»</string>
+    <string name="library_no_recitation_match">لا تلاوة تطابق «%1$s»</string>
+    <string name="library_unavailable">غير متاح</string>
+
+    <!-- History -->
+    <string name="history_title">السجل</string>
+    <string name="history_search_placeholder">البحث في السجل</string>
+    <string name="history_clear_action">مسح السجل</string>
+    <string name="history_clear_title">مسح سجل الاستماع كله؟</string>
+    <string name="history_clear_message">تُحذف كل مواضع المتابعة على هذا الجهاز.</string>
+    <string name="history_empty_title">لم تستمع إلى شيء بعد</string>
+    <string name="history_empty_message">تظهر هنا السور التي تستمع إليها، الأحدث أولًا، مرتبةً حسب اليوم.</string>
+    <string name="history_no_match">لا جلسة تطابق «%1$s»</string>
+    <string name="history_today">اليوم</string>
+    <string name="history_yesterday">أمس</string>
+    <string name="history_earlier_this_week">في وقت سابق من هذا الأسبوع</string>
+    <string name="history_just_now">الآن</string>
+    <string name="history_min_ago">منذ %1$s د</string>
+    <string name="history_updated_just_now">حُدّثت الآن</string>
+    <string name="history_updated_yesterday">حُدّثت أمس</string>
+    <string name="history_updated_ago">حُدّثت %1$s</string>
+
+    <!-- Settings & Privacy -->
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_theme">السمة</string>
+    <string name="settings_theme_system">افتراضي النظام</string>
+    <string name="settings_theme_light">فاتح</string>
+    <string name="settings_theme_dark">داكن</string>
+    <string name="settings_accent_color">لون التمييز</string>
+    <string name="settings_accent_system">النظام</string>
+    <string name="settings_accent_green">أخضر</string>
+    <string name="settings_accent_gold">ذهبي</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_app_language">لغة التطبيق</string>
+    <string name="settings_language_system">النظام</string>
+    <string name="settings_language_english">English</string>
+    <string name="settings_language_arabic">العربية</string>
+    <string name="settings_privacy">الخصوصية</string>
+    <string name="settings_share_crash_reports">مشاركة تقارير الأعطال</string>
+    <string name="settings_privacy_summary">تقارير الأعطال، وجلسات الإصدار، وزمن بدء الصوت الأول، مع إصدار التطبيق وإصدار Android. ولا تتضمن أبدًا ما تستمع إليه أو تبحث عنه.</string>
+    <string name="settings_consent_title">مشاركة تقارير الأعطال؟</string>
+    <string name="settings_consent_message">يمكن لتطبيق تلاوة إرسال تقارير الأعطال، وجلسات الإصدار، وزمن بدء الصوت الأول، مع إصدار التطبيق وإصدار Android، لإصلاح المشكلات. ولا تتضمن أبدًا ما تستمع إليه أو تبحث عنه. يمكنك تغيير ذلك في الإعدادات.</string>
+    <string name="settings_consent_share">مشاركة</string>
+    <string name="settings_consent_dont_share">عدم المشاركة</string>
+    <string name="settings_about">حول</string>
+    <string name="settings_version">الإصدار</string>
+
+    <!-- Errors -->
+    <string name="error_network">تعذّر الاتصال. يُرجى المحاولة مرة أخرى.</string>
+    <string name="error_edition_not_found">لم يعد هذا التسجيل متاحًا.</string>
+    <string name="error_surah_unavailable">هذه السورة غير متاحة في التسجيل المحدد.</string>
+    <string name="error_playback_start">لا يمكن تشغيل هذه السورة الآن.</string>
+
+    <!-- Plurals -->
+    <plurals name="surah_count">
+        <item quantity="zero">%1$s سورة</item>
+        <item quantity="one">سورة واحدة</item>
+        <item quantity="two">سورتان</item>
+        <item quantity="few">%1$s سور</item>
+        <item quantity="many">%1$s سورة</item>
+        <item quantity="other">%1$s سورة</item>
+    </plurals>
+    <plurals name="ayah_count">
+        <item quantity="zero">%1$s آية</item>
+        <item quantity="one">آية واحدة</item>
+        <item quantity="two">آيتان</item>
+        <item quantity="few">%1$s آيات</item>
+        <item quantity="many">%1$s آية</item>
+        <item quantity="other">%1$s آية</item>
+    </plurals>
+    <plurals name="reciter_count">
+        <item quantity="zero">%1$s قارئ</item>
+        <item quantity="one">قارئ واحد</item>
+        <item quantity="two">قارئان</item>
+        <item quantity="few">%1$s قرّاء</item>
+        <item quantity="many">%1$s قارئًا</item>
+        <item quantity="other">%1$s قارئ</item>
+    </plurals>
+    <plurals name="recitation_count">
+        <item quantity="zero">%1$s تلاوة</item>
+        <item quantity="one">تلاوة واحدة</item>
+        <item quantity="two">تلاوتان</item>
+        <item quantity="few">%1$s تلاوات</item>
+        <item quantity="many">%1$s تلاوة</item>
+        <item quantity="other">%1$s تلاوة</item>
+    </plurals>
+    <plurals name="session_count">
+        <item quantity="zero">%1$s جلسة</item>
+        <item quantity="one">جلسة واحدة</item>
+        <item quantity="two">جلستان</item>
+        <item quantity="few">%1$s جلسات</item>
+        <item quantity="many">%1$s جلسة</item>
+        <item quantity="other">%1$s جلسة</item>
+    </plurals>
+    <plurals name="days_ago">
+        <item quantity="zero">منذ %1$s يوم</item>
+        <item quantity="one">منذ يوم</item>
+        <item quantity="two">منذ يومين</item>
+        <item quantity="few">منذ %1$s أيام</item>
+        <item quantity="many">منذ %1$s يومًا</item>
+        <item quantity="other">منذ %1$s يوم</item>
+    </plurals>
+</resources>

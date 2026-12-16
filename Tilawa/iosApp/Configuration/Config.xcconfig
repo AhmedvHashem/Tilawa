@@ -1,3 +1,4 @@
 TEAM_ID=
 BUNDLE_ID=com.hashem.Tilawa
 APP_NAME=Tilawa
+SENTRY_DSN=$(SENTRY_DSN_IOS)

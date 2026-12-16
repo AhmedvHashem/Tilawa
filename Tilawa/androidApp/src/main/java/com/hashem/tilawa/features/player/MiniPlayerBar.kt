@@ -1,0 +1,310 @@
+package com.hashem.tilawa.features.player
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hashem.tilawa.R
+import com.hashem.tilawa.designsystem.SurahArtworkTile
+import com.hashem.tilawa.designsystem.TilawaIcons
+import com.hashem.tilawa.designsystem.displayName
+import com.hashem.tilawa.designsystem.formatClockTime
+import com.hashem.tilawa.designsystem.formatNumber
+import com.hashem.tilawa.designsystem.isArabicUi
+import com.hashem.tilawa.designsystem.shortName
+import com.hashem.tilawa.playback.NowPlaying
+import com.hashem.tilawa.playback.PlaybackClockState
+import com.hashem.tilawa.playback.PlaybackState
+import kotlinx.coroutines.flow.StateFlow
+
+@Composable
+fun MiniPlayerBar(
+    nowPlaying: NowPlaying,
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by nowPlaying.state.collectAsStateWithLifecycle()
+    val playerState by nowPlaying.playbackState.collectAsStateWithLifecycle()
+    val isArabic = isArabicUi()
+    val item = state.current
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 2.dp,
+        shadowElevation = 2.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(
+                enabled = item != null,
+                onClick = {
+                    if (state.errorMessage != null) nowPlaying.retry() else onExpand()
+                },
+            ),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .padding(start = 9.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            ) {
+                SurahArtworkTile(
+                    chapterId = item?.chapter?.id,
+                    size = 48.dp,
+                    cornerRadius = 12.dp,
+                )
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    if (item != null) {
+                        Text(
+                            text = item.chapter.displayName(isArabic),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        MiniPlayerSubtitle(
+                            reciterName = item.reciter.displayName(isArabic),
+                            riwayahShortName = item.edition.riwayah.shortName(isArabic),
+                            versesCount = item.chapter.versesCount,
+                            showsLens = state.showsLens,
+                            errorMessage = state.errorMessage,
+                            playbackClockFlow = nowPlaying.playbackClock,
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.player_no_surah_selected),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = stringResource(R.string.player_choose_reciter),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        MiniPrimaryButton(
+                            enabled = state.canPlay,
+                            isError = state.errorMessage != null,
+                            isLoading = (state.isLoading && state.pendingAutoplay) || playerState.isLoadingIndicator,
+                            isPlaying = playerState.isPlaying || (state.isLoading && state.pendingAutoplay),
+                            onClick = {
+                                if (state.errorMessage != null) nowPlaying.retry() else nowPlaying.togglePlay()
+                            },
+                        )
+
+                        IconButton(
+                            onClick = nowPlaying::nextSurah,
+                            enabled = state.hasNextSurah,
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = TilawaIcons.SkipNext,
+                                contentDescription = stringResource(R.string.player_next_surah),
+                                modifier = Modifier.alpha(if (state.hasNextSurah) 1f else 0.38f),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (item != null) {
+                MiniPlayerProgressEdge(playbackClockFlow = nowPlaying.playbackClock)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayerSubtitle(
+    reciterName: String,
+    riwayahShortName: String,
+    versesCount: Int,
+    showsLens: Boolean,
+    errorMessage: String?,
+    playbackClockFlow: StateFlow<PlaybackClockState>,
+) {
+    val isArabic = isArabicUi()
+    if (errorMessage != null) {
+        Text(
+            text = stringResource(R.string.player_failed_mini),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        return
+    }
+
+    val clock by playbackClockFlow.collectAsStateWithLifecycle()
+    val ayah = clock.ayah
+    val subtitle = when {
+        showsLens && ayah != null ->
+            "$reciterName · ${
+                stringResource(
+                    R.string.player_ayah_position,
+                    formatNumber(ayah, isArabic),
+                    formatNumber(versesCount, isArabic),
+                )
+            }"
+        clock.durationMs > 0L ->
+            "$reciterName · ${
+                stringResource(
+                    R.string.player_time_of,
+                    formatClockTime(clock.elapsedMs, isArabic),
+                    formatClockTime(clock.durationMs, isArabic),
+                )
+            }"
+        else -> "$reciterName · $riwayahShortName"
+    }
+    Text(
+        text = subtitle,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+private fun MiniPlayerProgressEdge(
+    playbackClockFlow: StateFlow<PlaybackClockState>,
+) {
+    val clock by playbackClockFlow.collectAsStateWithLifecycle()
+    val fraction = if (clock.durationMs > 0L) {
+        (clock.elapsedMs.toFloat() / clock.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(fraction)
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniPrimaryButton(
+    enabled: Boolean,
+    isError: Boolean,
+    isLoading: Boolean,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+) {
+    val actionLabel = when {
+        isError -> stringResource(R.string.action_retry)
+        isPlaying -> stringResource(R.string.player_pause)
+        else -> stringResource(R.string.player_play)
+    }
+    val loadingLabel = stringResource(R.string.player_loading)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .semantics(mergeDescendants = true) {
+                contentDescription = actionLabel
+                if (isLoading) {
+                    stateDescription = loadingLabel
+                }
+            }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (enabled) 1f else 0.45f),
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            modifier = Modifier.size(width = 48.dp, height = 42.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                when {
+                    isError -> Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    isLoading -> CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                    isPlaying -> Icon(
+                        imageVector = TilawaIcons.Pause,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    else -> Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
+    }
+}

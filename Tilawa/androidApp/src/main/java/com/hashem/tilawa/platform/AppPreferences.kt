@@ -1,0 +1,118 @@
+package com.hashem.tilawa.platform
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import com.hashem.tilawa.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+enum class AppearanceChoice(
+    val storageKey: String,
+    @param:StringRes val titleRes: Int,
+) {
+    SYSTEM("system", R.string.settings_theme_system),
+    LIGHT("light", R.string.settings_theme_light),
+    DARK("dark", R.string.settings_theme_dark),
+    ;
+
+    companion object {
+        fun fromStorage(raw: String?): AppearanceChoice =
+            entries.firstOrNull { it.storageKey == raw } ?: SYSTEM
+    }
+}
+
+enum class AccentChoice(
+    val storageKey: String,
+    @param:StringRes val titleRes: Int,
+) {
+    SYSTEM("system", R.string.settings_accent_system),
+    GREEN("green", R.string.settings_accent_green),
+    GOLD("gold", R.string.settings_accent_gold),
+    ;
+
+    companion object {
+        fun fromStorage(raw: String?): AccentChoice =
+            entries.firstOrNull { it.storageKey == raw } ?: SYSTEM
+    }
+}
+
+enum class LanguageChoice(
+    val tag: String?,
+    @param:StringRes val titleRes: Int,
+) {
+    SYSTEM(null, R.string.settings_language_system),
+    ENGLISH("en", R.string.settings_language_english),
+    ARABIC("ar", R.string.settings_language_arabic),
+    ;
+
+    companion object {
+        fun fromLocales(locales: LocaleListCompat): LanguageChoice {
+            if (locales.isEmpty) return SYSTEM
+            val tag = locales.toLanguageTags()
+            return when {
+                tag.startsWith("ar", ignoreCase = true) -> ARABIC
+                tag.startsWith("en", ignoreCase = true) -> ENGLISH
+                else -> SYSTEM
+            }
+        }
+    }
+}
+
+class AppPreferences(context: Context) {
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _appearance = MutableStateFlow(
+        AppearanceChoice.fromStorage(prefs.getString(KEY_APPEARANCE, null))
+    )
+    val appearance: StateFlow<AppearanceChoice> = _appearance.asStateFlow()
+
+    private val _accent = MutableStateFlow(
+        AccentChoice.fromStorage(prefs.getString(KEY_ACCENT, null))
+    )
+    val accent: StateFlow<AccentChoice> = _accent.asStateFlow()
+
+    private val _shareDiagnostics = MutableStateFlow(
+        if (prefs.contains(KEY_SHARE_DIAGNOSTICS)) prefs.getBoolean(KEY_SHARE_DIAGNOSTICS, false) else null
+    )
+    val shareDiagnostics: StateFlow<Boolean?> = _shareDiagnostics.asStateFlow()
+
+    fun setAppearance(choice: AppearanceChoice) {
+        prefs.edit().putString(KEY_APPEARANCE, choice.storageKey).apply()
+        _appearance.value = choice
+    }
+
+    fun setAccent(choice: AccentChoice) {
+        prefs.edit().putString(KEY_ACCENT, choice.storageKey).apply()
+        _accent.value = choice
+    }
+
+    fun setShareDiagnostics(sharing: Boolean) {
+        prefs.edit().putBoolean(KEY_SHARE_DIAGNOSTICS, sharing).apply()
+        _shareDiagnostics.value = sharing
+        Diagnostics.applyConsent(sharing)
+    }
+
+    fun currentLanguage(): LanguageChoice =
+        LanguageChoice.fromLocales(AppCompatDelegate.getApplicationLocales())
+
+    fun setLanguage(choice: LanguageChoice) {
+        val locales = if (choice.tag == null) {
+            LocaleListCompat.getEmptyLocaleList()
+        } else {
+            LocaleListCompat.forLanguageTags(choice.tag)
+        }
+        AppCompatDelegate.setApplicationLocales(locales)
+    }
+
+    companion object {
+        private const val PREFS_NAME = "tilawa_preferences"
+        private const val KEY_APPEARANCE = "appearance"
+        private const val KEY_ACCENT = "accent"
+        private const val KEY_SHARE_DIAGNOSTICS = "shareDiagnostics"
+    }
+}

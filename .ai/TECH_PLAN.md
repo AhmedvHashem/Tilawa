@@ -179,7 +179,7 @@ Tasks:
 - [x] Start an edition or play a collection in its displayed order.
 - [ ] Implement loading, buffering, offline, unavailable, error and retry states from `PRODUCT.md` on every screen. Catalog failures now offer Retry in History and Collections. Verify offline launch and recovery with saved data.
 - [ ] Apply the redesign's translucent materials, and verify contrast with reduced transparency and increased contrast.
-- [ ] Add keyboard navigation, focus labels, VoiceOver labels and scalable text across the whole journey. Rows, controls and the seek bar carry labels; a full VoiceOver pass is still due.
+- [ ] Add keyboard navigation, focus labels, VoiceOver labels and scalable text across the whole journey. Rows, controls and the seek bar carry labels. The user confirmed spoken VoiceOver feedback on macOS.
 - Deferred with the product scope change on 2026-11-23: downloads and offline restart, the reader overlay, focus mode and text-size controls.
 
 Acceptance: the `PRODUCT.md` v1 acceptance journey passes on macOS ARM64 and becomes the reference recording and screenshots for T4 to T7.
@@ -194,19 +194,22 @@ Goal: reproduce the canonical behavior with Android-native Compose and Media3 pa
 
 Tasks:
 
-- [ ] Prove the [mobile first journey](verification/parity.md#mobile-first-journey) before completing the library.
-- [ ] Implement consent, release health and first-audio reporting with the [privacy constraints](decisions/privacy.md).
-- [ ] Replace the template UI with the canonical destinations and the persistent player bar.
-- [ ] Use Material 3 adaptive layouts: phone navigation on compact widths and list/detail or supporting panes when space permits.
-- [ ] Use Android ViewModel and lifecycle-aware Flow collection around the direct shared API.
-- [ ] Implement application-level playback in a Media3 `MediaSessionService` with ExoPlayer.
-- [ ] Connect the UI through a media controller rather than owning ExoPlayer in a composable.
-- [ ] Provide media notification, audio focus, noisy-route/headset handling and system transport controls.
-- [ ] Bind the library destinations to the shared durable store.
-- [ ] Implement every required state from `PRODUCT.md`, including no results and offline recovery.
-- [ ] Add one Compose navigation/UI journey test plus one playback-service lifecycle test.
+- [ ] Prove the [mobile first journey](verification/parity.md#mobile-first-journey) before completing the library (emulator + physical Pixel 6 compact/landscape journeys, cold-launch privacy, OS keyguard locked-screen pause/play and locked-screen `Al-Fatihah` → `Al-Baqarah` auto-advance with `isForeground=true`, force-stop resume, Arabic RTL, and Wi-Fi outage Retry verified; live external call/audio-focus interruption and physical headset unplug remain open).
+- [x] Integrate Sentry Android 8.68.0 for opt-in crash reports, release health and first-audio timing under the [privacy constraints](decisions/privacy.md). Verify real app payloads and withdrawal before distribution.
+- [x] Verify spoken TalkBack feedback on Android. [Manual confirmation](verification/parity.md#platform-matrix) recorded 2026-12-16.
+- [x] Replace the template UI with the canonical destinations and the persistent player bar.
+- [x] Use phone navigation on compact widths, a navigation rail from 600dp and list/detail panes for Reciters and Library at 840 × 480dp and above. Verified both panes on the Android emulator.
+- [x] Use Android ViewModel and lifecycle-aware Flow collection (`collectAsStateWithLifecycle`) around the shared `Catalog`, `ListeningHistory`, `UserLibrary`, and `NowPlaying` adapters.
+- [x] Implement application-level playback in Media3 `TilawaPlaybackService` (`MediaSessionService`) with ExoPlayer.
+- [x] Connect the UI through `PlaybackController` (`MediaController`) rather than owning ExoPlayer in a composable.
+- [x] Provide media notification (with calligraphy artwork), audio focus, noisy-route/headset handling and system transport controls (`TilawaPlaybackService` + `TilawaForwardingPlayer` via `ForwardingSimpleBasePlayer` + trusted-controller `onConnect`).
+- [x] Bind the library destinations (History, Favorites, custom collections) to the shared durable store (with `android:allowBackup="false"`, `android:fullBackupContent="false"`, and Android 12+ `dataExtractionRules` keeping local listening data off backup/transfer).
+- [x] Implement every required state from `PRODUCT.md`, including no results and offline recovery.
+- [x] Add Compose navigation/UI journey and gesture tests (`MobileJourneyUiTest`, `AyahLensGestureTest`), playback-service disconnect/lifecycle tests (`TilawaPlaybackServiceTest`), an isolated durable-store round-trip test (`DurableStoreRoundTripTest` via `tilawa.state.dir`), and 39 JVM tests and 8 emulator tests (7 earlier instrumented tests on Pixel 6).
 
-Acceptance: the full v1 journey passes on a phone-sized emulator and one expanded-width emulator/device.
+Acceptance: compact phone, OS keyguard locked-screen controls, locked-screen surah auto-advance (`isForeground=true`), and landscape `NavigationRail` verified on `Pixel_10` and physical Pixel 6 (Android 17); full T4 acceptance still requires consented app payload verification, tablet two-pane hardware verification, live external audio-focus/call interruption and headset-unplug pass, and release signing.
+
+Status: active. See [Android verification evidence](verification/parity.md#t4).
 
 ## T5 — Implement iOS v1
 
@@ -214,18 +217,21 @@ Goal: reproduce the canonical behavior with SwiftUI and Apple media/background A
 
 Tasks:
 
-- [ ] Prove the [mobile first journey](verification/parity.md#mobile-first-journey) before completing the library.
-- [ ] Implement consent, release health and first-audio reporting with the [privacy constraints](decisions/privacy.md).
-- [ ] Build Swift-facing adapters only where the exported API still needs presentation-friendly shaping.
-- [ ] Replace the template with the canonical screens and the persistent player bar.
-- [ ] Use `NavigationStack` on compact devices and `NavigationSplitView` where the device/window supports it.
-- [ ] Add an application-owned AVPlayer controller with observed playback/buffering/failure state.
-- [ ] Add `AVAudioSession`, Now Playing and remote-command integration.
-- [ ] Bind the library destinations to the shared durable store.
-- [ ] Implement every required state from `PRODUCT.md`, including no results and offline recovery.
-- [ ] Add one XCUITest for the primary journey and a focused test for player lifecycle.
+- [ ] Prove the [mobile first journey](verification/parity.md#mobile-first-journey) before completing the library (simulator compact + regular `NavigationSplitView` journeys, background playback, terminate/relaunch resume, and Retry verified; physical Lock Screen widget controls and live system audio-interruption pass on device remain open).
+- [x] Integrate Sentry Cocoa 9.35.0 for opt-in crash reports, release health and first-audio timing under the [privacy constraints](decisions/privacy.md). Verify real app payloads and withdrawal before distribution.
+- [x] Verify spoken VoiceOver feedback on iOS. [Manual confirmation](verification/parity.md#platform-matrix) recorded 2026-12-16.
+- [x] Build Swift-facing adapters only where the exported API still needs presentation-friendly shaping (`Catalog`, `ListeningHistory`, `UserLibrary`, and `NowPlaying` around `QuranLibrary` and `ListeningRules`).
+- [x] Replace the template with the canonical screens and the persistent player bar (`App/`, `Shell/`, `Features/`, `Components/`, `DesignSystem/`).
+- [x] Use `NavigationStack` on compact devices (`TabView` + `.tabViewBottomAccessory`) and `NavigationSplitView` + detail `.safeAreaInset` where the device/window supports it.
+- [x] Add an application-owned AVPlayer controller with observed playback/buffering/failure state (`PlaybackController`).
+- [x] Add `AVAudioSession`, Now Playing and remote-command integration (`PlaybackController` with intent-guarded serial `audioSessionQueue`, `MPNowPlayingInfoCenter`, and `MPRemoteCommandCenter`).
+- [x] Bind the library destinations to the shared durable store (`History`, `Favorites`, and custom collections via `LibraryWriteQueue` + `UserLibrary`/`ListeningHistory`, with `Application Support/Tilawa` excluded from iCloud Backup).
+- [x] Implement every required state from `PRODUCT.md`, including no results and offline recovery.
+- [x] Add one isolated deterministic XCUITest for the primary journey (`MobileJourneyUITests` using `TILAWA_TEST_ISOLATION_ID` + local WAV fixture, including live seekbar drag verification) and focused tests for player lifecycle (`PlaybackControllerLifecycleTests`, 5 tests), plus 34 additional `iosAppTests` unit tests (39/39 simulator total, isolated via `TILAWA_STATE_DIR`).
 
-Acceptance: the full v1 journey passes on an iPhone simulator/device and an iPad or regular-width simulator.
+Acceptance: compact iPhone and regular iPad layouts verified on `iPhone 18 Pro` and `iPad Pro 13-inch (M5)` simulators (iOS 27.0), with all 36 `iosAppTests` (including real `AVAudioSession`/`AVPlayer` lifecycle tests) passing on physical `iPhone 13 Pro Max` (iOS 27.2.1); full T5 acceptance still requires consented app payload verification, physical iPad hardware, manual Lock Screen media widget + live system interruption + background surah auto-advance + AirPods unplug + airplane-mode Retry pass on device, and release signing.
+
+Status: active. See [iOS verification evidence](verification/parity.md#t5).
 
 ## T6 — Implement Windows v1
 
@@ -239,7 +245,7 @@ Tasks:
 - [x] Integrate System Media Transport Controls and observed buffering/failure state.
 - [x] Handle generated wrapper disposal and cancellation deterministically.
 - [x] Bind the library destinations to the shared durable store through the generated bindings.
-- [ ] Implement every required state from `PRODUCT.md` with keyboard and Narrator support. The states and keyboard paths exist and every interactive control has a UI Automation name; a live Narrator pass is not yet done.
+- [x] Implement every required state from `PRODUCT.md` with keyboard and Narrator support. The states and keyboard paths exist, every interactive control has a UI Automation name and the user confirmed spoken Narrator feedback.
 - [x] Produce and clean-install a development-signed x64 MSIX. [Windows Sandbox install and launch](verification/parity.md#desktop-listening-checks) passed on 2026-12-13. The full installed journey remains open.
 
 Acceptance: the full v1 journey passes on a clean Windows x64 environment from the installed MSIX package.
@@ -260,6 +266,7 @@ Tasks:
 - [x] Bundle or runtime-provide the required GTK/libadwaita/GStreamer native libraries.
 - [x] Bind the library destinations to the shared durable store through the generated bindings.
 - [x] Implement every required state from `PRODUCT.md` with keyboard and Orca support.
+- [x] Verify spoken Orca feedback on Linux. [Manual confirmation](verification/parity.md#platform-matrix) recorded 2026-12-16.
 - [x] Produce and clean-install an x64 Flatpak.
 
 See [Linux evidence and remaining hardware checks](verification/parity.md#t7).
