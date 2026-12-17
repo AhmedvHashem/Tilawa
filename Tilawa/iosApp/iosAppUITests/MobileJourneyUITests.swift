@@ -69,14 +69,14 @@ final class MobileJourneyUITests: XCTestCase {
         queueHeader.tap()
         wait(for: [expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: queueButton)], timeout: 5)
 
-        // Drag the seekbar forward on the 25s fixture WAV and verify playback actually seeks past 0:10
+        // Drag the seekbar forward on the 3-minute fixture WAV and verify playback actually seeks past 0:10
         let scrubber = app.otherElements["now_playing_scrubber"]
         XCTAssertTrue(scrubber.waitForExistence(timeout: 5))
         let dragStart = scrubber.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
         let dragEnd = scrubber.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.5))
         dragStart.press(forDuration: 0.05, thenDragTo: dragEnd)
         wait(
-            for: [expectation(for: NSPredicate(format: "value MATCHES %@", "0:1[0-9]|0:2[0-4]"), evaluatedWith: scrubber)],
+            for: [expectation(for: NSPredicate(format: "value MATCHES %@", "0:[1-5][0-9]|[12]:[0-5][0-9]"), evaluatedWith: scrubber)],
             timeout: 10
         )
 
