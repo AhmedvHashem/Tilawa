@@ -9,6 +9,8 @@
 [![macOS](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-macos.yml?event=pull_request&label=macOS)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-macos.yml)
 [![Windows](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-windows.yml?event=pull_request&label=Windows)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-windows.yml)
 [![Linux](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-linux.yml?event=pull_request&label=Linux)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-linux.yml)
+[![Android](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-android.yml?event=pull_request&label=Android)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-android.yml)
+[![iOS](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-ios.yml?event=pull_request&label=iOS)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-ios.yml)
 ![Kotlin Multiplatform 2.5.0](https://img.shields.io/badge/Kotlin_Multiplatform-2.5.0-7F52FF?logo=kotlin&logoColor=white)
 ![Mobile: iOS and Android coming soon](https://img.shields.io/badge/iOS_%26_Android-Coming_soon-6E7681)
 

@@ -52,6 +52,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -108,6 +109,7 @@ fun HistoryScreen(
     val search by viewModel.search.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     var showOverflow by remember { mutableStateOf(false) }
@@ -472,7 +474,7 @@ fun HistoryScreen(
                                                         onGoToRecording = {
                                                             onOpenRecording(rec.provider, rec.reciterId, rec.editionId, rec.chapterId)
                                                         },
-                                                        removeLabel = context.getString(R.string.action_remove_from_history),
+                                                        removeLabel = resources.getString(R.string.action_remove_from_history),
                                                         onRemove = { viewModel.removeSession(session) },
                                                     )
                                                 )
