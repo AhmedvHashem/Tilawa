@@ -63,6 +63,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -117,6 +118,7 @@ fun CollectionScreen(
     val nowPlayingState by nowPlaying.state.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     val collection = remember(collections, collectionId) {
@@ -575,9 +577,9 @@ fun CollectionScreen(
                             },
                             onMoreClick = {
                                 val removeLabel = if (collection.isFavorites) {
-                                    context.getString(R.string.action_remove_from_favorites)
+                                    resources.getString(R.string.action_remove_from_favorites)
                                 } else {
-                                    context.getString(R.string.action_remove_from_collection)
+                                    resources.getString(R.string.action_remove_from_collection)
                                 }
                                 onOpenActions(
                                     SurahActionRequest(

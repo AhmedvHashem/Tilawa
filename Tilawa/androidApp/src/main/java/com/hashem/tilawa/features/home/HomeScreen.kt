@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -102,6 +103,7 @@ fun HomeScreen(
     val nowPlayingState by nowPlaying.state.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     val currentRecording = if (nowPlayingState.hideFromContinue) null else nowPlayingState.current?.recording
@@ -266,7 +268,7 @@ fun HomeScreen(
                                     onGoToRecording = {
                                         onOpenRecording(rec.provider, rec.reciterId, rec.editionId, rec.chapterId)
                                     },
-                                    removeLabel = context.getString(R.string.action_remove_from_history),
+                                    removeLabel = resources.getString(R.string.action_remove_from_history),
                                     onRemove = { history.remove(session) },
                                 )
                             )
@@ -318,7 +320,7 @@ fun HomeScreen(
                                     nowPlaying.play(
                                         favPlayableQueue,
                                         startingAt = idx,
-                                        title = context.getString(R.string.home_favorites),
+                                        title = resources.getString(R.string.home_favorites),
                                     )
                                 }
                             },

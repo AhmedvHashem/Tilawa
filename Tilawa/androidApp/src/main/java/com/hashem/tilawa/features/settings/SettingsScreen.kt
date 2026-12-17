@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -74,7 +73,6 @@ fun SettingsScreen(
     val accent by preferences.accent.collectAsStateWithLifecycle()
     val shareDiagnostics by preferences.shareDiagnostics.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
-    val context = LocalContext.current
     val bottomInset = LocalMiniPlayerInset.current
 
     var currentLanguage by remember { mutableStateOf(preferences.currentLanguage()) }
@@ -281,7 +279,7 @@ fun SettingsScreen(
                                 onClick = null,
                             )
                             Text(
-                                text = context.getString(choice.titleRes),
+                                text = stringResource(choice.titleRes),
                                 style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier.padding(start = 12.dp),
                             )

@@ -378,7 +378,7 @@ Decided 2026-12-07 (updated 2026-12-08 for native installers across all three de
 
 Use native CI hosts and record cross-platform results in the [evidence log](verification/parity.md). A build on one host proves only that host.
 
-Hosted CI and desktop prereleases build macOS, Windows, and Linux. The Android and iOS lanes below describe the checks planned for mobile.
+Hosted CI builds all five apps, and desktop prereleases build macOS, Windows and Linux. The Android lane runs JVM tests and lint and builds the release and instrumentation APKs, but does not yet run the instrumentation tests on an emulator. The iOS lane runs the unit tests and the UI journey on a simulator.
 
 | CI lane | Required checks |
 |---|---|

@@ -82,7 +82,8 @@ private enum LocalUITestFixture {
     }
 
     static func make() -> BundleData {
-        let wavURL = createSilentWAV(seconds: 25)
+        // Long enough that a slow CI simulator can't play through to the next surah mid-test.
+        let wavURL = createSilentWAV(seconds: 180)
         let riwayah = Riwayah(id: 1, name: "Ḥafṣ ʿan ʿĀṣim", arabicName: "حفص عن عاصم")
         let basit = Reciter(
             id: 51,

@@ -1,0 +1,51 @@
+name: iOS
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths-ignore: [website/**, docs/**, .ai/**, design/explorations/**, '**/*.md']
+  push:
+    branches: [main]
+    paths-ignore: [website/**, docs/**, .ai/**, design/explorations/**, '**/*.md']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: Tilawa
+
+jobs:
+  ios:
+    name: iOS Simulator
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '26'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      # The app target's build phase runs :shared:embedSwiftExportForXcode through Gradle.
+      # The UI journey runs on the app's bundled local fixture, so it needs no network.
+      - name: Run unit and UI tests
+        run: |
+          xcodebuild test \
+            -project iosApp/iosApp.xcodeproj -scheme iosApp \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -resultBundlePath "$RUNNER_TEMP/TilawaTests.xcresult" \
+            CODE_SIGNING_ALLOWED=NO
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-test-results
+          path: ${{ runner.temp }}/TilawaTests.xcresult

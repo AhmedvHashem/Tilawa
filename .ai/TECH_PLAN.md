@@ -206,6 +206,7 @@ Tasks:
 - [x] Bind the library destinations (History, Favorites, custom collections) to the shared durable store (with `android:allowBackup="false"`, `android:fullBackupContent="false"`, and Android 12+ `dataExtractionRules` keeping local listening data off backup/transfer).
 - [x] Implement every required state from `PRODUCT.md`, including no results and offline recovery.
 - [x] Add Compose navigation/UI journey and gesture tests (`MobileJourneyUiTest`, `AyahLensGestureTest`), playback-service disconnect/lifecycle tests (`TilawaPlaybackServiceTest`), an isolated durable-store round-trip test (`DurableStoreRoundTripTest` via `tilawa.state.dir`), and 41 JVM tests and 9 emulator tests (7 earlier instrumented tests on Pixel 6).
+- [x] Run the JVM tests, lint and the debug, release and instrumentation builds in hosted CI (`ci-android.yml`). Running the instrumentation tests on a hosted emulator remains open.
 
 Acceptance: compact phone, OS keyguard locked-screen controls, locked-screen surah auto-advance (`isForeground=true`), and landscape `NavigationRail` verified on `Pixel_10` and physical Pixel 6 (Android 17); full T4 acceptance still requires consented app payload verification, tablet two-pane hardware verification, live external audio-focus/call interruption and headset-unplug pass, and release signing.
 
@@ -228,6 +229,7 @@ Tasks:
 - [x] Bind the library destinations to the shared durable store (`History`, `Favorites`, and custom collections via `LibraryWriteQueue` + `UserLibrary`/`ListeningHistory`, with `Application Support/Tilawa` excluded from iCloud Backup).
 - [x] Implement every required state from `PRODUCT.md`, including no results and offline recovery.
 - [x] Add one isolated deterministic XCUITest for the primary journey (`MobileJourneyUITests` using `TILAWA_TEST_ISOLATION_ID` + local WAV fixture, including live seekbar drag verification) and focused tests for player lifecycle (`PlaybackControllerLifecycleTests`, 5 tests), plus 34 additional `iosAppTests` unit tests (39/39 simulator total, isolated via `TILAWA_STATE_DIR`).
+- [x] Run `iosAppTests` and `MobileJourneyUITests` on a hosted iOS simulator (`ci-ios.yml`).
 
 Acceptance: compact iPhone and regular iPad layouts verified on `iPhone 18 Pro` and `iPad Pro 13-inch (M5)` simulators (iOS 27.0), with all 36 `iosAppTests` (including real `AVAudioSession`/`AVPlayer` lifecycle tests) passing on physical `iPhone 13 Pro Max` (iOS 27.2.1); full T5 acceptance still requires consented app payload verification, physical iPad hardware, manual Lock Screen media widget + live system interruption + background surah auto-advance + AirPods unplug + airplane-mode Retry pass on device, and release signing.
 
