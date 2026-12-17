@@ -266,7 +266,12 @@ public sealed partial class HomePage : PageView
     private VirtualListView SmallList(string name, string template, string containerStyle,
         Action<ListViewItem, UIElement, object, bool> prepare, Action<UIElement> clear)
     {
-        var list = new VirtualListView(name, template, containerStyle, prepare, clear, _actions.NowPlaying.TogglePlay);
+        var list = new VirtualListView(name, template, containerStyle, (container, root, item, showsDivider) =>
+        {
+            // Home already supplies the page inset used by the full-page row styles.
+            container.Margin = new Thickness(0);
+            prepare(container, root, item, showsDivider);
+        }, clear, _actions.NowPlaying.TogglePlay);
         ScrollViewer.SetVerticalScrollMode(list, ScrollMode.Disabled);
         ScrollViewer.SetVerticalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
         ScrollViewer.SetHorizontalScrollMode(list, ScrollMode.Disabled);
@@ -287,6 +292,7 @@ public sealed partial class HomePage : PageView
     {
         var heading = V.Text(title, 14, semibold: true);
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level2);
+        count.VerticalAlignment = VerticalAlignment.Center;
         return V.HStack(8, heading, count);
     }
 }
