@@ -4,7 +4,7 @@ using static Tilawa.Linux.Widgets;
 namespace Tilawa.Linux;
 
 /// <summary>
-/// Listening history as one virtualized list under Continue Listening, grouped by when each surah was played. The
+/// Listening history as one virtualized list, grouped by when each surah was played. The
 /// window keeps one, owns the search text and Clear History, and calls it only while History shows.
 /// </summary>
 internal sealed class HistoryPage : IDisposable
@@ -12,7 +12,6 @@ internal sealed class HistoryPage : IDisposable
     private readonly RecordingActions app;
     private readonly Action browseReciters;
     private readonly Action retry;
-    private readonly ContinueCard continueCard;
     private readonly Gtk.Box headerRoot = Vertical(18);
     private readonly Gtk.Box offlineSlot = Vertical();
     private readonly Gtk.Box emptySlot = Vertical();
@@ -26,7 +25,6 @@ internal sealed class HistoryPage : IDisposable
     private bool dirty = true;
     private string query = "";
     private string? lastQuery;
-    private Guid? continueIdentity;
     private long showVersion;
 
     public Gtk.ScrolledWindow Root { get; } = Gtk.ScrolledWindow.New();
@@ -36,7 +34,6 @@ internal sealed class HistoryPage : IDisposable
         this.app = app;
         this.browseReciters = browseReciters;
         this.retry = retry;
-        continueCard = new ContinueCard(app);
         Root.Vexpand = true;
     }
 
@@ -49,8 +46,6 @@ internal sealed class HistoryPage : IDisposable
         headerRoot.Append(Label(L.T("History"), "title-1"));
         offlineSlot.Visible = false;
         headerRoot.Append(offlineSlot);
-        continueCard.Root.Visible = false;
-        headerRoot.Append(continueCard.Root);
         headerRoot.Append(Section(L.T("Recently Listened"), countLabel));
         emptySlot.Visible = false;
         headerRoot.Append(emptySlot);
@@ -162,15 +157,10 @@ internal sealed class HistoryPage : IDisposable
     {
         EnsureBuilt();
         query = Text.SearchKey(searchText.Trim());
-        if (dirty || lastQuery != query || continueIdentity != app.NowPlaying.Current?.Id)
+        if (dirty || lastQuery != query)
         {
             Sync(keepScroll, initialScroll);
             return;
-        }
-        if (continueCard.Root.Visible)
-        {
-            continueIdentity = app.NowPlaying.Current?.Id;
-            continueCard.UpdateClock();
         }
         RefreshFavorites();
         RefreshPlayback();
@@ -182,29 +172,16 @@ internal sealed class HistoryPage : IDisposable
         Sync(keepScroll: false);
     }
 
-    /// <summary>Another page shows; the next <see cref="Show"/> rebuilds Continue Listening for what plays then.</summary>
-    public void Leave() => continueIdentity = null;
-
     public void MarkDirty() => dirty = true;
 
-    /// <summary>Marks History to rebuild, and rebuilds it now if it shows a session that was removed.
-    /// Saving a position also changes the sessions, so that alone leaves the visible list in place.</summary>
+    /// <summary>Keep the visible rows in place for position saves, but refresh additions, removals and reordering.</summary>
     public void SessionsChanged(bool showing)
     {
         dirty = true;
-        if (showing && items.Any(i => app.History.Sessions.All(s => s.Recording.Key != i.Session.Recording.Key)))
-            Sync(keepScroll: true);
+        if (!showing) return;
+        var keys = app.History.Sessions.Where(s => app.Matches(s.Recording, query)).Select(s => s.Recording.Key);
+        if (!keys.SequenceEqual(items.Select(i => i.Session.Recording.Key))) Sync(keepScroll: true);
     }
-
-    /// <summary>Rebuilds History in place if the surah in the player changed, or marks it to rebuild when it next shows.</summary>
-    public void PlaybackChanged(bool showing)
-    {
-        if (continueIdentity == app.NowPlaying.Current?.Id) return;
-        if (showing) Sync(keepScroll: true);
-        else dirty = true;
-    }
-
-    public void UpdateClock() => continueCard.UpdateClock();
 
     /// <summary>Rebuilds the list for the current search, keeping its place unless <paramref name="keepScroll"/> is false.</summary>
     public void Sync(bool keepScroll, double initialScroll = 0)
@@ -216,31 +193,13 @@ internal sealed class HistoryPage : IDisposable
         offlineSlot.Visible = app.Catalog.Failure != null;
         if (offlineSlot.Visible) offlineSlot.Append(OfflineBanner(retry));
 
-        var (continuing, unfinished) = ContinueCard.Target(app);
-        continueIdentity = app.NowPlaying.Current?.Id;
-        var earlier = app.History.Sessions.Where(s => s.Recording.Key != continuing?.Key).ToArray();
-        var shown = earlier.Where(s => app.Matches(s.Recording, query)).ToArray();
-        var showContinue = continuing != null && app.Matches(continuing, query);
-
-        if (showContinue)
-        {
-            continueCard.Show(continuing!, unfinished);
-            continueCard.UpdateClock();
-            continueCard.Root.Visible = true;
-        }
-        else
-        {
-            continueCard.Clear();
-            continueCard.Root.Visible = false;
-            continueIdentity = null;
-        }
-
+        var shown = app.History.Sessions.Where(s => app.Matches(s.Recording, query)).ToArray();
         UpdateLabel(countLabel, L.N(shown.Length, "{0} session", "{0} sessions"));
 
         RemoveAll(emptySlot);
-        emptySlot.Visible = shown.Length == 0 && !showContinue;
+        emptySlot.Visible = shown.Length == 0;
         if (emptySlot.Visible)
-            emptySlot.Append(app.History.Sessions.Length == 0 && continuing == null
+            emptySlot.Append(app.History.Sessions.Length == 0
                 ? Status("document-open-recent-symbolic", L.T("No Listening History"), L.T("Surahs you listen to and resume positions appear here."),
                     Button(L.T("Browse Reciters"), browseReciters))
                 : NoMatches(L.T("No Matching Sessions")));

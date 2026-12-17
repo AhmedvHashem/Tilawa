@@ -11,7 +11,6 @@ struct CollectionView: View {
     @Environment(\.playbackActions) private var playback
     @Environment(\.navigator) private var navigator
     @Environment(\.tilawaAccent) private var accent
-    @Environment(\.tilawaAccentChoice) private var accentChoice
 
     @State private var query = ""
     @State private var currentRecording: SurahRecording?
@@ -70,17 +69,11 @@ struct CollectionView: View {
                 .listRowBackground(Color.clear)
             } else {
                 if !reciters.isEmpty {
-                    Section("Reciters") {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 14) {
-                                ForEach(reciters, id: \.self) { favorite in
-                                    favoriteReciterCard(favorite)
-                                }
-                            }
-                            .padding(.vertical, 6)
-                        }
+                    reciterSection {
+                        FavoriteReciterStrip(reciters: reciters)
+                    } header: {
+                        Text("Reciters")
                     }
-                    .listRowBackground(Color.clear)
                 }
 
                 if shownItems.isEmpty && !query.isEmpty && reciters.isEmpty {
@@ -103,6 +96,7 @@ struct CollectionView: View {
                                 playable: playable,
                                 activeCurrent: activeCurrent
                             )
+                            .moveDisabled(!query.isEmpty)
                             .deleteDisabled(isReordering)
                             .swipeActions(edge: .trailing) {
                                 Button(role: .destructive) {
@@ -110,34 +104,27 @@ struct CollectionView: View {
                                 } label: {
                                     Label("Remove", systemImage: "trash")
                                 }
+                                .tint(.red)
                             }
                         }
                         .onMove { source, destination in
-                            guard query.isEmpty else { return }
-                            var reordered = displayedItems
-                            reordered.move(fromOffsets: source, toOffset: destination)
-                            if let fromDisplayed = source.first {
-                                let movedRecording = displayedItems[fromDisplayed].recording
-                                if let newDisplayIndex = reordered.firstIndex(where: { $0.recording == movedRecording }) {
-                                    let targetStoredIndex = collection.isFavorites
-                                        ? (displayedItems.count - 1 - newDisplayIndex)
-                                        : newDisplayIndex
-                                    let fromStoredIndex = collection.isFavorites
-                                        ? (displayedItems.count - 1 - fromDisplayed)
-                                        : fromDisplayed
-                                    userLibrary.moveItem(in: collection.id, from: fromStoredIndex, to: targetStoredIndex)
-                                }
-                            }
+                            guard query.isEmpty, let from = source.first else { return }
+                            let target = destination > from ? destination - 1 : destination
+                            guard displayedItems.indices.contains(from), displayedItems.indices.contains(target),
+                                  from != target else { return }
+                            move(displayedItems[from].recording, to: displayedItems[target].recording, in: collection.id)
                         }
                     } header: {
-                        HStack {
-                            Text(collection.isFavorites ? "Surahs" : "Recitations")
-                            Spacer()
-                            if query.isEmpty && displayedItems.count > 1 {
-                                Button(isReordering ? "Done" : "Edit") {
-                                    isReordering.toggle()
+                        if collection.isFavorites || (query.isEmpty && displayedItems.count > 1) {
+                            HStack {
+                                if collection.isFavorites { Text("Surahs") }
+                                Spacer()
+                                if query.isEmpty && displayedItems.count > 1 {
+                                    Button(isReordering ? "Done" : "Edit") {
+                                        isReordering.toggle()
+                                    }
+                                    .textCase(nil)
                                 }
-                                .textCase(nil)
                             }
                         }
                     }
@@ -145,7 +132,8 @@ struct CollectionView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .environment(\.editMode, .constant(isReordering && query.isEmpty ? .active : .inactive))
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(
@@ -153,6 +141,11 @@ struct CollectionView: View {
             prompt: collection.isFavorites ? "Search favorites" : "Filter in collection"
         )
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Download", systemImage: "arrow.down.circle") {}
+                    .tint(.primary)
+                    .disabled(true)
+            }
             if !collection.isFavorites {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
@@ -170,6 +163,7 @@ struct CollectionView: View {
                     } label: {
                         Image(systemName: "ellipsis")
                     }
+                    .tint(.primary)
                     .accessibilityLabel("Collection actions")
                 }
             }
@@ -194,13 +188,14 @@ struct CollectionView: View {
                     .foregroundStyle(accent)
             }
 
-            Text(collection.isFavorites ? "Pinned collection" : "Collection")
-                .font(.caption2.weight(.semibold))
-                .textCase(.uppercase)
-                .tracking(0.6)
-                .foregroundStyle(Theme.labelSecondary)
-                .padding(.top, 6)
-
+            if !collection.isFavorites {
+                Text("Collection")
+                    .font(.caption2.weight(.semibold))
+                    .textCase(.uppercase)
+                    .tracking(0.6)
+                    .foregroundStyle(Theme.labelSecondary)
+                    .padding(.top, 6)
+            }
             Text(verbatim: collection.title)
                 .font(.title.weight(.bold))
                 .multilineTextAlignment(.center)
@@ -211,16 +206,10 @@ struct CollectionView: View {
                 .foregroundStyle(Theme.labelSecondary)
                 .multilineTextAlignment(.center)
 
-            HStack(spacing: 12) {
-                PillButton(title: "Play All", symbol: "play.fill", isPrimary: true) {
-                    playback.play(playable, title: collection.title)
-                }
-                .disabled(playable.isEmpty)
-
-                GlassCircleIconButton(systemName: "arrow.down.circle", label: "Download", size: 46) {}
-                    .disabled(true)
-                    .opacity(0.45)
+            PillButton(title: "Play All", symbol: "play.fill", isPrimary: true) {
+                playback.play(playable, title: collection.title)
             }
+            .disabled(playable.isEmpty)
             .padding(.top, 8)
         }
         .frame(maxWidth: .infinity)
@@ -240,72 +229,6 @@ struct CollectionView: View {
             parts.append(HistoryTimeFormatting.updatedLabel(milliseconds: collection.updatedAtMs))
         }
         return parts.joined(separator: " · ")
-    }
-
-    private func favoriteReciterCard(_ favorite: FavoriteReciter) -> some View {
-        let reciter = catalog.reciter(of: favorite)
-        let isUnavailable = catalog.isLoaded && reciter == nil
-        return VStack(spacing: 7) {
-            ZStack(alignment: .topTrailing) {
-                Button {
-                    if let reciter { navigator.openReciter(reciter) }
-                } label: {
-                    ReciterTile(
-                        artworkName: reciter?.artworkName ?? favorite.arabicName ?? favorite.name,
-                        size: 100,
-                        fontSize: 32,
-                        radius: 18
-                    )
-                    .opacity(isUnavailable ? 0.6 : 1)
-                }
-                .buttonStyle(.plain)
-                .disabled(reciter == nil)
-                .accessibilityLabel(favorite.displayName)
-                .accessibilityHint(reciter != nil ? Text("Show this reciter’s recordings") : Text(verbatim: ""))
-
-                Button {
-                    TilawaHaptics.impact(.light)
-                    userLibrary.removeFavoriteReciter(favorite)
-                } label: {
-                    Image(systemName: "star.fill")
-                        .font(.caption)
-                        .foregroundStyle(accentChoice.darkStageColor)
-                        .frame(width: 28, height: 28)
-                        .background(.black.opacity(0.55), in: Circle())
-                        .padding(6)
-                        .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "Remove \(favorite.displayName) from Favorites"))
-            }
-
-            Button {
-                if let reciter { navigator.openReciter(reciter) }
-            } label: {
-                Text(favorite.displayName)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(isUnavailable ? Theme.labelSecondary : .primary)
-                    .lineLimit(1)
-                    .frame(width: 100)
-            }
-            .buttonStyle(.plain)
-            .disabled(reciter == nil)
-        }
-        .contextMenu {
-            if let reciter {
-                Button {
-                    navigator.openReciter(reciter)
-                } label: {
-                    Label("Go to Reciter", systemImage: "person")
-                }
-            }
-            Button(role: .destructive) {
-                userLibrary.removeFavoriteReciter(favorite)
-            } label: {
-                Label("Remove from Favorites", systemImage: "star.slash")
-            }
-        }
     }
 
     private func collectionSurahRow(
@@ -332,8 +255,8 @@ struct CollectionView: View {
             isCurrent: activeCurrent.map { $0.sameTrack(other: entry.recording) } ?? false,
             isDimmed: isUnavailable,
             isAvailable: !isUnavailable,
-            showsDuration: item != nil,
             audioURL: item?.audioURL,
+            showsReorderHandle: isReordering && query.isEmpty && displayedItems.count > 1,
             play: play
         ) {
             RecordingActions(

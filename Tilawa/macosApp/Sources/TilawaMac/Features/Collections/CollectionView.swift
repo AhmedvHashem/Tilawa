@@ -107,11 +107,13 @@ struct CollectionView: View {
             }
 
             VStack(alignment: .leading, spacing: 9) {
-                Text(collection.isFavorites ? "Pinned collection" : "Collection")
-                    .font(.system(size: 11, weight: .semibold))
-                    .textCase(.uppercase)
-                    .kerning(0.6)
-                    .foregroundStyle(Theme.labelSecondary)
+                if !collection.isFavorites {
+                    Text("Collection")
+                        .font(.system(size: 11, weight: .semibold))
+                        .textCase(.uppercase)
+                        .kerning(0.6)
+                        .foregroundStyle(Theme.labelSecondary)
+                }
                 Text(collection.title)
                     .font(.system(size: 30, weight: .bold))
 

@@ -37,7 +37,6 @@
   <data name="Collection Name" xml:space="preserve"><value>اسم المجموعة</value></data>
   <data name="Collection Unavailable" xml:space="preserve"><value>المجموعة غير متاحة</value></data>
   <data name="Connecting to MP3Quran…" xml:space="preserve"><value>جارٍ الاتصال بـ MP3Quran…</value></data>
-  <data name="Continue Listening" xml:space="preserve"><value>متابعة الاستماع</value></data>
   <data name="Could not connect. Please try again." xml:space="preserve"><value>تعذّر الاتصال. يُرجى المحاولة مرة أخرى.</value></data>
   <data name="Crash reports and anonymous launch counts, with your distribution and version. Never what you listen to or search for." xml:space="preserve"><value>تقارير الأعطال وأعداد التشغيل المجهولة، مع اسم توزيعتك وإصدارها. ولا تتضمن أبدًا ما تستمع إليه أو تبحث عنه.</value></data>
   <data name="Create" xml:space="preserve"><value>إنشاء</value></data>
@@ -102,11 +101,9 @@
   <data name="Open Reciter" xml:space="preserve"><value>فتح القارئ</value></data>
   <data name="Pause" xml:space="preserve"><value>إيقاف مؤقت</value></data>
   <data name="Pause {0}" xml:space="preserve"><value>إيقاف {0} مؤقتًا</value></data>
-  <data name="Pinned Collection" xml:space="preserve"><value>مجموعة مثبّتة</value></data>
   <data name="Play" xml:space="preserve"><value>تشغيل</value></data>
   <data name="Play a surah or add one from its menu." xml:space="preserve"><value>شغّل سورة أو أضفها من قائمتها.</value></data>
   <data name="Play All" xml:space="preserve"><value>تشغيل الكل</value></data>
-  <data name="Play available surahs" xml:space="preserve"><value>تشغيل السور المتاحة</value></data>
   <data name="Play Complete Muṣḥaf" xml:space="preserve"><value>تشغيل المصحف كاملًا</value></data>
   <data name="Play Next" xml:space="preserve"><value>تشغيل التالي</value></data>
   <data name="Play or Pause" xml:space="preserve"><value>تشغيل أو إيقاف مؤقت</value></data>

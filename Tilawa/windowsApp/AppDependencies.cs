@@ -3,7 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
 using Tilawa.Core.Api;
-using TilawaWindows.Components;
+using System.Linq;
 using TilawaWindows.Library;
 using TilawaWindows.Platform;
 using TilawaWindows.Playback;
@@ -44,8 +44,8 @@ public sealed class AppDependencies
             if (!Catalog.IsLoaded || History.Sessions.Count == 0) return;
             Catalog.Changed -= RestorePlayback;
             History.Changed -= RestorePlayback;
-            // The session Continue offers, so the player and the card agree.
-            if (!NowPlaying.CanPlay && ContinueCard.Unfinished(History.Sessions, Catalog) is { } session) NowPlaying.Restore(Catalog, session);
+            if (!NowPlaying.CanPlay && History.Sessions.FirstOrDefault(s =>
+                Catalog.Item(s.Recording) is { } item && s.ResumePositionMs(item.Edition.Revision) > 0) is { } session) NowPlaying.Restore(Catalog, session);
         }
 
         // Load kn_tilawa_core.dll, Kotlin/Native runtime, and durable stores off the UI thread so the

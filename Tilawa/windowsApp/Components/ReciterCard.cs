@@ -107,7 +107,7 @@ public sealed partial class ReciterCard : Grid
             if ((_selected ?? _catalog.PreferredEdition(reciter)) is { } edition && edition.AvailableSurahs.Count > 0)
             {
                 items.Add(new MenuFlyoutSeparator());
-                items.Add(V.Item(edition.AvailableSurahs.Count == 114 ? L.T("Play Complete Muṣḥaf") : L.T("Play available surahs"), () => play(edition)));
+                items.Add(V.Item(edition.AvailableSurahs.Count == 114 ? L.T("Play Complete Muṣḥaf") : L.T("Start"), () => play(edition)));
                 items.Add(V.Item(L.T("Download"), null)); // A placeholder until downloads exist.
             }
         });

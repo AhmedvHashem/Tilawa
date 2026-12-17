@@ -53,11 +53,8 @@ struct RootView: View {
             dependencies.player.refreshArtwork()
         }
         .onReceive(dependencies.catalog.$isLoaded.filter { $0 }.first()) { _ in
-            if let session = ContinueState(
-                sessions: dependencies.history.sessions,
-                current: dependencies.nowPlaying.current?.recording,
-                catalog: dependencies.catalog
-            ).resumable {
+            if dependencies.nowPlaying.current == nil,
+               let session = dependencies.history.newestUnfinished(in: dependencies.catalog) {
                 dependencies.nowPlaying.restore(session, from: dependencies.catalog)
             }
         }
@@ -301,6 +298,7 @@ private struct SidebarList: View {
                             .foregroundStyle(Theme.labelSecondary)
                     }
                     .tag(AppRouter.SidebarDestination.collection(collection.id))
+                    .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .contextMenu {
                         Button {
                             onRenameCollection(collection)
@@ -316,13 +314,7 @@ private struct SidebarList: View {
                     }
                 }
                 .onMove { source, destination in
-                    var reordered = userCollections
-                    reordered.move(fromOffsets: source, toOffset: destination)
-                    if let from = source.first,
-                       userCollections.indices.contains(from),
-                       let target = reordered.firstIndex(where: { $0.id == userCollections[from].id }) {
-                        userLibrary.move(userCollections[from].id, toIndex: target)
-                    }
+                    userLibrary.moveCollection(in: userCollections, fromOffsets: source, toOffset: destination)
                 }
             } header: {
                 HStack {
@@ -342,13 +334,14 @@ private struct SidebarList: View {
         .toolbar {
             if userCollections.count > 1 {
                 ToolbarItem(placement: .topBarTrailing) {
-                    EditButton()
+                    EditButton().tint(.primary)
                 }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button(action: onSettings) {
                     Label("Settings", systemImage: "gearshape")
                 }
+                .tint(.primary)
             }
         }
         .alert(

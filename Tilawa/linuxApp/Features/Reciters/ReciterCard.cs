@@ -93,7 +93,7 @@ internal sealed class ReciterCard
                 () => host.ChangeLibrary(() => host.UserLibrary.ToggleFavorite(reciter)));
             if (edition is { Available.Count: > 0 })
             {
-                item(m, edition.Available.Count == 114 ? L.T("Play Complete Muṣḥaf") : L.T("Play available surahs"),
+                item(m, edition.Available.Count == 114 ? L.T("Play Complete Muṣḥaf") : L.T("Start"),
                     () => host.NowPlaying.Play(host.Catalog.Queue(edition)));
                 m.Append(L.T("Download"), "context.download"); // A placeholder: no such action, so it shows disabled.
             }

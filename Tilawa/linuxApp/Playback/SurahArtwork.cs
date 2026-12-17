@@ -4,7 +4,7 @@ namespace Tilawa.Linux;
 
 /// <summary>
 /// Renders vector calligraphic surah names from the bundled <c>surah-name-v4.ttf</c> font
-/// via PangoCairo for GTK tiles (Player Bar and Continue Listening) and caches 512×512 PNG
+/// via PangoCairo for Player Bar tiles and caches 512×512 PNG
 /// thumbnails for MPRIS <c>mpris:artUrl</c>.
 /// </summary>
 internal static class SurahArtwork

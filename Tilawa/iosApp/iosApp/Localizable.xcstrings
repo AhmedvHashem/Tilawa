@@ -1359,16 +1359,6 @@
         }
       }
     },
-    "Continue listening": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "متابعة الاستماع"
-          }
-        }
-      }
-    },
     "Could not connect. Please try again.": {
       "localizations": {
         "ar": {
@@ -1969,16 +1959,6 @@
         }
       }
     },
-    "Pinned collection": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مجموعة مثبّتة"
-          }
-        }
-      }
-    },
     "Play": {
       "localizations": {
         "ar": {
@@ -2035,16 +2015,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "شغّل سورة أو أضفها من قائمتها."
-          }
-        }
-      }
-    },
-    "Play available surahs": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تشغيل السور المتاحة"
           }
         }
       }
@@ -3339,6 +3309,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "البحث في %@ قارئ"
+          }
+        }
+      }
+    },
+    "Search %@ surahs": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث في %@ سورة"
           }
         }
       }

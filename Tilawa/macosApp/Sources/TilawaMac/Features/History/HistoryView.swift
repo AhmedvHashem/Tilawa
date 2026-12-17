@@ -2,7 +2,7 @@ import Combine
 import Shared
 import SwiftUI
 
-/// The surah being listened to, then one flat history, newest first and
+/// Listening history, newest first and
 /// grouped by day.
 struct HistoryView: View {
     let isActive: Bool
@@ -21,10 +21,6 @@ struct HistoryView: View {
         var query = ""
         var catalogLoaded = false
         var minuteBucket: Int64 = 0
-        var resumable: ListeningSession?
-        var continuing: SurahRecording?
-        var shownContinuing: SurahRecording?
-        var earlierEmpty = true
         var entries: [HistoryListEntry] = []
         var filteredCount = 0
         var hasComputed = false
@@ -74,7 +70,7 @@ struct HistoryView: View {
         )
 
         Group {
-            if resolved.continuing == nil && resolved.earlierEmpty {
+            if resolved.sessions.isEmpty {
                 StateMessage(
                     symbol: "clock",
                     title: "Nothing listened to yet",
@@ -84,20 +80,7 @@ struct HistoryView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
                         LibraryCatalogNotice()
-                        if let recording = resolved.shownContinuing {
-                            VStack(alignment: .leading, spacing: 12) {
-                                SectionHeading(title: "Continue listening")
-                                ContinueCard(
-                                    recording: recording,
-                                    session: resolved.resumable,
-                                    isCurrent: resolved.currentRecording?.sameTrack(other: recording) ?? false,
-                                    isActive: isActive
-                                )
-                            }
-                        }
-                        if !resolved.earlierEmpty || resolved.shownContinuing == nil {
-                            historyList(entries: resolved.entries, count: resolved.filteredCount)
-                        }
+                        historyList(entries: resolved.entries, count: resolved.filteredCount)
                     }
                     .padding(.horizontal, 32)
                     .padding(.top, 26)
@@ -140,30 +123,17 @@ struct HistoryView: View {
         let isCurrentRecording: (SurahRecording) -> Bool = { recording in
             currentRecording.map { $0.sameTrack(other: recording) } ?? false
         }
-        let state = ContinueState(sessions: sessions, current: currentRecording, catalog: catalog)
-        let resumable = state.resumable
-        let continuing = state.continuing
-        let earlier = state.earlier
         let queryKey = catalog.searchKey(for: query)
         let queryNumber = Int32(queryKey)
-        let shownContinuing = continuing.flatMap {
-            catalog.matches($0, queryKey: queryKey, queryNumber: queryNumber) ? $0 : nil
+        let filtered = queryKey.isEmpty ? sessions : sessions.filter {
+            catalog.matches($0.recording, queryKey: queryKey, queryNumber: queryNumber)
         }
-        let filtered = (!earlier.isEmpty || shownContinuing == nil)
-            ? (queryKey.isEmpty ? earlier : earlier.filter {
-                catalog.matches($0.recording, queryKey: queryKey, queryNumber: queryNumber)
-            })
-            : []
 
         snapshot.sessions = sessions
         snapshot.currentRecording = currentRecording
         snapshot.query = query
         snapshot.catalogLoaded = catalog.isLoaded
         snapshot.minuteBucket = minuteBucket
-        snapshot.resumable = resumable
-        snapshot.continuing = continuing
-        snapshot.shownContinuing = shownContinuing
-        snapshot.earlierEmpty = earlier.isEmpty
         snapshot.filteredCount = filtered.count
         snapshot.entries = buildEntries(filtered, isCurrentRecording: isCurrentRecording)
         snapshot.hasComputed = true

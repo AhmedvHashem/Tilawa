@@ -136,14 +136,7 @@ fun ReciterArtworkTile(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .clip(shape)
-            .background(ObsidianTileColor)
-            .let { base ->
-                if (shape != RectangleShape) {
-                    base.border(BorderStroke(0.5.dp, accent.copy(alpha = 0.28f)), shape)
-                } else {
-                    base
-                }
-            },
+            .background(ObsidianTileColor),
     ) {
         ObsidianGlowBackdrop(
             modifier = Modifier

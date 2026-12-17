@@ -5,6 +5,109 @@ final class MobileJourneyUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    private func launchRowFixture() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["TILAWA_TEST_ISOLATION_ID"] = UUID().uuidString
+        app.launchEnvironment["TILAWA_TEST_LOCAL_FIXTURE"] = "1"
+        app.launchEnvironment["TILAWA_TEST_ROW_PREVIEWS"] = "1"
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        return app
+    }
+
+    func testSwipeRemoval() {
+        let app = launchRowFixture()
+
+        func swipe(_ row: XCUIElement, action: String, screen: String) {
+            XCTAssertTrue(row.waitForExistence(timeout: 10))
+            let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -105, dy: 0)))
+            let remove = app.buttons[action].firstMatch
+            XCTAssertTrue(remove.waitForExistence(timeout: 3))
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = screen
+            shot.lifetime = .keepAlways
+            add(shot)
+            remove.tap()
+            if action == "Delete" {
+                app.buttons["Delete Collection"].firstMatch.tap()
+            }
+            XCTAssertTrue(row.waitForNonExistence(timeout: 3))
+        }
+
+        app.buttons["History"].firstMatch.tap()
+        swipe(app.buttons["surah_row_2"].firstMatch, action: "Remove", screen: "History")
+        app.tabBars.buttons["Library"].tap()
+        let morning = app.cells.containing(NSPredicate(format: "label BEGINSWITH 'Morning'")).firstMatch
+        swipe(morning, action: "Delete", screen: "Library")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Favorites'")).firstMatch.tap()
+        swipe(app.buttons["surah_row_2"].firstMatch, action: "Remove", screen: "Favorites")
+    }
+
+    func testRowPreviews() {
+        let app = launchRowFixture()
+
+        func capture(_ name: String) {
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+
+        func preview(_ name: String) {
+            let row = app.buttons["surah_row_2"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 12))
+            row.press(forDuration: 0.9)
+            XCTAssertTrue(app.buttons["Play Next"].firstMatch.waitForExistence(timeout: 3))
+            capture(name)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.85)).tap()
+        }
+
+        preview("Home")
+        app.buttons["History"].firstMatch.tap()
+        preview("History")
+        app.tabBars.buttons["Library"].tap()
+        func collection(_ title: String) -> XCUIElement {
+            app.cells.containing(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        }
+        let morning = collection("Morning")
+        let evening = collection("Evening")
+        XCTAssertTrue(morning.waitForExistence(timeout: 5))
+        XCTAssertTrue(evening.exists)
+        let wasFirst = morning.frame.midY < evening.frame.midY
+        let upper = wasFirst ? morning : evening
+        let lower = wasFirst ? evening : morning
+        lower.press(forDuration: 0.9)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rename'")).firstMatch.waitForExistence(timeout: 3))
+        capture("Library")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.85)).tap()
+        app.buttons["Edit"].firstMatch.tap()
+        func grip(_ cell: XCUIElement) -> XCUICoordinate {
+            cell.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+                .withOffset(CGVector(dx: -24, dy: 0))
+        }
+        grip(lower).press(forDuration: 0.5, thenDragTo: grip(upper), withVelocity: .slow, thenHoldForDuration: 0.5)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertLessThan(lower.frame.midY, upper.frame.midY)
+        capture("LibraryReordered")
+
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Favorites'")).firstMatch.tap()
+        preview("Favorites")
+        app.buttons["Edit"].firstMatch.tap()
+        capture("Editing")
+        let first = app.buttons["surah_row_2"].firstMatch
+        let second = app.buttons["surah_row_1"].firstMatch
+        func handle(_ row: XCUIElement) -> XCUICoordinate {
+            grip(app.cells.containing(.button, identifier: row.identifier).firstMatch)
+        }
+        handle(first).press(forDuration: 0.5, thenDragTo: handle(second))
+        XCTAssertTrue(first.frame.midY > second.frame.midY)
+        capture("Reordered")
+        app.buttons["Done"].firstMatch.tap()
+        first.press(forDuration: 0.5, thenDragTo: second)
+        XCTAssertLessThan(first.frame.midY, second.frame.midY)
+    }
+
     func testPrimaryMobileJourneyAndRetryAndRelaunchResume() {
         let isolationID = UUID().uuidString
         let app = XCUIApplication()

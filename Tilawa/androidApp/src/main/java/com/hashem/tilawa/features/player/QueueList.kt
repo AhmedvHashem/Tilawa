@@ -1,10 +1,6 @@
 package com.hashem.tilawa.features.player
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -24,24 +19,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hashem.tilawa.R
 import com.hashem.tilawa.components.StateMessage
 import com.hashem.tilawa.components.SurahActionRequest
+import com.hashem.tilawa.components.SurahReorderState
 import com.hashem.tilawa.components.SurahRow
 import com.hashem.tilawa.designsystem.TilawaIcons
 import com.hashem.tilawa.designsystem.displayName
@@ -72,15 +62,13 @@ fun QueueList(
     var showPlayed by remember { mutableStateOf(false) }
     val played = state.played
     val upcoming = state.upcoming
+    var editing by remember(upcoming.isEmpty()) { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val density = LocalDensity.current
-    val defaultRowHeightPx = with(density) { 64.dp.toPx() }
-    var draggedEntryId by remember { mutableStateOf<String?>(null) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val reorder = remember(editing) { SurahReorderState(listState) }
 
     LazyColumn(
         state = listState,
-        userScrollEnabled = draggedEntryId == null,
+        userScrollEnabled = !reorder.dragging,
         contentPadding = contentPadding,
         modifier = modifier,
     ) {
@@ -88,25 +76,26 @@ fun QueueList(
             item(key = "played-toggle") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .clickable { showPlayed = !showPlayed }
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
-                    Icon(
-                        imageVector = if (showPlayed) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
                     Text(
                         text = "${stringResource(R.string.queue_listened)} · ${
                             formatNumber(played.size, isArabic)
                         }",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        imageVector = if (showPlayed) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -118,9 +107,9 @@ fun QueueList(
                 ) { _, entry ->
                     QueueTrackRow(
                         entry = entry,
+                        nowPlaying = nowPlaying,
                         isCurrent = false,
                         isFavorite = remember(collections, entry) { userLibrary.isFavorite(entry.item.recording) },
-                        showsDragHandle = false,
                         surahLengths = surahLengths,
                         isArabic = isArabic,
                         onClick = { nowPlaying.playPlayed(entry.id) },
@@ -156,7 +145,7 @@ fun QueueList(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
+                    .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
             ) {
                 val upNextLabel = if (upcoming.isEmpty()) {
                     stringResource(R.string.queue_up_next)
@@ -171,6 +160,9 @@ fun QueueList(
                     modifier = Modifier.weight(1f),
                 )
                 if (upcoming.isNotEmpty()) {
+                    TextButton(onClick = { editing = !editing }) {
+                        Text(stringResource(if (editing) R.string.action_done else R.string.action_edit))
+                    }
                     TextButton(onClick = nowPlaying::clearUpcoming) {
                         Text(stringResource(R.string.action_clear))
                     }
@@ -191,61 +183,14 @@ fun QueueList(
                 items = upcoming,
                 key = { _, entry -> "upcoming-${entry.id}" },
             ) { index, entry ->
-                val isDraggingThis = draggedEntryId == entry.id
-                val dragHandleModifier = Modifier.pointerInput(entry.id) {
-                    detectVerticalDragGestures(
-                        onDragStart = {
-                            draggedEntryId = entry.id
-                            dragOffsetY = 0f
-                        },
-                        onDragCancel = {
-                            if (draggedEntryId == entry.id) {
-                                draggedEntryId = null
-                                dragOffsetY = 0f
-                            }
-                        },
-                        onDragEnd = {
-                            if (draggedEntryId == entry.id) {
-                                draggedEntryId = null
-                                dragOffsetY = 0f
-                            }
-                        },
-                        onVerticalDrag = { change, dragAmount ->
-                            change.consume()
-                            dragOffsetY += dragAmount
-                            val latestUpcoming = nowPlaying.state.value.upcoming
-                            val currentIdx = latestUpcoming.indexOfFirst { it.id == entry.id }
-                            if (currentIdx < 0) return@detectVerticalDragGestures
-                            val itemHeight = listState.layoutInfo.visibleItemsInfo
-                                .firstOrNull { it.key == "upcoming-${entry.id}" }
-                                ?.size
-                                ?.toFloat()
-                                ?.coerceAtLeast(1f)
-                                ?: defaultRowHeightPx
-                            val threshold = itemHeight * 0.55f
-                            if (dragOffsetY > threshold && currentIdx < latestUpcoming.lastIndex) {
-                                val target = latestUpcoming[currentIdx + 1]
-                                nowPlaying.moveQueued(entry.id, target.id)
-                                dragOffsetY -= itemHeight
-                            } else if (dragOffsetY < -threshold && currentIdx > 0) {
-                                val target = latestUpcoming[currentIdx - 1]
-                                nowPlaying.moveQueued(entry.id, target.id)
-                                dragOffsetY += itemHeight
-                            }
-                        },
-                    )
-                }
-
                 QueueTrackRow(
                     entry = entry,
                     isCurrent = false,
                     isFavorite = remember(collections, entry) {
                         userLibrary.isFavorite(entry.item.recording)
                     },
-                    showsDragHandle = true,
-                    isDragging = isDraggingThis,
-                    dragOffsetY = if (isDraggingThis) dragOffsetY else 0f,
-                    dragHandleModifier = dragHandleModifier,
+                    reorder = if (editing) reorder else null,
+                    nowPlaying = nowPlaying,
                     surahLengths = surahLengths,
                     isArabic = isArabic,
                     onClick = { nowPlaying.playQueued(entry.id) },
@@ -274,14 +219,12 @@ private fun QueueTrackRow(
     entry: QueueEntry,
     isCurrent: Boolean,
     isFavorite: Boolean,
-    showsDragHandle: Boolean,
+    nowPlaying: NowPlaying,
+    reorder: SurahReorderState? = null,
     surahLengths: SurahLengths,
     isArabic: Boolean,
     onClick: () -> Unit,
     onMoreClick: () -> Unit,
-    isDragging: Boolean = false,
-    dragOffsetY: Float = 0f,
-    dragHandleModifier: Modifier = Modifier,
     removeFromQueue: (() -> Unit)? = null,
     moveUp: (() -> Unit)? = null,
     moveDown: (() -> Unit)? = null,
@@ -292,25 +235,7 @@ private fun QueueTrackRow(
     val removeLabel = stringResource(R.string.action_remove_from_queue)
     val item = entry.item
     val subtitle = "${item.reciter.displayName(isArabic)} · ${item.edition.recordingName(isArabic)}"
-    val dragSurface = MaterialTheme.colorScheme.surfaceContainerHighest
-
-    val rowModifier = Modifier
-        .zIndex(if (isDragging) 1f else 0f)
-        .graphicsLayer {
-            translationY = if (isDragging) dragOffsetY else 0f
-            scaleX = if (isDragging) 1.02f else 1f
-            scaleY = if (isDragging) 1.02f else 1f
-            shadowElevation = if (isDragging) 8.dp.toPx() else 0f
-        }
-        .let { base ->
-            if (isDragging) {
-                base
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(dragSurface)
-            } else {
-                base
-            }
-        }
+    val key = "upcoming-${entry.id}"
 
     SurahRow(
         chapterId = item.chapter.id,
@@ -321,25 +246,17 @@ private fun QueueTrackRow(
         isFavorite = isFavorite,
         audioUrl = item.audioUrl,
         surahLengths = surahLengths,
-        leadingExtra = if (showsDragHandle) {
+        reorderHandle = if (reorder != null) {
             {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(width = 44.dp, height = 48.dp)
-                        .then(dragHandleModifier),
-                ) {
-                    Icon(
-                        imageVector = TilawaIcons.DragHandle,
-                        contentDescription = null,
-                        tint = if (isDragging) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
+                reorder.Handle(key) { step ->
+                    val upcoming = nowPlaying.state.value.upcoming
+                    val index = upcoming.indexOfFirst { it.id == entry.id }
+                    if (index < 0 || index + step !in upcoming.indices) return@Handle false
+                    nowPlaying.moveQueuedByDelta(entry.id, step)
+                    true
                 }
             }
-        } else {
-            null
-        },
+        } else null,
         onClick = onClick,
         onMoreClick = {
             if (onOpenActionsDirect != null && removeFromQueue != null) {
@@ -360,6 +277,6 @@ private fun QueueTrackRow(
                 onMoreClick()
             }
         },
-        modifier = rowModifier,
+        dragModifier = reorder?.dragModifier(key),
     )
 }

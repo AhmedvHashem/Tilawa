@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import org.junit.Rule
 import org.junit.Test
@@ -252,6 +253,17 @@ class MobileJourneyUiTest {
         composeTestRule.onNodeWithContentDescription("Up next").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Up Next", substring = true).assertIsDisplayed()
+        composeTestRule.runOnUiThread {
+            nowPlaying.enqueue(requireNotNull(nowPlaying.state.value.current))
+        }
+        val beforeEdit = nowPlaying.state.value
+        composeTestRule.onNodeWithText("Edit").performClick()
+        composeTestRule.onAllNodesWithContentDescription("Reorder surah", useUnmergedTree = true)[1]
+            .performTouchInput { swipeUp(endY = top - height * 3) }
+        composeTestRule.onNodeWithText("Done").performClick()
+        composeTestRule.waitForIdle()
+        check(nowPlaying.state.value.currentEntry == beforeEdit.currentEntry)
+        check(nowPlaying.state.value.upcoming == beforeEdit.upcoming.reversed())
         composeTestRule.onNodeWithContentDescription("Queue").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithContentDescription("Up next").assertIsDisplayed()
@@ -266,8 +278,8 @@ class MobileJourneyUiTest {
         // Collapse Now Playing and inspect History
         composeTestRule.onNodeWithContentDescription("Collapse").performClick()
         composeTestRule.onNodeWithText("History").performClick()
-        composeTestRule.onNodeWithText("Continue listening").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Resume").performClick()
+        composeTestRule.onNodeWithText("Continue listening").assertDoesNotExist()
+        composeTestRule.onAllNodesWithText("Al-Fatihah").onFirst().performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithContentDescription("Pause").onFirst().assertIsDisplayed()
 
@@ -283,6 +295,24 @@ class MobileJourneyUiTest {
         composeTestRule.onNodeWithContentDescription("Retry").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodesWithContentDescription("Pause").onFirst().assertIsDisplayed()
+
+        // Favorites display the newest item first. Dragging must update the reversed storage order.
+        val tracks = catalog.queue(editionMurattal).map { it.recording }
+        val playing = nowPlaying.state.value.currentEntry
+        composeTestRule.runOnUiThread {
+            tracks.forEach { userLibrary.add(it, RecitationCollection.FAVORITES_ID) }
+            router.openFavorites()
+        }
+        composeTestRule.onNodeWithText("Edit").performClick()
+        composeTestRule.onAllNodesWithContentDescription("Reorder surah", useUnmergedTree = true)[1]
+            .performTouchInput { swipeUp(endY = top - height * 3) }
+        composeTestRule.onNodeWithText("Done").performClick()
+        composeTestRule.waitForIdle()
+        check(userLibrary.collections.value.first().items.map { it.recording } == tracks.reversed())
+        composeTestRule.onAllNodesWithText("Al-Fatihah").onFirst().performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
+        check(userLibrary.collections.value.first().items.single().recording == tracks.last())
+        check(nowPlaying.state.value.currentEntry == playing)
     }
 
     @Test

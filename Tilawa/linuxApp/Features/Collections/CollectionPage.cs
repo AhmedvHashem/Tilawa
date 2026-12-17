@@ -186,7 +186,7 @@ internal sealed class CollectionPage : IDisposable
         var ordered = collection.IsFavorites ? collection.Items.Reverse() : collection.Items;
         var tracks = ordered.Select(item => app.Catalog.Resolve(item.Recording)).OfType<QueueItem>().ToArray();
         var details = Vertical(6);
-        details.Append(Label(collection.IsFavorites ? L.T("Pinned Collection") : L.T("Collection"), "caption-heading"));
+        if (!collection.IsFavorites) details.Append(Label(L.T("Collection"), "caption-heading"));
         details.Append(Label(collection.Title, "title-1", wrap: true));
 
         var reciterCount = collection.Items.Select(i => i.Recording.Reciter).Distinct().Count();

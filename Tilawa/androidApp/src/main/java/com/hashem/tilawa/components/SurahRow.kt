@@ -108,24 +108,26 @@ fun SurahRow(
     trailingBadge: String? = null,
     audioUrl: String? = null,
     surahLengths: SurahLengths? = null,
-    leadingExtra: (@Composable RowScope.() -> Unit)? = null,
+    dragModifier: Modifier? = null,
+    reorderHandle: (@Composable RowScope.() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     onMoreClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val isArabic = isArabicUi()
-    val containerColor = if (isCurrent) {
+    val containerColor = if (isCurrent && dragModifier == null) {
         MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
     } else {
         Color.Transparent
     }
     val rowModifier = modifier
         .fillMaxWidth()
-        .padding(horizontal = if (isCurrent) 8.dp else 0.dp)
-        .clip(RoundedCornerShape(if (isCurrent) 16.dp else 0.dp))
+        .padding(horizontal = 8.dp)
+        .then(dragModifier ?: Modifier)
+        .clip(RoundedCornerShape(16.dp))
         .background(containerColor)
         .let { base ->
-            if (onClick != null || onMoreClick != null) {
+            if (reorderHandle == null && (onClick != null || onMoreClick != null)) {
                 base.combinedClickable(
                     enabled = (isAvailable && onClick != null) || onMoreClick != null,
                     onClick = { if (isAvailable) onClick?.invoke() },
@@ -144,16 +146,13 @@ fun SurahRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = if (isCurrent) 8.dp else 16.dp,
-                    end = if (onMoreClick != null) 4.dp else 16.dp,
+                    start = 8.dp,
+                    end = if (onMoreClick != null) 0.dp else 8.dp,
                     top = 10.dp,
                     bottom = if (progressFraction != null) 6.dp else 10.dp,
                 )
                 .semantics(mergeDescendants = true) {},
         ) {
-            if (leadingExtra != null) {
-                leadingExtra()
-            }
             SurahNumberTile(
                 chapterId = chapterId,
                 isCurrent = isCurrent,
@@ -221,7 +220,9 @@ fun SurahRow(
                     maxLines = 1,
                 )
             }
-            if (onMoreClick != null) {
+            if (reorderHandle != null) {
+                reorderHandle()
+            } else if (onMoreClick != null) {
                 IconButton(onClick = onMoreClick) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
@@ -239,7 +240,7 @@ fun SurahRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 68.dp, end = 16.dp, bottom = 8.dp),
+                    .padding(start = 60.dp, end = 8.dp, bottom = 8.dp),
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Box(

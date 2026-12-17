@@ -3,7 +3,7 @@ using static Tilawa.Linux.Widgets;
 namespace Tilawa.Linux;
 
 /// <summary>
-/// Home, as on the phones: Continue Listening, Recently Played and Favorites above the featured reciters. The window
+/// Home, as on the phones: Recently Played and Favorites above the featured reciters. The window
 /// keeps one and calls it only while Home shows; each part rebuilds only when what it shows changes.
 /// </summary>
 internal sealed class HomePage
@@ -13,7 +13,6 @@ internal sealed class HomePage
     private readonly Action<string> open;
     private readonly Action retry;
     private readonly Gtk.Box body = Vertical(24);
-    private readonly ContinueCard continueCard;
     private readonly Gtk.Box recent = Vertical(9);
     private readonly Gtk.Box favorites = Vertical(12);
     private readonly Gtk.Box featured = Vertical(18);
@@ -35,7 +34,6 @@ internal sealed class HomePage
         this.cardActions = cardActions;
         this.open = open;
         this.retry = retry;
-        continueCard = new ContinueCard(app);
         Root.SetPolicy(Gtk.PolicyType.Never, Gtk.PolicyType.Automatic);
         Root.Vexpand = true;
     }
@@ -46,7 +44,6 @@ internal sealed class HomePage
         {
             built = true;
             body.Append(Label(L.T("Home"), "title-1"));
-            body.Append(continueCard.Root);
             body.Append(recent);
             body.Append(favorites);
             body.Append(featured);
@@ -88,22 +85,17 @@ internal sealed class HomePage
         foreach (var row in surahRows) row.RefreshFavorite();
     }
 
-    public void UpdateClock() => continueCard.UpdateClock();
 
-    /// <summary>Continue Listening, Recently Played, then Favorites (surahs, then reciters).</summary>
+    /// <summary>Recently Played, then Favorites (surahs, then reciters).</summary>
     public void RenderListening()
     {
         var catalog = app.Catalog;
-        var (continuing, unfinished) = catalog.Loaded ? ContinueCard.Target(app) : default;
-        Session[] sessions = catalog.Loaded ? app.History.Sessions.Where(s => s.Recording.Key != continuing?.Key).Take(3).ToArray() : [];
-        var signature = $"{continuing?.Key}|{unfinished?.Position}|{app.NowPlaying.Current?.Id}|"
+        Session[] sessions = catalog.Loaded ? app.History.Sessions.Take(3).ToArray() : [];
+        var signature = $"{app.NowPlaying.Current?.Id}|"
             + string.Join(";", sessions.Select(s => $"{s.Recording.Key}@{s.PlayedAt}:{s.Position}"));
         if (signature != recentSignature)
         {
             recentSignature = signature;
-            if (continuing != null) continueCard.Show(continuing, unfinished);
-            else continueCard.Clear();
-            continueCard.Root.Visible = continuing != null;
             RemoveAll(recent);
             historyRows.Clear();
             recent.Visible = sessions.Length > 0;
@@ -121,7 +113,6 @@ internal sealed class HomePage
                 recent.Append(rows);
             }
         }
-        continueCard.UpdateClock();
 
         var saved = app.UserLibrary.Favorites;
         SavedTrack[] surahs = catalog.Loaded ? saved.Items.Reverse().Take(3).ToArray() : [];

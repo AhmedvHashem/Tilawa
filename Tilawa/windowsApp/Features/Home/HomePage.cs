@@ -16,7 +16,7 @@ using TilawaWindows.Shell;
 namespace TilawaWindows.Features.Home;
 
 /// <summary>
-/// The landing screen, as on the phones: Continue listening, Recently played, Favorites (surahs,
+/// The landing screen, as on the phones: Recently played, Favorites (surahs,
 /// then reciters), then the curated featured reciters. With nothing played or starred yet, the
 /// featured reciters are all of Home.
 /// </summary>
@@ -29,7 +29,6 @@ public sealed partial class HomePage : PageView
     private readonly CatalogGate _gate;
     private readonly RecordingActions _actions;
     private readonly ListeningHistory _history;
-    private readonly ContinueCard _continue;
     private readonly StackPanel _recentSection;
     private readonly VirtualListView _recent;
     private readonly StackPanel _favoritesSection;
@@ -44,13 +43,11 @@ public sealed partial class HomePage : PageView
     private string _recentSignature = "";
     private string _favoritesSignature = "";
     private bool _dirty = true;
-    private bool _tickAttached;
 
     public HomePage(RecordingActions actions, ListeningHistory history, Func<ReciterGrid> createGrid)
     {
         _actions = actions;
         _history = history;
-        _continue = new ContinueCard(actions, history);
         _recent = SmallList(L.T("Recently played"), "VirtualHistoryRowTemplate", "HistoryCardItem",
             (container, root, item, _) => ((VirtualHistoryRow)root).Bind(container, (HistoryRowModel)item, actions),
             root => ((VirtualHistoryRow)root).Unbind());
@@ -85,7 +82,7 @@ public sealed partial class HomePage : PageView
             }
             _dirty = true;
             if (IsPageVisible) Update();
-            return V.Scroller(V.VStack(28, _continue, _recentSection, _favoritesSection, V.VStack(18, heading, featuredBody)),
+            return V.Scroller(V.VStack(28, _recentSection, _favoritesSection, V.VStack(18, heading, featuredBody)),
                 new Thickness(32, 24, 32, 32));
         });
         Content = _gate;
@@ -93,7 +90,6 @@ public sealed partial class HomePage : PageView
         WatchCatalog(actions.Catalog, () =>
         {
             _recentSignature = _favoritesSignature = "";
-            _continue.Invalidate();
             _gate.Update();
             OnDataChanged();
         });
@@ -102,7 +98,6 @@ public sealed partial class HomePage : PageView
         WatchLibrary(actions.Library, OnDataChanged);
         OnDispose(() =>
         {
-            DetachTick();
             try { _visibleCts.Cancel(); } catch (ObjectDisposedException) { }
             _visibleCts.Dispose();
         });
@@ -117,29 +112,12 @@ public sealed partial class HomePage : PageView
             _visibleCts.Dispose();
             _visibleCts = new CancellationTokenSource();
         }
-        AttachTick();
         if (_dirty) Update();
-        else _continue.UpdatePosition();
     }
 
     public override void OnHidden()
     {
-        DetachTick();
         try { _visibleCts.Cancel(); } catch (ObjectDisposedException) { }
-    }
-
-    private void AttachTick()
-    {
-        if (_tickAttached) return;
-        _tickAttached = true;
-        _actions.NowPlaying.Player.Clock.Tick += _continue.UpdatePosition;
-    }
-
-    private void DetachTick()
-    {
-        if (!_tickAttached) return;
-        _tickAttached = false;
-        _actions.NowPlaying.Player.Clock.Tick -= _continue.UpdatePosition;
     }
 
     private void OnDataChanged()
@@ -152,9 +130,8 @@ public sealed partial class HomePage : PageView
     {
         if (!_actions.Catalog.IsLoaded) return;
         _dirty = false;
-        var (resumable, continuing, earlier) = _continue.Resolve();
-        _continue.Show(continuing, resumable);
-        ShowRecent(earlier.Take(RecentLimit).ToList());
+        var sessions = _history.Sessions;
+        ShowRecent(sessions.Take(RecentLimit).ToList());
         ShowFavorites();
         _grid?.Refresh();
     }

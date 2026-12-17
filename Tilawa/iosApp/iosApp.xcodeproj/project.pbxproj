@@ -35,8 +35,8 @@
 		2E0677D9F74C9FAED0452854 /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD97536E3C7BBA7F5C8D7505 /* AppRouter.swift */; };
 		34B88FEE1E821F927338D0F0 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA29146B3E3C252E81E9C70A /* RootView.swift */; };
 		B82416F53D60CD8A99541E11 /* StateMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5229CA39F3CB6ACB88093F16 /* StateMessage.swift */; };
+		BF1F8B672579AF7178559101 /* FavoriteReciterStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF1F8B672579AF7178559102 /* FavoriteReciterStrip.swift */; };
 		95C1DF208097F59E901F96FA /* SurahRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88E6FF014FFE7481D7E18DBE /* SurahRow.swift */; };
-		86FC8A324BE13459A236179F /* ContinueCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 586A790041774A46ADAFB7B8 /* ContinueCard.swift */; };
 		772AB84785B0AC08E06BDCB4 /* RecordingActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 718A9C5677EF20F3F96F3DE7 /* RecordingActions.swift */; };
 		9CFF931BA370A7FB592BAC14 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 302CF66A9637BDB88092103A /* HomeView.swift */; };
 		89332C56BDF7EAE69886960A /* RecitersViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ECF70EEA299C2DBFDDBC9F5 /* RecitersViewModel.swift */; };
@@ -114,8 +114,8 @@
 		AD97536E3C7BBA7F5C8D7505 /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppRouter.swift"; sourceTree = "<group>"; };
 		DA29146B3E3C252E81E9C70A /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RootView.swift"; sourceTree = "<group>"; };
 		5229CA39F3CB6ACB88093F16 /* StateMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StateMessage.swift"; sourceTree = "<group>"; };
+		BF1F8B672579AF7178559102 /* FavoriteReciterStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FavoriteReciterStrip.swift"; sourceTree = "<group>"; };
 		88E6FF014FFE7481D7E18DBE /* SurahRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SurahRow.swift"; sourceTree = "<group>"; };
-		586A790041774A46ADAFB7B8 /* ContinueCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ContinueCard.swift"; sourceTree = "<group>"; };
 		718A9C5677EF20F3F96F3DE7 /* RecordingActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecordingActions.swift"; sourceTree = "<group>"; };
 		302CF66A9637BDB88092103A /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "HomeView.swift"; sourceTree = "<group>"; };
 		2ECF70EEA299C2DBFDDBC9F5 /* RecitersViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecitersViewModel.swift"; sourceTree = "<group>"; };
@@ -271,9 +271,9 @@
 		54FE5E34995DE10F87DF7B85 /* Components */ = {
 			isa = PBXGroup;
 			children = (
-				586A790041774A46ADAFB7B8 /* ContinueCard.swift */,
 				718A9C5677EF20F3F96F3DE7 /* RecordingActions.swift */,
 				5229CA39F3CB6ACB88093F16 /* StateMessage.swift */,
+				BF1F8B672579AF7178559102 /* FavoriteReciterStrip.swift */,
 				88E6FF014FFE7481D7E18DBE /* SurahRow.swift */,
 			);
 			path = Components;
@@ -601,8 +601,8 @@
 				2E0677D9F74C9FAED0452854 /* AppRouter.swift in Sources */,
 				34B88FEE1E821F927338D0F0 /* RootView.swift in Sources */,
 				B82416F53D60CD8A99541E11 /* StateMessage.swift in Sources */,
+				BF1F8B672579AF7178559101 /* FavoriteReciterStrip.swift in Sources */,
 				95C1DF208097F59E901F96FA /* SurahRow.swift in Sources */,
-				86FC8A324BE13459A236179F /* ContinueCard.swift in Sources */,
 				772AB84785B0AC08E06BDCB4 /* RecordingActions.swift in Sources */,
 				9CFF931BA370A7FB592BAC14 /* HomeView.swift in Sources */,
 				89332C56BDF7EAE69886960A /* RecitersViewModel.swift in Sources */,

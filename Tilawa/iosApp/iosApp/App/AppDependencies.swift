@@ -21,6 +21,16 @@ final class AppDependencies {
         #if DEBUG
         if ProcessInfo.processInfo.environment["TILAWA_TEST_LOCAL_FIXTURE"] == "1" {
             let fixture = LocalUITestFixture.make()
+            if ProcessInfo.processInfo.environment["TILAWA_TEST_ROW_PREVIEWS"] == "1",
+               ProcessInfo.processInfo.environment["TILAWA_TEST_ISOLATION_ID"]?.isEmpty == false {
+                _ = userLibrary.create(named: "Morning")
+                _ = userLibrary.create(named: "Evening")
+                for chapter in fixture.chapters {
+                    let recording = QueueItem(reciter: fixture.reciters[0], edition: fixture.editions[0], chapter: chapter).recording
+                    history.record(recording, positionMs: 5000, durationMs: 25000, ayah: 1)
+                    userLibrary.toggleFavorite(recording)
+                }
+            }
             let catalog = Catalog(
                 library: library,
                 chaptersProvider: { fixture.chapters },

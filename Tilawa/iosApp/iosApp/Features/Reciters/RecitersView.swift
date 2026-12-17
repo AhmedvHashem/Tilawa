@@ -79,7 +79,7 @@ struct RecitersView: View {
         .toolbar {
             if catalog.isLoaded {
                 ToolbarItem(placement: .topBarTrailing) {
-                    filterMenu
+                    filterMenu.tint(.primary)
                 }
             }
         }
@@ -194,7 +194,7 @@ struct RecitersView: View {
             }
         } label: {
             Image(systemName: model.isFiltering ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
-                .foregroundStyle(model.isFiltering ? accent : .primary)
+                .foregroundStyle(.primary)
         }
         .accessibilityIdentifier("reciters_filter_button")
         .accessibilityLabel("Filter")
@@ -269,7 +269,8 @@ struct ReciterCard: View {
                     Text(reciter.displayName)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
-                        .lineLimit(1)
+                        .lineLimit(2, reservesSpace: true)
+                        .multilineTextAlignment(.leading)
 
                     HStack(spacing: 6) {
                         Text(filteredEdition?.recordingName ?? catalog.styles(of: reciter))

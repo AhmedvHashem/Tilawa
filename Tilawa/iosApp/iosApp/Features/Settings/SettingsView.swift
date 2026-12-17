@@ -88,6 +88,7 @@ struct SettingsView: View {
                     } label: {
                         Image(systemName: "checkmark")
                     }
+                    .tint(.primary)
                     .accessibilityLabel("Done")
                 }
             }

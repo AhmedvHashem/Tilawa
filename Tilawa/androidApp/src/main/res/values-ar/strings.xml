@@ -22,8 +22,6 @@
     <string name="action_delete">حذف</string>
 
     <!-- Home -->
-    <string name="home_search_placeholder">البحث عن القرّاء والسور</string>
-    <string name="home_continue_listening">متابعة الاستماع</string>
     <string name="home_recently_played">تم تشغيلها مؤخرًا</string>
     <string name="home_favorites">المفضلة</string>
     <string name="home_featured_reciters">قرّاء مميزون</string>
@@ -52,7 +50,6 @@
     <!-- Reciter Detail -->
     <string name="reciter_find_surah">البحث عن سورة</string>
     <string name="reciter_start">ابدأ</string>
-    <string name="reciter_play_available">تشغيل السور المتاحة</string>
     <string name="reciter_download">تنزيل</string>
     <string name="reciter_default_badge">الافتراضي</string>
     <string name="reciter_verse_sync">مزامنة الآيات</string>
@@ -96,6 +93,9 @@
     <string name="player_seek">تقديم أو ترجيع</string>
     <string name="player_ayah_lens_description">عدسة الآيات: اسحب للتنقل بين الآيات</string>
     <string name="queue_title">قائمة التشغيل</string>
+    <string name="action_edit">تعديل</string>
+    <string name="action_done">تم</string>
+    <string name="queue_reorder">تغيير ترتيب السورة</string>
     <string name="queue_listened">استمعت إليها</string>
     <string name="queue_listening_now">تستمع الآن</string>
     <string name="queue_up_next">التالية</string>
@@ -129,7 +129,6 @@
     <string name="library_delete_collection_title">حذف «%1$s»؟</string>
     <string name="library_delete_collection_message">تبقى تلاواتها في السجل والمفضلة. لا يمكن التراجع عن هذا.</string>
     <string name="library_collection_missing">لم تعد هذه المجموعة موجودة</string>
-    <string name="library_pinned_collection">مجموعة مثبّتة</string>
     <string name="library_collection_kicker">مجموعة</string>
     <string name="library_play_all">تشغيل الكل</string>
     <string name="library_recitations">التلاوات</string>

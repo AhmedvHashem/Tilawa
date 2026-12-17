@@ -87,7 +87,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -542,6 +544,7 @@ fun NowPlayingScreen(
                 val cutoutLeft = WindowInsets.displayCutout.getLeft(density, LayoutDirection.Ltr)
                 Box(
                     modifier = Modifier
+                        .align(AbsoluteAlignment.TopLeft)
                         .absoluteOffset { IntOffset((miniBar.left - cutoutLeft).roundToInt(), 0) }
                         .width(with(density) { miniBar.width.toDp() })
                         .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
@@ -578,7 +581,8 @@ fun NowPlayingScreen(
                 // The calligraphy flies between the hero and the mini player's tile.
                 TilawaDarkStageTheme {
                     Box(
-                        modifier = Modifier.layout { measurable, _ ->
+                        // Anchor coordinates are measured from the physical left in both directions.
+                        modifier = Modifier.align(AbsoluteAlignment.TopLeft).layout { measurable, _ ->
                             // Reading the progress first re-runs this each frame, once the anchors have reported.
                             if (artProgress() < 0f) return@layout layout(0, 0) {}
                             val size = anchors.rects(isCompactHeight)?.first?.size
@@ -655,7 +659,7 @@ private fun NowPlayingControlsColumn(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                         onOpenRecording(
                             item.edition.provider,
                             item.reciter.id,
@@ -694,7 +698,7 @@ private fun NowPlayingControlsColumn(
                     color = stage.secondaryText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.clickable {
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                         onOpenReciter(item.reciter.provider, item.reciter.id)
                     },
                 )

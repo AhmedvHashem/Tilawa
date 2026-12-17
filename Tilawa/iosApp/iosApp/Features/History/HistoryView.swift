@@ -2,7 +2,7 @@ import Combine
 import Shared
 import SwiftUI
 
-/// Listening history grouped by day above `ContinueCard`.
+/// Listening history grouped by day.
 struct HistoryView: View {
     @EnvironmentObject private var catalog: Catalog
     @Environment(\.listeningHistory) private var history
@@ -14,20 +14,16 @@ struct HistoryView: View {
     @State private var confirmingClear = false
 
     var body: some View {
-        let state = ContinueState(sessions: sessions, current: current, catalog: catalog)
         let queryKey = catalog.searchKey(for: query)
         let queryNumber = Int32(queryKey)
-        let shownContinuing = state.continuing.flatMap {
-            catalog.matches($0, queryKey: queryKey, queryNumber: queryNumber) ? $0 : nil
-        }
-        let filteredEarlier = queryKey.isEmpty
-            ? state.earlier
-            : state.earlier.filter { catalog.matches($0.recording, queryKey: queryKey, queryNumber: queryNumber) }
-        let groups = groupedSessions(filteredEarlier)
+        let filteredSessions = queryKey.isEmpty
+            ? sessions
+            : sessions.filter { catalog.matches($0.recording, queryKey: queryKey, queryNumber: queryNumber) }
+        let groups = groupedSessions(filteredSessions)
         let sessionCountText = String(localized: "\(sessions.count) sessions").localizedDigits
 
         Group {
-            if state.continuing == nil && state.earlier.isEmpty {
+            if sessions.isEmpty {
                 VStack(spacing: 0) {
                     if catalog.failure != nil {
                         OfflineBanner()
@@ -51,27 +47,7 @@ struct HistoryView: View {
                         .listRowBackground(Color.clear)
                     }
 
-                    if let continuing = shownContinuing {
-                        Section {
-                            ContinueCard(
-                                recording: continuing,
-                                session: state.resumable,
-                                isCurrent: current?.sameTrack(other: continuing) ?? false,
-                                showProgressBar: false
-                            )
-                        } header: {
-                            if !sessions.isEmpty {
-                                Text(sessionCountText)
-                                    .font(.footnote.monospacedDigit())
-                                    .foregroundStyle(Theme.labelSecondary)
-                                    .textCase(nil)
-                            }
-                        }
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                    }
-
-                    if groups.isEmpty && !query.isEmpty && shownContinuing == nil {
+                    if groups.isEmpty && !query.isEmpty {
                         Section {
                             StateMessage(
                                 symbol: "magnifyingglass",
@@ -97,7 +73,6 @@ struct HistoryView: View {
                                         isCurrent: current?.sameTrack(other: session.recording) ?? false,
                                         isDimmed: isUnavailable,
                                         isAvailable: !isUnavailable,
-                                        showsDuration: false,
                                         progress: progress,
                                         progressLabel: session.positionLabel,
                                         trailingText: isUnavailable
@@ -117,10 +92,11 @@ struct HistoryView: View {
                                         } label: {
                                             Label("Remove", systemImage: "trash")
                                         }
+                                        .tint(.red)
                                     }
                                 }
                             } header: {
-                                if groupIndex == 0 && shownContinuing == nil && !sessions.isEmpty {
+                                if groupIndex == 0 && !sessions.isEmpty {
                                     HStack {
                                         Text(group.title)
                                         Spacer()
@@ -137,6 +113,8 @@ struct HistoryView: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(Theme.background)
             }
         }
         .navigationTitle("History")
@@ -146,6 +124,7 @@ struct HistoryView: View {
                 Button("Clear") {
                     confirmingClear = true
                 }
+                .tint(.primary)
                 .disabled(sessions.isEmpty)
             }
         }

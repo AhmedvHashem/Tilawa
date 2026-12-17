@@ -177,6 +177,14 @@ final class UserLibrary: ObservableObject {
         }
     }
 
+    func moveCollection(in snapshot: [RecitationCollection], fromOffsets source: IndexSet, toOffset destination: Int) {
+        guard let from = source.first, snapshot.indices.contains(from) else { return }
+        // SwiftUI gives an insertion offset before the original row is removed.
+        let target = destination > from ? destination - 1 : destination
+        guard snapshot.indices.contains(target), target != from else { return }
+        move(snapshot[from].id, toIndex: target)
+    }
+
     func move(_ id: String, toIndex index: Int) {
         var users = collections.filter { !$0.isFavorites }
         guard let from = users.firstIndex(where: { $0.id == id }) else { return }

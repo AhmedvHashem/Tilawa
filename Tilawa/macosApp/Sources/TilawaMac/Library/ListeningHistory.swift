@@ -105,3 +105,12 @@ final class ListeningHistory: ObservableObject {
 extension Date {
     init(milliseconds: Int64) { self.init(timeIntervalSince1970: Double(milliseconds) / 1000) }
 }
+
+extension ListeningHistory {
+    @MainActor func newestUnfinished(in catalog: Catalog) -> ListeningSession? {
+        sessions.first { session in
+            guard let item = catalog.item(for: session.recording) else { return false }
+            return session.resumePositionMs(currentRevision: item.edition.revision) > 0
+        }
+    }
+}

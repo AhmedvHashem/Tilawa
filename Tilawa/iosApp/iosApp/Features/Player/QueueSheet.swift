@@ -15,7 +15,7 @@ struct QueueList: View {
         List {
             if !playedEntries.isEmpty {
                 Section {
-                    DisclosureGroup(isExpanded: $showListened) {
+                    if showListened {
                         ForEach(playedEntries) { entry in
                             SurahRow(
                                 recording: entry.item.recording,
@@ -23,20 +23,25 @@ struct QueueList: View {
                                 subtitle: "\(entry.item.reciter.displayName) · \(entry.item.edition.recordingName)",
                                 isCurrent: false,
                                 isDimmed: true,
-                                showsDuration: true,
                                 audioURL: entry.item.audioURL,
                                 play: { nowPlaying.playPlayed(entry.id) }
                             ) {
                                 RecordingActions(recording: entry.item.recording, play: { nowPlaying.playPlayed(entry.id) })
                             }
                         }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text(String(localized: "Listened · \(playedEntries.count) surah").localizedDigits)
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Theme.labelSecondary)
-                        }
                     }
+                } header: {
+                    Button {
+                        withAnimation { showListened.toggle() }
+                    } label: {
+                        HStack {
+                            Text(String(localized: "Listened · \(playedEntries.count) surah").localizedDigits)
+                            Spacer()
+                            Image(systemName: showListened ? "chevron.up" : "chevron.down")
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
 
@@ -65,8 +70,8 @@ struct QueueList: View {
                             chapter: entry.item.chapter,
                             subtitle: "\(entry.item.reciter.displayName) · \(entry.item.edition.recordingName)",
                             isCurrent: false,
-                            showsDuration: true,
                             audioURL: entry.item.audioURL,
+                            showsReorderHandle: isReordering,
                             play: play
                         ) {
                             RecordingActions(
@@ -90,6 +95,7 @@ struct QueueList: View {
                             } label: {
                                 Label("Remove", systemImage: "trash")
                             }
+                            .tint(.red)
                         }
                     }
                     .onMove { source, destination in
@@ -125,6 +131,5 @@ struct QueueList: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .environment(\.editMode, .constant(isReordering && !upcomingEntries.isEmpty ? .active : .inactive))
     }
 }

@@ -38,7 +38,6 @@
   <data name="Close and reopen Tilawa to finish installing the update." xml:space="preserve"><value>أغلق تلاوة وافتحه مرة أخرى لإكمال تثبيت التحديث.</value></data>
   <data name="Collection" xml:space="preserve"><value>مجموعة</value></data>
   <data name="Collection name" xml:space="preserve"><value>اسم المجموعة</value></data>
-  <data name="CONTINUE LISTENING" xml:space="preserve"><value>متابعة الاستماع</value></data>
   <data name="Could not connect. Please try again." xml:space="preserve"><value>تعذّر الاتصال. يُرجى المحاولة مرة أخرى.</value></data>
   <data name="Couldn't load this surah. Try again." xml:space="preserve"><value>تعذّر تحميل هذه السورة. حاول مرة أخرى.</value></data>
   <data name="Couldn't play this surah" xml:space="preserve"><value>تعذّر تشغيل هذه السورة</value></data>
@@ -111,12 +110,10 @@
   <data name="Pause" xml:space="preserve"><value>إيقاف مؤقت</value></data>
   <data name="Pause (Space)" xml:space="preserve"><value>إيقاف مؤقت (مسافة)</value></data>
   <data name="Pause {0}" xml:space="preserve"><value>إيقاف {0} مؤقتًا</value></data>
-  <data name="Pinned collection" xml:space="preserve"><value>مجموعة مثبّتة</value></data>
   <data name="Play" xml:space="preserve"><value>تشغيل</value></data>
   <data name="Play (Space)" xml:space="preserve"><value>تشغيل (مسافة)</value></data>
   <data name="Play a surah or add one from its menu." xml:space="preserve"><value>شغّل سورة أو أضفها من قائمتها.</value></data>
   <data name="Play All" xml:space="preserve"><value>تشغيل الكل</value></data>
-  <data name="Play available surahs" xml:space="preserve"><value>تشغيل السور المتاحة</value></data>
   <data name="Play Complete Muṣḥaf" xml:space="preserve"><value>تشغيل المصحف كاملًا</value></data>
   <data name="Play Next" xml:space="preserve"><value>تشغيل التالي</value></data>
   <data name="Play {0}" xml:space="preserve"><value>تشغيل {0}</value></data>

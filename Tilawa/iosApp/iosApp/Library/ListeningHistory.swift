@@ -106,3 +106,12 @@ final class ListeningHistory: ObservableObject {
         }
     }
 }
+
+extension ListeningHistory {
+    @MainActor func newestUnfinished(in catalog: Catalog) -> ListeningSession? {
+        sessions.first { session in
+            guard let item = catalog.item(for: session.recording) else { return false }
+            return session.resumePositionMs(currentRevision: item.edition.revision) > 0
+        }
+    }
+}

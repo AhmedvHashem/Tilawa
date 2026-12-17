@@ -37,7 +37,6 @@
   <data name="Collection Name" xml:space="preserve"><value>Collection Name</value></data>
   <data name="Collection Unavailable" xml:space="preserve"><value>Collection Unavailable</value></data>
   <data name="Connecting to MP3Quran…" xml:space="preserve"><value>Connecting to MP3Quran…</value></data>
-  <data name="Continue Listening" xml:space="preserve"><value>Continue Listening</value></data>
   <data name="Could not connect. Please try again." xml:space="preserve"><value>Could not connect. Please try again.</value></data>
   <data name="Crash reports and anonymous launch counts, with your distribution and version. Never what you listen to or search for." xml:space="preserve"><value>Crash reports and anonymous launch counts, with your distribution and version. Never what you listen to or search for.</value></data>
   <data name="Create" xml:space="preserve"><value>Create</value></data>
@@ -102,11 +101,9 @@
   <data name="Open Reciter" xml:space="preserve"><value>Open Reciter</value></data>
   <data name="Pause" xml:space="preserve"><value>Pause</value></data>
   <data name="Pause {0}" xml:space="preserve"><value>Pause {0}</value></data>
-  <data name="Pinned Collection" xml:space="preserve"><value>Pinned Collection</value></data>
   <data name="Play" xml:space="preserve"><value>Play</value></data>
   <data name="Play a surah or add one from its menu." xml:space="preserve"><value>Play a surah or add one from its menu.</value></data>
   <data name="Play All" xml:space="preserve"><value>Play All</value></data>
-  <data name="Play available surahs" xml:space="preserve"><value>Play available surahs</value></data>
   <data name="Play Complete Muṣḥaf" xml:space="preserve"><value>Play Complete Muṣḥaf</value></data>
   <data name="Play Next" xml:space="preserve"><value>Play Next</value></data>
   <data name="Play or Pause" xml:space="preserve"><value>Play or Pause</value></data>

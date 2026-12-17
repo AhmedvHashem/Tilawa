@@ -78,7 +78,7 @@ Decided 2026-12-09.
 
 Decided 2026-12-05.
 
-- History, Favorites and collections stay on the device. Since 2026-12-14 Home shows Continue listening, recent sessions and Favorites on every platform, as the phones do. Removing a session or clearing History removes it from Home too.
+- History, Favorites and collections stay on the device. Home shows recent sessions and Favorites on every platform. Removing a session or clearing History removes it from Home too.
 - Only send diagnostics with consent. Catalog, duration, timing, streaming and enabled update requests use the network independently. See [Privacy](decisions/privacy.md).
 - Diagnostics answer whether Tilawa works: crashes, launches per version and time to first audio. They never record how people use it, or what they play or search for.
 - No usage analytics and no engagement metrics. Reach comes from store and Flathub install counts.
@@ -184,8 +184,7 @@ Content:
 
 - Sidebar with an unlabeled group (Home, Reciters, History) and a Library group (Favorites with a count of its recitations and reciters, an add-collection control, then a thin line and the user collections with counts).
 - Screen title, then these sections in order, each only when it has content:
-  - "Continue listening", the same card as History.
-  - "Recently played": the three newest sessions other than the one in Continue listening, as History rows. See All opens History.
+  - "Recently played": the three newest sessions, as History rows. See All opens History.
   - "Favorites", whose See All opens Favorites: "Surahs" lists the three newest favorite recitations and plays through Favorites from the chosen one, then "Reciters" shows up to four favorite reciters. Each subsection shows its full count.
   - "Featured reciters" with its count: the featured-reciter seed, in seed order, as the same cards the Reciters screen uses.
 - With nothing played or starred, Home is the featured reciters alone.
@@ -234,7 +233,7 @@ Choose the initial recording in this order.
 2. For filtered results, open the first recording in canonical order satisfying every active filter. Use it for the card’s Play action. Back restores the query and filters.
 3. For Home and unfiltered browsing, open the preferred default.
 
-Keep the Default label on the preferred recording. For partial recordings use “Play available surahs” and queue only available tracks.
+Keep the Default label on the preferred recording. Use “Start” for complete and partial recordings. Queue only available tracks.
 
 A reciter with one riwayah shows it as a heading in the tab row, followed by the recording chips when there are multiple recordings. With one recording, its summary and surahs follow the heading directly.
 
@@ -264,8 +263,6 @@ Purpose: return to what the user was listening to.
 Content:
 
 - Title, a history search field and a clear-history action.
-- A "Continue listening" card for the surah in the player, playing or paused; with nothing loaded, the newest unfinished session. It shows the surah, reciter, style, riwayah, the live ayah or time position and the remaining time, with Resume, or Pause while it plays. It has no progress bar.
-- The surah in the card is still being listened to, so the history list leaves it out until another surah replaces it.
 - A history list with a session count, grouped by day: today, yesterday, then earlier periods.
 - Each row shows surah number and name, reciter, recording style, riwayah, last position and duration, and timestamp. A thin progress bar beneath the time pair shows the latest saved position divided by duration, left to right in both languages. Seeking back or replaying moves it back. The number becomes play/pause on hover. Use the same position information for assistive technology.
 - A per-row remove action.
@@ -441,9 +438,9 @@ The macOS implementation is the living behavioral reference. This product docume
 - Save the latest position, duration, derived ayah when available and last-played time. A seek cannot establish how much was heard.
 - History is one flat list, newest first, grouped by day.
 - Replaying a surah updates the existing session instead of adding a duplicate.
-- On desktop launch, restore the surah Continue Listening offers, the newest unfinished session the catalog still has, paused at its safe resume position. Restore it in the queue it was played from, such as a collection or an edited Up Next, and fall back to its edition queue when that queue no longer holds it. Leave the player empty when no session is unfinished. Restoration alone must not count as a new listen, and clearing history also forgets the saved queue.
-- Continue uses the active player first, otherwise the newest resumable session. Use the same safe position for eligibility and seeking. A past completion cannot hide a later partial replay.
-- Exclude completed sessions and unsafe offsets from Continue. If the audio revision has changed, keep the history item and start explicit playback from the beginning. Never silently switch editions.
+- On desktop launch, restore the newest unfinished session the catalog still has, paused at its safe resume position. Restore it in the queue it was played from, such as a collection or an edited Up Next, and fall back to its edition queue when that queue no longer holds it. Leave the player empty when no session is unfinished. Restoration alone must not count as a new listen, and clearing history also forgets the saved queue.
+- Restore the newest resumable session when the player is empty. Use the same safe position for eligibility and seeking. A past completion cannot hide a later partial replay.
+- Exclude completed sessions and unsafe offsets from automatic restoration. If the audio revision has changed, keep the history item and start explicit playback from the beginning. Never silently switch editions.
 - The user can remove one session or clear the whole history. Removal is immediate and local.
 - History is device-local in version 1. There is no account and no synchronization.
 

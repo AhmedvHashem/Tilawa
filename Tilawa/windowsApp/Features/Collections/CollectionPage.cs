@@ -391,8 +391,8 @@ public sealed partial class CollectionPage : PageView
         var name = V.Text(collection.Title, 28, semibold: true);
 
         AutomationProperties.SetHeadingLevel(name, AutomationHeadingLevel.Level1);
-        var text = V.VStack(9, V.Text(collection.IsFavorites ? L.T("Pinned collection").ToUpper(CultureInfo.CurrentCulture) : L.T("Collection").ToUpper(CultureInfo.CurrentCulture), 11, "KickerText"),
-            name, V.Secondary(metadata, 12.5), actions);
+        var text = V.VStack(9, name, V.Secondary(metadata, 12.5), actions);
+        if (!collection.IsFavorites) text.Children.Insert(0, V.Text(L.T("Collection").ToUpper(CultureInfo.CurrentCulture), 11, "KickerText"));
         text.VerticalAlignment = VerticalAlignment.Bottom;
         text.Margin = new Thickness(0, 0, 0, 4);
         var hero = V.Columns(20, "auto", "*");

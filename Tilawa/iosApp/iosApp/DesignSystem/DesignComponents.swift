@@ -220,7 +220,7 @@ struct PlayingBars: View {
     }
 }
 
-/// Thin progress track for Continue Listening cards and History rows; explicitly LTR when representing media progress.
+/// Thin progress track for History rows; explicitly LTR when representing media progress.
 struct ProgressTrack: View {
     let fraction: Double
     var height: CGFloat = 3

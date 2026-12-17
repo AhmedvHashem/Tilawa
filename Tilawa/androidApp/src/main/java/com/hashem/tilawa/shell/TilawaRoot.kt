@@ -71,7 +71,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hashem.tilawa.R
 import com.hashem.tilawa.app.AppDependencies
-import com.hashem.tilawa.components.ContinueState
+import com.hashem.tilawa.library.newestUnfinished
 import com.hashem.tilawa.components.StateMessage
 import com.hashem.tilawa.components.SurahActionRequest
 import com.hashem.tilawa.components.SurahActionSheetsHost
@@ -158,11 +158,7 @@ fun TilawaRoot(
         if (catalogState.isLoaded && !attemptedRestore) {
             attemptedRestore = true
             if (nowPlaying.state.value.current == null) {
-                ContinueState.resolve(
-                    sessions = history.sessions.value,
-                    current = null,
-                    catalog = catalog,
-                ).resumable?.let { session ->
+                history.sessions.value.newestUnfinished(catalog)?.let { session ->
                     nowPlaying.restore(session, catalog)
                 }
             }
@@ -520,6 +516,7 @@ private fun ActiveDestinationContent(
                 onOpenFavorites = { router.openFavorites(replaceLibrary = true) },
                 onOpenCollection = { router.openCollection(it, replaceLibrary = true) },
                 onNewCollection = { router.showNewCollection() },
+                onOpenSettings = router::openSettings,
                 modifier = Modifier.weight(0.36f),
             )
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -572,8 +569,6 @@ private fun ActiveDestinationContent(
                     nowPlaying = nowPlaying,
                     surahLengths = surahLengths,
                     isExpandedWidth = isExpandedWidth,
-                    onSearchTap = { router.openRecitersCatalog(focusSearch = true) },
-                    onOpenSettings = router::openSettings,
                     onOpenHistory = router::openHistory,
                     onOpenFavorites = router::openFavorites,
                     onSeeAllReciters = { router.openRecitersCatalog(focusSearch = false) },
@@ -608,6 +603,7 @@ private fun ActiveDestinationContent(
                     onOpenFavorites = router::openFavorites,
                     onOpenCollection = router::openCollection,
                     onNewCollection = { router.showNewCollection() },
+                    onOpenSettings = router::openSettings,
                 )
             }
         }

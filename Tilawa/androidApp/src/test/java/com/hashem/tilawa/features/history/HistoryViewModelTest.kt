@@ -21,7 +21,7 @@ class HistoryViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun continueCardExcludesContinuingTrackAndSearchFiltersBothSections() = runTest {
+    fun historyIncludesNewestSessionAndSearchesAllSessions() = runTest {
         val basit = TestFixtures.basit
         val husary = TestFixtures.husary
         val basitEd = TestFixtures.edition(53, reciter = basit)
@@ -48,31 +48,10 @@ class HistoryViewModelTest {
             ListeningSession(rec3, positionMs = 10_000L, durationMs = 90_000L, ayah = null, heardFraction = 0.11, lastPlayedAtMs = 100L),
         )
 
-        // With no active track, newest resumable (rec1) is Continue card and excluded from earlier
-        val (continueState, unfiltered) = vm.filterContinueAndEarlier(sessions, currentRecording = null, query = "")
-        assertThat(continueState.continuing).isEqualTo(rec1)
-        assertThat(unfiltered.first).isEqualTo(rec1)
-        assertThat(unfiltered.second.map { it.recording.chapterId }).containsExactly(2, 3).inOrder()
-
-        // Active currentRecording overrides Continue card and is excluded from earlier
-        val (_, withCurrent) = vm.filterContinueAndEarlier(sessions, currentRecording = rec2, query = "")
-        assertThat(withCurrent.first).isEqualTo(rec2)
-        assertThat(withCurrent.second.map { it.recording.chapterId }).containsExactly(1, 3).inOrder()
-
-        // Search matching only the Continue card keeps shownContinuing and empties filteredEarlier
-        val (_, onlyContinuing) = vm.filterContinueAndEarlier(sessions, currentRecording = null, query = "الفاتحة")
-        assertThat(onlyContinuing.first).isEqualTo(rec1)
-        assertThat(onlyContinuing.second).isEmpty()
-
-        // Search matching only an earlier session hides shownContinuing and returns matching session
-        val (_, onlyEarlier) = vm.filterContinueAndEarlier(sessions, currentRecording = null, query = "husary")
-        assertThat(onlyEarlier.first).isNull()
-        assertThat(onlyEarlier.second.map { it.recording.chapterId }).containsExactly(3)
-
-        // Search matching nothing hides both
-        val (_, noMatch) = vm.filterContinueAndEarlier(sessions, currentRecording = null, query = "zzzzz")
-        assertThat(noMatch.first).isNull()
-        assertThat(noMatch.second).isEmpty()
+        assertThat(vm.filterSessions(sessions, "")).containsExactlyElementsIn(sessions).inOrder()
+        assertThat(vm.filterSessions(sessions, "الفاتحة")).containsExactly(sessions.first())
+        assertThat(vm.filterSessions(sessions, "husary")).containsExactly(sessions.last())
+        assertThat(vm.filterSessions(sessions, "zzzzz")).isEmpty()
 
         // Toggling search off clears query
         vm.toggleSearch()

@@ -387,7 +387,7 @@ public sealed partial class MainWindow : Window
             var position = index;
             var item = new NavigationViewItem
             {
-                Icon = new FontIcon { Glyph = Glyph.List },
+                Icon = new FontIcon { Glyph = Glyph.List, Style = V.Style("AccentIcon") },
                 Tag = Destination.Collection(collectionId),
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 CanDrag = true,

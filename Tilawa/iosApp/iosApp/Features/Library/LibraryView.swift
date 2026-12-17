@@ -10,6 +10,7 @@ struct LibraryView: View {
     @Environment(\.tilawaAccent) private var accent
     @Environment(\.tilawaAccentChoice) private var accentChoice
 
+    @State private var isReordering = false
     @State private var deletingCollection: RecitationCollection?
 
     var body: some View {
@@ -50,14 +51,26 @@ struct LibraryView: View {
 
             Section("Collections") {
                 ForEach(userCollections, id: \.id) { collection in
-                    NavigationLink(value: AppRouter.Route.collection(collection.id)) {
-                        libraryRowLabel(
-                            verbatimTitle: collection.name,
-                            count: collection.items.count,
-                            systemImage: "rectangle.stack.fill",
-                            badgeBackground: Theme.ornamentSurface,
-                            badgeForeground: Theme.ornamentBorder
-                        )
+                    let label = libraryRowLabel(
+                        verbatimTitle: collection.name,
+                        count: collection.items.count,
+                        systemImage: "rectangle.stack.fill",
+                        badgeBackground: accent,
+                        badgeForeground: accentChoice.onColor
+                    )
+                    Group {
+                        if isReordering && userCollections.count > 1 {
+                            HStack(spacing: 8) {
+                                label
+                                RowReorderHandle()
+                            }
+                            .padding(.leading, 20)
+                            .padding(.trailing, 8)
+                            .padding(.vertical, 9)
+                            .listRowInsets(EdgeInsets())
+                        } else {
+                            NavigationLink(value: AppRouter.Route.collection(collection.id)) { label }
+                        }
                     }
                     .swipeActions(edge: .trailing) {
                         Button(role: .destructive) {
@@ -65,7 +78,10 @@ struct LibraryView: View {
                         } label: {
                             Label("Delete", systemImage: "trash")
                         }
+                        .tint(.red)
                     }
+                    .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .background(RowSectionBackdrop())
                     .contextMenu {
                         Button {
                             navigator.rename(collection)
@@ -81,13 +97,7 @@ struct LibraryView: View {
                     }
                 }
                 .onMove { source, destination in
-                    var reordered = userCollections
-                    reordered.move(fromOffsets: source, toOffset: destination)
-                    if let from = source.first,
-                       userCollections.indices.contains(from),
-                       let target = reordered.firstIndex(where: { $0.id == userCollections[from].id }) {
-                        userLibrary.move(userCollections[from].id, toIndex: target)
-                    }
+                    userLibrary.moveCollection(in: userCollections, fromOffsets: source, toOffset: destination)
                 }
 
                 Button {
@@ -107,11 +117,23 @@ struct LibraryView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
         .navigationTitle("Library")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    navigator.openSettings()
+                } label: {
+                    Label("Settings", systemImage: "gearshape")
+                }
+                .tint(.primary)
+                .accessibilityIdentifier("library_settings_button")
+            }
             if userCollections.count > 1 {
                 ToolbarItem(placement: .topBarTrailing) {
-                    EditButton()
+                    Button(isReordering ? "Done" : "Edit") { isReordering.toggle() }
+                        .tint(.primary)
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -120,6 +142,7 @@ struct LibraryView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .tint(.primary)
                 .accessibilityLabel("New Collection")
             }
         }

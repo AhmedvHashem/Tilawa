@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -22,15 +24,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hashem.tilawa.BuildConfig
 import com.hashem.tilawa.R
+import com.hashem.tilawa.components.StatusBarProtection
 import com.hashem.tilawa.designsystem.LocalMiniPlayerInset
 import com.hashem.tilawa.designsystem.isArabicUi
 import com.hashem.tilawa.designsystem.localizeDigits
@@ -73,138 +79,161 @@ fun SettingsScreen(
     val accent by preferences.accent.collectAsStateWithLifecycle()
     val shareDiagnostics by preferences.shareDiagnostics.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
+    val context = LocalContext.current
     val bottomInset = LocalMiniPlayerInset.current
 
     var currentLanguage by remember { mutableStateOf(preferences.currentLanguage()) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(stringResource(R.string.settings_title)) },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back),
-                    )
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-            ),
-        )
+    val listState = rememberLazyListState()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
+        scrollableState = listState,
+        canScroll = { listState.canScrollForward || listState.canScrollBackward },
+    )
 
-        LazyColumn(
-            contentPadding = PaddingValues(bottom = 24.dp + bottomInset),
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        ) {
-            item(key = "appearance-header") {
-                SettingsSectionHeader(stringResource(R.string.settings_appearance))
-            }
-
-            item(key = "theme") {
-                SettingsRow(
-                    title = stringResource(R.string.settings_theme),
-                    subtitle = stringResource(appearance.titleRes),
-                    onClick = { showThemeDialog = true },
-                )
-            }
-
-            item(key = "accent") {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_accent_color),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.selectableGroup(),
-                    ) {
-                        AccentChoice.entries.forEach { choice ->
-                            AccentSwatch(
-                                choice = choice,
-                                isSelected = accent == choice,
-                                onClick = {
-                                    preferences.setAccent(choice)
-                                    onAccentChanged()
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
-            item(key = "language-header") {
-                SettingsSectionHeader(stringResource(R.string.settings_language))
-            }
-
-            item(key = "app-language") {
-                SettingsRow(
-                    title = stringResource(R.string.settings_app_language),
-                    subtitle = stringResource(currentLanguage.titleRes),
-                    onClick = { showLanguageDialog = true },
-                )
-            }
-
-            if (Diagnostics.isAvailable) {
-                item(key = "privacy-header") {
-                    SettingsSectionHeader(stringResource(R.string.settings_privacy))
-                }
-                item(key = "privacy-switch") {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = shareDiagnostics == true,
-                                role = Role.Switch,
-                                onValueChange = { preferences.setShareDiagnostics(it) },
-                            )
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.settings_share_crash_reports),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_privacy_summary),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                        Switch(
-                            checked = shareDiagnostics == true,
-                            onCheckedChange = null,
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            val barAlpha = 1f - scrollBehavior.state.collapsedFraction
+            CenterAlignedTopAppBar(
+                title = { Text(stringResource(R.string.settings_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
                         )
                     }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background.copy(alpha = barAlpha),
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = barAlpha),
+                ),
+                scrollBehavior = scrollBehavior,
+            )
+        },
+        modifier = modifier
+            .fillMaxSize()
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(
+                    top = innerPadding.calculateTopPadding(),
+                    bottom = 24.dp + bottomInset,
+                ),
+                modifier = Modifier.fillMaxSize(),
+                ) {
+                item(key = "appearance-header") {
+                    SettingsSectionHeader(stringResource(R.string.settings_appearance))
+                }
+
+                item(key = "theme") {
+                    SettingsRow(
+                        title = stringResource(R.string.settings_theme),
+                        subtitle = stringResource(appearance.titleRes),
+                        onClick = { showThemeDialog = true },
+                    )
+                }
+
+                item(key = "accent") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_accent_color),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.selectableGroup(),
+                        ) {
+                            AccentChoice.entries.forEach { choice ->
+                                AccentSwatch(
+                                    choice = choice,
+                                    isSelected = accent == choice,
+                                    onClick = {
+                                        preferences.setAccent(choice)
+                                        onAccentChanged()
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item(key = "language-header") {
+                    SettingsSectionHeader(stringResource(R.string.settings_language))
+                }
+
+                item(key = "app-language") {
+                    SettingsRow(
+                        title = stringResource(R.string.settings_app_language),
+                        subtitle = stringResource(currentLanguage.titleRes),
+                        onClick = { showLanguageDialog = true },
+                    )
+                }
+
+                if (Diagnostics.isAvailable) {
+                    item(key = "privacy-header") {
+                        SettingsSectionHeader(stringResource(R.string.settings_privacy))
+                    }
+                    item(key = "privacy-switch") {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = shareDiagnostics == true,
+                                    role = Role.Switch,
+                                    onValueChange = { preferences.setShareDiagnostics(it) },
+                                )
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_share_crash_reports),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_privacy_summary),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                            Switch(
+                                checked = shareDiagnostics == true,
+                                onCheckedChange = null,
+                            )
+                        }
+                    }
+                }
+
+                item(key = "about-header") {
+                    SettingsSectionHeader(stringResource(R.string.settings_about))
+                }
+
+                item(key = "version") {
+                    SettingsRow(
+                        title = stringResource(R.string.settings_version),
+                        subtitle = BuildConfig.VERSION_NAME.localizeDigits(isArabic),
+                        onClick = null,
+                    )
                 }
             }
 
-            item(key = "about-header") {
-                SettingsSectionHeader(stringResource(R.string.settings_about))
-            }
-
-            item(key = "version") {
-                SettingsRow(
-                    title = stringResource(R.string.settings_version),
-                    subtitle = BuildConfig.VERSION_NAME.localizeDigits(isArabic),
-                    onClick = null,
-                )
-            }
+            StatusBarProtection(modifier = Modifier.align(Alignment.TopCenter))
         }
     }
 
@@ -279,7 +308,7 @@ fun SettingsScreen(
                                 onClick = null,
                             )
                             Text(
-                                text = stringResource(choice.titleRes),
+                                text = context.getString(choice.titleRes),
                                 style = MaterialTheme.typography.bodyLarge,
                                 modifier = Modifier.padding(start = 12.dp),
                             )

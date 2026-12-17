@@ -2,9 +2,7 @@ package com.hashem.tilawa.features.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.hashem.tilawa.components.ContinueState
 import com.hashem.tilawa.domain.model.ListeningSession
-import com.hashem.tilawa.domain.model.SurahRecording
 import com.hashem.tilawa.library.Catalog
 import com.hashem.tilawa.library.ListeningHistory
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,23 +42,11 @@ class HistoryViewModel(
         history.clearHistory()
     }
 
-    fun filterContinueAndEarlier(
-        sessions: List<ListeningSession>,
-        currentRecording: SurahRecording?,
-        query: String,
-    ): Pair<ContinueState, Pair<SurahRecording?, List<ListeningSession>>> {
-        val state = ContinueState.resolve(sessions = sessions, current = currentRecording, catalog = catalog)
+    fun filterSessions(sessions: List<ListeningSession>, query: String): List<ListeningSession> {
         val queryKey = catalog.searchKey(query)
+        if (queryKey.isEmpty()) return sessions
         val queryNumber = queryKey.toIntOrNull()
-        val shownContinuing = state.continuing?.takeIf {
-            catalog.matches(it, queryKey, queryNumber)
-        }
-        val filteredEarlier = if (queryKey.isEmpty()) {
-            state.earlier
-        } else {
-            state.earlier.filter { catalog.matches(it.recording, queryKey, queryNumber) }
-        }
-        return state to (shownContinuing to filteredEarlier)
+        return sessions.filter { catalog.matches(it.recording, queryKey, queryNumber) }
     }
 
     companion object {

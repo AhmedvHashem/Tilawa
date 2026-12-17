@@ -1,6 +1,23 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ · %@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "%@ accent" : {
       "localizations" : {
         "ar" : {
@@ -17,23 +34,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "يتبقى %@"
-          }
-        }
-      }
-    },
-    "%@ · %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ · %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · %2$@"
           }
         }
       }
@@ -185,16 +185,6 @@
         }
       }
     },
-    "%@, Verse Sync" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@، مزامنة الآيات"
-          }
-        }
-      }
-    },
     "%@, listened" : {
       "localizations" : {
         "ar" : {
@@ -211,6 +201,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@، غير متاح"
+          }
+        }
+      }
+    },
+    "%@, Verse Sync" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@، مزامنة الآيات"
           }
         }
       }
@@ -272,6 +272,71 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%d āyāt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld āyāt" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld آيات"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld آية"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "آية واحدة"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld آية"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "آيتان"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld آية"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld āyah"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld āyāt"
                 }
               }
             }
@@ -896,71 +961,6 @@
         }
       }
     },
-    "%lld surahs · Verse Sync verified for this recording" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld سور · مزامنة الآيات موثّقة لهذا التسجيل"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld سورة · مزامنة الآيات موثّقة لهذا التسجيل"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "سورة واحدة · مزامنة الآيات موثّقة لهذا التسجيل"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld سورة · مزامنة الآيات موثّقة لهذا التسجيل"
-                }
-              },
-              "two" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "سورتان · مزامنة الآيات موثّقة لهذا التسجيل"
-                }
-              },
-              "zero" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld سورة · مزامنة الآيات موثّقة لهذا التسجيل"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld surah · Verse Sync verified for this recording"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld surahs · Verse Sync verified for this recording"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld surahs · continuous audio, no timing map" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1026,7 +1026,7 @@
         }
       }
     },
-    "%lld āyāt" : {
+    "%lld surahs · Verse Sync verified for this recording" : {
       "extractionState" : "stale",
       "localizations" : {
         "ar" : {
@@ -1035,37 +1035,37 @@
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld آيات"
+                  "value" : "%lld سور · مزامنة الآيات موثّقة لهذا التسجيل"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld آية"
+                  "value" : "%lld سورة · مزامنة الآيات موثّقة لهذا التسجيل"
                 }
               },
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "آية واحدة"
+                  "value" : "سورة واحدة · مزامنة الآيات موثّقة لهذا التسجيل"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld آية"
+                  "value" : "%lld سورة · مزامنة الآيات موثّقة لهذا التسجيل"
                 }
               },
               "two" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "آيتان"
+                  "value" : "سورتان · مزامنة الآيات موثّقة لهذا التسجيل"
                 }
               },
               "zero" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld آية"
+                  "value" : "%lld سورة · مزامنة الآيات موثّقة لهذا التسجيل"
                 }
               }
             }
@@ -1077,13 +1077,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld āyah"
+                  "value" : "%lld surah · Verse Sync verified for this recording"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld āyāt"
+                  "value" : "%lld surahs · Verse Sync verified for this recording"
                 }
               }
             }
@@ -1228,6 +1228,44 @@
         }
       }
     },
+    "Āyah %d of %d" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الآية %d من %d"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Āyah %1$d of %2$d"
+          }
+        }
+      }
+    },
+    "Āyah timing verified" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توقيت الآيات موثّق"
+          }
+        }
+      }
+    },
+    "Āyāt" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الآيات"
+          }
+        }
+      }
+    },
     "Back" : {
       "localizations" : {
         "ar" : {
@@ -1299,6 +1337,16 @@
         }
       }
     },
+    "Clear all listening history?" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسح سجل الاستماع كله؟"
+          }
+        }
+      }
+    },
     "Clear Filters" : {
       "localizations" : {
         "ar" : {
@@ -1325,16 +1373,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "مسح السور التالية"
-          }
-        }
-      }
-    },
-    "Clear all listening history?" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مسح سجل الاستماع كله؟"
           }
         }
       }
@@ -1380,14 +1418,7 @@
       }
     },
     "Continue listening" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "متابعة الاستماع"
-          }
-        }
-      }
+
     },
     "Could not connect. Please try again." : {
       "localizations" : {
@@ -1459,22 +1490,22 @@
         }
       }
     },
-    "Delete Collection" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حذف المجموعة"
-          }
-        }
-      }
-    },
     "Delete “%@”?" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "حذف «%@»؟"
+          }
+        }
+      }
+    },
+    "Delete Collection" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف المجموعة"
           }
         }
       }
@@ -1529,6 +1560,16 @@
         }
       }
     },
+    "Favorites" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المفضلة"
+          }
+        }
+      }
+    },
     "FEATURED" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1536,16 +1577,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "مميز"
-          }
-        }
-      }
-    },
-    "Favorites" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "المفضلة"
           }
         }
       }
@@ -1810,6 +1841,16 @@
         }
       }
     },
+    "New collection" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مجموعة جديدة"
+          }
+        }
+      }
+    },
     "New Collection" : {
       "localizations" : {
         "ar" : {
@@ -1826,16 +1867,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "مجموعة جديدة…"
-          }
-        }
-      }
-    },
-    "New collection" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مجموعة جديدة"
           }
         }
       }
@@ -1900,16 +1931,6 @@
         }
       }
     },
-    "No surahs available in this edition" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا سور متاحة في هذا التسجيل"
-          }
-        }
-      }
-    },
     "No session matches “%@”" : {
       "localizations" : {
         "ar" : {
@@ -1936,6 +1957,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "لم تُختر سورة"
+          }
+        }
+      }
+    },
+    "No surahs available in this edition" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا سور متاحة في هذا التسجيل"
           }
         }
       }
@@ -1980,16 +2011,6 @@
         }
       }
     },
-    "Pinned collection" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مجموعة مثبّتة"
-          }
-        }
-      }
-    },
     "Play" : {
       "localizations" : {
         "ar" : {
@@ -2006,6 +2027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تشغيل %@"
+          }
+        }
+      }
+    },
+    "Play a surah or add one from its menu." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شغّل سورة أو أضفها من قائمتها."
           }
         }
       }
@@ -2036,26 +2067,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تشغيل التالي"
-          }
-        }
-      }
-    },
-    "Play a surah or add one from its menu." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "شغّل سورة أو أضفها من قائمتها."
-          }
-        }
-      }
-    },
-    "Play available surahs" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تشغيل السور المتاحة"
           }
         }
       }
@@ -2253,6 +2264,16 @@
         }
       }
     },
+    "Remove from history" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة من السجل"
+          }
+        }
+      }
+    },
     "Remove from History" : {
       "localizations" : {
         "ar" : {
@@ -2269,16 +2290,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إزالة من قائمة التشغيل"
-          }
-        }
-      }
-    },
-    "Remove from history" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إزالة من السجل"
           }
         }
       }
@@ -2413,22 +2424,22 @@
         }
       }
     },
-    "Share Crash Reports?" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مشاركة تقارير الأعطال؟"
-          }
-        }
-      }
-    },
     "Share crash reports" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "مشاركة تقارير الأعطال"
+          }
+        }
+      }
+    },
+    "Share Crash Reports?" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مشاركة تقارير الأعطال؟"
           }
         }
       }
@@ -2737,6 +2748,16 @@
         }
       }
     },
+    "updated %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حُدّثت %@"
+          }
+        }
+      }
+    },
     "Updates" : {
       "localizations" : {
         "ar" : {
@@ -2747,22 +2768,22 @@
         }
       }
     },
-    "Use the star on any surah or reciter." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "استخدم النجمة بجانب أي سورة أو قارئ."
-          }
-        }
-      }
-    },
     "Use ⋯ on any surah and choose Add to Collection." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "استخدم ⋯ بجانب أي سورة واختر «إضافة إلى مجموعة»."
+          }
+        }
+      }
+    },
+    "Use the star on any surah or reciter." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدم النجمة بجانب أي سورة أو قارئ."
           }
         }
       }
@@ -2858,54 +2879,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "أمس"
-          }
-        }
-      }
-    },
-    "updated %@" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حُدّثت %@"
-          }
-        }
-      }
-    },
-    "Āyah %d of %d" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الآية %d من %d"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Āyah %1$d of %2$d"
-          }
-        }
-      }
-    },
-    "Āyah timing verified" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "توقيت الآيات موثّق"
-          }
-        }
-      }
-    },
-    "Āyāt" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الآيات"
           }
         }
       }

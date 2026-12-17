@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +53,7 @@ import com.hashem.tilawa.designsystem.TilawaTheme
 import com.hashem.tilawa.designsystem.availableSurahCount
 import com.hashem.tilawa.designsystem.displayName
 import com.hashem.tilawa.designsystem.isArabicUi
+import com.hashem.tilawa.domain.model.FavoriteReciter
 import com.hashem.tilawa.domain.model.RecitationEdition
 import com.hashem.tilawa.domain.model.Reciter
 
@@ -130,7 +136,8 @@ fun ReciterCard(
                         text = reciter.displayName(isArabic),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
+                        minLines = 2,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (stylesSummary.isNotBlank() || hasSync) {
@@ -193,6 +200,71 @@ fun ReciterCard(
                 onClick = {
                     showMenu = false
                     onToggleFavorite()
+                },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun FavoriteReciterCard(
+    favorite: FavoriteReciter,
+    onOpen: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    val presses = remember { MutableInteractionSource() }
+    Box {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .width(104.dp)
+                .combinedClickable(
+                    interactionSource = presses,
+                    indication = null,
+                    onClick = onOpen,
+                    onLongClick = { showMenu = true },
+                ),
+        ) {
+            ReciterArtworkTile(
+                artworkName = favorite.artworkName,
+                maxFontSize = 30.sp,
+                compact = true,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .size(104.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .indication(presses, ripple()),
+            )
+            Text(
+                text = favorite.displayName(isArabicUi()),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
+                minLines = 2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_go_to_reciter)) },
+                onClick = {
+                    showMenu = false
+                    onOpen()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_remove_from_favorites)) },
+                onClick = {
+                    showMenu = false
+                    onRemove()
                 },
             )
         }

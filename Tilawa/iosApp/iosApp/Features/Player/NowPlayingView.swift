@@ -437,15 +437,18 @@ private struct NowPlayingContent: View {
             onTileFrame: { tileFrame = $0 },
             hidesTileGlyph: heroFrames[isCompactHeight] != nil
         )
+        .environment(\.layoutDirection, layoutDirection)
         // Over the queue it sits on the dark stage; elsewhere it keeps the app's look, like the one it covers.
         .environment(\.colorScheme, isHeader ? .dark : appColorScheme)
         .frame(width: sheet.miniFrame.width, height: sheet.miniFrame.height)
-        .offset(x: sheet.miniFrame.minX - safeOrigin.x)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity)
+        .offset(x: sheet.miniFrame.midX - safeOrigin.x - safeSize.width / 2)
+        .environment(\.layoutDirection, .leftToRight)
         .highPriorityGesture(queueDragGesture, including: queueOpen ? .all : .subviews)
         .highPriorityGesture(sheet.dragGesture(router: router), including: queueOpen ? .subviews : .all)
     }
 
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.colorScheme) private var appColorScheme
 
     /// Draws the calligraphy in every state, flying between the hero's measured frame and the mini player's tile.
@@ -461,6 +464,8 @@ private struct NowPlayingContent: View {
                     x: heroFrame.midX + (tileFrame.midX - heroFrame.midX) * p,
                     y: heroFrame.midY + (tileFrame.midY - heroFrame.midY) * p
                 )
+                // The measured frames already include the interface direction.
+                .environment(\.layoutDirection, .leftToRight)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
@@ -709,7 +714,7 @@ private struct NowPlayingContent: View {
                     showsQueueInsertion: false
                 )
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(systemName: "ellipsis")
                     .font(.title3)
                     .foregroundStyle(Color.white.opacity(0.78))
                     .frame(minWidth: 44, minHeight: 44)

@@ -2,7 +2,7 @@ import Combine
 import Shared
 import SwiftUI
 
-/// The landing screen, as on the phones: Continue listening, Recently played,
+/// The landing screen, as on the phones: Recently played,
 /// Favorites (surahs, then reciters), then the curated featured reciters. With
 /// nothing played or starred yet, the featured reciters are all of Home.
 struct HomeView: View {
@@ -24,23 +24,11 @@ struct HomeView: View {
 
     var body: some View {
         CatalogGate {
-            let state = ContinueState(sessions: sessions, current: current, catalog: catalog)
             let featured = catalog.featuredReciters
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    if let recording = state.continuing {
-                        VStack(alignment: .leading, spacing: 12) {
-                            SectionHeading(title: "Continue listening")
-                            ContinueCard(
-                                recording: recording,
-                                session: state.resumable,
-                                isCurrent: current?.sameTrack(other: recording) ?? false,
-                                isActive: isActive
-                            )
-                        }
-                    }
-                    if !state.earlier.isEmpty {
-                        recentlyPlayed(Array(state.earlier.prefix(Self.recentLimit)))
+                    if !sessions.isEmpty {
+                        recentlyPlayed(Array(sessions.prefix(Self.recentLimit)))
                     }
                     favoritesSection(userLibrary.favorites)
                     VStack(alignment: .leading, spacing: 14) {
@@ -93,7 +81,7 @@ struct HomeView: View {
                         chapter: catalog.chapter(session.recording.chapterId),
                         riwayah: catalog.riwayahShortName(of: session.recording),
                         isAvailable: isAvailable,
-                        isCurrent: false,
+                        isCurrent: current?.sameTrack(other: session.recording) ?? false,
                         positionLabel: session.positionLabel,
                         timeLabel: HistoryView.timeLabel(for: Date(milliseconds: session.lastPlayedAtMs), now: now),
                         isSelected: selection == session.recording,

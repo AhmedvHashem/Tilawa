@@ -22,8 +22,6 @@
     <string name="action_delete">Delete</string>
 
     <!-- Home -->
-    <string name="home_search_placeholder">Search reciters and surahs</string>
-    <string name="home_continue_listening">Continue listening</string>
     <string name="home_recently_played">Recently played</string>
     <string name="home_favorites">Favorites</string>
     <string name="home_featured_reciters">Featured reciters</string>
@@ -52,7 +50,6 @@
     <!-- Reciter Detail -->
     <string name="reciter_find_surah">Find surah</string>
     <string name="reciter_start">Start</string>
-    <string name="reciter_play_available">Play available surahs</string>
     <string name="reciter_download">Download</string>
     <string name="reciter_default_badge">Default</string>
     <string name="reciter_verse_sync">Verse Sync</string>
@@ -96,6 +93,9 @@
     <string name="player_seek">Seek</string>
     <string name="player_ayah_lens_description">Āyah lens: drag to seek by āyah</string>
     <string name="queue_title">Queue</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_done">Done</string>
+    <string name="queue_reorder">Reorder surah</string>
     <string name="queue_listened">Listened</string>
     <string name="queue_listening_now">Listening Now</string>
     <string name="queue_up_next">Up Next</string>
@@ -129,7 +129,6 @@
     <string name="library_delete_collection_title">Delete “%1$s”?</string>
     <string name="library_delete_collection_message">Its recitations stay in History and Favorites. This can’t be undone.</string>
     <string name="library_collection_missing">This collection no longer exists</string>
-    <string name="library_pinned_collection">Pinned collection</string>
     <string name="library_collection_kicker">Collection</string>
     <string name="library_play_all">Play All</string>
     <string name="library_recitations">Recitations</string>

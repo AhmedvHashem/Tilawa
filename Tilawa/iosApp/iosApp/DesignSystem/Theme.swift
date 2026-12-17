@@ -26,8 +26,6 @@ enum Theme {
     static let stageTop = Color(hex: 0x121315)
     static let stageBottom = Color(hex: 0x070708)
     static let stageSecondaryLabel = Color.white.opacity(0.62)
-    static let stageTertiaryLabel = Color.white.opacity(0.42)
-    static let stageCard = Color(hex: 0x1C1C1E)
     static let goldLeafTop = Color(hex: 0xF0DEAE)
     static let goldLeafInk = Color(hex: 0xE2C88E)
     static let goldLeafBottom = Color(hex: 0xC9A45C)

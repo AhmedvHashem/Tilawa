@@ -3,7 +3,7 @@ package com.hashem.tilawa.designsystem
 import com.google.common.truth.Truth.assertThat
 import com.hashem.tilawa.FakeCatalogSource
 import com.hashem.tilawa.TestFixtures
-import com.hashem.tilawa.components.ContinueState
+import com.hashem.tilawa.library.newestUnfinished
 import com.hashem.tilawa.domain.model.EditionsResult
 import com.hashem.tilawa.domain.model.ListeningSession
 import com.hashem.tilawa.domain.model.RecitersResult
@@ -31,7 +31,7 @@ class FormattingTest {
     }
 
     @Test
-    fun continueStateExcludesCompletedOrRevisionMismatchedSessions() = runTest {
+    fun newestUnfinishedExcludesCompletedOrRevisionMismatchedSessions() = runTest {
         val basit = TestFixtures.basit
         val edition = TestFixtures.edition(53, reciter = basit, revision = "rev-2")
         val catalog = Catalog(
@@ -51,9 +51,7 @@ class FormattingTest {
         val staleRevision = ListeningSession(rec2.copy(revision = "rev-1"), 20_000L, 60_000L, null, 0.33, 200L)
         val resumable = ListeningSession(rec3, 25_000L, 60_000L, null, 0.41, 100L)
 
-        val resolved = ContinueState.resolve(listOf(completed, staleRevision, resumable), current = null, catalog = catalog)
-        assertThat(resolved.resumable).isEqualTo(resumable)
-        assertThat(resolved.continuing).isEqualTo(rec3)
-        assertThat(resolved.earlier).containsExactly(completed, staleRevision).inOrder()
+        val resolved = listOf(completed, staleRevision, resumable).newestUnfinished(catalog)
+        assertThat(resolved).isEqualTo(resumable)
     }
 }

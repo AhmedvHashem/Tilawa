@@ -13,7 +13,7 @@ final class LocalizationTests: XCTestCase {
             "Couldn’t reach the catalog",
             "Choose Play Next or Add to Queue from any surah’s ⋯ menu.",
             "Tilawa",
-            "Play available surahs",
+            "Start",
             "Crash reports, release sessions, and time to first audio, with app and iOS versions and your device’s model. Never what you listen to or search for.",
             "Tilawa can send crash reports, release sessions, and time to first audio, with app and iOS versions and your device’s model, so problems get fixed. They never include what you listen to or search for. You can change this in Settings.",
         ]

@@ -35,7 +35,7 @@ struct RootView: View {
             .onChange(of: accent) { _ in nowPlaying.player.refreshArtwork() }
             .onReceive(catalog.$isLoaded.filter { $0 }.first()) { _ in
                 // The session Continue offers, so the player and the card agree.
-                if let session = ContinueState(sessions: history.sessions, current: nil, catalog: catalog).resumable {
+                if let session = history.newestUnfinished(in: catalog) {
                     nowPlaying.restore(session, from: catalog)
                 }
             }

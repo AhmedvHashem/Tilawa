@@ -263,8 +263,9 @@ internal sealed class MainWindow
 
         library.Catalog.Changed += () =>
         {
-            // The session Continue offers, so the player and the card agree.
-            if (library.Catalog.Loaded && !nowPlaying.CanPlay && ContinueCard.Target(actions).Unfinished is { } last
+            if (library.Catalog.Loaded && !nowPlaying.CanPlay && nowPlaying.Current == null
+                && library.History.Sessions.FirstOrDefault(s => library.Catalog.Resolve(s.Recording) is { } item
+                    && library.History.ResumePosition(s, item) > 0) is { } last
                 && library.Catalog.Resolve(last.Recording) is { } track)
                 actions.Restore(track, last);
             recitersPage.ResetCatalog();
@@ -312,7 +313,6 @@ internal sealed class MainWindow
             return true;
         };
         nowPlaying.Changed += PlaybackChanged;
-        nowPlaying.ClockChanged += UpdateContinueClock;
         lengths.Changed += () =>
         {
             reciterPage?.RefreshDurations();
@@ -493,7 +493,9 @@ internal sealed class MainWindow
         var row = Gtk.ListBoxRow.New();
         AccessibleName(row, name);
         var line = Pad(Horizontal(8), 6, 6);
-        line.Append(Gtk.Image.NewFromIconName(icon));
+        var image = Gtk.Image.NewFromIconName(icon);
+        if (userIndex.HasValue) image.AddCssClass("accent");
+        line.Append(image);
         var title = Label(name);
         title.Hexpand = true;
         line.Append(title);
@@ -623,7 +625,6 @@ internal sealed class MainWindow
     private void ClearTransientBody()
     {
         CancelDurationProbe();
-        historyPage.Leave();
         reciterPage?.Dispose();
         reciterPage = null;
         RemoveAll(reciterHost);
@@ -640,15 +641,8 @@ internal sealed class MainWindow
         historyPage.RefreshPlayback();
         collectionPage.RefreshPlayback();
         RenderHomeListening();
-        historyPage.PlaybackChanged(showing: router.At(AppRouter.History));
-        UpdateContinueClock();
     }
 
-    private void UpdateContinueClock()
-    {
-        if (router.At(AppRouter.Home)) homePage.UpdateClock();
-        else if (router.At(AppRouter.History)) historyPage.UpdateClock();
-    }
 
     private void Retry() => _ = library.Catalog.Load(lifetime.Token);
 

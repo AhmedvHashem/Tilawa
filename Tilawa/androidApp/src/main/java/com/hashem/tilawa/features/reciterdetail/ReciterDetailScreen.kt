@@ -1,6 +1,6 @@
 package com.hashem.tilawa.features.reciterdetail
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -29,30 +29,29 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -63,7 +62,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -79,6 +80,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hashem.tilawa.R
 import com.hashem.tilawa.components.StateMessage
+import com.hashem.tilawa.components.StatusBarProtection
 import com.hashem.tilawa.components.SurahActionRequest
 import com.hashem.tilawa.components.SurahRow
 import com.hashem.tilawa.designsystem.CapabilityTag
@@ -140,7 +142,6 @@ fun ReciterDetailScreen(
     val isFavorite = remember(collections, reciter) {
         reciter != null && userLibrary.isFavorite(reciter)
     }
-    var showOverflowMenu by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -155,278 +156,307 @@ fun ReciterDetailScreen(
         }
     }
 
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
+        scrollableState = listState,
+        canScroll = {
+            catalogState.isLoaded &&
+                !inputs.isSearchVisible &&
+                (listState.canScrollForward || listState.canScrollBackward)
+        },
+    )
+    val density = LocalDensity.current
+    val heroNameThresholdPx = with(density) { 180.dp.toPx() }
+    val showBarTitle by remember(heroNameThresholdPx) {
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > heroNameThresholdPx
+        }
+    }
+
+    LaunchedEffect(catalogState.isLoaded, inputs.isSearchVisible) {
+        if (!catalogState.isLoaded || inputs.isSearchVisible) {
+            scrollBehavior.state.heightOffset = 0f
+            if (!catalogState.isLoaded) {
+                scrollBehavior.state.contentOffset = 0f
+            }
+        }
+    }
+
     TilawaDarkStageTheme {
+        val stageTopColor = TilawaTheme.stage.obsidianTop
         Box(modifier = modifier.fillMaxSize()) {
             ObsidianGlowBackdrop(
                 modifier = Modifier.fillMaxSize(),
                 isHeroStage = true,
             )
 
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                ) {
-                    if (showBackButton) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.action_back),
-                                tint = Color.White,
-                            )
-                        }
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0),
+                topBar = {
+                    val barAlpha = if (inputs.isSearchVisible) 1f else 1f - scrollBehavior.state.collapsedFraction
+                    val searchHeaderBg = if (scrollBehavior.state.overlappedFraction > 0.01f) {
+                        stageTopColor
+                    } else {
+                        Color.Transparent
                     }
-                    Spacer(modifier = Modifier.weight(1f))
-                    IconButton(
-                        enabled = catalogState.isLoaded,
-                        onClick = viewModel::toggleSearch,
+                    Column(
+                        modifier = if (inputs.isSearchVisible) {
+                            Modifier
+                                .fillMaxWidth()
+                                .background(searchHeaderBg)
+                        } else {
+                            Modifier.fillMaxWidth()
+                        },
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Search,
-                            contentDescription = stringResource(R.string.reciter_find_surah),
-                            tint = Color.White,
+                        CenterAlignedTopAppBar(
+                            title = {
+                                if (showBarTitle && reciter != null) {
+                                    Text(
+                                        text = reciter.displayName(isArabic),
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            },
+                            navigationIcon = {
+                                if (showBackButton) {
+                                    IconButton(onClick = onBack) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                            contentDescription = stringResource(R.string.action_back),
+                                            tint = Color.White,
+                                        )
+                                    }
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = Color.Transparent,
+                                scrolledContainerColor = stageTopColor.copy(alpha = barAlpha),
+                            ),
+                            actions = {
+                                IconButton(
+                                    enabled = catalogState.isLoaded,
+                                    onClick = viewModel::toggleSearch,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = stringResource(R.string.reciter_find_surah),
+                                        tint = Color.White,
+                                    )
+                                }
+
+                            },
+                            scrollBehavior = scrollBehavior,
                         )
-                    }
-                    Box {
-                        IconButton(
-                            enabled = reciter != null,
-                            onClick = { showOverflowMenu = true },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = stringResource(R.string.action_more),
-                                tint = Color.White,
+
+                        if (inputs.isSearchVisible) {
+                            SurahSearchField(
+                                query = inputs.surahQuery,
+                                onQueryChange = viewModel::setSurahQuery,
+                                focusRequester = searchFocusRequester,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                             )
                         }
-                        DropdownMenu(
-                            expanded = showOverflowMenu,
-                            onDismissRequest = { showOverflowMenu = false },
-                        ) {
-                            if (reciter != null) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                if (isFavorite) R.string.action_remove_from_favorites
-                                                else R.string.action_add_to_favorites
-                                            )
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            if (isFavorite) Icons.Rounded.Star else TilawaIcons.StarBorder,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        userLibrary.toggleFavorite(reciter)
-                                    },
-                                )
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection),
+            ) { innerPadding ->
+                Box(modifier = Modifier.fillMaxSize()) {
+                    when {
+                        !catalogState.isLoaded && catalogState.hasFailure -> {
+                            StateMessage(
+                                icon = TilawaIcons.CloudOff,
+                                title = stringResource(R.string.catalog_error_title),
+                                message = catalogState.failure?.localizedMessage(context)
+                                    ?: stringResource(R.string.catalog_error_message),
+                                actionLabel = stringResource(R.string.action_try_again),
+                                onAction = { scope.launch { catalog.load(forceRetry = true) } },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(top = innerPadding.calculateTopPadding(), bottom = bottomInset),
+                            )
+                        }
+
+                        !catalogState.isLoaded -> {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(top = innerPadding.calculateTopPadding(), bottom = bottomInset),
+                            ) {
+                                CircularProgressIndicator()
                             }
                         }
-                    }
-                }
 
-                if (inputs.isSearchVisible) {
-                    SurahSearchField(
-                        query = inputs.surahQuery,
-                        onQueryChange = viewModel::setSurahQuery,
-                        focusRequester = searchFocusRequester,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    )
-                }
+                        else -> {
+                            LazyColumn(
+                                state = listState,
+                                contentPadding = PaddingValues(
+                                    top = innerPadding.calculateTopPadding(),
+                                    bottom = 24.dp + bottomInset,
+                                ),
+                                modifier = Modifier.fillMaxSize(),
+                                ) {
+                                item(key = "hero-and-controls") {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        if (reciter != null) {
+                                            ReciterHeroSection(
+                                                artworkName = reciter.artworkName,
+                                                displayName = reciter.displayName(isArabic),
+                                                isFavorite = isFavorite,
+                                                canStart = snapshot.openEdition != null && snapshot.fullQueue.isNotEmpty(),
+                                                onToggleFavorite = { userLibrary.toggleFavorite(reciter) },
+                                                onStart = {
+                                                    if (snapshot.fullQueue.isNotEmpty()) {
+                                                        nowPlaying.play(snapshot.fullQueue, startingAt = 0)
+                                                    }
+                                                },
+                                            )
+                                        }
 
-                when {
-                    !catalogState.isLoaded && catalogState.hasFailure -> {
-                        StateMessage(
-                            icon = TilawaIcons.CloudOff,
-                            title = stringResource(R.string.catalog_error_title),
-                            message = catalogState.failure?.localizedMessage(context)
-                                ?: stringResource(R.string.catalog_error_message),
-                            actionLabel = stringResource(R.string.action_try_again),
-                            onAction = { scope.launch { catalog.load(forceRetry = true) } },
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(bottom = bottomInset),
-                        )
-                    }
+                                        if (snapshot.tabs.isNotEmpty()) {
+                                            RiwayahTabsBar(
+                                                tabs = snapshot.tabs,
+                                                selectedIndex = snapshot.activeTabIndex,
+                                                onSelectTab = viewModel::selectTab,
+                                            )
+                                        }
 
-                    !catalogState.isLoaded -> {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .padding(bottom = bottomInset),
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    }
-
-                    else -> {
-                        LazyColumn(
-                            state = listState,
-                            contentPadding = PaddingValues(bottom = 24.dp + bottomInset),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                        ) {
-                            item(key = "hero-and-controls") {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    if (reciter != null) {
-                                        ReciterHeroSection(
-                                            artworkName = reciter.artworkName,
-                                            displayName = reciter.displayName(isArabic),
-                                            isFavorite = isFavorite,
-                                            canStart = snapshot.openEdition != null && snapshot.fullQueue.isNotEmpty(),
-                                            isPartialEdition = (snapshot.openEdition?.availableSurahCount ?: 114) < 114,
-                                            onToggleFavorite = { userLibrary.toggleFavorite(reciter) },
-                                            onStart = {
-                                                if (snapshot.fullQueue.isNotEmpty()) {
-                                                    nowPlaying.play(snapshot.fullQueue, startingAt = 0)
+                                        val activeTab = snapshot.tabs.getOrNull(snapshot.activeTabIndex)
+                                        if (activeTab != null && activeTab.editions.size > 1) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState())
+                                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                            ) {
+                                                activeTab.editions.forEachIndexed { idx, edition ->
+                                                    val selected = snapshot.openEdition?.id == edition.id &&
+                                                        snapshot.openEdition.provider == edition.provider
+                                                    FilterChip(
+                                                        selected = selected,
+                                                        onClick = { viewModel.selectEdition(edition) },
+                                                        label = { Text(snapshot.chipNames.getOrElse(idx) { edition.recordingName(isArabic) }) },
+                                                        leadingIcon = if (selected) {
+                                                            {
+                                                                Icon(
+                                                                    imageVector = Icons.Rounded.Check,
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier.size(16.dp),
+                                                                )
+                                                            }
+                                                        } else {
+                                                            null
+                                                        },
+                                                    )
                                                 }
-                                            },
-                                        )
+                                            }
+                                        }
+
+                                        snapshot.openEdition?.let { open ->
+                                            EditionSummaryRow(
+                                                edition = open,
+                                                isDefault = open.id == snapshot.preferredEditionId,
+                                                hasSurahs = snapshot.fullQueue.isNotEmpty(),
+                                                isArabic = isArabic,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                when {
+                                    snapshot.isUnavailableLink -> {
+                                        item(key = "unavailable-link") {
+                                            StateMessage(
+                                                icon = TilawaIcons.GraphicEq,
+                                                title = stringResource(R.string.reciter_recording_unavailable),
+                                            )
+                                        }
                                     }
 
-                                    if (snapshot.tabs.isNotEmpty()) {
-                                        RiwayahTabsBar(
-                                            tabs = snapshot.tabs,
-                                            selectedIndex = snapshot.activeTabIndex,
-                                            onSelectTab = viewModel::selectTab,
-                                        )
+                                    snapshot.isEmptyCatalog -> {
+                                        item(key = "empty-editions") {
+                                            StateMessage(
+                                                icon = TilawaIcons.GraphicEq,
+                                                title = stringResource(R.string.reciter_no_recordings),
+                                            )
+                                        }
                                     }
 
-                                    val activeTab = snapshot.tabs.getOrNull(snapshot.activeTabIndex)
-                                    if (activeTab != null && activeTab.editions.size > 1) {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState())
-                                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                                        ) {
-                                            activeTab.editions.forEachIndexed { idx, edition ->
-                                                val selected = snapshot.openEdition?.id == edition.id &&
-                                                    snapshot.openEdition.provider == edition.provider
-                                                FilterChip(
-                                                    selected = selected,
-                                                    onClick = { viewModel.selectEdition(edition) },
-                                                    label = { Text(snapshot.chipNames.getOrElse(idx) { edition.recordingName(isArabic) }) },
-                                                    leadingIcon = if (selected) {
-                                                        {
-                                                            Icon(
-                                                                imageVector = Icons.Rounded.Check,
-                                                                contentDescription = null,
-                                                                modifier = Modifier.size(16.dp),
-                                                            )
-                                                        }
-                                                    } else {
-                                                        null
-                                                    },
+                                    snapshot.shownIndices.isEmpty() -> {
+                                        item(key = "no-surahs") {
+                                            if (snapshot.fullQueue.isEmpty()) {
+                                                StateMessage(
+                                                    icon = TilawaIcons.GraphicEq,
+                                                    title = stringResource(R.string.reciter_no_surahs_in_edition),
+                                                )
+                                            } else {
+                                                StateMessage(
+                                                    icon = Icons.Rounded.Search,
+                                                    title = stringResource(R.string.reciter_no_surah_match, inputs.surahQuery),
+                                                    message = stringResource(R.string.reciter_no_surah_match_hint),
                                                 )
                                             }
                                         }
                                     }
 
-                                    snapshot.openEdition?.let { open ->
-                                        EditionSummaryRow(
-                                            edition = open,
-                                            isDefault = open.id == snapshot.preferredEditionId,
-                                            hasSurahs = snapshot.fullQueue.isNotEmpty(),
-                                            isArabic = isArabic,
-                                        )
-                                    }
-                                }
-                            }
-
-                            when {
-                                snapshot.isUnavailableLink -> {
-                                    item(key = "unavailable-link") {
-                                        StateMessage(
-                                            icon = TilawaIcons.GraphicEq,
-                                            title = stringResource(R.string.reciter_recording_unavailable),
-                                        )
-                                    }
-                                }
-
-                                snapshot.isEmptyCatalog -> {
-                                    item(key = "empty-editions") {
-                                        StateMessage(
-                                            icon = TilawaIcons.GraphicEq,
-                                            title = stringResource(R.string.reciter_no_recordings),
-                                        )
-                                    }
-                                }
-
-                                snapshot.shownIndices.isEmpty() -> {
-                                    item(key = "no-surahs") {
-                                        if (snapshot.fullQueue.isEmpty()) {
-                                            StateMessage(
-                                                icon = TilawaIcons.GraphicEq,
-                                                title = stringResource(R.string.reciter_no_surahs_in_edition),
+                                    else -> {
+                                        itemsIndexed(
+                                            items = snapshot.shownIndices,
+                                            key = { _, queueIdx ->
+                                                val item = snapshot.fullQueue[queueIdx]
+                                                "${item.edition.provider}:${item.edition.id}:${item.chapter.id}"
+                                            },
+                                        ) { _, queueIdx ->
+                                            val item = snapshot.fullQueue[queueIdx]
+                                            val recording = item.recording
+                                            val isCurrent = nowPlayingState.current?.recording?.sameTrack(recording) == true
+                                            val isRowFav = userLibrary.isFavorite(recording)
+                                            val ayahCountText = pluralStringResource(
+                                                R.plurals.ayah_count,
+                                                item.chapter.versesCount,
+                                                formatNumber(item.chapter.versesCount, isArabic),
                                             )
-                                        } else {
-                                            StateMessage(
-                                                icon = Icons.Rounded.Search,
-                                                title = stringResource(R.string.reciter_no_surah_match, inputs.surahQuery),
-                                                message = stringResource(R.string.reciter_no_surah_match_hint),
+
+                                            SurahRow(
+                                                chapterId = item.chapter.id,
+                                                title = item.chapter.displayName(isArabic),
+                                                arabicSecondaryTitle = item.chapter.secondaryName(isArabic),
+                                                subtitle = ayahCountText,
+                                                isCurrent = isCurrent,
+                                                isFavorite = isRowFav,
+                                                audioUrl = item.audioUrl,
+                                                surahLengths = surahLengths,
+                                                onClick = {
+                                                    nowPlaying.play(snapshot.fullQueue, startingAt = queueIdx)
+                                                },
+                                                onMoreClick = {
+                                                    onOpenActions(
+                                                        SurahActionRequest(
+                                                            recording = recording,
+                                                            isAvailable = true,
+                                                            showsQueueInsertion = true,
+                                                            onPlayNext = { nowPlaying.enqueue(item, next = true) },
+                                                            onAddToQueue = { nowPlaying.enqueue(item, next = false) },
+                                                        )
+                                                    )
+                                                },
                                             )
                                         }
-                                    }
-                                }
-
-                                else -> {
-                                    itemsIndexed(
-                                        items = snapshot.shownIndices,
-                                        key = { _, queueIdx ->
-                                            val item = snapshot.fullQueue[queueIdx]
-                                            "${item.edition.provider}:${item.edition.id}:${item.chapter.id}"
-                                        },
-                                    ) { _, queueIdx ->
-                                        val item = snapshot.fullQueue[queueIdx]
-                                        val recording = item.recording
-                                        val isCurrent = nowPlayingState.current?.recording?.sameTrack(recording) == true
-                                        val isRowFav = userLibrary.isFavorite(recording)
-                                        val ayahCountText = pluralStringResource(
-                                            R.plurals.ayah_count,
-                                            item.chapter.versesCount,
-                                            formatNumber(item.chapter.versesCount, isArabic),
-                                        )
-
-                                        SurahRow(
-                                            chapterId = item.chapter.id,
-                                            title = item.chapter.displayName(isArabic),
-                                            arabicSecondaryTitle = item.chapter.secondaryName(isArabic),
-                                            subtitle = ayahCountText,
-                                            isCurrent = isCurrent,
-                                            isFavorite = isRowFav,
-                                            audioUrl = item.audioUrl,
-                                            surahLengths = surahLengths,
-                                            onClick = {
-                                                nowPlaying.play(snapshot.fullQueue, startingAt = queueIdx)
-                                            },
-                                            onMoreClick = {
-                                                onOpenActions(
-                                                    SurahActionRequest(
-                                                        recording = recording,
-                                                        isAvailable = true,
-                                                        showsQueueInsertion = true,
-                                                        onPlayNext = { nowPlaying.enqueue(item, next = true) },
-                                                        onAddToQueue = { nowPlaying.enqueue(item, next = false) },
-                                                    )
-                                                )
-                                            },
-                                        )
                                     }
                                 }
                             }
                         }
                     }
+
+                    StatusBarProtection(
+                        color = stageTopColor.copy(alpha = 0.90f),
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
                 }
             }
         }
@@ -439,7 +469,6 @@ private fun ReciterHeroSection(
     displayName: String,
     isFavorite: Boolean,
     canStart: Boolean,
-    isPartialEdition: Boolean,
     onToggleFavorite: () -> Unit,
     onStart: () -> Unit,
 ) {
@@ -501,7 +530,6 @@ private fun ReciterHeroSection(
                 onClick = onToggleFavorite,
                 shape = CircleShape,
                 color = Color.Transparent,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier.size(48.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -534,20 +562,15 @@ private fun ReciterHeroSection(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = stringResource(
-                        if (isPartialEdition) R.string.reciter_play_available else R.string.reciter_start
-                    ),
+                    text = stringResource(R.string.reciter_start),
                     fontWeight = FontWeight.Medium,
                 )
             }
 
             if (canStart) {
-                OutlinedButton(
+                IconButton(
                     onClick = {},
                     enabled = false,
-                    shape = CircleShape,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.38f)),
-                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
@@ -703,7 +726,7 @@ private fun SurahSearchField(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Search,

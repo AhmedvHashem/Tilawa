@@ -72,7 +72,7 @@ struct MiniPlayerBar: View {
                 }
             } label: {
                 HStack(spacing: 10) {
-                    SurahTile(chapterId: nowPlaying.current?.chapter.id, size: 34, radius: 9, showsGlyph: !hidesTileGlyph)
+                    SurahTile(chapterId: nowPlaying.current?.chapter.id, size: 34, radius: 17, showsGlyph: !hidesTileGlyph)
                         .onGeometryChange(for: CGRect.self) { proxy in
                             tileSpace.map { proxy.frame(in: .named($0)) } ?? .zero
                         } action: { frame in

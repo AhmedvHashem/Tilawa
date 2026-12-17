@@ -25,7 +25,6 @@ public sealed partial class HistoryPage : PageView
 {
     private readonly RecordingActions _actions;
     private readonly ListeningHistory _history;
-    private readonly ContinueCard _continue;
     private readonly ContentControl _empty = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false, Visibility = Visibility.Collapsed };
     private readonly TextBlock _noMatch = V.Secondary("");
     private readonly Border _header;
@@ -35,7 +34,6 @@ public sealed partial class HistoryPage : PageView
     private readonly VirtualListView _list;
     private List<HistoryRowModel> _models = [];
     private string _listSignature = "";
-    private bool _tickAttached;
     private bool _dirty = true;
     private bool _libraryDirty;
 
@@ -43,13 +41,12 @@ public sealed partial class HistoryPage : PageView
     {
         _actions = actions;
         _history = history;
-        _continue = new ContinueCard(actions, history);
         _clear = V.Button(L.T("Clear History"), null, ConfirmClear);
         _noMatch.Visibility = Visibility.Collapsed;
         _header = new Border
         {
             Padding = new Thickness(32, 24, 32, 0),
-            Child = V.VStack(24, V.Heading(L.T("History"), out _count, _clear), LibraryCatalogNotice(actions.Catalog), _empty, _continue, _noMatch),
+            Child = V.VStack(24, V.Heading(L.T("History"), out _count, _clear), LibraryCatalogNotice(actions.Catalog), _empty, _noMatch),
         };
         _list = new VirtualListView(
             L.T("History"),
@@ -68,13 +65,12 @@ public sealed partial class HistoryPage : PageView
 
         WatchHistory(history, OnDataChanged);
         WatchPlayback(actions.NowPlaying, OnDataChanged);
-        WatchCatalog(actions.Catalog, () => { _listSignature = ""; _continue.Invalidate(); OnDataChanged(); });
+        WatchCatalog(actions.Catalog, () => { _listSignature = ""; OnDataChanged(); });
         WatchLibrary(actions.Library, () =>
         {
             if (IsPageVisible) RefreshRealized();
             else _libraryDirty = true;
         });
-        OnDispose(DetachTick);
     }
 
     public override string Title => L.T("History");
@@ -83,41 +79,17 @@ public sealed partial class HistoryPage : PageView
 
     public override void OnShown()
     {
-        AttachTick();
         if (_dirty)
         {
             _dirty = false;
             _libraryDirty = false;
             Update();
         }
-        else
+        else if (_libraryDirty)
         {
-            if (_libraryDirty)
-            {
-                _libraryDirty = false;
-                RefreshRealized();
-            }
-            _continue.UpdatePosition();
+            _libraryDirty = false;
+            RefreshRealized();
         }
-    }
-
-    public override void OnHidden()
-    {
-        DetachTick();
-    }
-
-    private void AttachTick()
-    {
-        if (_tickAttached) return;
-        _tickAttached = true;
-        _actions.NowPlaying.Player.Clock.Tick += _continue.UpdatePosition;
-    }
-
-    private void DetachTick()
-    {
-        if (!_tickAttached) return;
-        _tickAttached = false;
-        _actions.NowPlaying.Player.Clock.Tick -= _continue.UpdatePosition;
     }
 
     private void OnDataChanged()
@@ -129,22 +101,20 @@ public sealed partial class HistoryPage : PageView
     protected override void OnQueryChanged()
     {
         _listSignature = "";
-        _continue.Invalidate();
         Update();
     }
 
     private void Update()
     {
-        var (resumable, continuing, earlier) = _continue.Resolve();
+        var sessions = _history.Sessions;
         _clear.IsEnabled = _history.Sessions.Count > 0;
 
-        if (continuing == null && earlier.Count == 0)
+        if (sessions.Count == 0)
         {
             _count.Text = "";
             _empty.Content ??= V.StateMessage(Glyph.History, L.T("Nothing listened to yet"),
                 L.T("Surahs you listen to appear here, newest first, so you can pick up where you stopped."));
             _empty.Visibility = Visibility.Visible;
-            _continue.Show(null, null);
             ShowList([], showEmptyMatches: false);
             return;
         }
@@ -155,14 +125,12 @@ public sealed partial class HistoryPage : PageView
         var queryKey = trimmed.Length > 0 ? Text.SearchKey(trimmed) : "";
         int? parsedId = queryKey.Length > 0 && int.TryParse(queryKey, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : null;
 
-        var shownContinuing = continuing != null && _actions.Catalog.MatchesKey(continuing, queryKey, parsedId) ? continuing : null;
-        _continue.Show(shownContinuing, resumable);
 
         var shown = queryKey.Length == 0
-            ? earlier
-            : earlier.Where(s => _actions.Catalog.MatchesKey(s.Recording, queryKey, parsedId)).ToList();
+            ? sessions.ToList()
+            : sessions.Where(s => _actions.Catalog.MatchesKey(s.Recording, queryKey, parsedId)).ToList();
         _count.Text = L.N(shown.Count, "{0} session", "{0} sessions");
-        ShowList(shown, showEmptyMatches: earlier.Count > 0 || shownContinuing == null);
+        ShowList(shown, showEmptyMatches: true);
     }
 
     // History

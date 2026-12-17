@@ -127,3 +127,9 @@ class ListeningHistory(
         writeExecutor.flush()
     }
 }
+
+internal fun List<ListeningSession>.newestUnfinished(catalog: Catalog): ListeningSession? =
+    firstOrNull { session ->
+        val item = catalog.item(session.recording) ?: return@firstOrNull false
+        session.resumePositionMs(item.edition.revision) > 0L
+    }

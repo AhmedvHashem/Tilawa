@@ -2,6 +2,8 @@ package com.hashem.tilawa.features.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -25,9 +27,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -285,25 +289,34 @@ private fun MiniPrimaryButton(
         isPlaying -> stringResource(R.string.player_pause)
         else -> stringResource(R.string.player_play)
     }
+    val presses = remember { MutableInteractionSource() }
     val loadingLabel = stringResource(R.string.player_loading)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(48.dp)
-            .clip(RoundedCornerShape(14.dp))
             .semantics(mergeDescendants = true) {
                 contentDescription = actionLabel
                 if (isLoading) {
                     stateDescription = loadingLabel
                 }
             }
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .clickable(
+                interactionSource = presses,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
     ) {
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (enabled) 1f else 0.45f),
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            modifier = Modifier.size(width = 48.dp, height = 42.dp),
+            modifier = Modifier
+                .size(width = 48.dp, height = 42.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .indication(presses, ripple()),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 when {

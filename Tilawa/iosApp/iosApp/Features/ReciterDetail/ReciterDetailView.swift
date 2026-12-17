@@ -48,6 +48,7 @@ struct ReciterDetailView: View {
 
     @State private var selection: CatalogKey?
     @State private var query = ""
+    @State private var searchPresented = false
     @State private var currentRecording: SurahRecording?
 
     static func selectedEdition(in editions: [RecitationEdition], selection: CatalogKey?) -> RecitationEdition? {
@@ -77,19 +78,14 @@ struct ReciterDetailView: View {
                     .foregroundStyle(.white)
             } else {
                 ScrollViewReader { scroll in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            heroHeader(open: open, queue: queue)
-
-                            if let open {
-                                riwayahPicker(tabs: tabs, open: open)
-                                    .padding(.top, 14)
-
-                                editionPanel(open: open, queue: queue, tabs: tabs, activeCurrent: activeCurrent)
-                            }
+                    List {
+                        if let open {
+                            editionPanel(open: open, queue: queue, tabs: tabs, activeCurrent: activeCurrent)
                         }
-                        .padding(.bottom, 32)
                     }
+                    .listStyle(.insetGrouped)
+                    .listSectionSpacing(10)
+                    .scrollContentBackground(.hidden)
                     .task(id: link) {
                         await follow(link, in: editions, scroll: scroll)
                     }
@@ -99,29 +95,28 @@ struct ReciterDetailView: View {
         .environment(\.colorScheme, .dark)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
+        .background {
+            if searchPresented {
+                Color.clear
+                    .searchable(
+                        text: $query,
+                        isPresented: $searchPresented,
+                        prompt: queue.isEmpty
+                            ? String(localized: "Find surah")
+                            : String(localized: "Search \(queue.count.localizedString) surahs").localizedDigits
+                    )
+            }
+        }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    if let open, !queue.isEmpty {
-                        Button {
-                            playback.play(queue)
-                        } label: {
-                            Label(playActionTitle(for: open), systemImage: "play")
-                        }
-                    }
-                    let isFav = userLibrary.isFavorite(reciter)
+            if !searchPresented {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        userLibrary.toggleFavorite(reciter)
+                        searchPresented = true
                     } label: {
-                        Label(
-                            isFav ? "Remove from Favorites" : "Add to Favorites",
-                            systemImage: isFav ? "star.slash" : "star"
-                        )
+                        Label("Find surah", systemImage: "magnifyingglass")
                     }
-                } label: {
-                    Image(systemName: "ellipsis")
+                    .tint(.white)
                 }
-                .accessibilityLabel("More actions")
             }
         }
         .onAppear { currentRecording = playback.currentRecordingValue }
@@ -130,11 +125,7 @@ struct ReciterDetailView: View {
 
     // MARK: - Hero
 
-    private func playActionTitle(for edition: RecitationEdition) -> LocalizedStringKey {
-        edition.availableSurahCount < 114 ? "Play available surahs" : "Start"
-    }
-
-    private func heroHeader(open: RecitationEdition?, queue: [QueueItem]) -> some View {
+    private func heroHeader(queue: [QueueItem]) -> some View {
         let stageAccent = accentChoice.darkStageColor
         let isFav = userLibrary.isFavorite(reciter)
 
@@ -164,7 +155,7 @@ struct ReciterDetailView: View {
                     userLibrary.toggleFavorite(reciter)
                 }
 
-                if let open, !queue.isEmpty {
+                if !queue.isEmpty {
                     Button {
                         TilawaHaptics.impact(.medium)
                         playback.play(queue)
@@ -172,7 +163,7 @@ struct ReciterDetailView: View {
                         HStack(spacing: 7) {
                             Image(systemName: "play.fill")
                                 .font(.subheadline.weight(.semibold))
-                            Text(playActionTitle(for: open))
+                            Text("Start")
                                 .font(.body.weight(.semibold))
                         }
                         .foregroundStyle(accentChoice.onDarkStageColor)
@@ -290,13 +281,13 @@ struct ReciterDetailView: View {
         }
     }
 
+    @ViewBuilder
     private func editionPanel(
         open: RecitationEdition,
         queue: [QueueItem],
         tabs: [RecordingTab],
         activeCurrent: SurahRecording?
     ) -> some View {
-        let stageAccent = accentChoice.darkStageColor
         let currentTab = tabs.first { $0.editions.contains(open) }
         let isDefault = open.id == catalog.preferredEdition(of: reciter)?.id
         let queryKey = catalog.searchKey(for: query)
@@ -305,6 +296,65 @@ struct ReciterDetailView: View {
             catalog.matches(queue[$0].chapter, queryKey: queryKey, queryNumber: queryNumber)
         }
 
+        let header = Section {
+            VStack(alignment: .leading, spacing: 0) {
+                if query.isEmpty { heroHeader(queue: queue) }
+                riwayahPicker(tabs: tabs, open: open)
+                    .padding(.top, 14)
+                editionSummary(open: open, currentTab: currentTab, isDefault: isDefault, hasAudio: !queue.isEmpty)
+                    .padding(.top, 4)
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+        }
+        .listSectionSeparator(.hidden)
+        if #available(iOS 26, *) {
+            header.listSectionMargins(.horizontal, 0)
+        } else {
+            header
+        }
+
+        Section {
+            if shown.isEmpty {
+                StateMessage(
+                    symbol: "magnifyingglass",
+                    title: queue.isEmpty ? "No surahs available in this edition" : "No surah matches “\(query)”",
+                    message: queue.isEmpty ? nil : "Search by name or number in English or Arabic."
+                )
+                .foregroundStyle(.white)
+                .frame(minHeight: 200)
+                .listRowBackground(Color.clear)
+            } else {
+                ForEach(shown, id: \.self) { index in
+                    let item = queue[index]
+                    let play = { playback.play(queue, startingAt: index) }
+                    SurahRow(
+                        recording: item.recording,
+                        chapter: item.chapter,
+                        subtitle: String(localized: "\(item.chapter.versesCount) āyāt").localizedDigits,
+                        isCurrent: activeCurrent.map { $0.sameTrack(other: item.recording) } ?? false,
+                        showsFavoriteButton: true,
+                        audioURL: item.audioURL,
+                        play: play
+                    ) {
+                        RecordingActions(recording: item.recording, play: play, showsNavigationLinks: false)
+                    }
+                    .id(item.chapter.id)
+                }
+            }
+        }
+        .environment(\.tilawaAccent, accentChoice.darkStageColor)
+        .id(CatalogKey(provider: open.provider, id: open.id))
+    }
+
+    private func editionSummary(
+        open: RecitationEdition,
+        currentTab: RecordingTab?,
+        isDefault: Bool,
+        hasAudio: Bool
+    ) -> some View {
+        let stageAccent = accentChoice.darkStageColor
         return VStack(alignment: .leading, spacing: 10) {
             if let currentTab, currentTab.editions.count > 1 {
                 let names = RecordingTab.names(currentTab.editions)
@@ -342,88 +392,15 @@ struct ReciterDetailView: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.stageSecondaryLabel)
                 Spacer(minLength: 8)
-                if !queue.isEmpty && open.hasTiming {
+                if hasAudio && open.hasTiming {
                     Tag(title: "Verse Sync", symbol: "waveform", tint: stageAccent, fill: stageAccent.opacity(0.18))
-                } else if !queue.isEmpty {
+                } else if hasAudio {
                     Tag(title: "Full Audio", tint: Theme.stageSecondaryLabel, fill: Color.white.opacity(0.12))
                 }
             }
             .padding(.horizontal, 18)
             .padding(.top, 8)
-
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.stageSecondaryLabel)
-                TextField("Find surah", text: $query)
-                    .font(.body)
-                    .foregroundStyle(.white)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                if !query.isEmpty {
-                    Button {
-                        query = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(Theme.stageSecondaryLabel)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear")
-                }
-            }
-            .padding(.leading, 14)
-            .padding(.trailing, query.isEmpty ? 14 : 2)
-            .frame(minHeight: 44)
-            .background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .padding(.horizontal, 16)
-
-            if shown.isEmpty {
-                StateMessage(
-                    symbol: "magnifyingglass",
-                    title: queue.isEmpty ? "No surahs available in this edition" : "No surah matches “\(query)”",
-                    message: queue.isEmpty ? nil : "Search by name or number in English or Arabic."
-                )
-                .foregroundStyle(.white)
-                .frame(minHeight: 200)
-            } else {
-                LazyVStack(spacing: 0) {
-                    ForEach(Array(shown.enumerated()), id: \.element) { offset, index in
-                        let item = queue[index]
-                        let play = { playback.play(queue, startingAt: index) }
-                        SurahRow(
-                            recording: item.recording,
-                            chapter: item.chapter,
-                            subtitle: String(localized: "\(item.chapter.versesCount) āyāt").localizedDigits,
-                            isCurrent: activeCurrent.map { $0.sameTrack(other: item.recording) } ?? false,
-                            showsFavoriteButton: true,
-                            showsDuration: true,
-                            audioURL: item.audioURL,
-                            useStageSurface: true,
-                            play: play
-                        ) {
-                            RecordingActions(recording: item.recording, play: play, showsNavigationLinks: false)
-                        }
-                        .id(item.chapter.id)
-                        .padding(.horizontal, 12)
-
-                        if offset < shown.count - 1 {
-                            Divider()
-                                .overlay(Color.white.opacity(0.10))
-                                .padding(.leading, 60)
-                                .padding(.trailing, 12)
-                        }
-                    }
-                }
-                .padding(.vertical, 4)
-                .background(Theme.stageCard, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                .padding(.horizontal, 16)
-                .id(open.id)
-            }
         }
-        .padding(.top, 4)
     }
 
     private func summaryText(_ edition: RecitationEdition) -> String {
