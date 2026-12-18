@@ -25,7 +25,7 @@ from gi.repository import GdkPixbuf, Gio, GLib
 
 out = Path(sys.argv[1])
 wait = float(sys.argv[2]) if len(sys.argv) > 2 else 10
-repo = Path(__file__).resolve().parent.parent
+repo = Path(__file__).resolve().parents[2]
 
 # The desktop session's display and bus, as a launcher inside that session has them.
 environment = subprocess.run(["systemctl", "--user", "show-environment"],

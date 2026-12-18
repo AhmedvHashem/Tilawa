@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-app_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../Tilawa/linuxApp" && pwd)
+app_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../Tilawa/linuxApp" && pwd)
 output=${1:-"$app_dir/bin/flatpak"}
 mkdir -p "$output"
 output=$(cd "$output" && pwd)

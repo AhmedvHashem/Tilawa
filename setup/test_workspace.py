@@ -96,3 +96,29 @@ class Workspaces(unittest.TestCase):
             build_host.run(self.root, "build", ["--smoke"])
             run.assert_called_once_with(["bash", "setup/dev-mac.sh", "--smoke"], check=True)
             self.assertEqual(Path(build_host.os.environ["NUGET_PACKAGES"]), self.root / "Tilawa/build/nuget-packages")
+
+    def test_desktop_commands_use_existing_scripts(self):
+        checkout = Path(__file__).resolve().parents[1]
+        for host in workspace.TARGETS:
+            for action, flags in [("build", []), ("screenshots", ["5"])]:
+                with self.subTest(host=host, action=action), patch.object(build_host, "HOST", host), \
+                        patch("os.chdir"), patch.dict("os.environ"), patch("subprocess.run") as run:
+                    build_host.run(self.root, action, flags)
+                    command = run.call_args.args[0]
+                    script, = [arg for arg in command if str(arg).startswith("setup/")]
+                    self.assertTrue((checkout / script).is_file(), script)
+                    if action == "screenshots":
+                        self.assertIn("5", command)
+
+    @unittest.skipIf(sys.platform == "win32", "Unix target permissions")
+    def test_windows_source_restores_nested_script_permissions(self):
+        scripts = ["Tilawa/gradlew", "setup/dev-linux.sh", "setup/packaging/package-linux.sh",
+                   "setup/capture/screenshot-mac.sh", "Tilawa/linuxApp/flatpak/smoke.sh"]
+        for script in scripts:
+            path = self.root / script
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch(mode=0o644)
+        with patch.object(build_host, "mirror", return_value=self.root), patch.object(build_host, "run"):
+            build_host.main(build_host.HOST, "windows-0123456789abcdef", "build")
+        for script in scripts:
+            self.assertTrue((self.root / script).stat().st_mode & 0o100, script)

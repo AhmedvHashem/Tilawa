@@ -70,9 +70,9 @@ def run(root, action, flags):
         out = root / "build/screenshots"
         seconds, = flags
         commands = {
-            "windows": ps + ["setup/screenshot-windows.ps1", "-Wait", seconds],
-            "linux": ["/usr/bin/python3", "setup/screenshot-linux.py", out, seconds],
-            "mac": ["bash", "setup/screenshot-mac.sh", out, seconds],
+            "windows": ps + ["setup/capture/screenshot-windows.ps1", "-Wait", seconds],
+            "linux": ["/usr/bin/python3", "setup/capture/screenshot-linux.py", out, seconds],
+            "mac": ["bash", "setup/capture/screenshot-mac.sh", out, seconds],
         }
         with lock("desktop"):
             subprocess.run(commands[HOST], check=True)
@@ -103,7 +103,7 @@ def main(target, key, action, *flags):
             return
         # NTFS sources do not carry POSIX executable bits.
         if HOST != "windows" and key.startswith("windows-"):
-            for path in [root / "Tilawa/gradlew", *root.glob("setup/*.sh"),
+            for path in [root / "Tilawa/gradlew", *root.glob("setup/**/*.sh"),
                          *root.glob("Tilawa/linuxApp/flatpak/*.sh")]:
                 path.chmod(path.stat().st_mode | 0o100)
         run(root, action, flags)

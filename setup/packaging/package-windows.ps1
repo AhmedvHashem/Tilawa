@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$ProjectDir = Join-Path $PSScriptRoot '..\Tilawa\windowsApp'
+$ProjectDir = Join-Path $PSScriptRoot '..\..\Tilawa\windowsApp'
 $ManifestPath = (Resolve-Path (Join-Path $ProjectDir 'Package.appxmanifest')).Path
 $OriginalManifest = [IO.File]::ReadAllBytes($ManifestPath)
 $CertificatePath = Join-Path ([IO.Path]::GetTempPath()) ("tilawa-" + [guid]::NewGuid() + ".pfx")

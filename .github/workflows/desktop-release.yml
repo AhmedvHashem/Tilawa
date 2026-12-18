@@ -100,7 +100,7 @@ jobs:
             echo '::warning::SPARKLE_PUBLIC_ED_KEY and SPARKLE_PRIVATE_KEY are not configured; building macOS release without Sparkle auto-updates.'
           fi
           ./setup/dev-mac.sh --core --smoke
-          ./setup/package-mac.sh "$VERSION" "$RUNNER_TEMP/tilawa-release"
+          ./setup/packaging/package-mac.sh "$VERSION" "$RUNNER_TEMP/tilawa-release"
       - name: Upload debug symbols to Sentry
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -141,7 +141,7 @@ jobs:
           security import "$signing_dir/certificate.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
           app="$RUNNER_TEMP/tilawa-release/Tilawa.app"
-          ./setup/sign-mac.sh "$app" 'Developer ID Application' "$keychain"
+          ./setup/packaging/sign-mac.sh "$app" 'Developer ID Application' "$keychain"
           ditto -c -k --keepParent "$app" "$signing_dir/notarize.zip"
           xcrun notarytool submit "$signing_dir/notarize.zip" --wait --timeout 20m \
             --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD"
@@ -149,7 +149,7 @@ jobs:
           xcrun stapler validate "$app"
       - name: Apply ad-hoc signature for Apple Silicon
         if: ${{ inputs.unsigned_preview }}
-        run: ./setup/sign-mac.sh "$RUNNER_TEMP/tilawa-release/Tilawa.app" -
+        run: ./setup/packaging/sign-mac.sh "$RUNNER_TEMP/tilawa-release/Tilawa.app" -
       - name: Verify, archive, and sign update metadata
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
@@ -287,7 +287,7 @@ jobs:
           if ($env:UNSIGNED_PREVIEW -ne 'true') {
               $ArgsList['Sign'] = $true
           }
-          $SetupExe = .\setup\package-windows-velopack.ps1 @ArgsList
+          $SetupExe = .\setup\packaging\package-windows-velopack.ps1 @ArgsList
           if ($env:UNSIGNED_PREVIEW -ne 'true') {
               winapp tool signtool verify /pa /tw $SetupExe
           }
@@ -302,7 +302,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
           $AssetName = "Tilawa-v$env:VERSION-windows-x64.msix"
           $Package = Join-Path $OutDir $AssetName
-          .\setup\package-windows.ps1 `
+          .\setup\packaging\package-windows.ps1 `
             -Version $env:VERSION `
             -OutputFile $Package
           winapp tool signtool verify /pa /tw $Package
@@ -355,7 +355,7 @@ jobs:
             "-p:SentryDsn=$SENTRY_DSN" \
             -o "$publish_dir"
 
-          deb=$(./setup/package-linux-deb.sh \
+          deb=$(./setup/packaging/package-linux-deb.sh \
             --version "$TILAWA_VERSION" \
             --publish-dir "$publish_dir" \
             --output "$out_dir" \
@@ -376,7 +376,7 @@ jobs:
           else
             echo '::warning::LINUX_GPG_PRIVATE_KEY is not configured; building unsigned .rpm package.'
           fi
-          rpm_pkg=$(./setup/package-linux-rpm.sh "${rpm_args[@]}")
+          rpm_pkg=$(./setup/packaging/package-linux-rpm.sh "${rpm_args[@]}")
           rpm -qpi "$rpm_pkg"
           rpm -qpl "$rpm_pkg" | grep -q '/opt/tilawa/TilawaLinux'
           rpm -qpl "$rpm_pkg" | grep -q '/usr/bin/tilawa'

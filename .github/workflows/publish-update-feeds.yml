@@ -114,7 +114,7 @@ jobs:
             curl -fsSL "$rpm_url" -o "$rpm_dir/$rpm_name"
           fi
 
-          ./setup/build-linux-repos.sh \
+          ./setup/packaging/build-linux-repos.sh \
             --deb-dir "$deb_dir" \
             --rpm-dir "$rpm_dir" \
             --output-dir "$site" \

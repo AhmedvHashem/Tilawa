@@ -18,7 +18,7 @@ How to drive Tilawa on macOS, Windows and Linux from macOS to check live behavio
 
 ## Windows (`hashem-windows`)
 
-SSH runs in Session 0, so UI Automation (PowerShell `UIAutomationClient`) must run as an Interactive scheduled task, the same way `setup/screenshot-windows.ps1` does. Pass the steps in a file, not inline, because quoting drops commas. Capture with `screenshot-windows.ps1 -Capture -OutDir … -CaptureExe …`.
+SSH runs in Session 0, so UI Automation (PowerShell `UIAutomationClient`) must run as an Interactive scheduled task, the same way `setup/capture/screenshot-windows.ps1` does. Pass the steps in a file, not inline, because quoting drops commas. Capture with `screenshot-windows.ps1 -Capture -OutDir … -CaptureExe …`.
 
 - Useful names: `test, 4` (collection ListItem), `Play All`, `Play <Surah>`, `Next Surah (Ctrl+Right)`, `Pause (Space)`, `Clear Upcoming Queue`, `Queue actions for <Surah>` then `Remove from Queue`, and the queue toggle (AutomationId `Toggle`).
 - With the queue open, `Play <Surah>` finds the queue's row first. Use `Play All` to start a queue from the page. A fresh launch opens Home, so press `test, 4` before `Play All`.
