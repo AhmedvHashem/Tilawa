@@ -102,6 +102,7 @@ private fun Core.embed() {
     val src = stageSources()
     val flags = mutableListOf("-sdk", sdk, "-target", triple, "-package-name", "SharedPackage",
         "-parse-as-library", "-I", products.toString())
+    if (release) flags += "-O"
     for (dir in src.listDirectoryEntries()) {
         val include = dir.resolve("include")
         if (!include.exists()) continue

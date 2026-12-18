@@ -8,17 +8,17 @@ fi
 
 cd "$SRCROOT/.."
 stamp="$BUILT_PRODUCTS_DIR/.tilawa-swift-export"
-if [[ ${TILAWA_TOOLCHAIN:-} == NO || ( $CONFIGURATION != Debug && ${TILAWA_TOOLCHAIN:-} != YES ) ]]; then
-    rm -f "$stamp"
-    exec ./gradlew :shared:embedSwiftExportForXcode
+export TILAWA_RELEASE=false
+if [[ $CONFIGURATION == Release ]]; then
+    export TILAWA_RELEASE=true
 fi
 
 # The native link is expensive. Reuse this SDK's products on Swift-only edits.
 # Hash names and contents so deleted Kotlin files invalidate the bridge too.
 fingerprint=$(
     {
-        echo "$XCODE_VERSION_ACTUAL $SDKROOT $SDK_PRODUCT_BUILD_VERSION $TOOLCHAINS"
-        shasum -a 256 kotlin project.yaml gradle/libs.versions.toml iosApp/build-shared.sh
+        echo "$CONFIGURATION $XCODE_VERSION_ACTUAL $SDKROOT $SDK_PRODUCT_BUILD_VERSION $TOOLCHAINS"
+        shasum -a 256 kotlin project.yaml libs.versions.toml iosApp/build-shared.sh
         find shared/src toolchain -type f ! -name '*.md' -print0 | xargs -0 shasum -a 256 | LC_ALL=C sort
     } | shasum -a 256
 )

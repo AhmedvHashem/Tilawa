@@ -97,6 +97,17 @@ class Workspaces(unittest.TestCase):
             run.assert_called_once_with(["bash", "setup/dev-mac.sh", "--smoke"], check=True)
             self.assertEqual(Path(build_host.os.environ["NUGET_PACKAGES"]), self.root / "Tilawa/build/nuget-packages")
 
+    def test_release_core_forces_one_optimized_rebuild_on_each_host(self):
+        for host in workspace.TARGETS:
+            with self.subTest(host=host), patch.object(build_host, "HOST", host), \
+                    patch("os.chdir"), patch.dict("os.environ", TILAWA_RELEASE="false"), patch("subprocess.run") as run:
+                build_host.run(self.root, "build", ["--core", "--release-core", "--smoke"])
+                command = run.call_args.args[0]
+                self.assertEqual(build_host.os.environ["TILAWA_RELEASE"], "true")
+                self.assertEqual(command.count("-Core" if host == "windows" else "--core"), 1)
+                self.assertIn("-Smoke" if host == "windows" else "--smoke", command)
+                self.assertNotIn("--release-core", command)
+
     def test_desktop_commands_use_existing_scripts(self):
         checkout = Path(__file__).resolve().parents[1]
         for host in workspace.TARGETS:
@@ -112,7 +123,7 @@ class Workspaces(unittest.TestCase):
 
     @unittest.skipIf(sys.platform == "win32", "Unix target permissions")
     def test_windows_source_restores_nested_script_permissions(self):
-        scripts = ["Tilawa/gradlew", "Tilawa/kotlin", "setup/dev-linux.sh", "setup/packaging/package-linux-flatpak.sh",
+        scripts = ["Tilawa/kotlin", "setup/dev-linux.sh", "setup/packaging/package-linux-flatpak.sh",
                    "setup/capture/screenshot-mac.sh", "Tilawa/linuxApp/flatpak/smoke.sh"]
         for script in scripts:
             path = self.root / script

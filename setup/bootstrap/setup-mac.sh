@@ -43,9 +43,9 @@ else
     eval "$(/opt/homebrew/bin/brew shellenv)"
 fi
 
-# 3. Bootstrap the Gradle wrapper. Gradle provisions JDK 26 for the build.
+# 3. Provide Java for Kotlin/Native command-line tools.
 if command -v java >/dev/null 2>&1 && java -version 2>&1 | grep -qE 'version "2[1-6](\.|")'; then
-    ok "Gradle launcher ($(java -version 2>&1 | head -n1))"
+    ok "Kotlin/Native ($(java -version 2>&1 | head -n1))"
 else
     info "Installing Temurin JDK 21 via Homebrew..."
     brew install --cask temurin@21

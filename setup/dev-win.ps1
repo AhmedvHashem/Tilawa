@@ -32,7 +32,7 @@ if (-not $hasPkg) {
     $Core = $true
 } elseif (-not $Core) {
     $coreBuilt = (Get-Item $NugetOut).LastWriteTime
-    $coreInputs = 'shared\src', 'shared\build.gradle.kts', 'gradle\libs.versions.toml', 'toolchain', 'project.yaml', 'kotlin.bat' | ForEach-Object { Join-Path $TilawaDir $_ }
+    $coreInputs = 'shared\src', 'libs.versions.toml', 'toolchain', 'project.yaml', 'kotlin.bat' | ForEach-Object { Join-Path $TilawaDir $_ }
     if (Get-ChildItem -Path $coreInputs -Recurse | Where-Object { $_.LastWriteTime -gt $coreBuilt } | Select-Object -First 1) {
         Write-Host 'Shared core sources changed since the last core build; enabling -Core build.' -ForegroundColor Yellow
         $Core = $true
@@ -42,22 +42,13 @@ if (-not $hasPkg) {
 Push-Location $TilawaDir
 try {
     if ($Core) {
-        if ($env:TILAWA_TOOLCHAIN -eq 'NO') {
-            $tasks = @(':shared:packNuget')
-            if (-not $NoTest) {
-                $tasks = @(':shared:mingwX64Test') + $tasks
-            }
-            & .\gradlew.bat @tasks
+        $previous = $env:TILAWA_RUN_TESTS
+        try {
+            $env:TILAWA_RUN_TESTS = (-not $NoTest).ToString()
+            & .\kotlin.bat do packNuget
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        } else {
-            $previous = $env:TILAWA_RUN_TESTS
-            try {
-                $env:TILAWA_RUN_TESTS = (-not $NoTest).ToString()
-                & .\kotlin.bat do packNuget
-                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            } finally {
-                $env:TILAWA_RUN_TESTS = $previous
-            }
+        } finally {
+            $env:TILAWA_RUN_TESTS = $previous
         }
         (Get-Item $NugetOut).LastWriteTime = Get-Date
     }

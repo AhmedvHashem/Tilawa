@@ -34,6 +34,8 @@ dependencies@mingwX64:
   - $libs.nuget.annotations
 
 settings:
+  jvm:
+    release: 11
   kotlin:
     serialization:
       enabled: true

@@ -55,7 +55,7 @@ done
 if ! compgen -G "$nuget_out/Tilawa.Core.*.nupkg" >/dev/null; then
     echo "Tilawa.Core NuGet package not found; enabling --core build."
     build_core=true
-elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/shared/build.gradle.kts" "$tilawa_dir/gradle/libs.versions.toml" "$tilawa_dir/toolchain" "$tilawa_dir/project.yaml" "$tilawa_dir/kotlin" -newer "$nuget_out" -print -quit) ]]; then
+elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/libs.versions.toml" "$tilawa_dir/toolchain" "$tilawa_dir/project.yaml" "$tilawa_dir/kotlin" -newer "$nuget_out" -print -quit) ]]; then
     echo "Shared core sources changed since the last core build; enabling --core build."
     build_core=true
 fi
@@ -63,15 +63,7 @@ fi
 cd "$tilawa_dir"
 
 if [[ "$build_core" == true ]]; then
-    if [[ "${TILAWA_TOOLCHAIN:-YES}" == NO ]]; then
-        gradle_tasks=(:shared:packNuget)
-        if [[ "$run_tests" == true ]]; then
-            gradle_tasks=(:shared:linuxX64Test "${gradle_tasks[@]}")
-        fi
-        ./gradlew "${gradle_tasks[@]}"
-    else
-        TILAWA_RUN_TESTS="$run_tests" ./kotlin do packNuget
-    fi
+    TILAWA_RUN_TESTS="$run_tests" ./kotlin do packNuget
     touch "$nuget_out"
 fi
 

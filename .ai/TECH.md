@@ -156,7 +156,7 @@ Primary references: [Jetpack Compose](https://developer.android.com/develop/ui/c
 | Downloads (later) | Background `URLSession`, with app-owned file validation and metadata |
 | Distribution | Signed App Store archive |
 
-For development the [local Kotlin Toolchain plugins](../Tilawa/toolchain/README.md) run `embedSwiftExportForXcode` on iOS and `exportSwiftPackage` on macOS. Release builds use Gradle. Both apps consume the Shared module. The core has no Swift package dependencies.
+The [local Kotlin Toolchain plugins](../Tilawa/toolchain/README.md) run `embedSwiftExportForXcode` on iOS and `exportSwiftPackage` on macOS. Release builds optimize the native bridge. Both apps consume the Shared module. The core has no Swift package dependencies.
 
 Primary references: [Swift Export](https://kotlinlang.org/docs/native-swift-export-setup.html), [SwiftUI navigation](https://developer.apple.com/documentation/swiftui/navigation), [AVPlayer](https://developer.apple.com/documentation/avfoundation/avplayer), [background downloads](https://developer.apple.com/documentation/foundation/downloading-files-in-the-background).
 
@@ -343,7 +343,7 @@ Decided 2026-12-05 for the desktop shells. Local logs always. Sentry crash repor
 | Crash reporting | — | SentrySPM 9.35.0, SwiftPM | Sentry 7.0.1, NuGet | Sentry 7.0.1, NuGet |
 
 - iOS and macOS compile the `SentrySPM` product from `getsentry/sentry-cocoa` and import `SentrySwift`. Keep the Xcode and macOS package pins on the same version. SwiftPM may also download the repository’s prebuilt products when resolving the package.
-- Mobile projects in `ahmed-hashem` are `tilawa-android` (Sentry Android 8.68.0) and `tilawa-ios` (Sentry Cocoa 9.35.0). Supply the corresponding public DSN via `SENTRY_DSN_ANDROID` for Gradle or the `SENTRY_DSN_IOS` build setting for Xcode. Leave both unset for local tests. Without a DSN, the consent prompt and Settings switch stay hidden.
+- Mobile projects in `ahmed-hashem` are `tilawa-android` (Sentry Android 8.68.0) and `tilawa-ios` (Sentry Cocoa 9.35.0). Supply the corresponding public DSN via `SENTRY_DSN_ANDROID` for the Android runner or the `SENTRY_DSN_IOS` build setting for Xcode. Leave both unset for local tests. Without a DSN, the consent prompt and Settings switch stay hidden.
 - On 2026-12-16, synthetic CLI events in both projects confirmed that Sentry removed a test IP and replaced a dummy password with `[Filtered]`. This checks server settings only. Inspect actual SDK payloads after opt-in and verify that withdrawal stops reporting before distributing.
 - Each desktop platform has its own Sentry project: `tilawa-macos`, `tilawa-windows` and `tilawa-linux` in the `ahmed-hashem` organization, EU region (created 2026-12-08). The DSN is set at build time: the `SentryDSN` Info.plist key on macOS, `-p:SentryDsn=` on Windows and Linux. `desktop-release.yml` passes the repository variables `SENTRY_DSN_MACOS`, `SENTRY_DSN_WINDOWS` and `SENTRY_DSN_LINUX` to the packaging scripts as `SENTRY_DSN`. The `SENTRY_DSN` environment variable also serves development. A build without a DSN never asks and shows no setting.
 - Sent: unhandled crashes, sessions under the release `tilawa-<platform>@<version>`, app hangs on macOS, and one `first-audio` transaction per playback start. Automatic performance instrumentation is off.

@@ -45,7 +45,7 @@ done
 if [[ ! -f "$manifest" ]]; then
     echo "Shared Swift package not found; enabling --core build."
     build_core=true
-elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/shared/build.gradle.kts" "$tilawa_dir/gradle/libs.versions.toml" "$tilawa_dir/toolchain" "$tilawa_dir/project.yaml" "$tilawa_dir/kotlin" -newer "$manifest" -print -quit) ]]; then
+elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/libs.versions.toml" "$tilawa_dir/toolchain" "$tilawa_dir/project.yaml" "$tilawa_dir/kotlin" -newer "$manifest" -print -quit) ]]; then
     echo "Shared core sources changed since the last core build; enabling --core build."
     build_core=true
 fi
@@ -55,15 +55,7 @@ if [[ "$regen_tokens" == true ]]; then
 fi
 
 if [[ "$build_core" == true ]]; then
-    if [[ "${TILAWA_TOOLCHAIN:-YES}" == NO ]]; then
-        gradle_tasks=(:shared:exportReleaseSwiftPackage)
-        if [[ "$run_tests" == true ]]; then
-            gradle_tasks=(:shared:macosArm64Test "${gradle_tasks[@]}")
-        fi
-        (cd "$tilawa_dir" && ./gradlew "${gradle_tasks[@]}")
-    else
-        (cd "$tilawa_dir" && TILAWA_RUN_TESTS="$run_tests" ./kotlin do exportSwiftPackage)
-    fi
+    (cd "$tilawa_dir" && TILAWA_RUN_TESTS="$run_tests" ./kotlin do exportSwiftPackage)
     touch "$manifest"
 fi
 

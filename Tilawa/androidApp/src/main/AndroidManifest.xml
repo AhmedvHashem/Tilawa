@@ -49,6 +49,16 @@
                 android:value="true" />
         </service>
 
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="com.hashem.tilawa.data.local.TilawaStorageInitializer"
+                android:value="androidx.startup" />
+        </provider>
+
         <!-- Sentry initializes only after explicit listener consent in Diagnostics.applyConsent. -->
         <meta-data
             android:name="io.sentry.auto-init"

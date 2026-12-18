@@ -16,27 +16,26 @@ class SwiftExport(unittest.TestCase):
         self.app = root / "iosApp"
         self.products = root / "Build Products"
         self.source = root / "shared/src/Example.kt"
-        for directory in (self.app, self.products, self.source.parent, root / "toolchain", root / "gradle"):
+        for directory in (self.app, self.products, self.source.parent, root / "toolchain"):
             directory.mkdir(parents=True)
         shutil.copy(Path(__file__).resolve().parents[1] / "Tilawa/iosApp/build-shared.sh", self.app)
-        for path in (self.source, root / "project.yaml", root / "gradle/libs.versions.toml"):
+        for path in (self.source, root / "project.yaml", root / "libs.versions.toml"):
             path.touch()
-        for wrapper in ("gradlew", "kotlin"):
-            path = root / wrapper
-            path.write_text('#!/bin/bash\necho "$*"\n')
-            path.chmod(0o755)
+        wrapper = root / "kotlin"
+        wrapper.write_text('#!/bin/bash\necho "$* $TILAWA_RELEASE"\n')
+        wrapper.chmod(0o755)
         (self.products / "Shared.swiftmodule").mkdir()
         (self.products / "libShared.a").touch()
 
-    def build(self, configuration="Debug", override="", sdk="1"):
+    def build(self, configuration="Debug", sdk="1"):
         env = dict(os.environ, SRCROOT=str(self.app), BUILT_PRODUCTS_DIR=str(self.products),
-                   CONFIGURATION=configuration, TILAWA_TOOLCHAIN=override, SDKROOT="/sdk",
+                   CONFIGURATION=configuration, SDKROOT="/sdk",
                    SDK_PRODUCT_BUILD_VERSION=sdk, TOOLCHAINS="default", XCODE_VERSION_ACTUAL="2700",
                    OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED="NO")
         return subprocess.check_output(["bash", self.app / "build-shared.sh"], env=env, text=True).strip()
 
     def test_only_reuse_matching_apple_builds(self):
-        command = "do embedSwiftExportForXcode"
+        command = "do embedSwiftExportForXcode false"
         self.assertEqual(self.build(), command)
         self.assertEqual(self.build(), "Swift Export is up to date")
         self.source.unlink()
@@ -45,8 +44,7 @@ class SwiftExport(unittest.TestCase):
         (self.products / "libShared.a").unlink()
         self.assertEqual(self.build(sdk="2"), command)
 
-    def test_release_and_explicit_overrides(self):
-        self.assertEqual(self.build("Release"), ":shared:embedSwiftExportForXcode")
-        self.assertEqual(self.build("Release", "YES"), "do embedSwiftExportForXcode")
-        self.assertEqual(self.build(override="NO"), ":shared:embedSwiftExportForXcode")
-        self.assertEqual(self.build(), "do embedSwiftExportForXcode")
+    def test_release_optimizes_and_invalidates_debug_export(self):
+        self.assertEqual(self.build(), "do embedSwiftExportForXcode false")
+        self.assertEqual(self.build("Release"), "do embedSwiftExportForXcode true")
+        self.assertEqual(self.build(), "do embedSwiftExportForXcode false")

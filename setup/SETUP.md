@@ -2,7 +2,7 @@
 
 Start a task on any Apple Silicon Mac, Windows x64 or Ubuntu x64 (26.04+) development host. Keep edits and Git on that host until the task is finished. Use a separate Git worktree for each simultaneous task. Each host can build its own desktop app and send its worktree to the other two for native builds and tests.
 
-Native development builds use [Kotlin Toolchain 0.15.0](../Tilawa/toolchain/README.md). The checked-in wrappers download the CLI and a Java 25 runtime on first use. Android and release builds use Gradle on **JDK 26**. The setup scripts supply a bootstrap JDK for Gradle, which downloads Temurin if it cannot find JDK 26 locally. Android targets Java 11 bytecode.
+All targets use [Kotlin Toolchain 0.15.0](../Tilawa/toolchain/README.md). The wrappers download the CLI and a Java 25 runtime on first use. The setup scripts provide Java for Kotlin/Native. Android packaging uses the toolchain's internally managed Gradle distribution. There is no project Gradle wrapper or build script.
 
 ## Directory guide
 
@@ -89,13 +89,13 @@ For Linux packages, use `python3 setup/workspace.py build linux --deb`, `--rpm` 
 
 ### Shared KMP core edit (`Tilawa/shared`)
 
-Append the core flag to the build or smoke command to rebuild the native bridge and run the host’s Kotlin tests. For rapid iteration, `--no-test` or `-NoTest` skips tests. The runners check the shared sources, build definitions, version catalog and toolchain files for changes. Force a core rebuild when switching build systems or after deleting inputs.
+Append the core flag to the build or smoke command to rebuild the native bridge and run the host’s Kotlin tests. For rapid iteration, `--no-test` or `-NoTest` skips tests. The runners check the shared sources, build definitions, version catalog and toolchain files for changes. Force a core rebuild after deleting inputs.
 
 On Ubuntu, run `./setup/dev-linux.sh --flatpak-smoke` for the headless Flatpak and MPRIS check.
 
 The macOS runner uses `exportSwiftPackage` to generate `Tilawa/shared/build/SwiftPackage/Release` for SwiftPM. Xcode Debug builds run `embedSwiftExportForXcode`. The minimum versions are macOS 15 and iOS 18. On Windows and Linux, `packNuget` generates the local `Tilawa.Core` package. The C# bridge is confined to these targets.
 
-For a local Gradle fallback, set `TILAWA_TOOLCHAIN=NO` on the build host and force a core build, for example `TILAWA_TOOLCHAIN=NO ./setup/dev-mac.sh --core --build-only`. On Windows set `$env:TILAWA_TOOLCHAIN = 'NO'` before running `.\setup\dev-win.ps1 -Core -BuildOnly`. Unset the variable and force another core build to switch back. Xcode accepts the same setting as a build setting. Xcode Release and the desktop release workflow use Gradle by default.
+For optimized desktop bridges run `python3 setup/workspace.py build all --release-core --smoke`. This forces a native rebuild with optimization on each host. The desktop release workflow sets `TILAWA_RELEASE=true` and forces a core build. Xcode selects optimization automatically for Release. A normal `--core` rebuild switches back to a faster development link.
 
 Both Apple apps build Sentry from source through `SentrySPM`. If a macOS build reports duplicate Sentry declarations after switching from the binary SDK, check the “previous definition” path. If it points into an old `Sentry.framework` in SwiftPM’s build products, run `(cd Tilawa/macosApp && swift package clean)` once before rebuilding.
 
@@ -114,11 +114,26 @@ python3 Tilawa/scripts/generate_tokens.py
 
 On macOS, to regenerate and build together, run `./setup/dev-mac.sh --tokens`. Mutagen mirrors the generated XAML and CSS automatically.
 
+### Android build and tests
+
+Install the Android SDK command-line tools, platform 37, Build Tools 37.0.0 and a JDK with `jarsigner`. Set `ANDROID_HOME` to the SDK directory. Run any combination of these actions from the repository root.
+
+```sh
+python3 setup/dev-android.py debug test lint instrumentation
+```
+
+The debug APK uses `com.hashem.tilawa`. The instrumentation APK includes its own app under `com.hashem.tilawa.test`, with separate storage. Install only the instrumentation APK to run the device suite. Select a connected device first, or an emulator if no device is attached.
+
+```sh
+adb -s "$SERIAL" install -r -t Tilawa/androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
+adb -s "$SERIAL" shell am instrument -w com.hashem.tilawa.test/androidx.test.runner.AndroidJUnitRunner
+```
+
 ### Android UI iteration without an emulator (apksim)
 For UI and catalog changes, run the debug APK directly on macOS with the Android CLI's experimental `apksim` (API 37, no VM or emulator boot, about 20 s to first frame):
 
 ```bash
-(cd Tilawa && ./gradlew :androidApp:assembleDebug -q)
+python3 setup/dev-android.py debug
 ANDROID_CLI_APKSIM=1 android apksim -- Tilawa/androidApp/build/outputs/apk/debug/androidApp-debug.apk
 ```
 
@@ -131,10 +146,10 @@ Run from the repository root. Keep signing credentials outside Git. Use the publ
 **Android** uses `SENTRY_DSN_ANDROID` for `tilawa-android`. Set `RELEASE_STORE_FILE` to the absolute path of the Play upload keystore and supply `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` in the build environment. Without the keystore the build produces unsigned artifacts. Set `TILAWA_VERSION_CODE` and `TILAWA_VERSION_NAME` for each release.
 
 ```sh
-(cd Tilawa && ./gradlew :androidApp:assembleRelease :androidApp:bundleRelease)
+python3 setup/dev-android.py release
 ```
 
-Keep the APK, AAB and matching `mapping/release/mapping.txt` under `Tilawa/androidApp/build/outputs` together for symbolication. Run instrumentation on a disposable emulator. Gradle's connected test teardown can uninstall the app and erase its sandbox on a connected phone.
+Keep the release files in `Tilawa/androidApp/build/outputs` together for symbolication. The APK uses `mapping/release/mapping.txt` and the AAB uses `mapping/release/bundle-mapping.txt`. Each artifact has its own R8 invocation. The signed APK is `apk/release/androidApp-release.apk`. Without a signing key, use `apk/release/androidApp-release-unsigned.apk`. The bundle is `bundle/release/androidApp-release.aab`.
 
 **iOS** uses `SENTRY_DSN_IOS` for `tilawa-ios`. Pass the public DSN as a build setting so the archive includes it in `SentryDSN`.
 
@@ -233,6 +248,6 @@ Requirements:
 
 - **Local NuGet cache** — Each checkout restores packages into `Tilawa/build/nuget-packages`. The Windows and Linux runners evict only `tilawa.core` before each build because the generated package keeps version `0.2.0`. For manual restores after rebuilding the core, remove that subdirectory first. If you set `NUGET_PACKAGES`, use a separate absolute path per checkout. It overrides the default for both NuGet and the runners.
 - **Ubuntu 26.04 native vs. Flatpak:** Ubuntu 26.04 ships GTK 4.20+ and libadwaita 1.8+, so `dev-linux.sh` runs directly via `dotnet run` for instant UI iteration. Use `--flatpak` or `--flatpak-smoke` before PRs/releases to match CI and the GNOME 51 Flatpak runtime.
-- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `python3 setup/workspace.py screenshots windows` opens the build on the signed-in desktop from another host without an RDP terminal, and a T3 Code thread on the Windows machine already runs in that session.
+- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Kotlin tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `python3 setup/workspace.py screenshots windows` opens the build on the signed-in desktop from another host without an RDP terminal, and a T3 Code thread on the Windows machine already runs in that session.
 - **Mutagen needs `cmd.exe` as the Windows SSH shell:** Mutagen 0.18 cannot install its agent when Windows OpenSSH's default shell is PowerShell. In an elevated PowerShell, run `Set-ItemProperty HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\Windows\System32\cmd.exe`. The `ssh … "powershell -File …"` commands above work under either shell.
 - **Windows as source** — Git checks out Unix scripts with LF endings via `.gitattributes`. The remote runner restores executable permissions on Unix targets. If Git for Windows is installed in its default location, the runner uses its SSH client to avoid hangs with redirected output.

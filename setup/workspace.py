@@ -195,7 +195,8 @@ def main():
     parser.add_argument("targets", nargs="*", help="mac windows linux or all")
     parser.add_argument("--wait", type=int)
     parser.add_argument("--build-only", action="store_true", help="already implied by build")
-    options = ["--core", "--no-test", "--smoke", "--flatpak", "--flatpak-smoke", "--deb", "--rpm"]
+    packaging = ["--flatpak", "--flatpak-smoke", "--deb", "--rpm"]
+    options = ["--core", "--release-core", "--no-test", "--smoke", *packaging]
     for option in options:
         parser.add_argument(option, dest="flags", action="append_const", const=option)
     args = parser.parse_intermixed_args()
@@ -220,7 +221,7 @@ def main():
         targets.remove(HOST)
         if not targets:
             parser.error("sync requires a remote target")
-    if targets != ["linux"] and set(flags).intersection(options[3:]):
+    if targets != ["linux"] and set(flags).intersection(packaging):
         parser.error("Linux packaging flags require the linux target alone")
     if args.action == "screenshots":
         flags = [str(args.wait if args.wait is not None else 10)]

@@ -41,7 +41,7 @@ Goal: make the smallest real shared API call from each selected native stack bef
 Tasks:
 
 - [x] Record a green baseline for shared tests and the current macOS build.
-- [x] Align Kotlin, KSP, Gradle, and `kotlin-native-nuget` on one pinned compatibility set.
+- [x] Align Kotlin Toolchain, Kotlin, KSP, and `kotlin-native-nuget` on one pinned compatibility set.
 - [x] Remove the `macosX64` target and all Intel macOS packaging configuration.
 - [x] Configure Swift Export for `iosArm64`, `iosSimulatorArm64` and `macosArm64`.
 - [x] Confirm a Swift caller can await one shared suspend operation and consume its returned models.
