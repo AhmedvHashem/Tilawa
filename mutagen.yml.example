@@ -1,13 +1,6 @@
-# Copy to `mutagen.yml` (gitignored) and replace the SSH hostnames / remote paths.
-# Run from the repository root on macOS:
-#   mutagen project start
-#   mutagen project list
-#   mutagen project terminate
-#
-# macOS is the single source of truth (`one-way-replica`): edits, renames, and
-# deletions mirror cleanly to Windows and Ubuntu with zero merge conflicts, while
-# each machine keeps its own native build directories untouched.
-
+# Legacy fixed-directory Mac workflow only. For new worktrees on any host use
+# setup/workspace.py and the machine settings described in setup/SETUP.md.
+# Do not point legacy sessions at a Git checkout or a managed .tilawa-build path.
 sync:
   defaults:
     mode: "one-way-replica"

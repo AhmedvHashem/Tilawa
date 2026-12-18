@@ -1,6 +1,6 @@
 # Multi-Platform Dev Setup (`macOS` + `Windows` + `Ubuntu`)
 
-The setup connects an Apple Silicon Mac to Windows x64 and Ubuntu x64 (26.04+) build hosts.
+Start a task on any Apple Silicon Mac, Windows x64 or Ubuntu x64 (26.04+) development host. Keep edits and Git on that host until the task is finished. Use a separate Git worktree for each simultaneous task. Each host can build its own desktop app and send its worktree to the other two for native builds and tests.
 
 Gradle runs the build on **JDK 26**. CI installs it directly. The setup scripts supply a bootstrap JDK to launch the wrapper. If Gradle cannot find JDK 26 locally, it downloads Temurin into the Gradle user home on the first build. Android still targets Java 11 bytecode.
 
@@ -15,8 +15,10 @@ Gradle runs the build on **JDK 26**. CI installs it directly. The setup scripts 
 | `dev-mac.sh` | Fast macOS build/run loop (`--core`, `--no-test`, `--tokens`, `--smoke`, `--build-only`, `--attach`). |
 | `dev-win.ps1` | Fast Windows unpackaged Debug loop (`-Core`, `-NoTest`, `-Smoke`, `-BuildOnly`, `-Attach`). |
 | `dev-linux.sh` | Fast Ubuntu native + Flatpak loop (`--core`, `--no-test`, `--smoke`, `--flatpak`, `--flatpak-smoke`, `--deb`, `--rpm`, `--build-only`, `--attach`). |
-| `remote.sh` | From macOS: flushes Mutagen, then builds and tests on Windows and Ubuntu at once over SSH (`windows`, `linux`, plus `dev-linux.sh` flags). |
-| `screenshots.sh` | From macOS: builds, opens and captures the macOS, Windows and Linux apps on their signed-in desktops (`mac`, `windows`, `linux`, `--wait`). Runs `screenshot-mac.sh` locally and `screenshot-windows.ps1` / `screenshot-linux.py` on the remotes. |
+| `workspace.py` | Cross-platform entry point for local and remote desktop checks, screenshot capture and cleanup. |
+| `build_host.py` | Runs the native checks on a target. The entry point sends it over SSH, so the target needs no pre-existing mirror. |
+| `remote.sh`, `screenshots.sh` | Unix shortcuts for `workspace.py build` and `workspace.py screenshots`. |
+| `install_mutagen.py` | Installs the checksum-verified x64 client and agent bundle on Windows and Ubuntu. |
 
 All setup scripts check each component before installing and are safe to re-run. All `dev-*` runners launch the app **detached** so your terminal returns immediately (pass `--attach` / `-Attach` to keep logs attached to the terminal).
 
@@ -26,7 +28,7 @@ All setup scripts check each component before installing and are safe to re-run.
 
 ### Networking & remote access
 1. Put all three machines on the same LAN or **Tailscale** so they have stable hostnames (for example `win-dev` and `ubuntu-dev`).
-2. Copy your macOS SSH public key to Windows and Ubuntu and add host entries to `~/.ssh/config`.
+2. Set up key-based SSH from each host to both peers. Exchange public keys only. Enable Remote Login on the Mac. Use the signed-in desktop user for each SSH destination. Verify each direction with `ssh -o BatchMode=yes ALIAS hostname` before running a build.
 3. Install **Windows App** (Microsoft RDP client) on macOS to view and hear the Windows and Ubuntu apps with audio forwarding:
    - **Windows:** *Settings → System → Remote Desktop* (and *For developers → Developer Mode*).
    - **Ubuntu:** *Settings → System → Remote Desktop → Desktop Sharing*.
@@ -58,19 +60,19 @@ All setup scripts check each component before installing and are safe to re-run.
     Set-Service -Name sshd -StartupType Automatic
     ```
 
-### Configure one-way live sync from macOS (Mutagen)
-From the repository root on macOS:
-```bash
-cp mutagen.yml.example mutagen.yml
-# Edit mutagen.yml with your SSH hostnames and remote checkout paths
-mutagen project start
+### Configure the three hosts
+
+Install Git, Python 3.9+ (`python` on Windows, `python3` on macOS and Ubuntu), OpenSSH and Mutagen on each machine. The setup scripts install Mutagen via Homebrew on macOS or in `~/.local/bin` on the other two. The runner also looks there when SSH has a minimal PATH. For Windows, keep Git for Windows installed with its SSH client. Verify that each host can run its own native runner before using it remotely.
+
+Give each machine a full Tilawa Git clone. Use SSH aliases `tilawa-mac`, `tilawa-windows` and `tilawa-linux`, or map targets to your own aliases in **one file per user**, `~/.config/tilawa/hosts.json` (`%USERPROFILE%\.config\tilawa\hosts.json` on Windows). Only peers need entries. For example, on Ubuntu:
+
+```json
+{"mac":"my-mac","windows":"my-pc"}
 ```
 
-`mutagen.yml` is gitignored and uses `one-way-replica`:
-- Edits, renames, and deletions on macOS mirror immediately to Windows and Ubuntu with zero merge conflicts.
-- Only build inputs sync. Docs, design boards, Apple and Android sources, `.git` and `local.properties` stay on macOS. Windows gets no `linuxApp`, and Ubuntu gets no `windowsApp`.
-- Build directories (`build/`, `bin/`, `obj/`, `.gradle/`, `.kotlin/`) are excluded, so each OS keeps its own native build outputs. A path added to the ignores later is left on the remote, so delete it there by hand.
-- One-way sync can overwrite remote edits.
+Run `python3 setup/workspace.py sync` in the checkout to verify both peers without building. On Windows use `python setup/workspace.py sync`. New worktrees inherit the host settings. No per-worktree configuration or manual session creation is needed. Use a fresh Windows worktree based on the revision containing `.gitattributes` so older CRLF copies of Unix scripts cannot reach the Mac or Ubuntu.
+
+For migration, pause the old fixed-directory sessions with `mutagen project pause` in the original Mac checkout after verifying the new workflow. Keep the old build directories separate. The new runner ignores `mutagen.yml`, never reuses a legacy session and never flushes unrelated projects.
 
 ---
 
@@ -97,13 +99,13 @@ The macOS runner exports the local Swift package to `Tilawa/shared/build/SwiftPa
 Both Apple apps build Sentry from source through `SentrySPM`. If a macOS build reports duplicate Sentry declarations after switching from the binary SDK, check the “previous definition” path. If it points into an old `Sentry.framework` in SwiftPM’s build products, run `(cd Tilawa/macosApp && swift package clean)` once before rebuilding.
 
 ### Design token edit (`design/tokens.json`)
-Regenerate the platform outputs on macOS.
+Regenerate the platform outputs in the task worktree.
 
 ```bash
 python3 Tilawa/scripts/generate_tokens.py
 ```
 
-To regenerate and build together, run `./setup/dev-mac.sh --tokens`. Mutagen mirrors the generated XAML and CSS automatically.
+On macOS, to regenerate and build together, run `./setup/dev-mac.sh --tokens`. Mutagen mirrors the generated XAML and CSS automatically.
 
 ### Android UI iteration without an emulator (apksim)
 For UI and catalog changes, run the debug APK directly on macOS with the Android CLI's experimental `apksim` (API 37, no VM or emulator boot, about 20 s to first frame):
@@ -138,40 +140,42 @@ xcodebuild -project Tilawa/iosApp/iosApp.xcodeproj -scheme iosApp \
 
 Keep the archive and its dSYMs. Use Organizer to validate distribution signing before TestFlight. A successful development-signed archive alone does not verify distribution.
 
-### Build and check Windows and Ubuntu from macOS
-```bash
-./setup/remote.sh                          # build and test both machines at once
-./setup/remote.sh --core                   # also rebuild the shared core and run its tests
-./setup/remote.sh --smoke                  # InteropSmoke on both
-./setup/remote.sh linux --flatpak-smoke    # one machine; Linux-only flags need the linux target
+### Build from any worktree
+
+Use `python` in place of `python3` on Windows. Run commands from the task worktree root.
+
+```sh
+python3 setup/workspace.py build                      # the other two desktops
+python3 setup/workspace.py build all --core           # local and remote apps plus shared tests
+python3 setup/workspace.py build mac windows --smoke  # selected targets, local or remote
+python3 setup/workspace.py build linux --flatpak-smoke
+python3 setup/workspace.py screenshots                # all three desktops
+python3 setup/workspace.py clean                      # retire this worktree's remote copies
+python3 setup/workspace.py prune                      # retire copies for removed worktrees
 ```
-The script flushes Mutagen first and refuses to build if the flush fails, so the machines never build stale sources. Hosts and remote checkouts come from `mutagen.yml`. Output from both machines is prefixed `[windows]` or `[linux]`, the full logs land in gitignored `build/logs/`, and the script fails if either build fails. `--build-only` is implied, since nothing can open a window over SSH.
+
+`ubuntu` aliases `linux`. Desktop builds run in parallel and return failure if any target fails. They use the existing native runners with build-only behavior, or run InteropSmoke with `--smoke`. Use `--no-test` to skip tests while iterating. Linux packaging options require the Linux target alone. Local-only checks do not require a network connection to the other hosts. Mobile workflows are separate. For Apple targets use Xcode on the Mac.
+
+On first use, each remote gets a one-way Mutagen session and a private `~/.tilawa-build/<source-OS>-<hash>/src` tree. The hash identifies the originating machine and absolute worktree path, independent of the branch name. Only `Tilawa/`, `setup/` and `design/` inputs sync. Git metadata, local properties, signing files and build outputs stay local. Never put secrets in the source tree. Each target's session is flushed and checked for errors before building. Logs go to `build/logs/<target>.log` in the originating worktree. Shared dependency downloads can be cached across tasks, while NuGet packages containing the checkout-specific native core stay separate.
+
+Remove worktrees normally after finishing a task. The next remote command on that host automatically prunes sessions and marked remote copies for missing worktree paths. Run `clean` before reusing a path or changing host aliases. If a target is offline or Windows still has a binary open, retry cleanup once available. Cleanup never removes the source worktree. For troubleshooting, run `mutagen sync list --label-selector tilawa=worktree`. Run `python3 -m unittest discover -s setup` to check routing, sync failures and cleanup without contacting other hosts.
 
 ### Working through T3 Code
-T3 Code links the Windows and Ubuntu machines, and on each it runs inside the signed-in desktop session, not SSH's Session 0. Each machine therefore has two Tilawa trees with separate jobs:
 
-| Tree | Job | Edits |
-|---|---|---|
-| `TilawaBuild` (Mutagen copy) | Check a macOS change on Windows and Ubuntu with `remote.sh` and `screenshots.sh` | Never; Mutagen overwrites it |
-| `Tilawa` (git clone, the machine's T3 project) | A change confined to `windowsApp`/`windowsTests` or `linuxApp`/`linuxTests`, made by a T3 thread on that machine | In a worktree from `origin/main`, landing through a PR |
+Choose a linked development machine for each task. Start a thread in a new worktree from the updated remote `main` of that clone (`origin/main` or `upstream/main`). Finish and submit the PR from that same worktree. Multiple threads can build simultaneously, including against the same remote host. Only edit the Git checkout. A build mirror has no Git history and is overwritten by Mutagen.
 
-Shared core, macOS, design token, content and documentation changes start on macOS. Run several port changes at once as T3 threads on their own machines, each in its own worktree, rather than as agents sharing the macOS checkout. A thread on the Windows machine can open, drive and capture the WinUI app directly.
-
-The Windows and Ubuntu projects pull `main` automatically and open new threads in a worktree. Each machine's T3 project has buttons for the runners. They live in T3's project settings, not in this repository, so update this table when you change one.
+T3 project buttons live outside Git. Set their working directory to the active worktree. Use the following shortcuts on any host, substituting `python` on Windows. The native run buttons below launch directly on that desktop.
 
 | Machine | Button | Command |
 |---|---|---|
+| All | Check All Desktops | `python3 setup/workspace.py build all` |
+| All | Remote (+Core) | `python3 setup/workspace.py build --core` |
+| All | Smoke Remotes | `python3 setup/workspace.py build --smoke` |
+| All | Screenshots | `python3 setup/workspace.py screenshots` |
+| All | Check Content | `python3 Tilawa/scripts/check_content.py` |
+| All | Regen Tokens | `python3 Tilawa/scripts/generate_tokens.py` |
 | macOS | Run macOS | `./setup/dev-mac.sh` |
 | macOS | Run macOS (+Core) | `./setup/dev-mac.sh --core` |
-| macOS | Check All Platforms | `./setup/dev-mac.sh --build-only && ./setup/remote.sh` |
-| macOS | Remote (+Core) | `./setup/remote.sh --core` |
-| macOS | Build Windows | `./setup/remote.sh windows` |
-| macOS | Build Linux | `./setup/remote.sh linux` |
-| macOS | Smoke Remotes | `./setup/remote.sh --smoke` |
-| macOS | Linux Flatpak Smoke | `./setup/remote.sh linux --flatpak-smoke` |
-| macOS | Screenshots | `./setup/screenshots.sh` |
-| macOS | Check Content | `python3 Tilawa/scripts/check_content.py` |
-| macOS | Regen Tokens | `python3 Tilawa/scripts/generate_tokens.py` |
 | Windows | Run Windows | `powershell -NoProfile -ExecutionPolicy Bypass -File setup/dev-win.ps1` |
 | Windows | Run Windows (+Core) | The same, with `-Core` |
 | Windows | Smoke Windows | The same, with `-Smoke` |
@@ -180,20 +184,24 @@ The Windows and Ubuntu projects pull `main` automatically and open new threads i
 | Ubuntu | Run Flatpak | `./setup/dev-linux.sh --flatpak` |
 | Ubuntu | Flatpak Smoke | `./setup/dev-linux.sh --core --flatpak-smoke` |
 
-### Open and capture the apps from macOS
-```bash
-./setup/screenshots.sh                    # macOS, Windows and Linux
-./setup/screenshots.sh mac                # macOS only
-./setup/screenshots.sh linux --wait 15    # one machine; wait longer before capturing
+### Open and capture the apps
+
+```sh
+python3 setup/workspace.py screenshots
+python3 setup/workspace.py screenshots mac
+python3 setup/workspace.py screenshots linux --wait 15
 ```
-For each machine the script flushes Mutagen (for remote targets), builds the current sources with the `dev-*` runner, quits any running Tilawa (it runs as one instance, so a running build would only show its own window), opens the new build on the signed-in desktop and waits `--wait` seconds (default 10) for the catalog. It saves two PNGs per target into gitignored `build/screenshots/` on macOS:
+
+Screenshot jobs queue per target desktop, including requests from other development hosts. Flatpak installs use the same lock. Coordinate manual launches and UI automation separately because they can still interrupt a capture.
+
+For each machine the script flushes Mutagen (for remote targets), builds the current sources with the `dev-*` runner, quits any running Tilawa (it runs as one instance, so a running build would only show its own window), opens the new build on the signed-in desktop and waits `--wait` seconds (default 10) for the catalog. It saves two PNGs per target into gitignored `build/screenshots/` in the originating worktree:
 
 | File | Contents |
 |---|---|
 | `mac-full.png`, `windows-full.png`, `linux-full.png` | The desktop display showing the app (all displays on Linux) |
 | `mac-app.png`, `windows-app.png`, `linux-app.png` | The Tilawa window alone, at its physical pixel size |
 
-Remote hosts and paths come from the `windows` and `ubuntu` sessions in `mutagen.yml`; running `mac` alone does not require Mutagen. The app stays open afterwards.
+The app stays open afterwards. For remote macOS captures, the SSH process also needs access to the desktop and Screen Recording permission. A denied permission fails that target.
 
 How each side reaches the desktop:
 - **macOS** (`screenshot-mac.sh`): checks Screen Recording permission (`CGPreflightScreenCaptureAccess`), builds and opens `Tilawa.app` through `dev-mac.sh`, brings the window to the front, finds its `CGWindowID` and display bounds via CoreGraphics, and runs `screencapture -x -R` (that display) and `screencapture -x -o -l` (window without drop shadow).
@@ -218,6 +226,6 @@ Requirements:
 
 - **Local NuGet cache** — Each checkout restores packages into `Tilawa/build/nuget-packages`. The Windows and Linux runners evict only `tilawa.core` before each build because the generated package keeps version `0.2.0`. For manual restores after rebuilding the core, remove that subdirectory first. If you set `NUGET_PACKAGES`, use a separate absolute path per checkout. It overrides the default for both NuGet and the runners.
 - **Ubuntu 26.04 native vs. Flatpak:** Ubuntu 26.04 ships GTK 4.20+ and libadwaita 1.8+, so `dev-linux.sh` runs directly via `dotnet run` for instant UI iteration. Use `--flatpak` or `--flatpak-smoke` before PRs/releases to match CI and the GNOME 51 Flatpak runtime.
-- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `./setup/screenshots.sh windows` opens the build on the signed-in desktop from macOS without an RDP terminal, and a T3 Code thread on the Windows machine already runs in that session.
+- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `./setup/screenshots.sh windows` opens the build on the signed-in desktop from another host without an RDP terminal, and a T3 Code thread on the Windows machine already runs in that session.
 - **Mutagen needs `cmd.exe` as the Windows SSH shell:** Mutagen 0.18 cannot install its agent when Windows OpenSSH's default shell is PowerShell. In an elevated PowerShell, run `Set-ItemProperty HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\Windows\System32\cmd.exe`. The `ssh … "powershell -File …"` commands above work under either shell.
-- **Verify sync:** `mutagen sync list` should show `Watching for changes` for both sessions. `mutagen sync flush --all` blocks until both are current. A file created on macOS should appear on Ubuntu and Windows within about 2 seconds.
+- **Windows as source** — Git checks out Unix scripts with LF endings via `.gitattributes`. The remote runner restores executable permissions on Unix targets. If Git for Windows is installed in its default location, the runner uses its SSH client to avoid hangs with redirected output.

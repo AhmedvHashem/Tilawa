@@ -5,17 +5,17 @@
 
 ## Workspace and permissions
 
-- Make source edits and run Git on macOS. Mutagen mirrors them to the `TilawaBuild` copies on Windows and Ubuntu, which are never edited.
-- Exception: a change confined to `Tilawa/windowsApp`/`windowsTests` or `Tilawa/linuxApp`/`linuxTests` may be made by a T3 Code thread on that machine, in a worktree of its `Tilawa` clone from `origin/main`, and lands through a PR. See [Working through T3 Code](setup/SETUP.md#working-through-t3-code).
+- Start and finish a task on its original Mac, Windows or Ubuntu host. Edit any platform and run Git in that host's Tilawa checkout. Give concurrent tasks separate worktrees from the latest remote `main` and land changes through PRs. See [Working through T3 Code](setup/SETUP.md#working-through-t3-code).
+- Never edit a remote build copy under `~/.tilawa-build/` or legacy `TilawaBuild`. Run checks from the task worktree. Mutagen mirrors each worktree to separate build directories.
 - Agents may install or reinstall Tilawa and modify, replace, uninstall or delete older installed versions without asking again when needed for development or testing. This applies to local and remote development machines, test devices, emulators and simulators. Preserve user data unless separately authorized to clear it.
 - Never commit `mutagen.yml` or development signing certificates (`.pfx`).
 
 ## Verification
 
 - For Android and iOS, always check for connected physical devices first and run the latest build on them. Do not start an emulator or simulator when a physical device for that platform is connected.
-- Use the [setup runners](setup/SETUP.md#2-daily-iteration-workflow) for local and remote checks. From macOS, `./setup/remote.sh` builds and tests Windows and Ubuntu together after flushing Mutagen.
+- Use the [setup runners](setup/SETUP.md#2-daily-iteration-workflow). Run `python3 setup/workspace.py build all` for all desktops or omit `all` for just the two remotes. Use `python` on Windows. The runner flushes only this worktree's target sessions.
 - The runners rebuild the native bridges when `Tilawa/shared` changed since their last core build; pass the core flag to force it.
-- For visual changes, [capture the desktop apps](setup/SETUP.md#open-and-capture-the-apps-from-macos) and review macOS, Windows and Linux.
+- For visual changes, [capture the desktop apps](setup/SETUP.md#open-and-capture-the-apps) with `python3 setup/workspace.py screenshots` and review macOS, Windows and Linux. Coordinate manual UI work with other tasks on that desktop.
 - After any app edit, run the real app, test the change and show the user screenshots in the same turn. A clean build alone is not enough to report back on. Screen Recording is denied to the agent on macOS, so capture in-process (`cacheDisplay` with a temporary env-var hook, glass drawn flat) and remove the hook afterwards. Show the PNGs inline. If a capture truly can't be made, say so instead of skipping it.
 - After any macOS UI automation, restore the user's `AppleLanguages`, `accent` and `appearance`. See [Safety rules](.ai/verification/driving-apps.md#safety-rules).
 - When driving the apps with automation, match controls by exact name so a click can't change the user's library, and bind the harness to the PID it launched. Platform recipes: [driving the desktop apps](.ai/verification/driving-apps.md) and [Android emulator testing](.ai/verification/android-testing.md).

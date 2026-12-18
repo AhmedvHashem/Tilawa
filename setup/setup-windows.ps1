@@ -80,6 +80,13 @@ Ensure-Component -Name 'Python 3' -WingetId 'Python.Python.3.12' -Check {
 # 5. Check Windows host settings (Developer Mode, Remote Desktop, OpenSSH Server)
 $pending = @()
 
+if (Get-Command python -ErrorAction SilentlyContinue) {
+    & python (Join-Path $PSScriptRoot 'install_mutagen.py')
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+} else {
+    $pending += 'Run python setup/install_mutagen.py from a fresh shell once Python is on PATH.'
+}
+
 $devMode = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Name 'AllowDevelopmentWithoutDevLicense' -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense
 if ($devMode -eq 1) {
     Write-Ok 'Developer Mode (enabled)'

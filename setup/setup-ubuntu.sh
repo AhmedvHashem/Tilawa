@@ -17,6 +17,8 @@ apt_packages=(
     git
     curl
     python3
+    python3-gi
+    openssh-client
     openssh-server
     elfutils
     flatpak
@@ -58,6 +60,8 @@ if (( ${#missing_apt[@]} > 0 )); then
 else
     ok "All required apt packages are already installed."
 fi
+
+python3 "$(dirname "$0")/install_mutagen.py"
 
 # 2. .NET 10 SDK
 if [[ -x "$HOME/.dotnet/dotnet" ]] && ! command -v dotnet >/dev/null 2>&1; then
