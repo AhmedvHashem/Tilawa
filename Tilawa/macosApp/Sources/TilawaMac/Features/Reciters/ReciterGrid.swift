@@ -52,8 +52,11 @@ private struct ReciterCard: View {
         let isFavorite = userLibrary.isFavorite(reciter)
         Button(action: open) {
             VStack(alignment: .leading, spacing: 0) {
-                ReciterTile(artworkName: reciter.artworkName)
+                // The column alone determines the artwork size. Avoid measuring the
+                // calligraphy for each proposal while the adaptive grid is sizing.
+                Color.clear
                     .aspectRatio(4 / 3, contentMode: .fit)
+                    .overlay { ReciterTile(artworkName: reciter.artworkName) }
                     .overlay(alignment: .bottom) { Theme.hairline.frame(height: 0.5) }
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -88,7 +91,7 @@ private struct ReciterCard: View {
                     .transition(.opacity)
             }
         }
-        .onHover { isHovered = $0 }
+        .trackHover($isHovered)
         .contextMenu {
             Button(isFavorite ? "Remove from Favorites" : "Add to Favorites") { userLibrary.toggleFavorite(reciter) }
         }

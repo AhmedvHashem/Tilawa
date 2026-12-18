@@ -42,6 +42,7 @@ struct ReciterDetailView: View {
                 .padding(.top, 20)
                 .padding(.bottom, 32)
             }
+            .pauseHoverDuringMotion()
             .task(id: link) { await follow(link, in: editions, scroll: scroll) }
         }
         .overlay {
@@ -271,7 +272,7 @@ private struct RecordingTabItem: View {
         if isInteractive {
             Button(action: action) { label }
                 .buttonStyle(PressFeedback(.tab))
-                .onHover { isHovered = $0 }
+                .trackHover($isHovered)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
         } else {
             label.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)

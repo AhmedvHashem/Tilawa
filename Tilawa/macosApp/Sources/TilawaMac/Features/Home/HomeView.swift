@@ -40,6 +40,7 @@ struct HomeView: View {
                 .padding(.top, 26)
                 .padding(.bottom, 32)
             }
+            .pauseHoverDuringMotion()
         }
         .onAppear {
             sessions = history?.sessions ?? []

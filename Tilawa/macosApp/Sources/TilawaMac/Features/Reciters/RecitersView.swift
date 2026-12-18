@@ -34,6 +34,7 @@ struct RecitersView: View {
                 .padding(.top, 26)
                 .padding(.bottom, 32)
             }
+            .pauseHoverDuringMotion()
         }
     }
 

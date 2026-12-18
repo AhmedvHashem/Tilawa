@@ -86,6 +86,7 @@ struct HistoryView: View {
                     .padding(.top, 26)
                     .padding(.bottom, 32)
                 }
+                .pauseHoverDuringMotion()
             }
         }
         .onReceive(history?.$sessions.eraseToAnyPublisher() ?? Empty().eraseToAnyPublisher()) { updated in

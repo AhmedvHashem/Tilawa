@@ -39,13 +39,14 @@ struct PressFeedback: ButtonStyle {
         }
 
         func body(content: Content) -> some View {
-            content
+            let label = content
                 .overlay { highlight.allowsHitTesting(false) }
                 .opacity(opacity)
                 .scaleEffect(scale)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
                 .animation(pressAnimation, value: pressed)
-                .onHover { isHovered = $0 }
+            // Cards already track hover for their lift and favorite control.
+            if kind == .card { label } else { label.trackHover($isHovered) }
         }
 
         private var opacity: Double {
