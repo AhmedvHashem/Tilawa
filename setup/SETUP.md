@@ -71,8 +71,6 @@ Give each machine a full Tilawa Git clone. Use SSH aliases `tilawa-mac`, `tilawa
 
 Run `python3 setup/workspace.py sync` in the checkout to verify both peers without building. On Windows use `python setup/workspace.py sync`. New worktrees inherit the host settings. No per-worktree configuration or manual session creation is needed. Use a fresh Windows worktree based on the revision containing `.gitattributes` so older CRLF copies of Unix scripts cannot reach the Mac or Ubuntu.
 
-For migration, pause the old fixed-directory sessions with `mutagen project pause` in the original Mac checkout after verifying the new workflow. Keep the old build directories separate. The new runner ignores `mutagen.yml`, never reuses a legacy session and never flushes unrelated projects.
-
 ---
 
 ## 2. Daily iteration workflow

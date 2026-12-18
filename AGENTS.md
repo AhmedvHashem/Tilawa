@@ -6,9 +6,9 @@
 ## Workspace and permissions
 
 - Start and finish a task on its original Mac, Windows or Ubuntu host. Edit any platform and run Git in that host's Tilawa checkout. Give concurrent tasks separate worktrees from the latest remote `main` and land changes through PRs. See [Working through T3 Code](setup/SETUP.md#working-through-t3-code).
-- Never edit a remote build copy under `~/.tilawa-build/` or legacy `TilawaBuild`. Run checks from the task worktree. Mutagen mirrors each worktree to separate build directories.
+- Never edit a remote build copy under `~/.tilawa-build/`. Run checks from the task worktree. Mutagen mirrors each worktree to separate build directories.
 - When needed for development or testing, agents may install, modify, replace, uninstall or reinstall Tilawa without asking again. This includes clearing Tilawa’s app data, resetting the app and performing a clean reinstall. These permissions apply to local and remote development machines, test devices, emulators and simulators.
-- Never commit `mutagen.yml` or development signing certificates (`.pfx`).
+- Never commit local sync configuration or development signing certificates (`.pfx`).
 
 ## Verification
 

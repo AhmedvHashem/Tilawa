@@ -25,7 +25,7 @@ SSH runs in Session 0, so UI Automation (PowerShell `UIAutomationClient`) must r
 - Row `More actions` flyouts open on a real click, not UIA Invoke. Retry the click, because the first one sometimes only activates the window. Add a type filter (`Name@Button`), since tooltips and the queue's Listening Now card reuse the same names. Rows under the player bar are reported as on screen but can't be clicked.
 - The tray's Win32 menu (`#32768`) exposes no items to UIA. Post the callback message (0x8001, lParam 0x7B) to open it, then send `{DOWN}{ENTER}` for Open Tilawa or `{UP}{ENTER}` for Quit Tilawa.
 - PowerShell's UIA client sometimes crashes while a flyout closes. Treat a log with no final line as a crash and resume after the last logged step.
-- A copy of the build in another folder once drew an all-black window. Run the `TilawaBuild` Debug exe in place.
+- A copy of the build in another folder once drew an all-black window. Run the Debug executable from the build output directory for the current worktree.
 - **Isolated runs:** setting `LOCALAPPDATA`/`APPDATA` before launch moves only the Kotlin core's data (sessions, collections). .NET `GetFolderPath` ignores the variables, so `windows-preferences.json`, `windows.log` and the artwork cache still land in the real `%LOCALAPPDATA%\Tilawa`. Back those up and restore them. For an Arabic run, write `"Language":"ar"` just before launch and restore right after, because the app reads it only at startup.
 - The host keeps daily Volume Shadow Copies (`Get-CimInstance Win32_ShadowCopy`; SSH is elevated). Mount one with `mklink /d <dir> \\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyN\` to restore a real file byte for byte, then `rmdir` the link.
 
