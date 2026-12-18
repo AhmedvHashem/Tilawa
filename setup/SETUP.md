@@ -6,11 +6,11 @@ Gradle runs the build on **JDK 26**. CI installs it directly. The setup scripts 
 
 ## Directory guide
 
-Run commands from the repository root. The launchers stay directly under `setup/`.
+Run commands from the repository root. Platform installers live in `setup/bootstrap/`.
 
 | Task | Entry point |
 |---|---|
-| Install prerequisites | `./setup/setup.sh` on macOS, Ubuntu or Git Bash. Use `.\setup\setup-windows.ps1` in PowerShell. |
+| Install prerequisites | `./setup/setup.sh` on macOS, Ubuntu or Git Bash. Use `.\setup\bootstrap\setup-windows.ps1` in PowerShell. |
 | Build, sync, capture or clean a worktree | `python3 setup/workspace.py --help` (use `python` on Windows) |
 | Build and launch on this desktop | `./setup/dev-mac.sh`, `./setup/dev-linux.sh` or `.\setup\dev-win.ps1`. Use `--attach` or `-Attach` to keep the terminal attached. |
 | Run from a Unix shell | `./setup/remote.sh` builds both peers. `./setup/screenshots.sh` captures all desktops. |
@@ -46,7 +46,7 @@ Run commands from the repository root. The launchers stay directly under `setup/
 - **Windows (`x64`):**
   - Fresh PowerShell (before Git Bash is installed):
     ```powershell
-    .\setup\setup-windows.ps1
+    .\setup\bootstrap\setup-windows.ps1
     ```
   - Or from Git Bash:
     ```bash
