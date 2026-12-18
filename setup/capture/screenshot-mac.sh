@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds, opens and captures the macOS app on the current desktop: the display it is on
-# (mac-full.png) and the Tilawa window alone (mac-app.png). setup/screenshots.sh calls it.
+# (mac-full.png) and the Tilawa window alone (mac-app.png). The workspace runner calls this script.
 #
 #   ./setup/capture/screenshot-mac.sh [OUT_DIR] [WAIT_SECONDS]
 set -euo pipefail

@@ -4,7 +4,7 @@
 An SSH session has no display, so this joins the signed-in GNOME session: it takes the session's
 environment from the systemd user manager, then builds and launches through dev-linux.sh. It writes
 linux-full.png, through the screenshot portal, and linux-app.png, from Mutter's screencast of the
-focused window, which is Tilawa just after launch. setup/screenshots.sh calls it.
+focused window, which is Tilawa just after launch. The workspace runner calls this script.
 
     screenshot-linux.py OUT_DIR [WAIT_SECONDS]
 """

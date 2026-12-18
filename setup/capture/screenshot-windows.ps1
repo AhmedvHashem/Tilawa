@@ -6,7 +6,7 @@
     OpenSSH runs in Session 0, which has no desktop. This script builds through dev-win.ps1, then
     starts TilawaWindows and itself (-Capture) as Interactive scheduled tasks, which run in the
     signed-in user's session. It writes windows-full.png and windows-app.png to -OutDir.
-    setup/screenshots.sh calls it.
+    The workspace runner calls this script.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File setup\capture\screenshot-windows.ps1 -OutDir C:\shots -Wait 10

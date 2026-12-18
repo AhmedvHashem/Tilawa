@@ -13,7 +13,6 @@ Run commands from the repository root. Platform installers live in `setup/bootst
 | Install prerequisites | `./setup/setup.sh` on macOS, Ubuntu or Git Bash. Use `.\setup\bootstrap\setup-windows.ps1` in PowerShell. |
 | Build, sync, capture or clean a worktree | `python3 setup/workspace.py --help` (use `python` on Windows) |
 | Build and launch on this desktop | `./setup/dev-mac.sh`, `./setup/dev-linux.sh` or `.\setup\dev-win.ps1`. Use `--attach` or `-Attach` to keep the terminal attached. |
-| Run from a Unix shell | `./setup/remote.sh` builds both peers. `./setup/screenshots.sh` captures all desktops. |
 
 | Location under `setup/` | Contents |
 |---|---|
@@ -227,6 +226,6 @@ Requirements:
 
 - **Local NuGet cache** — Each checkout restores packages into `Tilawa/build/nuget-packages`. The Windows and Linux runners evict only `tilawa.core` before each build because the generated package keeps version `0.2.0`. For manual restores after rebuilding the core, remove that subdirectory first. If you set `NUGET_PACKAGES`, use a separate absolute path per checkout. It overrides the default for both NuGet and the runners.
 - **Ubuntu 26.04 native vs. Flatpak:** Ubuntu 26.04 ships GTK 4.20+ and libadwaita 1.8+, so `dev-linux.sh` runs directly via `dotnet run` for instant UI iteration. Use `--flatpak` or `--flatpak-smoke` before PRs/releases to match CI and the GNOME 51 Flatpak runtime.
-- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `./setup/screenshots.sh windows` opens the build on the signed-in desktop from another host without an RDP terminal, and a T3 Code thread on the Windows machine already runs in that session.
+- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `python3 setup/workspace.py screenshots windows` opens the build on the signed-in desktop from another host without an RDP terminal, and a T3 Code thread on the Windows machine already runs in that session.
 - **Mutagen needs `cmd.exe` as the Windows SSH shell:** Mutagen 0.18 cannot install its agent when Windows OpenSSH's default shell is PowerShell. In an elevated PowerShell, run `Set-ItemProperty HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\Windows\System32\cmd.exe`. The `ssh … "powershell -File …"` commands above work under either shell.
 - **Windows as source** — Git checks out Unix scripts with LF endings via `.gitattributes`. The remote runner restores executable permissions on Unix targets. If Git for Windows is installed in its default location, the runner uses its SSH client to avoid hangs with redirected output.
