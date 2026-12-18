@@ -94,7 +94,7 @@ On a Linux x64 host with Flatpak Builder and elfutils installed, build the share
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
 flatpak install --user flathub org.gnome.Platform//51 org.gnome.Sdk//51
-./setup/packaging/package-linux.sh
+./setup/packaging/package-linux-flatpak.sh
 flatpak install --user --bundle Tilawa/linuxApp/bin/flatpak/com.hashem.Tilawa.flatpak
 flatpak run com.hashem.Tilawa
 ```

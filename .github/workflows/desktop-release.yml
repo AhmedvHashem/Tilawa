@@ -302,7 +302,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
           $AssetName = "Tilawa-v$env:VERSION-windows-x64.msix"
           $Package = Join-Path $OutDir $AssetName
-          .\setup\packaging\package-windows.ps1 `
+          .\setup\packaging\package-windows-msix.ps1 `
             -Version $env:VERSION `
             -OutputFile $Package
           winapp tool signtool verify /pa /tw $Package

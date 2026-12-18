@@ -18,7 +18,8 @@ Run commands from the repository root. Platform installers live in `setup/bootst
 |---|---|
 | [bootstrap/](bootstrap/) | Platform installers and the checksum-verified Mutagen installer for Windows and Ubuntu. The installers check existing components before installing. |
 | [capture/](capture/) | Desktop screenshot scripts and the Windows [WinCapture](capture/win-capture/) helper. |
-| [packaging/](packaging/) | macOS bundling and signing, Windows MSIX and Velopack installers, Linux Flatpak, DEB, RPM and signed repository generation. |
+| [packaging/](packaging/) | macOS bundling and signing, Windows MSIX and Velopack installers, and Linux Flatpak, DEB and RPM packages. |
+| [publishing/](publishing/) | [build-linux-repos.sh](publishing/build-linux-repos.sh) generates signed APT and DNF repositories from published DEB and RPM packages. |
 | [build_host.py](build_host.py) | Worker run locally or sent over SSH before the first sync. Keep it self-contained. |
 | [test_workspace.py](test_workspace.py) | Offline tests for the workspace runner. Run `python3 -m unittest discover -s setup`. |
 
@@ -97,6 +98,12 @@ On Ubuntu, run `./setup/dev-linux.sh --flatpak-smoke` for the headless Flatpak a
 The macOS runner exports the local Swift package to `Tilawa/shared/build/SwiftPackage/Release` before SwiftPM resolves it. iOS runs `:shared:embedSwiftExportForXcode` directly from Xcode. The minimum versions are macOS 15 and iOS 18. Run `:shared:packNuget` on Windows or Linux. Applying the NuGet generator on macOS would also export its C# bridge through Swift Export.
 
 Both Apple apps build Sentry from source through `SentrySPM`. If a macOS build reports duplicate Sentry declarations after switching from the binary SDK, check the “previous definition” path. If it points into an old `Sentry.framework` in SwiftPM’s build products, run `(cd Tilawa/macosApp && swift package clean)` once before rebuilding.
+
+### Desktop packaging and publishing
+
+- **macOS** — [package-mac.sh](packaging/package-mac.sh) builds the release bundle. Development builds and previews use [sign-mac.sh](packaging/sign-mac.sh) for ad hoc signing. Production releases use the same script with a Developer ID before notarization.
+- **Windows** — The [desktop release workflow](../.github/workflows/desktop-release.yml) runs [package-windows-velopack.ps1](packaging/package-windows-velopack.ps1) for the standalone installer and [package-windows-msix.ps1](packaging/package-windows-msix.ps1) for signed MSIX packages.
+- **Linux** — The development runner calls [package-linux-flatpak.sh](packaging/package-linux-flatpak.sh), [package-linux-deb.sh](packaging/package-linux-deb.sh) or [package-linux-rpm.sh](packaging/package-linux-rpm.sh) for the requested format. The [update feed workflow](../.github/workflows/publish-update-feeds.yml) downloads published packages and rebuilds the repositories separately.
 
 ### Design token edit (`design/tokens.json`)
 Regenerate the platform outputs in the task worktree.

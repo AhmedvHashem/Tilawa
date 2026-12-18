@@ -79,12 +79,12 @@ if [[ "$deb_mode" == true ]]; then
 elif [[ "$rpm_mode" == true ]]; then
     "$script_dir/packaging/package-linux-rpm.sh"
 elif [[ "$flatpak_smoke" == true ]]; then
-    "$script_dir/packaging/package-linux.sh"
+    "$script_dir/packaging/package-linux-flatpak.sh"
     flatpak install --user --noninteractive --reinstall --bundle linuxApp/bin/flatpak/com.hashem.Tilawa.flatpak
     xvfb-run -a dbus-run-session -- linuxApp/flatpak/smoke.sh \
         flatpak run --env=G_DEBUG=fatal-criticals --env=GSK_RENDERER=cairo --env=GTK_A11Y=none com.hashem.Tilawa
 elif [[ "$flatpak_mode" == true ]]; then
-    "$script_dir/packaging/package-linux.sh"
+    "$script_dir/packaging/package-linux-flatpak.sh"
     flatpak install --user --noninteractive --reinstall --bundle linuxApp/bin/flatpak/com.hashem.Tilawa.flatpak
     if [[ "$build_only" == false ]]; then
         if [[ "$attach" == true ]]; then

@@ -8,7 +8,7 @@ base_url="${TILAWA_UPDATES_BASE_URL:-https://ahmedvhashem.dev/Tilawa}"
 
 usage() {
     cat <<'EOF'
-Usage: setup/packaging/build-linux-repos.sh --output-dir <site> [--deb-dir <dir>] [--rpm-dir <dir>] [--base-url <url>]
+Usage: setup/publishing/build-linux-repos.sh --output-dir <site> [--deb-dir <dir>] [--rpm-dir <dir>] [--base-url <url>]
 
 Builds GPG-signed APT (`apt/`) and DNF/RPM (`rpm/x86_64/`) static repositories for GitHub Pages.
 Requires LINUX_GPG_PRIVATE_KEY in the environment to publish signed repositories.
