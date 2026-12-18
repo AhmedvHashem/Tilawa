@@ -32,8 +32,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Install the target Android SDK and signing tools
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+      - name: Install Android command-line tools for lint
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmdline-tools;24.0"'
       - name: Build the debug app and run unit tests and lint
         run: python3 ../setup/dev-android.py debug test lint
       - name: Build the isolated instrumentation APK

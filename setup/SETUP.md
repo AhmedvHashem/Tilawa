@@ -116,7 +116,7 @@ On macOS, to regenerate and build together, run `./setup/dev-mac.sh --tokens`. M
 
 ### Android build and tests
 
-Install the Android SDK command-line tools, platform 37, Build Tools 37.0.0 and a JDK with `jarsigner`. Set `ANDROID_HOME` to the SDK directory. Run any combination of these actions from the repository root.
+Install the Android SDK command-line tools (24.0 or latest), platform 37.0, Build Tools 37.0.0 and a JDK with `jarsigner`. Set `ANDROID_HOME` to the SDK directory. Run any combination of these actions from the repository root.
 
 ```sh
 python3 setup/dev-android.py debug test lint instrumentation

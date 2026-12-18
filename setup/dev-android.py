@@ -97,7 +97,10 @@ def copy_artifact(directory, suffix, relative):
 
 def sdk_tool(name):
     sdk = Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
-    folder = "cmdline-tools/latest/bin" if name == "lint" else "build-tools/37.0.0"
+    folder = "build-tools/37.0.0"
+    if name == "lint":
+        version = "24.0" if (sdk / "cmdline-tools/24.0").is_dir() else "latest"
+        folder = f"cmdline-tools/{version}/bin"
     return sdk / folder / (name + (".bat" if os.name == "nt" else ""))
 
 
