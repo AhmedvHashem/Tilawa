@@ -82,11 +82,16 @@ final class MobileJourneyUITests: XCTestCase {
         capture("Library")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.85)).tap()
         app.buttons["Edit"].firstMatch.tap()
-        func grip(_ cell: XCUIElement) -> XCUICoordinate {
-            cell.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
-                .withOffset(CGVector(dx: -24, dy: 0))
+        func dragHandle(_ source: XCUIElement, past target: XCUIElement) {
+            // Let the row lift, then cross the target's midpoint before releasing.
+            let start = source.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+                .withOffset(CGVector(dx: -30, dy: 0))
+            let dropY: CGFloat = source.frame.midY < target.frame.midY ? 0.75 : 0.25
+            let end = target.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: dropY))
+                .withOffset(CGVector(dx: -30, dy: 0))
+            start.press(forDuration: 1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
         }
-        grip(lower).press(forDuration: 0.5, thenDragTo: grip(upper), withVelocity: .slow, thenHoldForDuration: 0.5)
+        dragHandle(lower, past: upper)
         app.buttons["Done"].firstMatch.tap()
         XCTAssertLessThan(lower.frame.midY, upper.frame.midY)
         capture("LibraryReordered")
@@ -97,13 +102,14 @@ final class MobileJourneyUITests: XCTestCase {
         capture("Editing")
         let first = app.buttons["surah_row_2"].firstMatch
         let second = app.buttons["surah_row_1"].firstMatch
-        func handle(_ row: XCUIElement) -> XCUICoordinate {
-            grip(app.cells.containing(.button, identifier: row.identifier).firstMatch)
+        func cell(_ row: XCUIElement) -> XCUIElement {
+            app.cells.containing(.button, identifier: row.identifier).firstMatch
         }
-        handle(first).press(forDuration: 0.5, thenDragTo: handle(second))
-        XCTAssertTrue(first.frame.midY > second.frame.midY)
+        dragHandle(cell(first), past: cell(second))
+        XCTAssertGreaterThan(first.frame.midY, second.frame.midY)
         capture("Reordered")
         app.buttons["Done"].firstMatch.tap()
+        // Start moving before a long press opens the row’s context menu.
         first.press(forDuration: 0.5, thenDragTo: second)
         XCTAssertLessThan(first.frame.midY, second.frame.midY)
     }

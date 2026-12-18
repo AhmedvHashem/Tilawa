@@ -143,7 +143,6 @@
   <data name="Rename or delete this collection" xml:space="preserve"><value>Rename or delete this collection</value></data>
   <data name="Rename…" xml:space="preserve"><value>Rename…</value></data>
   <data name="Restart Now" xml:space="preserve"><value>Restart Now</value></data>
-  <data name="Resume" xml:space="preserve"><value>Resume</value></data>
   <data name="Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="Riwayah" xml:space="preserve"><value>Riwayah</value></data>
   <data name="Search favorites" xml:space="preserve"><value>Search favorites</value></data>
@@ -158,7 +157,6 @@
   <data name="Show History" xml:space="preserve"><value>Show History</value></data>
   <data name="Show Queue" xml:space="preserve"><value>Show Queue</value></data>
   <data name="Start" xml:space="preserve"><value>Start</value></data>
-  <data name="Stopped at {0}" xml:space="preserve"><value>Stopped at {0}</value></data>
   <data name="Surah {0}" xml:space="preserve"><value>Surah {0}</value></data>
   <data name="Surahs" xml:space="preserve"><value>Surahs</value></data>
   <data name="Surahs in {0}" xml:space="preserve"><value>Surahs in {0}</value></data>
@@ -206,7 +204,6 @@
   <data name="{0} days ago|other" xml:space="preserve"><value>{0} days ago</value></data>
   <data name="{0} hours ago|one" xml:space="preserve"><value>{0} hour ago</value></data>
   <data name="{0} hours ago|other" xml:space="preserve"><value>{0} hours ago</value></data>
-  <data name="{0} left" xml:space="preserve"><value>{0} left</value></data>
   <data name="{0} min ago" xml:space="preserve"><value>{0} min ago</value></data>
   <data name="{0} minutes ago|one" xml:space="preserve"><value>{0} minute ago</value></data>
   <data name="{0} minutes ago|other" xml:space="preserve"><value>{0} minutes ago</value></data>
@@ -235,5 +232,4 @@
   <data name="{0}, Verse Sync. Shows riwayat and recording styles" xml:space="preserve"><value>{0}, Verse Sync. Shows riwayat and recording styles</value></data>
   <data name="{0}. Shows riwayat and recording styles" xml:space="preserve"><value>{0}. Shows riwayat and recording styles</value></data>
   <data name="Āyah" xml:space="preserve"><value>Āyah</value></data>
-  <data name="Āyah {0} of {1}" xml:space="preserve"><value>Āyah {0} of {1}</value></data>
 </root>

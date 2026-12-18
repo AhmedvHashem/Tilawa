@@ -90,6 +90,8 @@ fun HomeScreen(
     val nowPlayingState by nowPlaying.state.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
     val context = LocalContext.current
+    val removeHistoryLabel = stringResource(R.string.action_remove_from_history)
+    val favoritesTitle = stringResource(R.string.home_favorites)
     val scope = rememberCoroutineScope()
 
     val currentRecording = nowPlayingState.current?.recording
@@ -227,7 +229,7 @@ fun HomeScreen(
                                             onGoToRecording = {
                                                 onOpenRecording(rec.provider, rec.reciterId, rec.editionId, rec.chapterId)
                                             },
-                                            removeLabel = context.getString(R.string.action_remove_from_history),
+                                            removeLabel = removeHistoryLabel,
                                             onRemove = { history.remove(session) },
                                         )
                                     )
@@ -239,7 +241,7 @@ fun HomeScreen(
                     if (favSurahs.isNotEmpty() || favReciters.isNotEmpty()) {
                         item(key = "favorites-header") {
                             HomeSectionHeader(
-                                title = stringResource(R.string.home_favorites),
+                                title = favoritesTitle,
                                 actionLabel = stringResource(R.string.action_see_all),
                                 onAction = onOpenFavorites,
                             )
@@ -279,7 +281,7 @@ fun HomeScreen(
                                             nowPlaying.play(
                                                 favPlayableQueue,
                                                 startingAt = idx,
-                                                title = context.getString(R.string.home_favorites),
+                                                title = favoritesTitle,
                                             )
                                         }
                                     },
