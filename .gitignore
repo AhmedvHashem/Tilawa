@@ -102,8 +102,6 @@ QuranMac/.build/
 QuranMac/.swiftpm/
 Tilawa/macosApp/.build/
 .claude/settings.local.json
-mutagen.yml
-mutagen.yml.lock
 __pycache__/
 
 # Local build logs and desktop screenshots
