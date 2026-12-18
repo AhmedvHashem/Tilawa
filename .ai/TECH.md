@@ -244,7 +244,7 @@ Primary references: [Gir.Core](https://github.com/gircore/gir.core), [libadwaita
 
 `kotlin-native-nuget` is currently pre-1.0. Its Windows x64 target is exercised upstream; its Linux targets are mapped but are not exercised in upstream CI. Tilawa therefore requires its own Linux integration test and release gate. Gir.Core is also pre-1.0, so its version is pinned and upgrades require a native UI/media smoke test.
 
-Build with JDK 26 and Kotlin 2.5.0. The NuGet plugin 0.10.0 reports Kotlin 2.4.20 as its last tested compiler. Verify generated bindings on both desktop hosts when upgrading.
+The Kotlin Toolchain 0.15.0 wrapper uses Java 25 and Kotlin 2.5.0. The NuGet plugin 0.10.0 reports Kotlin 2.4.20 as its last tested compiler. Verify generated bindings on both desktop hosts when upgrading.
 
 References: [NuGet compatibility and targets](https://github.com/xxfast/kotlin-native-nuget/blob/main/docs/topics/prerequisites.md), [Kotlin/Native target support](https://kotlinlang.org/docs/native-target-support.html).
 
