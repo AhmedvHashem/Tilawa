@@ -76,7 +76,7 @@ python3 Tilawa/scripts/check_content.py
 .\setup\dev-win.ps1 -Core -BuildOnly
 ```
 
-CI runs on pull requests, pushes to `main` and manual runs. It verifies the bundled Quran content and checks that generated design tokens match `design/tokens.json`. The [Apple workflow](../.github/workflows/ci-apple.yml) runs iOS and macOS as parallel jobs. Platform builds skip changes that touch only `docs/`, `.ai/`, `website/`, `design/explorations/` or Markdown files.
+CI runs on pull requests, pushes to `main` and manual runs. It verifies the bundled Quran content and checks that generated design tokens match `design/tokens.json`. The [Apple workflow](../.github/workflows/ci-apple.yml) runs iOS and macOS checks in one job on a single macOS runner. Platform builds skip changes that touch only `docs/`, `.ai/`, `website/`, `design/explorations/` or Markdown files.
 
 [Quran content](../.github/workflows/ci-content.yml) · [Apple](../.github/workflows/ci-apple.yml) · [Windows](../.github/workflows/ci-windows.yml) · [Linux](../.github/workflows/ci-linux.yml) · [Android](../.github/workflows/ci-android.yml)
 
