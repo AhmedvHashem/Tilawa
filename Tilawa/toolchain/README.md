@@ -1,0 +1,26 @@
+# Kotlin/Native bridges
+
+The two local [Kotlin Toolchain](https://kotlin-toolchain.org/latest/) plugins build the shared core for native development. The [setup runners](../../setup/SETUP.md#2-daily-iteration-workflow) run shared tests when rebuilding the core, refresh the consuming app's dependencies and build the app. For plugin development, run these commands from `Tilawa/` on the appropriate host.
+
+| Host | Command | Output |
+| --- | --- | --- |
+| Apple Silicon Mac | `./kotlin do exportSwiftPackage` | SwiftPM package with a macOS arm64 XCFramework in `shared/build/SwiftPackage/Release` |
+| iOS Xcode build phase on Mac | `./kotlin do embedSwiftExportForXcode` | Swift modules, headers and `libShared.a` in Xcode's build products for arm64 devices or simulators |
+| Windows x64 | `.\kotlin.bat do packNuget` | `shared/build/nuget/Tilawa.Core.0.2.0.nupkg` with the Windows DLL |
+| Linux x64 | `./kotlin do packNuget` | Same package ID and version with the Linux shared object |
+
+Use `./kotlin show commands` to check plugin registration. Set `TILAWA_RUN_TESTS=true` to run the target's Kotlin tests before a direct desktop command. Xcode supplies the SDK, platform and output directory to the iOS command. Its [build phase](../iosApp/build-shared.sh) checks the inputs before reusing an existing export.
+
+## How the plugins work
+
+- [project.yaml](../project.yaml) registers both plugins. The [Apple](apple/module.yaml) and [.NET](dotnet/module.yaml) modules configure the package names and supply separate JVM classpaths. The Swift exporter and KSP run in separate processes to keep their compiler classes isolated.
+- [Core.kt](native/src/Core.kt) stages the existing KMP source sets, [module definition](core.yaml) and [version catalog](../gradle/libs.versions.toml) under `shared/build/toolchain/<target>`. Edit the original sources. Each run replaces the staged sources, including any that were deleted. This keeps Android and the Gradle fallback on the same source tree.
+- Kotlin Toolchain 0.15.0 exposes JVM classpaths to plugins. For native dependencies the plugins use Kotlin/Native's `-Xwrite-dependencies-of-produced-klib-to` option and the release KLIB from the compile task. They link against the same native distribution and libraries used for compilation.
+- [swift-export](swift-export/src/Tasks.kt) invokes the [standalone Swift exporter](apple/src/Export.kt) with coroutine support, links the generated Kotlin bridges and assembles the Swift modules. The macOS [package manifest](apple/Package.swift.template) exposes `SharedLibrary` to SwiftPM.
+- [native-nuget](native-nuget/src/Tasks.kt) runs the kotlin-native-nuget KSP processor for the selected packages, links the generated bridge and uses the .NET 10 SDK to pack C# sources and one native runtime asset. Each host consumes its own local package. The command never publishes it.
+
+## Compatibility and verification
+
+The plugins assume Tilawa's source layout, the `Shared` Swift module and .NET 10. Keep `core.yaml` aligned with [shared/build.gradle.kts](../shared/build.gradle.kts) when changing source sets or dependencies. When upgrading the wrappers or Kotlin 2.5.0, check the native task output path, KSP language version, generated Swift module names and the NuGet interop dependency range. These depend on compiler and processor implementation details.
+
+From the repository root, run `python3 setup/workspace.py build all --core` and `python3 setup/workspace.py build all --smoke`. Run the iOS scheme's unit and UI tests in Xcode. Android and signed releases continue to use Gradle. The plugins link development binaries without release optimization, even where the existing SwiftPM path includes `Release`.

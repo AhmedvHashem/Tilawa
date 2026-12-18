@@ -156,7 +156,7 @@ Primary references: [Jetpack Compose](https://developer.android.com/develop/ui/c
 | Downloads (later) | Background `URLSession`, with app-owned file validation and metadata |
 | Distribution | Signed App Store archive |
 
-The iOS build runs `:shared:embedSwiftExportForXcode`. The macOS runner generates a local Swift package with `:shared:exportReleaseSwiftPackage`. Both apps consume the Shared module. The core has no Swift package dependencies.
+For development the [local Kotlin Toolchain plugins](../Tilawa/toolchain/README.md) run `embedSwiftExportForXcode` on iOS and `exportSwiftPackage` on macOS. Release builds use Gradle. Both apps consume the Shared module. The core has no Swift package dependencies.
 
 Primary references: [Swift Export](https://kotlinlang.org/docs/native-swift-export-setup.html), [SwiftUI navigation](https://developer.apple.com/documentation/swiftui/navigation), [AVPlayer](https://developer.apple.com/documentation/avfoundation/avplayer), [background downloads](https://developer.apple.com/documentation/foundation/downloading-files-in-the-background).
 

@@ -16,6 +16,8 @@ permissions:
   contents: read
 
 env:
+  # Keep signed release builds on the existing optimized Gradle bridges.
+  TILAWA_TOOLCHAIN: "NO"
   UPDATES_BASE_URL: ${{ vars.TILAWA_UPDATES_BASE_URL || 'https://ahmedvhashem.dev/Tilawa' }}
   SPARKLE_VERSION: 2.10.1
   SPARKLE_TOOLS_SHA256: 1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27

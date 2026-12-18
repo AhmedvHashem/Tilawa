@@ -112,7 +112,7 @@ class Workspaces(unittest.TestCase):
 
     @unittest.skipIf(sys.platform == "win32", "Unix target permissions")
     def test_windows_source_restores_nested_script_permissions(self):
-        scripts = ["Tilawa/gradlew", "setup/dev-linux.sh", "setup/packaging/package-linux-flatpak.sh",
+        scripts = ["Tilawa/gradlew", "Tilawa/kotlin", "setup/dev-linux.sh", "setup/packaging/package-linux-flatpak.sh",
                    "setup/capture/screenshot-mac.sh", "Tilawa/linuxApp/flatpak/smoke.sh"]
         for script in scripts:
             path = self.root / script

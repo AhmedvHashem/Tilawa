@@ -1,0 +1,13 @@
+product: jvm/lib
+dependencies:
+  - $libs.ksp.standalone
+  - $libs.nuget.processor
+plugins:
+  native-nuget:
+    enabled: true
+    rootPackage: com.hashem.tilawa
+    packageId: Tilawa.Core
+    version: "0.2.0"
+    includePackages:
+      - com.hashem.tilawa.api
+      - com.hashem.tilawa.domain.model

@@ -2,7 +2,7 @@
 
 Start a task on any Apple Silicon Mac, Windows x64 or Ubuntu x64 (26.04+) development host. Keep edits and Git on that host until the task is finished. Use a separate Git worktree for each simultaneous task. Each host can build its own desktop app and send its worktree to the other two for native builds and tests.
 
-Gradle runs the build on **JDK 26**. CI installs it directly. The setup scripts supply a bootstrap JDK to launch the wrapper. If Gradle cannot find JDK 26 locally, it downloads Temurin into the Gradle user home on the first build. Android still targets Java 11 bytecode.
+Native development builds use [Kotlin Toolchain 0.15.0](../Tilawa/toolchain/README.md). The checked-in wrappers download the CLI and a Java 25 runtime on first use. Android and release builds use Gradle on **JDK 26**. The setup scripts supply a bootstrap JDK for Gradle, which downloads Temurin if it cannot find JDK 26 locally. Android targets Java 11 bytecode.
 
 ## Directory guide
 
@@ -89,11 +89,13 @@ For Linux packages, use `python3 setup/workspace.py build linux --deb`, `--rpm` 
 
 ### Shared KMP core edit (`Tilawa/shared`)
 
-Append the core flag to the build or smoke command to rebuild the native bridge and run the host’s Kotlin tests. For rapid iteration, `--no-test` or `-NoTest` skips tests. Each runner also turns the core flag on by itself when a file under `Tilawa/shared/src`, `shared/build.gradle.kts` or `gradle/libs.versions.toml` is newer than its last core build, so a forgotten flag never runs an old core.
+Append the core flag to the build or smoke command to rebuild the native bridge and run the host’s Kotlin tests. For rapid iteration, `--no-test` or `-NoTest` skips tests. The runners check the shared sources, build definitions, version catalog and toolchain files for changes. Force a core rebuild when switching build systems or after deleting inputs.
 
 On Ubuntu, run `./setup/dev-linux.sh --flatpak-smoke` for the headless Flatpak and MPRIS check.
 
-The macOS runner exports the local Swift package to `Tilawa/shared/build/SwiftPackage/Release` before SwiftPM resolves it. iOS runs `:shared:embedSwiftExportForXcode` directly from Xcode. The minimum versions are macOS 15 and iOS 18. Run `:shared:packNuget` on Windows or Linux. Applying the NuGet generator on macOS would also export its C# bridge through Swift Export.
+The macOS runner uses `exportSwiftPackage` to generate `Tilawa/shared/build/SwiftPackage/Release` for SwiftPM. Xcode Debug builds run `embedSwiftExportForXcode`. The minimum versions are macOS 15 and iOS 18. On Windows and Linux, `packNuget` generates the local `Tilawa.Core` package. The C# bridge is confined to these targets.
+
+For a local Gradle fallback, set `TILAWA_TOOLCHAIN=NO` on the build host and force a core build, for example `TILAWA_TOOLCHAIN=NO ./setup/dev-mac.sh --core --build-only`. On Windows set `$env:TILAWA_TOOLCHAIN = 'NO'` before running `.\setup\dev-win.ps1 -Core -BuildOnly`. Unset the variable and force another core build to switch back. Xcode accepts the same setting as a build setting. Xcode Release and the desktop release workflow use Gradle by default.
 
 Both Apple apps build Sentry from source through `SentrySPM`. If a macOS build reports duplicate Sentry declarations after switching from the binary SDK, check the “previous definition” path. If it points into an old `Sentry.framework` in SwiftPM’s build products, run `(cd Tilawa/macosApp && swift package clean)` once before rebuilding.
 

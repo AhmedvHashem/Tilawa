@@ -3,7 +3,7 @@
     Fast Windows x64 dev loop for Tilawa (WinUI 3 + KMP NuGet bridge).
 
 .EXAMPLE
-    .\setup\dev-win.ps1              # UI-only rebuild & launch detached (skips Gradle)
+    .\setup\dev-win.ps1              # UI-only rebuild & launch detached (reuses the core)
     .\setup\dev-win.ps1 -Core        # Test + pack Tilawa.Core NuGet, evict cache, launch app
     .\setup\dev-win.ps1 -Core -NoTest
     .\setup\dev-win.ps1 -Attach      # Keep app attached to this terminal for stdout/stderr
@@ -32,7 +32,7 @@ if (-not $hasPkg) {
     $Core = $true
 } elseif (-not $Core) {
     $coreBuilt = (Get-Item $NugetOut).LastWriteTime
-    $coreInputs = 'shared\src', 'shared\build.gradle.kts', 'gradle\libs.versions.toml' | ForEach-Object { Join-Path $TilawaDir $_ }
+    $coreInputs = 'shared\src', 'shared\build.gradle.kts', 'gradle\libs.versions.toml', 'toolchain', 'project.yaml', 'kotlin.bat' | ForEach-Object { Join-Path $TilawaDir $_ }
     if (Get-ChildItem -Path $coreInputs -Recurse | Where-Object { $_.LastWriteTime -gt $coreBuilt } | Select-Object -First 1) {
         Write-Host 'Shared core sources changed since the last core build; enabling -Core build.' -ForegroundColor Yellow
         $Core = $true
@@ -42,13 +42,23 @@ if (-not $hasPkg) {
 Push-Location $TilawaDir
 try {
     if ($Core) {
-        $tasks = @(':shared:packNuget')
-        if (-not $NoTest) {
-            $tasks = @(':shared:mingwX64Test') + $tasks
+        if ($env:TILAWA_TOOLCHAIN -eq 'NO') {
+            $tasks = @(':shared:packNuget')
+            if (-not $NoTest) {
+                $tasks = @(':shared:mingwX64Test') + $tasks
+            }
+            & .\gradlew.bat @tasks
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        } else {
+            $previous = $env:TILAWA_RUN_TESTS
+            try {
+                $env:TILAWA_RUN_TESTS = (-not $NoTest).ToString()
+                & .\kotlin.bat do packNuget
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            } finally {
+                $env:TILAWA_RUN_TESTS = $previous
+            }
         }
-        & .\gradlew.bat @tasks
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        # Gradle leaves an up-to-date package untouched; mark it current for the check above.
         (Get-Item $NugetOut).LastWriteTime = Get-Date
     }
 
