@@ -140,7 +140,6 @@
   <data name="Rename Collection" xml:space="preserve"><value>إعادة تسمية المجموعة</value></data>
   <data name="Rename…" xml:space="preserve"><value>إعادة التسمية…</value></data>
   <data name="Restart" xml:space="preserve"><value>إعادة التشغيل</value></data>
-  <data name="Resume" xml:space="preserve"><value>متابعة</value></data>
   <data name="Retry" xml:space="preserve"><value>إعادة المحاولة</value></data>
   <data name="Riwayah" xml:space="preserve"><value>الرواية</value></data>
   <data name="Search" xml:space="preserve"><value>بحث</value></data>
@@ -157,7 +156,6 @@
   <data name="Show Queue" xml:space="preserve"><value>إظهار قائمة التشغيل</value></data>
   <data name="Space" xml:space="preserve"><value>مسافة</value></data>
   <data name="Start" xml:space="preserve"><value>ابدأ</value></data>
-  <data name="Stopped at {0}" xml:space="preserve"><value>توقف عند {0}</value></data>
   <data name="Style" xml:space="preserve"><value>الأسلوب</value></data>
   <data name="Surah {0}" xml:space="preserve"><value>السورة {0}</value></data>
   <data name="Surahs" xml:space="preserve"><value>السور</value></data>
@@ -210,7 +208,6 @@
   <data name="{0} reciters|other" xml:space="preserve"><value>{0} قارئ</value></data>
   <data name="{0} reciters|two" xml:space="preserve"><value>قارئان</value></data>
   <data name="{0} reciters|zero" xml:space="preserve"><value>{0} قارئ</value></data>
-  <data name="{0} remaining" xml:space="preserve"><value>يتبقى {0}</value></data>
   <data name="{0} sessions|few" xml:space="preserve"><value>{0} جلسات</value></data>
   <data name="{0} sessions|many" xml:space="preserve"><value>{0} جلسة</value></data>
   <data name="{0} sessions|one" xml:space="preserve"><value>جلسة واحدة</value></data>

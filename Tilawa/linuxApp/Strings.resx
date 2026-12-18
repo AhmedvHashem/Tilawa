@@ -140,7 +140,6 @@
   <data name="Rename Collection" xml:space="preserve"><value>Rename Collection</value></data>
   <data name="Rename…" xml:space="preserve"><value>Rename…</value></data>
   <data name="Restart" xml:space="preserve"><value>Restart</value></data>
-  <data name="Resume" xml:space="preserve"><value>Resume</value></data>
   <data name="Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="Riwayah" xml:space="preserve"><value>Riwayah</value></data>
   <data name="Search" xml:space="preserve"><value>Search</value></data>
@@ -157,7 +156,6 @@
   <data name="Show Queue" xml:space="preserve"><value>Show Queue</value></data>
   <data name="Space" xml:space="preserve"><value>Space</value></data>
   <data name="Start" xml:space="preserve"><value>Start</value></data>
-  <data name="Stopped at {0}" xml:space="preserve"><value>Stopped at {0}</value></data>
   <data name="Style" xml:space="preserve"><value>Style</value></data>
   <data name="Surah {0}" xml:space="preserve"><value>Surah {0}</value></data>
   <data name="Surahs" xml:space="preserve"><value>Surahs</value></data>
@@ -202,7 +200,6 @@
   <data name="{0} recitations|other" xml:space="preserve"><value>{0} recitations</value></data>
   <data name="{0} reciters|one" xml:space="preserve"><value>{0} reciter</value></data>
   <data name="{0} reciters|other" xml:space="preserve"><value>{0} reciters</value></data>
-  <data name="{0} remaining" xml:space="preserve"><value>{0} remaining</value></data>
   <data name="{0} sessions|one" xml:space="preserve"><value>{0} session</value></data>
   <data name="{0} sessions|other" xml:space="preserve"><value>{0} sessions</value></data>
   <data name="{0} surahs|one" xml:space="preserve"><value>{0} surah</value></data>

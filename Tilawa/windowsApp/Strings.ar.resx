@@ -143,7 +143,6 @@
   <data name="Rename or delete this collection" xml:space="preserve"><value>إعادة تسمية هذه المجموعة أو حذفها</value></data>
   <data name="Rename…" xml:space="preserve"><value>إعادة التسمية…</value></data>
   <data name="Restart Now" xml:space="preserve"><value>إعادة التشغيل الآن</value></data>
-  <data name="Resume" xml:space="preserve"><value>متابعة</value></data>
   <data name="Retry" xml:space="preserve"><value>إعادة المحاولة</value></data>
   <data name="Riwayah" xml:space="preserve"><value>الرواية</value></data>
   <data name="Search favorites" xml:space="preserve"><value>البحث في المفضلة</value></data>
@@ -158,7 +157,6 @@
   <data name="Show History" xml:space="preserve"><value>عرض السجل</value></data>
   <data name="Show Queue" xml:space="preserve"><value>إظهار قائمة التشغيل</value></data>
   <data name="Start" xml:space="preserve"><value>ابدأ</value></data>
-  <data name="Stopped at {0}" xml:space="preserve"><value>توقف عند {0}</value></data>
   <data name="Surah {0}" xml:space="preserve"><value>السورة {0}</value></data>
   <data name="Surahs" xml:space="preserve"><value>السور</value></data>
   <data name="Surahs in {0}" xml:space="preserve"><value>سور {0}</value></data>
@@ -214,7 +212,6 @@
   <data name="{0} hours ago|other" xml:space="preserve"><value>منذ {0} ساعة</value></data>
   <data name="{0} hours ago|two" xml:space="preserve"><value>منذ ساعتين</value></data>
   <data name="{0} hours ago|zero" xml:space="preserve"><value>منذ {0} ساعة</value></data>
-  <data name="{0} left" xml:space="preserve"><value>يتبقى {0}</value></data>
   <data name="{0} min ago" xml:space="preserve"><value>منذ {0} د</value></data>
   <data name="{0} minutes ago|few" xml:space="preserve"><value>منذ {0} دقائق</value></data>
   <data name="{0} minutes ago|many" xml:space="preserve"><value>منذ {0} دقيقة</value></data>
@@ -283,5 +280,4 @@
   <data name="{0}, Verse Sync. Shows riwayat and recording styles" xml:space="preserve"><value>{0}، مزامنة الآيات. يعرض الروايات وأساليب التلاوة</value></data>
   <data name="{0}. Shows riwayat and recording styles" xml:space="preserve"><value>{0}. يعرض الروايات وأساليب التلاوة</value></data>
   <data name="Āyah" xml:space="preserve"><value>الآية</value></data>
-  <data name="Āyah {0} of {1}" xml:space="preserve"><value>الآية {0} من {1}</value></data>
 </root>

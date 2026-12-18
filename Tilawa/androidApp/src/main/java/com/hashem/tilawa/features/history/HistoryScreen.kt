@@ -108,6 +108,7 @@ fun HistoryScreen(
     val search by viewModel.search.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
     val context = LocalContext.current
+    val removeHistoryLabel = stringResource(R.string.action_remove_from_history)
     val scope = rememberCoroutineScope()
 
     var confirmingClear by remember { mutableStateOf(false) }
@@ -413,7 +414,7 @@ fun HistoryScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.Delete,
-                                                    contentDescription = stringResource(R.string.action_remove_from_history),
+                                                    contentDescription = removeHistoryLabel,
                                                     tint = MaterialTheme.colorScheme.onErrorContainer,
                                                 )
                                             }
@@ -460,7 +461,7 @@ fun HistoryScreen(
                                                             onGoToRecording = {
                                                                 onOpenRecording(rec.provider, rec.reciterId, rec.editionId, rec.chapterId)
                                                             },
-                                                            removeLabel = context.getString(R.string.action_remove_from_history),
+                                                            removeLabel = removeHistoryLabel,
                                                             onRemove = { viewModel.removeSession(session) },
                                                         )
                                                     )
