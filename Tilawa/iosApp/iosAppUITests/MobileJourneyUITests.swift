@@ -84,9 +84,11 @@ final class MobileJourneyUITests: XCTestCase {
         app.buttons["Edit"].firstMatch.tap()
         func grip(_ cell: XCUIElement) -> XCUICoordinate {
             cell.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
-                .withOffset(CGVector(dx: -24, dy: 0))
+                .withOffset(CGVector(dx: -30, dy: 0))
         }
-        grip(lower).press(forDuration: 0.5, thenDragTo: grip(upper), withVelocity: .slow, thenHoldForDuration: 0.5)
+        // Let the row lift, then drag past the upper row's midpoint.
+        let destination = grip(upper).withOffset(CGVector(dx: 0, dy: -upper.frame.height / 4))
+        grip(lower).press(forDuration: 1, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.5)
         app.buttons["Done"].firstMatch.tap()
         XCTAssertLessThan(lower.frame.midY, upper.frame.midY)
         capture("LibraryReordered")
