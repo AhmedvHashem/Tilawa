@@ -192,7 +192,7 @@ def execute(target, action, flags):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("build", "screenshots", "sync", "clean", "prune"))
-    parser.add_argument("targets", nargs="*", help="mac windows linux (or ubuntu), or all")
+    parser.add_argument("targets", nargs="*", help="mac windows linux or all")
     parser.add_argument("--wait", type=int)
     parser.add_argument("--build-only", action="store_true", help="already implied by build")
     options = ["--core", "--no-test", "--smoke", "--flatpak", "--flatpak-smoke", "--deb", "--rpm"]
@@ -203,7 +203,7 @@ def main():
     if targets == ["all"] or (not targets and args.action == "screenshots"):
         targets = list(TARGETS)
     if set(targets) - set(TARGETS):
-        parser.error("expected mac, windows, linux, ubuntu or all")
+        parser.error("expected mac, windows, linux or all")
     flags = args.flags or []
     if args.action != "build" and (flags or args.build_only):
         parser.error("build options require build")
