@@ -14,7 +14,7 @@ struct NameLink<Label: View>: View {
             label(isHovered)
         }
         .buttonStyle(PressFeedback(.link))
-        .onHover { isHovered = $0 }
+        .trackHover($isHovered)
         .linkPointer()
         .accessibilityAddTraits(.isLink)
     }

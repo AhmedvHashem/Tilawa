@@ -96,6 +96,7 @@ struct CollectionView: View {
             .padding(.top, 26)
             .padding(.bottom, 32)
         }
+        .pauseHoverDuringMotion()
     }
 
     private func hero(_ collection: RecitationCollection, playable: [QueueItem], now: Date) -> some View {

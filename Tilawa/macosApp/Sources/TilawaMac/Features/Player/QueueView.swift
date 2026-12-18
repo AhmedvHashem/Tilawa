@@ -2,6 +2,8 @@ import SwiftUI
 
 struct QueueView: View {
     var isPresented = true
+    private static let rowHeight: CGFloat = 49
+    private static let spacing: CGFloat = 4
 
     @EnvironmentObject private var nowPlaying: NowPlaying
     @Environment(\.tilawaAccent) private var accent
@@ -16,10 +18,10 @@ struct QueueView: View {
 
         // The scroll view is the panel's root so the whole list passes under the toolbar's glass.
         ScrollView {
-            // Not lazy: Now Playing's place must be known in the same layout that moves it.
-            VStack(alignment: .leading, spacing: 4) {
+            // Keep the pin in eager layout even when both lists extend far offscreen.
+            VStack(alignment: .leading, spacing: Self.spacing) {
                 playedSection(playedEntries)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Self.spacing) {
                     nowPlayingSection(hasPlayed: !playedEntries.isEmpty)
                     upNextSection(upcomingEntries)
                 }
@@ -34,6 +36,7 @@ struct QueueView: View {
             .padding(.horizontal, 12)
             .padding(.bottom, 12)
         }
+        .pauseHoverDuringMotion()
         .modifier(VisibleHeight(height: $viewportHeight))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onChange(of: dragging) { if let id = $0 { selection = id } }
@@ -44,10 +47,11 @@ struct QueueView: View {
         if !entries.isEmpty {
             sectionTitle("Listened")
                 .padding(.top, 8)
-            ForEach(entries) { entry in
-                playedRow(entry)
-                    .id(entry.id)
+            LazyVStack(alignment: .leading, spacing: Self.spacing) {
+                ForEach(entries) { entry in playedRow(entry) }
             }
+            // The header needs an exact offset before the lazy stack measures any rows.
+            .frame(height: CGFloat(entries.count) * (Self.rowHeight + Self.spacing) - Self.spacing)
         }
     }
 
@@ -97,11 +101,13 @@ struct QueueView: View {
                 .padding(.horizontal, 4)
                 .padding(.top, 6)
         } else {
-            ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                queueRow(entry, previous: index > 0 ? entries[index - 1].id : nil,
-                         next: index + 1 < entries.count ? entries[index + 1].id : nil)
-                    .reorderable(entry.id, order: { nowPlaying.upcoming.map(\.id) }, spacing: 4, dragging: $dragging, lift: lift,
-                                 move: nowPlaying.moveQueued)
+            LazyVStack(alignment: .leading, spacing: Self.spacing) {
+                ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                    queueRow(entry, previous: index > 0 ? entries[index - 1].id : nil,
+                             next: index + 1 < entries.count ? entries[index + 1].id : nil)
+                        .reorderable(entry.id, order: { nowPlaying.upcoming.map(\.id) },
+                                     spacing: Self.spacing, dragging: $dragging, lift: lift, move: nowPlaying.moveQueued)
+                }
             }
         }
     }
@@ -160,7 +166,7 @@ struct QueueView: View {
             titleWeight: .semibold,
             spacing: 5,
             horizontalPadding: 7,
-            height: 49,
+            height: Self.rowHeight,
             cornerRadius: 9,
             select: select,
             play: play,

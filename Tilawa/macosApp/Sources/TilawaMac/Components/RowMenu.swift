@@ -21,7 +21,7 @@ struct RowMenu<Actions: View>: View {
         .menuIndicator(.hidden)
         .frame(width: width, height: 28)
         .background(Color.primary.opacity(isHovered ? 0.07 : 0), in: Capsule())
-        .onHover { isHovered = $0 }
+        .trackHover($isHovered)
         .overlay {
             Image(systemName: "ellipsis")
                 .foregroundStyle(isRowHovered ? accent : Theme.labelSecondary)
@@ -50,6 +50,6 @@ private struct RowHoverTracking: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.isRowHovered, isHovered)
-            .onHover { isHovered = $0 }
+            .trackHover($isHovered)
     }
 }

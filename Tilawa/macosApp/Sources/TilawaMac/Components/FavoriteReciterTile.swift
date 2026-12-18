@@ -58,7 +58,7 @@ struct FavoriteReciterTile: View {
             .help("Remove from Favorites")
             .accessibilityLabel("Remove \(reciter?.displayName ?? favorite.displayName) from Favorites")
         }
-        .onHover { isHovered = $0 }
+        .trackHover($isHovered)
         .accessibilityLabel(reciter?.displayName ?? String(localized: "\(favorite.displayName), unavailable"))
 
         .accessibilityHint("Show this reciter’s recordings")

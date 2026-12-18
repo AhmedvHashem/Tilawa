@@ -162,6 +162,7 @@ struct RootView: View {
             NavigationStack(path: router.path) {
                 DetailRoot(
                     destination: router.current,
+                    isCovered: !router.path.wrappedValue.isEmpty,
                     userLibrary: userLibrary,
                     history: history
                 ) { collectionId in
@@ -254,6 +255,7 @@ private struct PlayerBarHost: View {
 /// alive across sidebar switches while hoisting the single toolbar and navigation title.
 private struct DetailRoot: View {
     let destination: AppRouter.Destination
+    let isCovered: Bool
     let userLibrary: UserLibrary
     let history: ListeningHistory
     let onDeleteCollection: (String) -> Void
@@ -319,6 +321,7 @@ private struct DetailRoot: View {
         let historyEmptyNow = destination == .history ? history.sessions.isEmpty : isHistoryEmpty
 
         detailStack
+            .modifier(FreezeSize(hidden: isCovered))
             .navigationTitle(navigationTitle(currentCollection: collection))
             .toolbar {
                 toolbarContent(currentCollection: collection, historyEmpty: historyEmptyNow)
@@ -466,7 +469,7 @@ private struct PersistentDestination: ViewModifier {
     func body(content: Content) -> some View {
         let look = isActive ? nil : hiddenLook
         content
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .modifier(FreezeSize(hidden: !isActive))
             .background(Theme.content)
             .opacity(isActive ? 1 : 0)
             .allowsHitTesting(isActive)
@@ -477,5 +480,25 @@ private struct PersistentDestination: ViewModifier {
             .environment(\.colorScheme, look?.scheme ?? colorScheme)
             .zIndex(isActive ? 1 : 0)
             .onChange(of: isActive) { active in hiddenLook = active ? nil : (colorScheme, accent) }
+    }
+}
+
+/// Keep the scroll view at its last visible size without giving the window a new minimum.
+/// Recording each size in a reference avoids invalidating the page on every resize tick.
+private struct FreezeSize: ViewModifier {
+    let hidden: Bool
+    private final class LastSize { var value: CGSize? }
+    @State private var lastSize = LastSize()
+
+    func body(content: Content) -> some View {
+        let frozen = hidden ? lastSize.value : nil
+        content
+            .frame(width: frozen?.width, height: frozen?.height)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+            .onGeometryChange(for: CGSize?.self) { [hidden] proxy in
+                hidden ? nil : proxy.size
+            } action: { size in
+                if let size, size.width > 0, size.height > 0 { lastSize.value = size }
+            }
     }
 }

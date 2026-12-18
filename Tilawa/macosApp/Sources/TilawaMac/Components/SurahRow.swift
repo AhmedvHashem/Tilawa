@@ -108,7 +108,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
             LongPressGesture(minimumDuration: .infinity, maximumDistance: 4)
                 .updating($isPressed) { pressing, state, _ in state = pressing }
         )
-        .onHover { isHovered = $0 }
+        .trackHover($isHovered)
         .contextMenu { actions() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(isDimmed ? String(localized: "\(spoken), listened") : spoken)
