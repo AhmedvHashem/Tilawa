@@ -12,6 +12,7 @@ Start with [agent instructions](../AGENTS.md) and the [setup runners](../setup/S
 | Why these constraints? | [Listening first](decisions/listening-first.md) · [Native platforms](decisions/native-platforms.md) · [Privacy](decisions/privacy.md) · [Timing compatibility](decisions/timing-compatibility.md) |
 | What has been verified? | [Parity and evidence](verification/parity.md) · [Release checklist](verification/release-checklist.md) |
 | What alternatives were explored? | [Research snapshots](research/). Recheck dated provider data before relying on it. |
+| When does the user switch development machines? | [Between tasks](memory/task-host.md) |
 
 ## Platform status
 
