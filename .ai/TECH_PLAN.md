@@ -229,7 +229,7 @@ Tasks:
 - [x] Bind the library destinations to the shared durable store (`History`, `Favorites`, and custom collections via `LibraryWriteQueue` + `UserLibrary`/`ListeningHistory`, with `Application Support/Tilawa` excluded from iCloud Backup).
 - [x] Implement every required state from `PRODUCT.md`, including no results and offline recovery.
 - [x] Add one isolated deterministic XCUITest for the primary journey (`MobileJourneyUITests` using `TILAWA_TEST_ISOLATION_ID` + local WAV fixture, including live seekbar drag verification) and focused tests for player lifecycle (`PlaybackControllerLifecycleTests`, 5 tests), plus 34 additional `iosAppTests` unit tests (39/39 simulator total, isolated via `TILAWA_STATE_DIR`).
-- [x] Run `iosAppTests` and `MobileJourneyUITests` on a hosted iOS simulator (`ci-ios.yml`).
+- [x] Run `iosAppTests` and `MobileJourneyUITests` on a hosted iOS simulator (`ci-apple.yml`).
 
 Acceptance: compact iPhone and regular iPad layouts verified on `iPhone 18 Pro` and `iPad Pro 13-inch (M5)` simulators (iOS 27.0), with all 36 `iosAppTests` (including real `AVAudioSession`/`AVPlayer` lifecycle tests) passing on physical `iPhone 13 Pro Max` (iOS 27.2.1); full T5 acceptance still requires consented app payload verification, physical iPad hardware, manual Lock Screen media widget + live system interruption + background surah auto-advance + AirPods unplug + airplane-mode Retry pass on device, and release signing.
 

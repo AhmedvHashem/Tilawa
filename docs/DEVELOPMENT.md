@@ -1,6 +1,6 @@
 # Developing Tilawa
 
-[![macOS](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-macos.yml?event=pull_request&label=macOS)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-macos.yml)
+[![Apple](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-apple.yml?event=pull_request&label=Apple)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-apple.yml)
 [![Windows](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-windows.yml?event=pull_request&label=Windows)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-windows.yml)
 [![Linux](https://img.shields.io/github/actions/workflow/status/AhmedvHashem/Tilawa/ci-linux.yml?event=pull_request&label=Linux)](https://github.com/AhmedvHashem/Tilawa/actions/workflows/ci-linux.yml)
 ![Kotlin Multiplatform 2.5.0](https://img.shields.io/badge/Kotlin_Multiplatform-2.5.0-7F52FF?logo=kotlin&logoColor=white)
@@ -76,7 +76,9 @@ python3 Tilawa/scripts/check_content.py
 .\setup\dev-win.ps1 -Core -BuildOnly
 ```
 
-CI runs on pull requests, pushes to `main` and manual runs. It verifies the bundled Quran content, checks that the generated design tokens match `design/tokens.json`, and builds macOS, Windows, and Linux in separate workflows. The platform builds skip changes that touch only `docs/`, `.ai/`, `website/` or Markdown files. The hosted workflows currently cover desktop: [Quran content](../.github/workflows/ci-content.yml) · [macOS](../.github/workflows/ci-macos.yml) · [Windows](../.github/workflows/ci-windows.yml) · [Linux](../.github/workflows/ci-linux.yml)
+CI runs on pull requests, pushes to `main` and manual runs. It verifies the bundled Quran content and checks that generated design tokens match `design/tokens.json`. The [Apple workflow](../.github/workflows/ci-apple.yml) runs iOS and macOS as parallel jobs. Platform builds skip changes that touch only `docs/`, `.ai/`, `website/`, `design/explorations/` or Markdown files.
+
+[Quran content](../.github/workflows/ci-content.yml) · [Apple](../.github/workflows/ci-apple.yml) · [Windows](../.github/workflows/ci-windows.yml) · [Linux](../.github/workflows/ci-linux.yml) · [Android](../.github/workflows/ci-android.yml)
 
 ### Design tokens and boards
 
