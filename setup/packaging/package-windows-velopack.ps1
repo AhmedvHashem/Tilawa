@@ -3,8 +3,8 @@
     Publishes Tilawa for Windows x64 and packages a Velopack Setup.exe installer plus update packages.
 
 .EXAMPLE
-    .\setup\package-windows-velopack.ps1 -Version 0.2.1 -OutputDir .\dist
-    .\setup\package-windows-velopack.ps1 -Version 0.2.2 -OutputDir .\dist -PreviousReleasesDir .\prev -Sign
+    .\setup\packaging\package-windows-velopack.ps1 -Version 0.2.1 -OutputDir .\dist
+    .\setup\packaging\package-windows-velopack.ps1 -Version 0.2.2 -OutputDir .\dist -PreviousReleasesDir .\prev -Sign
 #>
 [CmdletBinding()]
 param(
@@ -19,7 +19,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$RepoDir = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$RepoDir = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $ProjectPath = Join-Path $RepoDir 'Tilawa\windowsApp\TilawaWindows.csproj'
 $IconPath = Join-Path $RepoDir 'Tilawa\windowsApp\Assets\AppIcon.ico'
 

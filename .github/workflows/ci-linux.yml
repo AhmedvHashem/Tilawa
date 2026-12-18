@@ -28,6 +28,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check setup scripts and workspace routing
+        working-directory: .
+        run: |
+          git ls-files -z 'setup/*.py' | xargs -0 python3 -m py_compile
+          python3 -m unittest discover -s setup
+          git ls-files -z 'setup/*.sh' | xargs -0 -n1 bash -n
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -62,10 +68,10 @@ jobs:
           publish_dir="$RUNNER_TEMP/linux-publish"
           out_dir="$RUNNER_TEMP/linux-packages"
           dotnet publish linuxApp/TilawaLinux.csproj -c Release -r linux-x64 --self-contained true -o "$publish_dir"
-          deb=$(../setup/package-linux-deb.sh --version 0.2.0 --publish-dir "$publish_dir" --output "$out_dir")
+          deb=$(../setup/packaging/package-linux-deb.sh --version 0.2.0 --publish-dir "$publish_dir" --output "$out_dir")
           dpkg-deb --info "$deb"
           dpkg-deb --contents "$deb" | grep -q '/opt/tilawa/TilawaLinux'
-          rpm_pkg=$(../setup/package-linux-rpm.sh --version 0.2.0 --publish-dir "$publish_dir" --output "$out_dir")
+          rpm_pkg=$(../setup/packaging/package-linux-rpm.sh --version 0.2.0 --publish-dir "$publish_dir" --output "$out_dir")
           rpm -qpi "$rpm_pkg"
           rpm -qpl "$rpm_pkg" | grep -q '/opt/tilawa/TilawaLinux'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

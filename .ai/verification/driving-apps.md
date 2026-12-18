@@ -5,7 +5,7 @@ How to drive Tilawa on macOS, Windows and Linux from macOS to check live behavio
 ## Safety rules
 
 - **Match controls by exact name.** Star buttons carry the reciter's name ("Remove from Favorites · Abdul Basit Abdul Samad" on Linux, "Remove X from Favorites" on Windows), so a substring match on a reciter name can press the star and change the user's library. Use `name == "Abdul Basit Abdul Samad"`. On Windows go to Reciters first, because Home lists no reciter cards above the fold.
-- **Bind the harness to the PID it launched** and abort if any other `TilawaWindows` is running. Another agent's `screenshots.sh` can quit the QA instance and open the real-profile build mid-run, which once made scripted steps remove a real History entry.
+- **Bind the harness to the PID it launched** and abort if any other `TilawaWindows` is running. Another agent running `python3 setup/workspace.py screenshots` can quit the QA instance and open the real-profile build mid-run, which once made scripted steps remove a real History entry.
 - **Back up and restore real-profile files** that an isolated run still touches (see Windows below).
 - **Restore macOS preferences after UI automation.** `defaults import com.hashem.Tilawa <plist>` exits 0 but changes nothing, and the sandboxed Bash tool cannot write prefs through `cfprefsd`. Write `AppleLanguages` (as an array), `accent` and `appearance` back with `defaults write` outside the sandbox, then `defaults read` them to confirm. Benches that switch to Arabic and cycle accents otherwise leave the user's real app changed.
 
@@ -18,7 +18,7 @@ How to drive Tilawa on macOS, Windows and Linux from macOS to check live behavio
 
 ## Windows (`hashem-windows`)
 
-SSH runs in Session 0, so UI Automation (PowerShell `UIAutomationClient`) must run as an Interactive scheduled task, the same way `setup/screenshot-windows.ps1` does. Pass the steps in a file, not inline, because quoting drops commas. Capture with `screenshot-windows.ps1 -Capture -OutDir … -CaptureExe …`.
+SSH runs in Session 0, so UI Automation (PowerShell `UIAutomationClient`) must run as an Interactive scheduled task, the same way `setup/capture/screenshot-windows.ps1` does. Pass the steps in a file, not inline, because quoting drops commas. Capture with `screenshot-windows.ps1 -Capture -OutDir … -CaptureExe …`.
 
 - Useful names: `test, 4` (collection ListItem), `Play All`, `Play <Surah>`, `Next Surah (Ctrl+Right)`, `Pause (Space)`, `Clear Upcoming Queue`, `Queue actions for <Surah>` then `Remove from Queue`, and the queue toggle (AutomationId `Toggle`).
 - With the queue open, `Play <Surah>` finds the queue's row first. Use `Play All` to start a queue from the page. A fresh launch opens Home, so press `test, 4` before `Play All`.
@@ -50,7 +50,7 @@ AT-SPI `do_action` and UIA `Invoke` press a button without focusing it, and GTK 
 
 ## When captures lie
 
-- On Windows, `screenshots.sh windows` once returned a stale early frame (no Home sections, empty player) and later only all-black frames while the app ran fine. Confirm what is on screen with a UIA dump (`AutomationElement.FindAll` on the main window, run as an Interactive task) before calling a UI bug.
+- On Windows, the screenshot runner once returned a stale early frame (no Home sections, empty player) and later only all-black frames while the app ran fine. Confirm what is on screen with a UIA dump (`AutomationElement.FindAll` on the main window, run as an Interactive task) before calling a UI bug.
 - On a locked Mac, `screencapture` fails ("could not create image from rect"). A temporary hook that renders the window with `cacheDisplay` to a PNG path from an env var works: `open -n --env VAR=path app`, then `open app` again, because the reopen event creates the window. Delete the hook afterwards.
 
 ## One-frame jumps

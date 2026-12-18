@@ -10,7 +10,7 @@ fi
 
 mkdir -p "$output"
 output=$(cd "$output" && pwd)
-cd "$(dirname "${BASH_SOURCE[0]}")/../Tilawa/macosApp"
+cd "$(dirname "${BASH_SOURCE[0]}")/../../Tilawa/macosApp"
 
 swift build --configuration release --product TilawaMac
 bin_dir=$(swift build --configuration release --show-bin-path)

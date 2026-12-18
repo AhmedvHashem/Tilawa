@@ -21,6 +21,7 @@ apt_packages=(
     openssh-client
     openssh-server
     elfutils
+    rpm
     flatpak
     flatpak-builder
     libglib2.0-bin

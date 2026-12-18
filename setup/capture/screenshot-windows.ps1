@@ -6,10 +6,10 @@
     OpenSSH runs in Session 0, which has no desktop. This script builds through dev-win.ps1, then
     starts TilawaWindows and itself (-Capture) as Interactive scheduled tasks, which run in the
     signed-in user's session. It writes windows-full.png and windows-app.png to -OutDir.
-    setup/screenshots.sh calls it.
+    The workspace runner calls this script.
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File setup\screenshot-windows.ps1 -OutDir C:\shots -Wait 10
+    powershell -ExecutionPolicy Bypass -File setup\capture\screenshot-windows.ps1 -OutDir C:\shots -Wait 10
 #>
 [CmdletBinding()]
 param(
@@ -20,8 +20,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$SetupDir = Split-Path $PSScriptRoot
+$RepoDir = Split-Path $SetupDir
 # Windows PowerShell leaves $PSScriptRoot empty in parameter defaults.
-if (-not $OutDir) { $OutDir = Join-Path (Split-Path $PSScriptRoot) 'build\screenshots' }
+if (-not $OutDir) { $OutDir = Join-Path $RepoDir 'build\screenshots' }
 
 if ($Capture) {
     try {
@@ -101,9 +103,9 @@ Remove-Item (Join-Path $OutDir 'windows-*') -ErrorAction SilentlyContinue
 # running build would only show its own window.
 Get-Process TilawaWindows -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep -Seconds 1
-& (Join-Path $PSScriptRoot 'dev-win.ps1') -BuildOnly
+& (Join-Path $SetupDir 'dev-win.ps1') -BuildOnly
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$tilawaDir = Join-Path (Split-Path $PSScriptRoot) 'Tilawa'
+$tilawaDir = Join-Path $RepoDir 'Tilawa'
 $targetDll = (dotnet msbuild (Join-Path $tilawaDir 'windowsApp\TilawaWindows.csproj') -nologo -getProperty:TargetPath).Trim()
 $exe = [System.IO.Path]::ChangeExtension($targetDll, '.exe')
 

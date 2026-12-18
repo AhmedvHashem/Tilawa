@@ -4,23 +4,24 @@ Start a task on any Apple Silicon Mac, Windows x64 or Ubuntu x64 (26.04+) develo
 
 Gradle runs the build on **JDK 26**. CI installs it directly. The setup scripts supply a bootstrap JDK to launch the wrapper. If Gradle cannot find JDK 26 locally, it downloads Temurin into the Gradle user home on the first build. Android still targets Java 11 bytecode.
 
-## Scripts in this directory
+## Directory guide
 
-| File | Purpose |
+Run commands from the repository root. Platform installers live in `setup/bootstrap/`.
+
+| Task | Entry point |
 |---|---|
-| `setup.sh` | Auto-detects the OS and runs the matching setup script (macOS, Ubuntu, or Windows Git Bash). |
-| `setup-mac.sh` | Idempotent macOS Apple Silicon bootstrap (Xcode check, Homebrew, bootstrap JDK 21, Python 3, Mutagen). |
-| `setup-ubuntu.sh` | Idempotent Ubuntu 26.04+ `x64` bootstrap (apt deps, GTK 4/libadwaita, GStreamer, bootstrap JDK 21, .NET 10, Flatpak GNOME 51, OpenSSH). |
-| `setup-windows.ps1` | Idempotent Windows `x64` bootstrap (Git, bootstrap JDK 21, .NET 10, Python 3 via `winget`, plus Developer Mode / RDP / OpenSSH checks). |
-| `dev-mac.sh` | Fast macOS build/run loop (`--core`, `--no-test`, `--tokens`, `--smoke`, `--build-only`, `--attach`). |
-| `dev-win.ps1` | Fast Windows unpackaged Debug loop (`-Core`, `-NoTest`, `-Smoke`, `-BuildOnly`, `-Attach`). |
-| `dev-linux.sh` | Fast Ubuntu native + Flatpak loop (`--core`, `--no-test`, `--smoke`, `--flatpak`, `--flatpak-smoke`, `--deb`, `--rpm`, `--build-only`, `--attach`). |
-| `workspace.py` | Cross-platform entry point for local and remote desktop checks, screenshot capture and cleanup. |
-| `build_host.py` | Runs the native checks on a target. The entry point sends it over SSH, so the target needs no pre-existing mirror. |
-| `remote.sh`, `screenshots.sh` | Unix shortcuts for `workspace.py build` and `workspace.py screenshots`. |
-| `install_mutagen.py` | Installs the checksum-verified x64 client and agent bundle on Windows and Ubuntu. |
+| Install prerequisites | `./setup/setup.sh` on macOS, Ubuntu or Git Bash. Use `.\setup\bootstrap\setup-windows.ps1` in PowerShell. |
+| Build, sync, capture or clean a worktree | `python3 setup/workspace.py --help` (use `python` on Windows) |
+| Build and launch on this desktop | `./setup/dev-mac.sh`, `./setup/dev-linux.sh` or `.\setup\dev-win.ps1`. Use `--attach` or `-Attach` to keep the terminal attached. |
 
-All setup scripts check each component before installing and are safe to re-run. All `dev-*` runners launch the app **detached** so your terminal returns immediately (pass `--attach` / `-Attach` to keep logs attached to the terminal).
+| Location under `setup/` | Contents |
+|---|---|
+| [bootstrap/](bootstrap/) | Platform installers and the checksum-verified Mutagen installer for Windows and Ubuntu. The installers check existing components before installing. |
+| [capture/](capture/) | Desktop screenshot scripts and the Windows [WinCapture](capture/win-capture/) helper. |
+| [packaging/](packaging/) | macOS bundling and signing, Windows MSIX and Velopack installers, and Linux Flatpak, DEB and RPM packages. |
+| [publishing/](publishing/) | [build-linux-repos.sh](publishing/build-linux-repos.sh) generates signed APT and DNF repositories from published DEB and RPM packages. |
+| [build_host.py](build_host.py) | Worker run locally or sent over SSH before the first sync. Keep it self-contained. |
+| [test_workspace.py](test_workspace.py) | Offline tests for the workspace runner. Run `python3 -m unittest discover -s setup`. |
 
 ---
 
@@ -36,18 +37,16 @@ All setup scripts check each component before installing and are safe to re-run.
 ### Bootstrap each machine
 - **macOS:**
   ```bash
-  chmod +x setup/*.sh
   ./setup/setup.sh
   ```
 - **Ubuntu 26.04 (`x64`):**
   ```bash
-  chmod +x setup/*.sh
   ./setup/setup.sh
   ```
 - **Windows (`x64`):**
   - Fresh PowerShell (before Git Bash is installed):
     ```powershell
-    .\setup\setup-windows.ps1
+    .\setup\bootstrap\setup-windows.ps1
     ```
   - Or from Git Bash:
     ```bash
@@ -88,6 +87,8 @@ Run each command from the repository root on the indicated host. For an interact
 
 The macOS build-only runner also runs the Swift feature tests in `Tilawa/macosApp/Tests`. Use `--no-test` for a compile-only iteration.
 
+For Linux packages, use `python3 setup/workspace.py build linux --deb`, `--rpm` or `--flatpak` with one format per run. Existing Ubuntu hosts need the `rpm` package for `rpmbuild`. Re-run `./setup/setup.sh` on Ubuntu to install missing prerequisites.
+
 ### Shared KMP core edit (`Tilawa/shared`)
 
 Append the core flag to the build or smoke command to rebuild the native bridge and run the host’s Kotlin tests. For rapid iteration, `--no-test` or `-NoTest` skips tests. Each runner also turns the core flag on by itself when a file under `Tilawa/shared/src`, `shared/build.gradle.kts` or `gradle/libs.versions.toml` is newer than its last core build, so a forgotten flag never runs an old core.
@@ -97,6 +98,12 @@ On Ubuntu, run `./setup/dev-linux.sh --flatpak-smoke` for the headless Flatpak a
 The macOS runner exports the local Swift package to `Tilawa/shared/build/SwiftPackage/Release` before SwiftPM resolves it. iOS runs `:shared:embedSwiftExportForXcode` directly from Xcode. The minimum versions are macOS 15 and iOS 18. Run `:shared:packNuget` on Windows or Linux. Applying the NuGet generator on macOS would also export its C# bridge through Swift Export.
 
 Both Apple apps build Sentry from source through `SentrySPM`. If a macOS build reports duplicate Sentry declarations after switching from the binary SDK, check the “previous definition” path. If it points into an old `Sentry.framework` in SwiftPM’s build products, run `(cd Tilawa/macosApp && swift package clean)` once before rebuilding.
+
+### Desktop packaging and publishing
+
+- **macOS** — [package-mac.sh](packaging/package-mac.sh) builds the release bundle. Development builds and previews use [sign-mac.sh](packaging/sign-mac.sh) for ad hoc signing. Production releases use the same script with a Developer ID before notarization.
+- **Windows** — The [desktop release workflow](../.github/workflows/desktop-release.yml) runs [package-windows-velopack.ps1](packaging/package-windows-velopack.ps1) for the standalone installer and [package-windows-msix.ps1](packaging/package-windows-msix.ps1) for signed MSIX packages.
+- **Linux** — The development runner calls [package-linux-flatpak.sh](packaging/package-linux-flatpak.sh), [package-linux-deb.sh](packaging/package-linux-deb.sh) or [package-linux-rpm.sh](packaging/package-linux-rpm.sh) for the requested format. The [update feed workflow](../.github/workflows/publish-update-feeds.yml) downloads published packages and rebuilds the repositories separately.
 
 ### Design token edit (`design/tokens.json`)
 Regenerate the platform outputs in the task worktree.
@@ -158,7 +165,7 @@ python3 setup/workspace.py prune                      # retire copies for remove
 
 On first use, each remote gets a one-way Mutagen session and a private `~/.tilawa-build/<source-OS>-<hash>/src` tree. The hash identifies the originating machine and absolute worktree path, independent of the branch name. Only `Tilawa/`, `setup/` and `design/` inputs sync. Git metadata, local properties, signing files and build outputs stay local. Never put secrets in the source tree. Each target's session is flushed and checked for errors before building. Logs go to `build/logs/<target>.log` in the originating worktree. Shared dependency downloads can be cached across tasks, while NuGet packages containing the checkout-specific native core stay separate.
 
-Remove worktrees normally after finishing a task. The next remote command on that host automatically prunes sessions and marked remote copies for missing worktree paths. Run `clean` before reusing a path or changing host aliases. If a target is offline or Windows still has a binary open, retry cleanup once available. Cleanup never removes the source worktree. For troubleshooting, run `mutagen sync list --label-selector tilawa=worktree`. Run `python3 -m unittest discover -s setup` to check routing, sync failures and cleanup without contacting other hosts.
+Remove worktrees normally after finishing a task. The next remote command on that host automatically prunes sessions and marked remote copies for missing worktree paths. Run `clean` before reusing a path or changing host aliases. If a target is offline or Windows still has a binary open, retry cleanup once available. Cleanup never removes the source worktree. For troubleshooting, run `mutagen sync list --label-selector tilawa=worktree`.
 
 ### Working through T3 Code
 
@@ -203,9 +210,9 @@ For each machine the script flushes Mutagen (for remote targets), builds the cur
 
 The app stays open afterwards. For remote macOS captures, the SSH process also needs access to the desktop and Screen Recording permission. A denied permission fails that target.
 
-How each side reaches the desktop:
+The platform scripts in [capture/](capture/) reach each desktop as follows.
 - **macOS** (`screenshot-mac.sh`): checks Screen Recording permission (`CGPreflightScreenCaptureAccess`), builds and opens `Tilawa.app` through `dev-mac.sh`, brings the window to the front, finds its `CGWindowID` and display bounds via CoreGraphics, and runs `screencapture -x -R` (that display) and `screencapture -x -o -l` (window without drop shadow).
-- **Windows** (`screenshot-windows.ps1`, `win-capture/`): SSH runs in Session 0, which has no desktop. The script builds `setup/win-capture/WinCapture.csproj`, starts TilawaWindows, then runs itself with `-Capture` as *Interactive* scheduled tasks in the signed-in user's session, removing both tasks afterwards. Before capturing, it pulses display/input wake (`SetThreadExecutionState` and a zero-delta `SendInput`), restores and raises Tilawa above other windows, captures the window (`DWMWA_EXTENDED_FRAME_BOUNDS` crop) and its monitor via `Windows.Graphics.Capture`, and samples the client interior with up to 3 retries so an idle/blank DWM swapchain fails cleanly instead of writing a black PNG. Headless screenshot hosts should keep AC display sleep disabled (`powercfg /change monitor-timeout-ac 0`).
+- **Windows** (`screenshot-windows.ps1`, `win-capture/`): SSH runs in Session 0, which has no desktop. The script builds `setup/capture/win-capture/WinCapture.csproj`, starts TilawaWindows, then runs itself with `-Capture` as *Interactive* scheduled tasks in the signed-in user's session, removing both tasks afterwards. Before capturing, it pulses display/input wake (`SetThreadExecutionState` and a zero-delta `SendInput`), restores and raises Tilawa above other windows, captures the window (`DWMWA_EXTENDED_FRAME_BOUNDS` crop) and its monitor via `Windows.Graphics.Capture`, and samples the client interior with up to 3 retries so an idle/blank DWM swapchain fails cleanly instead of writing a black PNG. Headless screenshot hosts should keep AC display sleep disabled (`powercfg /change monitor-timeout-ac 0`).
 - **Ubuntu** (`screenshot-linux.py`): it takes `WAYLAND_DISPLAY` and the session bus from the systemd user manager, launches through `dev-linux.sh`, captures the screen through the screenshot portal (`org.freedesktop.portal.Screenshot`, non-interactive) and records the focused window, which is Tilawa just after launch, through Mutter's screencast API and a one-frame GStreamer `pipewiresrc` pipeline. The window frame arrives inside a screen-sized transparent buffer, so the script crops it to the window's opaque area.
 
 Requirements:
@@ -226,6 +233,6 @@ Requirements:
 
 - **Local NuGet cache** — Each checkout restores packages into `Tilawa/build/nuget-packages`. The Windows and Linux runners evict only `tilawa.core` before each build because the generated package keeps version `0.2.0`. For manual restores after rebuilding the core, remove that subdirectory first. If you set `NUGET_PACKAGES`, use a separate absolute path per checkout. It overrides the default for both NuGet and the runners.
 - **Ubuntu 26.04 native vs. Flatpak:** Ubuntu 26.04 ships GTK 4.20+ and libadwaita 1.8+, so `dev-linux.sh` runs directly via `dotnet run` for instant UI iteration. Use `--flatpak` or `--flatpak-smoke` before PRs/releases to match CI and the GNOME 51 Flatpak runtime.
-- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `./setup/screenshots.sh windows` opens the build on the signed-in desktop from another host without an RDP terminal, and a T3 Code thread on the Windows machine already runs in that session.
+- **Windows SSH vs. interactive GUI:** Debug builds run unpackaged (`WindowsPackageType=None`). Windows OpenSSH sessions run headlessly (Session 0), so use SSH for `-BuildOnly`, `-Smoke`, and Gradle tests, and run `.\setup\dev-win.ps1` inside your RDP desktop session to inspect the live WinUI window and audio. `python3 setup/workspace.py screenshots windows` opens the build on the signed-in desktop from another host without an RDP terminal, and a T3 Code thread on the Windows machine already runs in that session.
 - **Mutagen needs `cmd.exe` as the Windows SSH shell:** Mutagen 0.18 cannot install its agent when Windows OpenSSH's default shell is PowerShell. In an elevated PowerShell, run `Set-ItemProperty HKLM:\SOFTWARE\OpenSSH -Name DefaultShell -Value C:\Windows\System32\cmd.exe`. The `ssh … "powershell -File …"` commands above work under either shell.
 - **Windows as source** — Git checks out Unix scripts with LF endings via `.gitattributes`. The remote runner restores executable permissions on Unix targets. If Git for Windows is installed in its default location, the runner uses its SSH client to avoid hangs with redirected output.

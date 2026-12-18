@@ -106,7 +106,7 @@ mutagen.yml
 mutagen.yml.lock
 __pycache__/
 
-# Local output, such as setup/screenshots.sh captures
+# Local build logs and desktop screenshots
 /build/
 
 # Local design explorations and HTML drafts
