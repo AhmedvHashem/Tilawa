@@ -2,7 +2,7 @@
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-repo_dir=$(cd "$script_dir/.." && pwd)
+repo_dir=$(cd "$script_dir/../.." && pwd)
 app_dir="$repo_dir/Tilawa/linuxApp"
 
 version="${TILAWA_VERSION:-0.2.0}"
@@ -13,7 +13,7 @@ gpg_public_key_file=""
 
 usage() {
     cat <<'EOF'
-Usage: setup/package-linux-deb.sh [options]
+Usage: setup/packaging/package-linux-deb.sh [options]
 
 Options:
   --version <X.Y.Z>        Package version (default: TILAWA_VERSION or 0.2.0)

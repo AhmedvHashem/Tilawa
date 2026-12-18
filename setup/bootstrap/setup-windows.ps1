@@ -84,7 +84,7 @@ if (Get-Command python -ErrorAction SilentlyContinue) {
     & python (Join-Path $PSScriptRoot 'install_mutagen.py')
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } else {
-    $pending += 'Run python setup/install_mutagen.py from a fresh shell once Python is on PATH.'
+    $pending += 'Run python setup/bootstrap/install_mutagen.py from a fresh shell once Python is on PATH.'
 }
 
 $devMode = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Name 'AllowDevelopmentWithoutDevLicense' -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense

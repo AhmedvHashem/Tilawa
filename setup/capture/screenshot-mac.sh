@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Builds, opens and captures the macOS app on the current desktop: the display it is on
-# (mac-full.png) and the Tilawa window alone (mac-app.png). setup/screenshots.sh calls it.
+# (mac-full.png) and the Tilawa window alone (mac-app.png). The workspace runner calls this script.
 #
-#   ./setup/screenshot-mac.sh [OUT_DIR] [WAIT_SECONDS]
+#   ./setup/capture/screenshot-mac.sh [OUT_DIR] [WAIT_SECONDS]
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo_dir="$(cd "$script_dir/.." && pwd)"
+repo_dir="$(cd "$script_dir/../.." && pwd)"
 out_dir="${1:-$repo_dir/build/screenshots}"
 wait="${2:-10}"
 app="$repo_dir/Tilawa/macosApp/.build/Tilawa.app"
