@@ -1,12 +1,12 @@
 # Tilawa roadmap
 
-Updated 2026-12-16. Tilawa helps people find a particular recitation, listen without interruption and return to the right place. [Product](PRODUCT.md) defines v1. The [product](PRODUCT_PLAN.md) and [technical](TECH_PLAN.md) plans track delivery.
+Updated 2026-12-19. Tilawa helps people find a particular recitation, listen without interruption and return to the right place. [Product](PRODUCT.md) defines v1. The [product](PRODUCT_PLAN.md) and [technical](TECH_PLAN.md) plans track delivery.
 
 ## Committed for v1
 
 **Next milestone — five-platform release validation (P11 and T8).** Android and iOS now implement the [mobile listening journey](verification/parity.md#mobile-first-journey). T4 and T5 remain open until the installed apps pass acceptance.
 
-1. **Catch regressions on all five platforms.** Add Android and iOS build and test jobs alongside the desktop and Quran content checks. Compare the mobile players with the updated desktop favorite button and surah display. Verify that recording selection, bilingual search, queue edits and safe resume behave consistently.
+1. **Catch regressions on all five platforms.** Hosted CI now builds and tests Android (`ci-android.yml`) and iOS (`ci-apple.yml`) alongside the desktop and Quran content checks. Run the Android instrumentation tests on a hosted emulator, since the lane only builds them today. Compare the mobile players with the updated desktop favorite button and surah display. Verify that recording selection, bilingual search, queue edits and safe resume behave consistently.
 2. **Finish device testing and signing.** On both mobile platforms, test calls, headset disconnection and physical tablet layouts. Check Arabic keyboard input on Android and Lock Screen controls, background auto-advance and offline recovery on iOS. Verify what each app sends to Sentry after consent and that sending stops after withdrawal. Sign the release candidates.
 3. **Validate installed packages.** Run the [release checklist](verification/release-checklist.md) in English and Arabic on all five targets. Include macOS and Linux network recovery, Linux sleep and wake, and clean installs and upgrades. Record results by build in the [platform matrix](verification/parity.md#platform-matrix) before closing P11 and T8.
 
