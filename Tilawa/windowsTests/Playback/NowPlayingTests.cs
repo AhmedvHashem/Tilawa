@@ -170,5 +170,15 @@ public static partial class Program
         queue.SaveSession();
         Assert(history.Sessions is [{ PositionMs: 1500, DurationMs: 60000 } session] && session.Recording.ChapterId == 2,
             "A started surah is saved at its position and duration");
+
+        queue.Play(items, start: 0);
+        queue.RepeatsSurah = true;
+        queue.OnPlayerFinished();
+        Assert(queue.Current?.Chapter.Id == 1, "Repeat Surah keeps the surah when it ends");
+        queue.NextSurah();
+        Assert(queue.Current?.Chapter.Id == 2, "Next still moves on with Repeat Surah on");
+        queue.RepeatsSurah = false;
+        queue.OnPlayerFinished();
+        Assert(queue.Current?.Chapter.Id == 3, "The end of a surah moves on with Repeat Surah off");
     }
 }

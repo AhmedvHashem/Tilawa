@@ -16,7 +16,7 @@ The order below guides research and planning. No release date or implementation 
 
 ### Listening controls
 
-Try **Stop after this surah** in the queue or player menu first. Limit it to the current session. Then consider a sleep timer and repeat-current-surah. Define manual skip, queue edits, interruptions and reset behavior before adding controls. Only persist preferences listeners deliberately choose to keep.
+Repeat Surah shipped early on 2026-12-19 as a session-only player toggle. Try **Stop after this surah** in the queue or player menu next. Limit it to the current session. Then consider a sleep timer. Define manual skip, queue edits, interruptions and reset behavior before adding controls. Only persist preferences listeners deliberately choose to keep.
 
 ### P9 offline listening
 

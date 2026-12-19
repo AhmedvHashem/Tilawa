@@ -139,6 +139,7 @@
   <data name="Rename" xml:space="preserve"><value>إعادة التسمية</value></data>
   <data name="Rename Collection" xml:space="preserve"><value>إعادة تسمية المجموعة</value></data>
   <data name="Rename…" xml:space="preserve"><value>إعادة التسمية…</value></data>
+  <data name="Repeat Surah" xml:space="preserve"><value>تكرار السورة</value></data>
   <data name="Restart" xml:space="preserve"><value>إعادة التشغيل</value></data>
   <data name="Retry" xml:space="preserve"><value>إعادة المحاولة</value></data>
   <data name="Riwayah" xml:space="preserve"><value>الرواية</value></data>

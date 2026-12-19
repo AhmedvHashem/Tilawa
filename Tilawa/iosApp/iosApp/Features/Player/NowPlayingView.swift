@@ -305,7 +305,7 @@ private struct NowPlayingContent: View {
                     calligraphyHero(chapter: item.chapter, isCompactHeight: false)
                     Spacer(minLength: 8)
 
-                    metadataHeader(item: item, stageAccent: stageAccent)
+                    metadataHeader(item: item)
                         .padding(.horizontal, 28)
 
                     NowPlayingScrubber(
@@ -324,7 +324,8 @@ private struct NowPlayingContent: View {
                             .padding(.top, 12)
                     }
 
-                    transportControls(compact: false)
+                    transportControls(item: item, stageAccent: stageAccent, compact: false)
+                        .padding(.horizontal, 28)
                         .padding(.top, nowPlaying.errorMessage != nil ? 12 : 16)
 
                     if nowPlaying.showsLens {
@@ -363,7 +364,7 @@ private struct NowPlayingContent: View {
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 10) {
-                    metadataHeader(item: item, stageAccent: stageAccent)
+                    metadataHeader(item: item)
 
                     NowPlayingScrubber(
                         clock: player.clock,
@@ -377,7 +378,7 @@ private struct NowPlayingContent: View {
                         errorBanner(message: message)
                     }
 
-                    transportControls(compact: true)
+                    transportControls(item: item, stageAccent: stageAccent, compact: true)
 
                     if nowPlaying.showsLens {
                         AyahLensBand(
@@ -570,7 +571,7 @@ private struct NowPlayingContent: View {
         }
     }
 
-    private func metadataHeader(item: QueueItem, stageAccent: Color) -> some View {
+    private func metadataHeader(item: QueueItem) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -601,19 +602,6 @@ private struct NowPlayingContent: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            let isFav = userLibrary.isFavorite(item.recording)
-            Button {
-                TilawaHaptics.impact(.light)
-                userLibrary.toggleFavorite(item.recording)
-            } label: {
-                Image(systemName: isFav ? "star.fill" : "star")
-                    .font(.title3)
-                    .foregroundStyle(isFav ? stageAccent : Theme.stageSecondaryLabel)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isFav ? "Remove from Favorites" : "Add to Favorites")
         }
     }
 
@@ -646,9 +634,27 @@ private struct NowPlayingContent: View {
         .background(Color(hex: 0xFF6961).opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    private func transportControls(compact: Bool) -> some View {
+    /// Repeat by Previous and the star by Next flank the transport, in secondary weight.
+    private func transportControls(item: QueueItem, stageAccent: Color, compact: Bool) -> some View {
         let playSize: CGFloat = compact ? 58 : 72
-        return HStack(spacing: compact ? 28 : 42) {
+        let isFav = userLibrary.isFavorite(item.recording)
+        return HStack(spacing: 0) {
+            Button {
+                TilawaHaptics.impact(.light)
+                nowPlaying.repeatsSurah.toggle()
+            } label: {
+                Image(systemName: "repeat.1")
+                    .font(compact ? .body : .title3)
+                    .foregroundStyle(nowPlaying.repeatsSurah ? stageAccent : Theme.stageSecondaryLabel)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Repeat Surah")
+            .accessibilityAddTraits(nowPlaying.repeatsSurah ? .isSelected : [])
+
+            Spacer(minLength: 8)
+
             Button {
                 TilawaHaptics.impact(.light)
                 nowPlaying.previousSurah()
@@ -662,6 +668,8 @@ private struct NowPlayingContent: View {
             .buttonStyle(.plain)
             .disabled(!nowPlaying.canPlay)
             .accessibilityLabel("Previous Surah")
+
+            Spacer(minLength: 8)
 
             Button {
                 TilawaHaptics.impact(.medium)
@@ -687,6 +695,8 @@ private struct NowPlayingContent: View {
             .disabled(!nowPlaying.canPlay && nowPlaying.errorMessage == nil)
             .accessibilityLabel(player.isActive || (nowPlaying.isLoading && nowPlaying.pendingAutoplay) ? "Pause" : "Play")
 
+            Spacer(minLength: 8)
+
             Button {
                 TilawaHaptics.impact(.light)
                 nowPlaying.nextSurah()
@@ -700,7 +710,23 @@ private struct NowPlayingContent: View {
             .buttonStyle(.plain)
             .disabled(nowPlaying.nextItem == nil)
             .accessibilityLabel("Next Surah")
+
+            Spacer(minLength: 8)
+
+            Button {
+                TilawaHaptics.impact(.light)
+                userLibrary.toggleFavorite(item.recording)
+            } label: {
+                Image(systemName: isFav ? "star.fill" : "star")
+                    .font(compact ? .body : .title3)
+                    .foregroundStyle(isFav ? stageAccent : Theme.stageSecondaryLabel)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isFav ? "Remove from Favorites" : "Add to Favorites")
         }
+        .frame(maxWidth: compact ? 340 : 420)
         .environment(\.layoutDirection, .leftToRight)
     }
 

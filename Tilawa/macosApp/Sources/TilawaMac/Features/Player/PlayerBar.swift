@@ -73,12 +73,10 @@ struct PlayerBar: View {
     private var title: some View {
         Group {
             if let item = nowPlaying.current {
-                // Leading balancer matches the star's width so calligraphy stays dead-centre
-                // and the star stays in place as surah names change.
+                // Repeat matches the star's width so calligraphy stays dead-centre
+                // and both stay in place as surah names change.
                 HStack(spacing: 2) {
-                    Color.clear
-                        .frame(width: 24, height: 1)
-                        .accessibilityHidden(true)
+                    repeatButton
                     VStack(spacing: 1) {
                         SurahCalligraphyLink(item: item)
                         if let error = nowPlaying.errorMessage {
@@ -114,6 +112,22 @@ struct PlayerBar: View {
                 RecordingActions(recording: item.recording, play: player.play)
             }
         }
+    }
+
+    /// Repeat Surah, opposite the star: tertiary while off, the accent while on.
+    private var repeatButton: some View {
+        let isOn = nowPlaying.repeatsSurah
+        return Button { nowPlaying.repeatsSurah.toggle() } label: {
+            Image(systemName: "repeat.1")
+                .font(.system(size: 12))
+                .foregroundStyle(isOn ? accent : Theme.labelTertiary)
+                .frame(width: 24, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressFeedback(.favorite))
+        .help("Repeat Surah")
+        .accessibilityLabel("Repeat Surah")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     // MARK: - Pager

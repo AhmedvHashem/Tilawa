@@ -23,7 +23,7 @@ namespace TilawaWindows.DesignSystem;
 /// <summary>Segoe Fluent Icons code points.</summary>
 public static class Glyph
 {
-    public const string Play = "", Pause = "", StarOutline = "\uE734", More = "",
+    public const string Play = "", Pause = "", StarOutline = "\uE734", RepeatOne = "\uE8ED", More = "",
         Close = "", Chevron = "", Download = "", Previous = "", Next = "",
         Volume = "", Add = "", Home = "", Person = "", History = "",
         List = "", Star = "", Search = "", Warning = "", Music = "",

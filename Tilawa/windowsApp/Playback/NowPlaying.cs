@@ -30,6 +30,7 @@ public sealed class NowPlaying : IDisposable
     private DateTime _lastSaved = DateTime.MinValue;
     private bool _autoplayOnLoad = true;
     private bool _restoredPaused;
+    private bool _repeatsSurah;
     private bool _disposed;
     private List<Guid> _savedQueue = [];
     private int? _savedIndex;
@@ -84,7 +85,12 @@ public sealed class NowPlaying : IDisposable
         if (!_disposed && _player?.State is PlaybackState.Paused or PlaybackState.Ended) SaveSession();
     }
 
-    private void OnPlayerFinished() => Advance(saveCurrent: false);
+    /// <summary>The end of a surah already saved its session; with Repeat Surah on, Play starts it again from the top.</summary>
+    internal void OnPlayerFinished()
+    {
+        if (RepeatsSurah) _player?.Play();
+        else Advance(saveCurrent: false);
+    }
 
     public PlaybackController Player => _player!;
 
@@ -93,6 +99,18 @@ public sealed class NowPlaying : IDisposable
     public bool IsLoading { get; private set; }
     public bool IsTimingLoading { get; private set; }
     public string? ErrorMessage { get; private set; }
+
+    /// <summary>Plays the surah again when it ends instead of moving on. Next, Previous and the queue still move freely. Off at each launch.</summary>
+    public bool RepeatsSurah
+    {
+        get => _repeatsSurah;
+        set
+        {
+            if (_repeatsSurah == value) return;
+            _repeatsSurah = value;
+            Changed?.Invoke();
+        }
+    }
 
     /// <summary>The queue, current surah, timing, loading or error changed.</summary>
     public event Action? Changed;

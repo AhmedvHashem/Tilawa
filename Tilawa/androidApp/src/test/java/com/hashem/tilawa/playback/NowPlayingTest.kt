@@ -101,6 +101,33 @@ class NowPlayingTest {
     }
 
     @Test
+    fun repeatSurahPlaysTheSurahAgainWhenItEnds() = runTest(UnconfinedTestDispatcher()) {
+        val identity = RecordingIdentity("mp3quran.net", 53, 51, 1, "Murattal", "v1")
+        val (nowPlaying, engine, history) = createNowPlaying(this, streamSource = { chapterId, _ ->
+            SurahResult(
+                PlaybackTrack(identity, chapterId, "https://example.invalid/$chapterId.mp3", emptyList(), null, TextAvailability.AUDIO_ONLY),
+                null,
+            )
+        })
+        nowPlaying.play(listOf(1, 2).map { TestFixtures.queueItem(it) })
+        advanceUntilIdle()
+        nowPlaying.toggleRepeatSurah()
+
+        engine.emitClock(elapsedMs = 30_000L, durationMs = 30_000L)
+        engine.emitState(PlaybackState.Ended)
+        engine.onFinish?.invoke()
+        assertThat(nowPlaying.state.value.current?.chapter?.id).isEqualTo(1)
+        assertThat(engine.loadCalls).hasSize(1)
+        assertThat(engine.state.value).isEqualTo(PlaybackState.Playing)
+        assertThat(history.sessions.value.single().recording.chapterId).isEqualTo(1)
+
+        nowPlaying.toggleRepeatSurah()
+        engine.emitState(PlaybackState.Ended)
+        engine.onFinish?.invoke()
+        assertThat(nowPlaying.state.value.current?.chapter?.id).isEqualTo(2)
+    }
+
+    @Test
     fun retryAfterPausedRestartStartsAtZero() = runTest(UnconfinedTestDispatcher()) {
         val identity = RecordingIdentity("mp3quran.net", 53, 51, 1, "Murattal", "v1")
         val (nowPlaying, engine, _) = createNowPlaying(this, streamSource = { chapterId, _ ->

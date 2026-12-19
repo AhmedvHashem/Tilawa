@@ -76,6 +76,7 @@
     <string name="player_position">Playback position</string>
     <string name="player_previous_surah">Previous Surah</string>
     <string name="player_next_surah">Next Surah</string>
+    <string name="player_repeat_surah">Repeat Surah</string>
     <string name="player_previous_ayah">Previous Āyah</string>
     <string name="player_next_ayah">Next Āyah</string>
     <string name="player_ayah_position">Āyah %1$s of %2$s</string>
