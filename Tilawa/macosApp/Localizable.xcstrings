@@ -1228,6 +1228,16 @@
         }
       }
     },
+    "Repeat Surah" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تكرار السورة"
+          }
+        }
+      }
+    },
     "Āyah %d of %d" : {
       "localizations" : {
         "ar" : {

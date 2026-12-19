@@ -22,6 +22,7 @@ internal sealed class NowPlaying : IDisposable
     private AyahSpan[] timing = [];
     // A session restored paused is not saved until it plays, so opening Tilawa never reorders History.
     private bool restoredPaused;
+    private bool repeatsSurah;
     private long lastSaved;
     private PlaybackState observed;
     private bool disposed;
@@ -37,7 +38,7 @@ internal sealed class NowPlaying : IDisposable
         Player.Changed += PlayerChanged;
         Player.Tick += ClockTick;
         Player.Seeked += PlayerSeeked;
-        Player.Finished += Advance;
+        Player.Finished += Finish;
         Player.Sleeping += Pause;
         Changed += SaveQueueIfChanged;
     }
@@ -52,6 +53,18 @@ internal sealed class NowPlaying : IDisposable
     }
 
     public PlaybackController Player { get; } = new();
+
+    /// <summary>Plays the surah again when it ends instead of moving on. Next, Previous and the queue still move freely. Off at each launch.</summary>
+    public bool RepeatsSurah
+    {
+        get => repeatsSurah;
+        set
+        {
+            if (repeatsSurah == value) return;
+            repeatsSurah = value;
+            Changed?.Invoke();
+        }
+    }
     /// <summary>The queue, timing or player state changed.</summary>
     public event Action? Changed;
     /// <summary>The position or āyah moved.</summary>
@@ -315,7 +328,16 @@ internal sealed class NowPlaying : IDisposable
         Seeked?.Invoke(position);
     }
 
-    /// <summary>The surah ended: the next one plays, or the queue holds at its end.</summary>
+    /// <summary>The surah ended: with Repeat Surah on it plays again from the top, otherwise the queue moves on.</summary>
+    internal void Finish()
+    {
+        if (!RepeatsSurah) { Advance(); return; }
+        Save();
+        Player.Seek(0);
+        Player.Play();
+    }
+
+    /// <summary>The next surah plays, or the queue holds at its end.</summary>
     private void Advance()
     {
         Save();

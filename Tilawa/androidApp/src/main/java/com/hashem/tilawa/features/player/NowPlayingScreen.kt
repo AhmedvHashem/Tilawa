@@ -73,6 +73,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -643,11 +644,12 @@ private fun NowPlayingControlsColumn(
 ) {
     val item = state.current
     val horizontalPad = if (isCompact) 12.dp else 24.dp
+    val repeatsSurah by nowPlaying.repeatsSurah.collectAsStateWithLifecycle()
+    val isFav = remember(collections, item) {
+        item != null && userLibrary.isFavorite(item.recording)
+    }
 
     if (item != null) {
-        val isFav = remember(collections, item) {
-            userLibrary.isFavorite(item.recording)
-        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -701,17 +703,6 @@ private fun NowPlayingControlsColumn(
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                         onOpenReciter(item.reciter.provider, item.reciter.id)
                     },
-                )
-            }
-
-            IconButton(onClick = { userLibrary.toggleFavorite(item.recording) }) {
-                Icon(
-                    imageVector = if (isFav) Icons.Rounded.Star else TilawaIcons.StarBorder,
-                    contentDescription = stringResource(
-                        if (isFav) R.string.action_remove_from_favorites else R.string.action_add_to_favorites
-                    ),
-                    tint = if (isFav) stage.stageAccent else stage.secondaryText,
-                    modifier = Modifier.size(26.dp),
                 )
             }
         }
@@ -778,11 +769,25 @@ private fun NowPlayingControlsColumn(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 24.dp else 32.dp, Alignment.CenterHorizontally),
+            // Repeat by Previous and the star by Next flank the transport, in secondary weight.
+            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp, Alignment.CenterHorizontally),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = if (isCompact) 6.dp else 12.dp, bottom = if (isCompact) 4.dp else 8.dp),
         ) {
+            IconToggleButton(
+                checked = repeatsSurah,
+                onCheckedChange = { nowPlaying.toggleRepeatSurah() },
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = TilawaIcons.RepeatOne,
+                    contentDescription = stringResource(R.string.player_repeat_surah),
+                    tint = if (repeatsSurah) stage.stageAccent else stage.secondaryText,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+
             IconButton(
                 onClick = nowPlaying::previousSurah,
                 enabled = item != null,
@@ -855,6 +860,21 @@ private fun NowPlayingControlsColumn(
                     contentDescription = stringResource(R.string.player_next_surah),
                     tint = Color.White.copy(alpha = if (state.hasNextSurah) 1f else 0.35f),
                     modifier = Modifier.size(36.dp),
+                )
+            }
+
+            IconButton(
+                onClick = { item?.let { userLibrary.toggleFavorite(it.recording) } },
+                enabled = item != null,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = if (isFav) Icons.Rounded.Star else TilawaIcons.StarBorder,
+                    contentDescription = stringResource(
+                        if (isFav) R.string.action_remove_from_favorites else R.string.action_add_to_favorites
+                    ),
+                    tint = if (isFav) stage.stageAccent else stage.secondaryText,
+                    modifier = Modifier.size(26.dp),
                 )
             }
         }

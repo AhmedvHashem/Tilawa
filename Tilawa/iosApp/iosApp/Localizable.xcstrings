@@ -2279,6 +2279,16 @@
         }
       }
     },
+    "Repeat Surah": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تكرار السورة"
+          }
+        }
+      }
+    },
     "Restart Now": {
       "localizations": {
         "ar": {

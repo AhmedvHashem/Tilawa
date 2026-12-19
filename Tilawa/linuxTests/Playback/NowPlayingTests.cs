@@ -18,6 +18,7 @@ internal static class NowPlayingTests
         Queue(nowPlaying);
         PreviousSurah(nowPlaying);
         SessionSaves(nowPlaying, app.History);
+        RepeatSurah(nowPlaying);
         nowPlaying.Stop();
         app.History.ClearHistory();
     }
@@ -35,6 +36,20 @@ internal static class NowPlayingTests
         nowPlaying.Play(Items(), start: 0);
         nowPlaying.PreviousSurah();
         Assert(nowPlaying.Current?.Item.Chapter.Id == 1, "Previous on the first surah stays on it");
+    }
+
+    /// <summary>Repeat Surah plays the surah again when it ends; Next still moves on.</summary>
+    private static void RepeatSurah(NowPlaying nowPlaying)
+    {
+        nowPlaying.Play(Items(), start: 0);
+        nowPlaying.RepeatsSurah = true;
+        nowPlaying.Finish();
+        Assert(nowPlaying.Current?.Item.Chapter.Id == 1, "Repeat Surah keeps the surah when it ends");
+        nowPlaying.NextSurah();
+        Assert(nowPlaying.Current?.Item.Chapter.Id == 2, "Next still moves on with Repeat Surah on");
+        nowPlaying.RepeatsSurah = false;
+        nowPlaying.Finish();
+        Assert(nowPlaying.Current?.Item.Chapter.Id == 3, "The end of a surah moves on with Repeat Surah off");
     }
 
     /// <summary>The shared rule: a session needs a known duration and more than a second of listening.</summary>

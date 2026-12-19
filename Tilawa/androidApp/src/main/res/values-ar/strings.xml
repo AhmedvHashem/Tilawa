@@ -76,6 +76,7 @@
     <string name="player_position">موضع التشغيل</string>
     <string name="player_previous_surah">السورة السابقة</string>
     <string name="player_next_surah">السورة التالية</string>
+    <string name="player_repeat_surah">تكرار السورة</string>
     <string name="player_previous_ayah">الآية السابقة</string>
     <string name="player_next_ayah">الآية التالية</string>
     <string name="player_ayah_position">الآية %1$s من %2$s</string>

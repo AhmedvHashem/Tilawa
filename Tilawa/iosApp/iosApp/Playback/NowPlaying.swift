@@ -41,6 +41,9 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var pendingAutoplay = false
     @Published private(set) var errorMessage: String?
+    /// Plays the surah again when it ends instead of moving on. Next, Previous
+    /// and the queue still move freely. Off at each launch.
+    @Published var repeatsSurah = false
 
     private let library: api.QuranLibrary
     private let history: ListeningHistory
@@ -160,7 +163,11 @@ final class NowPlaying: ObservableObject {
             }
             .store(in: &subscriptions)
 
-        player.onFinish = { [weak self] in self?.advance() }
+        // The end of a surah already saved its session; Play starts it again from the top.
+        player.onFinish = { [weak self] in
+            guard let self else { return }
+            if repeatsSurah { player.play() } else { advance() }
+        }
         player.onNext = { [weak self] in self?.nextSurah() }
         player.onPrevious = { [weak self] in self?.previousSurah() }
         player.onPlay = { [weak self] in self?.resumeOrPlay() }

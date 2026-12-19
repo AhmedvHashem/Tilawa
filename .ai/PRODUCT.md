@@ -133,7 +133,8 @@ Content, in three rows (decided 2026-12-09):
 - **Controls**, in the middle, from leading to trailing edge (decided 2026-12-11):
   - Play/pause, alone.
   - At the bar's centre, a capsule holding previous surah, the current surah and next surah. The current surah stays at the centre, and the buttons stay in place as the names change.
-  - The current surah is its name in calligraphy, above the surah name and the reciter's name, with a quiet favorite star tucked on the trailing side of the title slot (balanced on the leading side so the calligraphy stays centred, and hidden when no surah is loaded). The Arabic interface shows the reciter alone, since the calligraphy names the surah. The calligraphy and the surah name open the recording, and the reciter opens their page. The style is not shown (decided 2026-12-07).
+  - The current surah is its name in calligraphy, above the surah name and the reciter's name, with a quiet favorite star tucked on the trailing side of the title slot and Repeat Surah on the leading side, the same width so the calligraphy stays centred. Both hide when no surah is loaded. The Arabic interface shows the reciter alone, since the calligraphy names the surah. The calligraphy and the surah name open the recording, and the reciter opens their page. The style is not shown (decided 2026-12-07).
+  - Repeat Surah (decided 2026-12-19) plays the current surah again from the start when it ends, instead of moving on. Previous, Next and the queue still move freely, and each pass continues the same History entry. It is off at each launch and never saved. On, its glyph takes the accent colour with no background.
   - Previous and next surah each name the queued surah they lead to, in faded calligraphy that comes up under the pointer. A surah with no neighbour shows the button alone. Previous restarts the surah after its first three seconds.
   - Volume where the platform normally exposes it: a speaker button showing the level, which opens a slider.
   - Every control shows the pointer over it and the press.
@@ -154,7 +155,7 @@ Rules:
 
 All three desktop apps use the surah pager, a plain time scrubber and a separate āyah lens for timed recordings.
 
-Phones use a compact bar that expands into the primary playback surface.
+Phones use a compact bar that expands into the primary playback surface. Its transport row is Repeat Surah, Previous, Play, Next and the favorite star (2026-12-19).
 
 ### Playback queue
 

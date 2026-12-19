@@ -18,6 +18,18 @@ All targets still need [release validation](release-checklist.md). Desktop featu
 
 **Android playback regression checks, 2026-12-16.** On [2681bdc](https://github.com/AhmedvHashem/Tilawa/commit/2681bdc77ffb3f7d2ebab549f939f36dd680b3da), 41 JVM tests and 9 instrumented tests on the tablet emulator passed. New cases cover Play and Pause while the next stream loads and Retry after restarting a paused surah. Physical headset testing remains open.
 
+### Repeat Surah (2026-12-19)
+
+Working tree based on `4864692`, Debug builds. Native suites passed on macOS (14 Swift tests), Android (16 `NowPlayingTest` JVM tests), Windows (135 assertions) and Ubuntu (98 assertions). Each covers a finish with Repeat on replaying the same surah, Next still advancing, and a finish with Repeat off advancing.
+
+| Target | Live check |
+|---|---|
+| macOS | Isolated profile with a temporary in-process hook. Ar-Ra'd (surah 13) reached its end with Repeat on and restarted at 0:00 still playing. With Repeat off it moved on to Ibrahim (14). English and Arabic captures. |
+| Android | `Pixel_Phone` emulator (no physical device connected). `IconToggleButton` reported checkable and checked. Al-Fatihah looped three times, then advanced to Al-Baqarah with Repeat off. |
+| iOS | Physical iPhone 13 Pro Max, real profile. A temporary hook opened Now Playing and captured Repeat off and on. No playback was started, so the loop was not exercised on the device. |
+| Windows | Empty profile, removed afterwards. A UIA Toggle, as Narrator sends it, turned Repeat on. Al-Fatihah restarted at the end and then advanced to Al-Baqarah with Repeat off. |
+| Linux | Real profile backed up and restored. The AT-SPI toggle reported pressed. An-Nisa looped through GStreamer end-of-stream and then advanced to Al-Ma'idah with Repeat off. |
+
 ### Build tool and Sentry verification (2026-12-16)
 
 Gradle 9.6.0 and AGP 9.5.3 passed the shared macOS suite (71 tests) and the Windows and Ubuntu core runners (132 Windows and 95 Linux assertions). Both Apple apps resolved the same Sentry 9.35.0 revision and compiled `SentrySPM` from source. The normal macOS runner passed 11 tests and Xcode passed 39 unit tests and one UI journey. The macOS release package and development-signed iOS archive each contained the intended DSN and neither embedded `Sentry.framework`.

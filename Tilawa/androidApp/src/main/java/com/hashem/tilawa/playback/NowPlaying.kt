@@ -183,6 +183,10 @@ class NowPlaying(
     private val _state = MutableStateFlow(NowPlayingState())
     val state: StateFlow<NowPlayingState> = _state.asStateFlow()
 
+    private val _repeatsSurah = MutableStateFlow(false)
+    /** Plays the surah again when it ends instead of moving on. Next, Previous and the queue still move freely. Off at each launch. */
+    val repeatsSurah: StateFlow<Boolean> = _repeatsSurah.asStateFlow()
+
     val playbackState: StateFlow<PlaybackState> get() = engine.state
 
     private val _playbackClock = MutableStateFlow(PlaybackClockState())
@@ -199,7 +203,15 @@ class NowPlaying(
     private var lastKnownPositionMs = 0L
 
     init {
-        engine.onFinish = { advance() }
+        engine.onFinish = {
+            // Save before Play rewinds, since the Ended collector may run after the seek.
+            if (_repeatsSurah.value) {
+                saveSession()
+                engine.play()
+            } else {
+                advance()
+            }
+        }
         history.addMutationListener { mutation ->
             val current = _state.value.current?.recording
             val affected = when (mutation) {
@@ -430,6 +442,10 @@ class NowPlaying(
         val start = (currentState.index ?: -1) + 1
         if (start >= currentState.queue.size) return
         updateQueueOnly(currentState.queue.subList(0, start).toList(), currentState.index)
+    }
+
+    fun toggleRepeatSurah() {
+        _repeatsSurah.value = !_repeatsSurah.value
     }
 
     fun togglePlay() {

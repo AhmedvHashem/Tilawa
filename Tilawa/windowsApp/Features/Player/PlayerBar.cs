@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using TilawaWindows.Components;
@@ -24,8 +25,10 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private readonly Button _next;
     private readonly Button _play;
     private readonly Button _favorite;
+    private readonly ToggleButton _repeat;
     private readonly FontIcon _playIcon = V.Icon(Glyph.Play, 15);
     private readonly FontIcon _favoriteIcon = V.Icon(Glyph.StarOutline, 12, "TertiaryIcon");
+    private readonly FontIcon _repeatIcon = V.Icon(Glyph.RepeatOne, 12, "TertiaryIcon");
     private readonly FontIcon _volumeIcon = V.Icon(Glyph.Volume, 14);
     private readonly ProgressRing _ring = new() { IsActive = false, Style = V.Style("OnAccentRing") };
     private readonly Slider _seek = new() { Minimum = 0, Maximum = 1, StepFrequency = 0.1, SmallChange = 5, LargeChange = 30, IsThumbToolTipEnabled = false };
@@ -97,15 +100,36 @@ public sealed partial class PlayerBar : UserControl, IDisposable
             if (_actions.NowPlaying.Current is { } current) _actions.Library.ToggleFavorite(current.Recording);
         };
 
+        // A toggle, so Narrator reads its state. Only the glyph's color shows it on, without the checked fill.
+        _repeat = new ToggleButton
+        {
+            Width = 28,
+            Height = 28,
+            MinWidth = 0,
+            MinHeight = 0,
+            Padding = new Thickness(0),
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(14),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Content = _repeatIcon,
+            Visibility = Visibility.Collapsed,
+        }.Tip(L.T("Repeat Surah"));
+        foreach (var state in new[] { "", "Checked", "CheckedPointerOver", "CheckedPressed" })
+            _repeat.Resources[$"ToggleButtonBackground{state}"] = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        // Checked/Unchecked, not Click, so a screen reader's Toggle also reaches the model.
+        _repeat.Checked += (_, _) => now.RepeatsSurah = true;
+        _repeat.Unchecked += (_, _) => now.RepeatsSurah = false;
+
         var pager = V.Columns(0, 108, 224, 108);
         pager.FlowDirection = FlowDirection.LeftToRight;
         var titleDirection = L.IsArabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        // Equal 28 px outer columns keep the calligraphy dead-centre while the circular star stays in place.
+        // Equal 28 px outer columns, Repeat and the circular star, keep the calligraphy dead-centre.
         var titleSlot = V.Columns(2, 28, "*", 28);
         titleSlot.Margin = new Thickness(2, 0, 2, 0);
         titleSlot.FlowDirection = titleDirection;
         _title.FlowDirection = titleDirection;
-        titleSlot.Add(_title.At(1), _favorite.At(2));
+        titleSlot.Add(_repeat.At(0), _title.At(1), _favorite.At(2));
         pager.Add(_previous.At(0), titleSlot.At(1), _next.At(2));
         var capsule = new Border { Style = V.Style("PagerCapsuleBorder"), Child = pager };
         _retry = V.Button(L.T("Retry"), null, now.Retry);
@@ -318,12 +342,15 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         var item = _actions.NowPlaying.Current;
         if (item == null)
         {
-            _favorite.Visibility = Visibility.Collapsed;
+            _favorite.Visibility = _repeat.Visibility = Visibility.Collapsed;
             _shownFavorite = null;
             _shownFavoriteTitle = null;
             return;
         }
-        _favorite.Visibility = Visibility.Visible;
+        _favorite.Visibility = _repeat.Visibility = Visibility.Visible;
+        var repeats = _actions.NowPlaying.RepeatsSurah;
+        _repeat.IsChecked = repeats;
+        _repeatIcon.Style = V.Style(repeats ? "AccentIcon" : "TertiaryIcon");
         var isFavorite = _actions.Library.IsFavorite(item.Recording);
         var title = item.Chapter.DisplayName;
         if (_shownFavorite == isFavorite && _shownFavoriteTitle == title) return;

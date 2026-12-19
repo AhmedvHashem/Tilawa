@@ -52,6 +52,21 @@ final class NowPlayingTests: XCTestCase {
         XCTAssertEqual(nowPlaying.current?.chapter.id, 1, "The first surah has none before it")
     }
 
+    func testRepeatSurahPlaysTheSurahAgainWhenItEnds() {
+        let (nowPlaying, _) = makeNowPlaying { _, _ in SurahResult(track: nil, failure: nil) }
+        nowPlaying.play([1, 2, 3].map(Fixture.item))
+        nowPlaying.repeatsSurah = true
+        nowPlaying.player.onFinish?()
+        XCTAssertEqual(nowPlaying.current?.chapter.id, 1, "Repeat keeps the surah when it ends")
+
+        nowPlaying.nextSurah()
+        XCTAssertEqual(nowPlaying.current?.chapter.id, 2, "Next still moves on")
+
+        nowPlaying.repeatsSurah = false
+        nowPlaying.player.onFinish?()
+        XCTAssertEqual(nowPlaying.current?.chapter.id, 3, "Without Repeat the end of a surah moves on")
+    }
+
     func testOnlyMoreThanASecondOfAKnownLengthIsASession() async throws {
         let audio = try silence(seconds: 30)
         let (nowPlaying, history) = makeNowPlaying { chapterId, editionId in

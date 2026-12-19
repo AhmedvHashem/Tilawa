@@ -19,7 +19,7 @@ internal sealed class PlayerBar : IDisposable
     private readonly Gtk.Spinner playerSpinner = Gtk.Spinner.New();
     private Gtk.Button playerPrevious = null!;
     private Gtk.Button playerNext = null!;
-    private Gtk.Box playerFavoriteSpacer = null!;
+    private Gtk.ToggleButton playerRepeat = null!;
     private Gtk.Button playerFavorite = null!;
     private Gtk.Button playerRetry = null!;
     private Gtk.VolumeButton volumeButton = null!;
@@ -180,9 +180,19 @@ internal sealed class PlayerBar : IDisposable
         {
             if (nowPlaying.Current is { } entry) app.Populate(model, item, entry.Item.Recording, nowPlaying.Play);
         });
-        playerFavoriteSpacer = Horizontal(0);
-        playerFavoriteSpacer.SetSizeRequest(28, -1);
-        playerFavoriteSpacer.Visible = false;
+        // A toggle, so Orca reads its state. Only the accent glyph shows it on; layout.css drops the checked fill.
+        playerRepeat = Gtk.ToggleButton.New();
+        playerRepeat.IconName = "media-playlist-repeat-song-symbolic";
+        playerRepeat.Child?.SetDirection(Gtk.TextDirection.Ltr);
+        playerRepeat.TooltipText = L.T("Repeat Surah");
+        AccessibleName(playerRepeat, L.T("Repeat Surah"));
+        foreach (var css in new[] { "flat", "circular", "tilawa-player-favorite", "tilawa-player-repeat" }) playerRepeat.AddCssClass(css);
+        playerRepeat.Valign = Gtk.Align.Center;
+        playerRepeat.Visible = false;
+        playerRepeat.OnToggled += (_, _) =>
+        {
+            if (weakSelf.TryGetTarget(out var self)) self.nowPlaying.RepeatsSurah = self.playerRepeat.Active;
+        };
         playerFavorite = Icon("non-starred-symbolic", "", () =>
         {
             if (weakSelf.TryGetTarget(out var self) && self.nowPlaying.Current is { } currentEntry)
@@ -192,14 +202,14 @@ internal sealed class PlayerBar : IDisposable
         playerFavorite.AddCssClass("tilawa-player-favorite");
         playerFavorite.Valign = Gtk.Align.Center;
         playerFavorite.Visible = false;
-        // Equal 28 px outer slots keep the calligraphy dead-centre while the circular star stays in place.
+        // Equal 28 px outer slots, Repeat and the circular star, keep the calligraphy dead-centre.
         var titleSlot = Horizontal(2);
         titleSlot.SetSizeRequest(220, -1);
         titleSlot.MarginStart = titleSlot.MarginEnd = 2;
         titleSlot.Hexpand = false;
         titleSlot.Valign = Gtk.Align.Center;
         titleSlot.SetDirection(titleDirection);
-        titleSlot.Append(playerFavoriteSpacer);
+        titleSlot.Append(playerRepeat);
         titleSlot.Append(current);
         titleSlot.Append(playerFavorite);
         // The slot keeps its width, so long names truncate instead of widening the pager.
@@ -402,7 +412,10 @@ internal sealed class PlayerBar : IDisposable
     {
         var entry = nowPlaying.Current;
         var hasItem = entry != null;
-        playerFavoriteSpacer.Visible = hasItem;
+        playerRepeat.Visible = hasItem;
+        if (playerRepeat.Active != nowPlaying.RepeatsSurah) playerRepeat.Active = nowPlaying.RepeatsSurah;
+        if (nowPlaying.RepeatsSurah) playerRepeat.AddCssClass("accent");
+        else playerRepeat.RemoveCssClass("accent");
         playerFavorite.Visible = hasItem;
         if (entry == null) return;
         var isFavorite = app.UserLibrary.IsFavorite(entry.Item.Recording);
