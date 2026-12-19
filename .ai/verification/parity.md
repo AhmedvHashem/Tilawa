@@ -80,9 +80,19 @@ The three interop smoke runs passed with 246 reciters. Windows passed 116 app as
 
 2026-12-13, worktree based on `55364e2`, Gradle 9.4.1 and JDK 26. The macOS arm64, Windows x64 and Linux x64 shared test suites each passed 59 tests. The three interop smoke runs loaded 246 reciters and passed the cross-process library checks. Windows passed 77 app assertions and Linux passed 45. The first Windows run encountered an incompatible cached `Tilawa.Core` 0.2.0 from another checkout. After setting a checkout-local NuGet cache, the base and migration builds ran concurrently on both Windows and Linux without cache overrides. Both checkouts passed their app tests and interop smoke checks on both hosts.
 
-With a fresh Gradle user home containing only the Gradle 9.4.1 wrapper distribution, the Java 21.0.10 launcher downloaded Temurin 26.0.2.1 and started the build daemon on that JDK. The project configured successfully with the configuration cache disabled. The English and Arabic download pages both specify macOS 15.
+With a fresh Gradle user home containing only the Gradle 9.4.1 wrapper distribution, the Java 21.0.10 launcher downloaded Temurin 26.0.2.1 and started the build daemon on that JDK. The project configured successfully with `./gradlew help --no-configuration-cache`. The English and Arabic download pages both specify macOS 15.
 
 On macOS 27.2.1 with Xcode 27.2, the debug app built and the local release bundle reported macOS 15.0 in both the executable and Info.plist. The iOS 27 iPhone 18 Pro simulator displayed Arabic and English reciter names after a clean debug build. Android assembled the debug APK. The Android unit-test task had no sources. The CI toolchain (Xcode 26.3), physical devices, release signing and installation on the minimum Apple OS versions remain unverified.
+
+## Kotlin Toolchain migration
+
+2026-12-19, branch `t3/migrate-kotlin-toolchain` after `53dab0d` with the review fixes. Kotlin Toolchain 0.15.0 on Java 25 replaced Gradle for every target. Android uses the toolchain's bundled AGP. The macOS arm64, Windows x64 and Linux x64 shared suites each passed 71 Kotlin tests. macOS passed 11 Swift tests, Windows 132 app assertions and Linux 95. Development links now carry debug information, and the iOS simulator `libShared.a` contained Kotlin DWARF.
+
+- **Release cores:** With `TILAWA_RELEASE=true`, the macOS runner rebuilt a development core with `-opt`, and `package-mac.sh` produced `Tilawa.app`. Against a development core it refused. `workspace.py build linux --deb` rebuilt an optimized core and produced the `.deb`. `workspace.py build windows --release-core --smoke` loaded 246 reciters through the generated bindings and passed the interop checks, restoring the `Xxfast.Kotlin.Native.Interop` version pinned to the 0.10.0 processor.
+- **iOS:** On macOS 27.2.1 with Xcode 27.2, a Debug build for the iPhone 18 Pro simulator succeeded. The Swift wrappers took iOS 18.0 from Xcode's deployment target. A generic simulator destination also builds x86_64 and fails, because the bridge is arm64 only.
+- **Android:** `python3 setup/dev-android.py debug test lint instrumentation release` passed 41 unit tests, reported 0 lint errors and produced an unsigned APK and AAB with separate R8 mappings. Lint now loads the checks inside 21 AndroidX and Compose AARs. A temporary composable that created state without `remember` failed with `UnrememberedMutableState`. No phone was connected. On an API 37 emulator, the instrumentation APK showed as Tilawa Tests with no launcher entry and passed 9 tests.
+
+Release signing, physical devices, Xcode Release and archive builds, and the Flatpak and RPM packages were not exercised in this pass.
 
 ## Desktop listening checks
 

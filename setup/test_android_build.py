@@ -1,6 +1,7 @@
 """Check the generated Android variants without downloading the SDK."""
 import os
 from pathlib import Path
+import re
 import runpy
 import tempfile
 import unittest
@@ -44,6 +45,18 @@ class AndroidBuild(unittest.TestCase):
         self.assertIn(f"applicationId: {target}\n", (app / "module.yaml").read_text())
         self.assertIn('SENTRY_DSN = ""', (app / "src/BuildConfig.kt").read_text())
         self.assertTrue(list(app.rglob("MobileJourneyUiTest.kt")))
+        self.assertNotIn("category.LAUNCHER", (app / "src/AndroidManifest.xml").read_text())
+        self.assertEqual(manifest.find("application").get("{http://schemas.android.com/apk/res/android}label"),
+                         "Tilawa Tests")
+
+    def test_shared_settings_match_the_app_and_catalog(self):
+        root = Path(android["ROOT"])
+        core = (root / "toolchain/core.yaml").read_text()
+        for name in ("compileSdk", "minSdk"):
+            self.assertIn(f"{name}: {android['sdk_level'](name)}\n", core)
+        catalog = re.search(r'kotlinSerialization = "(.+)"', (root / "libs.versions.toml").read_text())[1]
+        for module in (core, (root / "toolchain/android.yaml").read_text()):
+            self.assertEqual(re.search(r"serialization:\n\s+enabled: true\n\s+version: (\S+)", module)[1], catalog)
 
     def test_incomplete_signing_environment_fails_before_build(self):
         with patch.dict(os.environ, RELEASE_STORE_FILE="upload.jks", RELEASE_STORE_PASSWORD=""):

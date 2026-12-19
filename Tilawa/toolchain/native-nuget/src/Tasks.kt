@@ -26,10 +26,12 @@ fun packNuget(settings: NugetSettings, @Input sources: Path, @Input tools: Class
     require(settings.packageId.matches(Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+")))
     require(settings.version.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")))
     val library = "kn_" + settings.packageId.lowercase().replace('.', '_')
-    val core = Core(sources, target)
-    core.compile()
-    core.generateBindings(tools.resolvedFiles.toList(), settings, library)
-    core.pack(settings, library)
+    val jars = tools.resolvedFiles.toList()
+    Core(sources, target).locked {
+        compile()
+        generateBindings(jars, settings, library)
+        pack(jars, settings, library)
+    }
 }
 
 private fun Core.generateBindings(tools: List<Path>, settings: NugetSettings, library: String) {
@@ -53,12 +55,16 @@ private fun Core.generateBindings(tools: List<Path>, settings: NugetSettings, li
         "-kotlin-output-dir", "$out/kotlin", "-resource-output-dir", "$out/resources",
         "-language-version", "2.5", "-api-version", "2.5",
         "-processor-options", options.joinToString(File.pathSeparator),
-        tools.single { it.name.startsWith("nuget-processor-") }.toString())
+        processor(tools).toString())
     check(out.resolve("resources/Interop.cs").isRegularFile()) { "Missing C# bindings" }
 }
 
-private fun Core.pack(settings: NugetSettings, library: String) {
+private fun processor(tools: List<Path>) = tools.single { it.name.startsWith("nuget-processor-") }
+
+private fun Core.pack(tools: List<Path>, settings: NugetSettings, library: String) {
     val id = settings.packageId
+    // The C# interop must match the processor that generated the bindings.
+    val interop = processor(tools).nameWithoutExtension.removePrefix("nuget-processor-")
     val runtime = libraries.single { it.name.startsWith("nuget-runtime-") }
     val flags = if (windows) listOf("-lmsvcrt", "-static-libgcc", "-static-libstdc++", "-lole32")
                 else listOf("--as-needed", "--exclude-libs=ALL")
@@ -82,7 +88,7 @@ private fun Core.pack(settings: NugetSettings, library: String) {
             <description>Kotlin/Native bindings for $id</description>
             <dependencies>
               <group targetFramework="net10.0">
-                <dependency id="Xxfast.Kotlin.Native.Interop" version="[0.10.0,1.0.0)" />
+                <dependency id="Xxfast.Kotlin.Native.Interop" version="[$interop]" />
               </group>
             </dependencies>
             <contentFiles><files include="cs/net10.0/**/*.cs" buildAction="Compile" /></contentFiles>
@@ -95,5 +101,7 @@ private fun Core.pack(settings: NugetSettings, library: String) {
           </files>
         </package>
     """.trimIndent())
-    work.runTool("dotnet", "pack", spec.toString(), "--output", shared.resolve("build/nuget").toString())
+    val output = shared.resolve("build/nuget")
+    work.runTool("dotnet", "pack", spec.toString(), "--output", output.toString())
+    recordLinkMode(output)
 }

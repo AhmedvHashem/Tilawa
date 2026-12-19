@@ -93,9 +93,9 @@ Append the core flag to the build or smoke command to rebuild the native bridge 
 
 On Ubuntu, run `./setup/dev-linux.sh --flatpak-smoke` for the headless Flatpak and MPRIS check.
 
-The macOS runner uses `exportSwiftPackage` to generate `Tilawa/shared/build/SwiftPackage/Release` for SwiftPM. Xcode Debug builds run `embedSwiftExportForXcode`. The minimum versions are macOS 15 and iOS 18. On Windows and Linux, `packNuget` generates the local `Tilawa.Core` package. The C# bridge is confined to these targets.
+The macOS runner uses `exportSwiftPackage` to generate `Tilawa/shared/build/SwiftPackage/Release` for SwiftPM. Xcode runs `embedSwiftExportForXcode` for every configuration and optimizes the bridge for Release. The minimum versions are macOS 15 and iOS 18. On Windows and Linux, `packNuget` generates the local `Tilawa.Core` package. The C# bridge is confined to these targets.
 
-For optimized desktop bridges run `python3 setup/workspace.py build all --release-core --smoke`. This forces a native rebuild with optimization on each host. The desktop release workflow sets `TILAWA_RELEASE=true` and forces a core build. Xcode selects optimization automatically for Release. A normal `--core` rebuild switches back to a faster development link.
+For optimized desktop bridges run `python3 setup/workspace.py build all --release-core --smoke`. This forces a native rebuild with optimization on each host. The desktop release workflow sets `TILAWA_RELEASE=true` and forces a core build. Xcode selects optimization automatically for Release. A normal `--core` rebuild switches back to a faster development link with debug information. With `TILAWA_RELEASE=true` the runners rebuild a development-linked core. The macOS, Windows, DEB and RPM packaging scripts refuse one, and the Linux `--deb`, `--rpm` and `--flatpak` options build an optimized core first.
 
 Both Apple apps build Sentry from source through `SentrySPM`. If a macOS build reports duplicate Sentry declarations after switching from the binary SDK, check the “previous definition” path. If it points into an old `Sentry.framework` in SwiftPM’s build products, run `(cd Tilawa/macosApp && swift package clean)` once before rebuilding.
 

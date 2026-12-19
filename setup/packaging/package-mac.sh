@@ -8,6 +8,12 @@ if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 2
 fi
 
+link_mode="$(dirname "${BASH_SOURCE[0]}")/../../Tilawa/shared/build/SwiftPackage/Release/.link-mode"
+if [[ $(cat "$link_mode" 2>/dev/null) != release ]]; then
+    echo "The shared core is a development build. Run TILAWA_RELEASE=true ./setup/dev-mac.sh --build-only first." >&2
+    exit 1
+fi
+
 mkdir -p "$output"
 output=$(cd "$output" && pwd)
 cd "$(dirname "${BASH_SOURCE[0]}")/../../Tilawa/macosApp"

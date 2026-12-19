@@ -29,7 +29,7 @@ class SwiftExport(unittest.TestCase):
 
     def build(self, configuration="Debug", sdk="1"):
         env = dict(os.environ, SRCROOT=str(self.app), BUILT_PRODUCTS_DIR=str(self.products),
-                   CONFIGURATION=configuration, SDKROOT="/sdk",
+                   CONFIGURATION=configuration, SDKROOT="/sdk", IPHONEOS_DEPLOYMENT_TARGET="18.0",
                    SDK_PRODUCT_BUILD_VERSION=sdk, TOOLCHAINS="default", XCODE_VERSION_ACTUAL="2700",
                    OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED="NO")
         return subprocess.check_output(["bash", self.app / "build-shared.sh"], env=env, text=True).strip()

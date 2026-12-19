@@ -14,9 +14,10 @@ interface SwiftSettings {
 
 @TaskAction
 fun exportSwiftPackage(settings: SwiftSettings, @Input sources: Path, @Input tools: Classpath) {
-    val core = Core(sources, Target.MAC)
-    core.export(tools, settings.rootPackage)
-    core.packageMac()
+    Core(sources, Target.MAC).locked {
+        export(tools, settings.rootPackage)
+        packageMac()
+    }
 }
 
 @TaskAction
@@ -26,9 +27,10 @@ fun embedSwiftExportForXcode(settings: SwiftSettings, @Input sources: Path, @Inp
         "iphonesimulator" -> Target.SIM
         else -> error("Invoke embedSwiftExportForXcode from an iOS Xcode build phase")
     }
-    val core = Core(sources, target)
-    core.export(tools, settings.rootPackage)
-    core.embed()
+    Core(sources, target).locked {
+        export(tools, settings.rootPackage)
+        embed()
+    }
 }
 
 private fun Core.export(tools: Classpath, rootPackage: String) {
@@ -86,6 +88,7 @@ private fun Core.packageMac() {
     check(src.resolve(binary).toFile().deleteRecursively())
     src.moveTo(packageDir.resolve("Sources"))
     root.resolve("toolchain/apple/Package.swift.template").copyTo(packageDir.resolve("Package.swift"))
+    recordLinkMode(packageDir)
     val output = shared.resolve("build/SwiftPackage/Release")
     output.parent.createDirectories()
     check(output.toFile().deleteRecursively())
@@ -98,11 +101,11 @@ private fun Core.embed() {
     val products = Path.of(checkNotNull(System.getenv("BUILT_PRODUCTS_DIR"))).createDirectories()
     val sdk = checkNotNull(System.getenv("SDKROOT"))
     val suffix = if (target == Target.SIM) "-simulator" else ""
-    val triple = "arm64-apple-ios18.0$suffix"
+    val triple = "arm64-apple-ios${checkNotNull(System.getenv("IPHONEOS_DEPLOYMENT_TARGET"))}$suffix"
     val src = stageSources()
     val flags = mutableListOf("-sdk", sdk, "-target", triple, "-package-name", "SharedPackage",
         "-parse-as-library", "-I", products.toString())
-    if (release) flags += "-O"
+    flags += if (release) "-O" else "-g"
     for (dir in src.listDirectoryEntries()) {
         val include = dir.resolve("include")
         if (!include.exists()) continue

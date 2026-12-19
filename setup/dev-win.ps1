@@ -23,6 +23,7 @@ $ErrorActionPreference = 'Stop'
 $RepoDir    = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $TilawaDir  = Join-Path $RepoDir 'Tilawa'
 $NugetOut   = Join-Path $TilawaDir 'shared\build\nuget'
+$LinkMode   = Join-Path $NugetOut '.link-mode'
 $NugetRoot  = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $TilawaDir 'build\nuget-packages' }
 $NugetCache = Join-Path $NugetRoot 'tilawa.core'
 
@@ -33,8 +34,16 @@ if (-not $hasPkg) {
 } elseif (-not $Core) {
     $coreBuilt = (Get-Item $NugetOut).LastWriteTime
     $coreInputs = 'shared\src', 'libs.versions.toml', 'toolchain', 'project.yaml', 'kotlin.bat' | ForEach-Object { Join-Path $TilawaDir $_ }
-    if (Get-ChildItem -Path $coreInputs -Recurse | Where-Object { $_.LastWriteTime -gt $coreBuilt } | Select-Object -First 1) {
+    # Docs and Android-only toolchain files do not affect the native core.
+    $changed = Get-ChildItem -Path $coreInputs -Recurse | Where-Object {
+        $_.LastWriteTime -gt $coreBuilt -and $_.Extension -ne '.md' -and $_.Name -ne 'android.yaml' -and
+            $_.FullName -notlike '*android-test-support*'
+    } | Select-Object -First 1
+    if ($changed) {
         Write-Host 'Shared core sources changed since the last core build; enabling -Core build.' -ForegroundColor Yellow
+        $Core = $true
+    } elseif ($env:TILAWA_RELEASE -eq 'true' -and (Get-Content $LinkMode -ErrorAction SilentlyContinue) -ne 'release') {
+        Write-Host 'TILAWA_RELEASE requests an optimized core; enabling -Core build.' -ForegroundColor Yellow
         $Core = $true
     }
 }

@@ -5,6 +5,7 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo_dir=$(cd "$script_dir/.." && pwd)
 tilawa_dir="$repo_dir/Tilawa"
 nuget_out="$tilawa_dir/shared/build/nuget"
+link_mode="$nuget_out/.link-mode"
 nuget_cache="${NUGET_PACKAGES:-$tilawa_dir/build/nuget-packages}/tilawa.core"
 
 build_core=false
@@ -52,11 +53,19 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
+# Installer packages always ship an optimized core.
+if [[ "$deb_mode" == true || "$rpm_mode" == true || "$flatpak_mode" == true ]]; then
+    export TILAWA_RELEASE=true
+fi
+
 if ! compgen -G "$nuget_out/Tilawa.Core.*.nupkg" >/dev/null; then
     echo "Tilawa.Core NuGet package not found; enabling --core build."
     build_core=true
-elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/libs.versions.toml" "$tilawa_dir/toolchain" "$tilawa_dir/project.yaml" "$tilawa_dir/kotlin" -newer "$nuget_out" -print -quit) ]]; then
+elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/libs.versions.toml" "$tilawa_dir/toolchain" "$tilawa_dir/project.yaml" "$tilawa_dir/kotlin" ! -name '*.md' ! -name android.yaml ! -path '*/android-test-support/*' -newer "$nuget_out" -print -quit) ]]; then
     echo "Shared core sources changed since the last core build; enabling --core build."
+    build_core=true
+elif [[ ${TILAWA_RELEASE:-} == true && $(cat "$link_mode" 2>/dev/null) != release ]]; then
+    echo "TILAWA_RELEASE requests an optimized core; enabling --core build."
     build_core=true
 fi
 

@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from xml.sax.saxutils import quoteattr
@@ -15,6 +16,29 @@ APP = ROOT / "androidApp"
 OUTPUT = APP / "build/outputs"
 PACKAGE = "com.hashem.tilawa"
 RUNNER = "androidx.test.runner.AndroidJUnitRunner"
+TEMPLATE = ROOT / "toolchain/android.yaml"
+
+
+def sdk_level(name):
+    # The module template is the single source for the Android SDK levels.
+    return int(re.search(rf"^\s*{name}: (\d+)$", TEMPLATE.read_text(), re.M)[1])
+
+
+def stage_shared(shared):
+    # Copy every main source set so a new one cannot be dropped silently. The
+    # shared tests run in the desktop core builds.
+    for source_set in sorted(p for p in (ROOT / "shared/src").iterdir() if not p.name.startswith(".")):
+        match = re.fullmatch(r"(.+)(Main|Test)", source_set.name)
+        if not match:
+            raise SystemExit(f"Unknown shared source set {source_set.name}")
+        if match[2] == "Test":
+            continue
+        suffix = "" if match[1] == "common" else "@" + match[1]
+        for directory in (p for p in source_set.iterdir() if not p.name.startswith(".")):
+            layout = {"kotlin": "src", "resources": "resources"}.get(directory.name)
+            if not layout:
+                raise SystemExit(f"Unknown shared source directory {directory}")
+            shutil.copytree(directory, shared / (layout + suffix))
 
 
 def run(*args):
@@ -34,11 +58,7 @@ def stage(variant, work_root=APP / "build/toolchain"):
     (work / "project.yaml").write_text("modules: [androidApp, shared]\n")
     shutil.copyfile(ROOT / "libs.versions.toml", work / "libs.versions.toml")
     shutil.copyfile(ROOT / "toolchain/core.yaml", shared / "module.yaml")
-    sources = ROOT / "shared/src"
-    for name in ("common", "native", "apple", "linuxX64", "mingwX64", "android"):
-        dst = "src" if name == "common" else "src@" + name
-        shutil.copytree(sources / f"{name}Main/kotlin", shared / dst)
-    shutil.copytree(sources / "commonMain/resources", shared / "resources")
+    stage_shared(shared)
     main = APP / "src/main"
     shutil.copytree(main / "java", app / "src")
     for name in ("assets", "res"):
@@ -60,12 +80,18 @@ def stage(variant, work_root=APP / "build/toolchain"):
                 "testing.androidx.compose.manifest"]
         manifest = manifest.replace("</manifest>", f'    <instrumentation android:name="{RUNNER}" '
                                     f'android:targetPackage="{app_id}" />\n</manifest>')
+        # Keep the test copy out of the launcher and distinguishable in media controls.
+        manifest, launchers = re.subn(r'\s*<category android:name="android\.intent\.category\.LAUNCHER" />', "", manifest)
+        label = 'android:label="@string/app_name"'
+        if launchers != 1 or manifest.count(label) != 1:
+            raise SystemExit("Update the instrumentation manifest changes for the new app manifest")
+        manifest = manifest.replace(label, 'android:label="Tilawa Tests"')
     (app / "src/AndroidManifest.xml").write_text(manifest)
     version = os.getenv("TILAWA_VERSION_NAME", "0.2.0")
     code = int(os.getenv("TILAWA_VERSION_CODE", "1"))
     if not 1 <= code <= 2_100_000_000:
         raise ValueError("Invalid TILAWA_VERSION_CODE")
-    yaml = (ROOT / "toolchain/android.yaml").read_text()
+    yaml = TEMPLATE.read_text()
     yaml = yaml.replace("  # variant dependencies", "\n".join(f"  - $libs.{d}" for d in deps))
     yaml = yaml.replace("@applicationId@", app_id).replace("@versionCode@", str(code))
     (app / "module.yaml").write_text(yaml.replace("@versionName@", json.dumps(version)))
@@ -97,17 +123,17 @@ def copy_artifact(directory, suffix, relative):
 
 def sdk_tool(name):
     sdk = Path(os.environ.get("ANDROID_HOME") or os.environ["ANDROID_SDK_ROOT"])
-    folder = "build-tools/37.0.0"
+    folder = f"build-tools/{sdk_level('compileSdk')}.0.0"
     if name == "lint":
         version = "24.0" if (sdk / "cmdline-tools/24.0").is_dir() else "latest"
         folder = f"cmdline-tools/{version}/bin"
     return sdk / folder / (name + (".bat" if os.name == "nt" else ""))
 
 
-def compile_inputs(work):
-    # Kotlin Toolchain 0.15 records the transformed AARs, SDK and JARs here.
+def compile_inputs(work, suffix=".jar"):
+    # Kotlin Toolchain 0.15 records the AARs, their extracted JARs, the SDK and JARs here.
     state, = (work / "build/incremental.state").glob("_androidApp_compileAndroidDebug-*")
-    return [Path(f) for f in json.loads(state.read_text())["inputFiles"] if f.endswith(".jar")]
+    return [Path(f) for f in json.loads(state.read_text())["inputFiles"] if f.endswith(suffix)]
 
 
 def unit_tests(work):
@@ -131,15 +157,22 @@ def lint(work):
     version = quoteattr(os.getenv("TILAWA_VERSION_NAME", "0.2.0"))
     code = int(os.getenv("TILAWA_VERSION_CODE", "1"))
     header = f'<manifest package="{PACKAGE}" android:versionName={version} android:versionCode="{code}" '
+    uses_sdk = (f'    <uses-sdk android:minSdkVersion="{sdk_level("minSdk")}" '
+                f'android:targetSdkVersion="{sdk_level("targetSdk")}" />\n    <application')
     manifest = (app / "src/AndroidManifest.xml").read_text().replace("<manifest ", header, 1).replace(
-        "    <application", '    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="37" />\n    <application', 1)
+        "    <application", uses_sdk, 1)
     (app / "AndroidManifest.xml").write_text(manifest)
     tasks = work / "build/tasks"
     libraries = [str(jar) for jar in compile_inputs(work)]
-    run(sdk_tool("lint"), "--exitcode", "--compile-sdk-version", "37",
+    # AGP lint loaded the checks that AndroidX and Compose ship inside their AARs.
+    # The toolchain extracts each AAR next to it.
+    rules = [str(jar) for aar in compile_inputs(work, ".aar") if (jar := aar.with_suffix("") / "lint.jar").is_file()]
+    if not rules:
+        raise SystemExit("No AAR lint checks found. Check the toolchain's AAR extraction layout.")
+    run(sdk_tool("lint"), "--exitcode", "--compile-sdk-version", str(sdk_level("compileSdk")),
         "--sources", app / "src", "--resources", app / "res",
         "--classpath", tasks / "_androidApp_jarAndroidDebug/androidApp-jvm.jar",
-        "--libraries", os.pathsep.join(libraries), app)
+        "--libraries", os.pathsep.join(libraries), "--lint-rule-jars", os.pathsep.join(rules), app)
 
 
 def release(work):
