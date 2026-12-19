@@ -1,0 +1,6 @@
+product: jvm/amper-plugin
+pluginInfo:
+  id: native-nuget
+  settingsClass: bridges.NugetSettings
+dependencies:
+  - ../native

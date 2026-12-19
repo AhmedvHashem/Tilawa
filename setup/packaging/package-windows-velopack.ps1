@@ -19,6 +19,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ((Get-Content (Join-Path $PSScriptRoot '..\..\Tilawa\shared\build\nuget\.link-mode') -ErrorAction SilentlyContinue) -ne 'release') {
+    throw 'The shared core is a development build. Set TILAWA_RELEASE=true and run .\setup\dev-win.ps1 -BuildOnly first.'
+}
 $RepoDir = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $ProjectPath = Join-Path $RepoDir 'Tilawa\windowsApp\TilawaWindows.csproj'
 $IconPath = Join-Path $RepoDir 'Tilawa\windowsApp\Assets\AppIcon.ico'

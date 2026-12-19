@@ -49,8 +49,8 @@ Ensure-Component -Name 'Git' -WingetId 'Git.Git' -Check {
     [bool](Get-Command git -ErrorAction SilentlyContinue)
 }
 
-# 2. Bootstrap the Gradle wrapper. Gradle provisions JDK 26 for the build.
-Ensure-Component -Name 'Gradle launcher JDK' -WingetId 'EclipseAdoptium.Temurin.21.JDK' -Check {
+# 2. Provide Java for Kotlin/Native command-line tools.
+Ensure-Component -Name 'Kotlin/Native JDK' -WingetId 'EclipseAdoptium.Temurin.21.JDK' -Check {
     $cmd = Get-Command java -ErrorAction SilentlyContinue
     if (-not $cmd) { return $false }
     $out = (& java -version 2>&1) -join "`n"

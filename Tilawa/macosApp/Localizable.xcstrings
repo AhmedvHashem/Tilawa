@@ -29,6 +29,7 @@
       }
     },
     "%@ left" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -1239,6 +1240,7 @@
       }
     },
     "Āyah %d of %d" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -1426,9 +1428,6 @@
           }
         }
       }
-    },
-    "Continue listening" : {
-
     },
     "Could not connect. Please try again." : {
       "localizations" : {
@@ -2536,6 +2535,7 @@
       }
     },
     "Stopped at %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {

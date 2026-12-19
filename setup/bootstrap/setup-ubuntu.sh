@@ -38,9 +38,9 @@ apt_packages=(
     xauth
 )
 
-# Gradle provisions JDK 26 for its daemon. Use a local JDK to launch the wrapper.
+# Provide Java for Kotlin/Native command-line tools.
 if command -v java >/dev/null 2>&1 && java -version 2>&1 | grep -qE 'version "2[1-6](\.|")'; then
-    ok "Gradle launcher ($(java -version 2>&1 | head -n1))"
+    ok "Kotlin/Native ($(java -version 2>&1 | head -n1))"
 else
     apt_packages+=(openjdk-21-jdk)
 fi

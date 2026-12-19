@@ -1,0 +1,57 @@
+product: android/app
+
+dependencies:
+  - //shared
+  - $libs.kotlin.serialization
+  - $libs.kotlin.datetime
+  - $libs.kotlin.coroutines
+  - $libs.androidx.core.ktx
+  - $libs.androidx.lifecycle.runtime.ktx
+  - $libs.androidx.lifecycle.viewmodel.compose
+  - $libs.androidx.lifecycle.runtime.compose
+  - $libs.androidx.activity
+  - $libs.androidx.appcompat
+  - $libs.material
+  - $libs.androidx.activity.compose
+  - bom: $libs.androidx.compose.bom
+  - $libs.androidx.ui
+  - $libs.androidx.ui.graphics
+  - $libs.androidx.ui.tooling.preview
+  - $libs.androidx.material3
+  - $libs.androidx.material3.adaptive.navigation.suite
+  - $libs.androidx.media3.exoplayer
+  - $libs.androidx.media3.session
+  - $libs.androidx.material.icons.core
+  - $libs.sentry.android
+  # variant dependencies
+
+test-dependencies:
+  - $libs.testing.junit
+  - $libs.testing.kotlin
+  - $libs.testing.kotlin.coroutines
+  - $libs.mocking.mockito.core
+  - $libs.mocking.mockito.kotlin
+  - $libs.asserting.truth
+
+settings:
+  jvm:
+    release: 11
+  junit: junit-4
+  android:
+    namespace: com.hashem.tilawa
+    applicationId: @applicationId@
+    compileSdk: 37
+    targetSdk: 37
+    minSdk: 30
+    versionCode: @versionCode@
+    versionName: @versionName@
+    resourcePackaging:
+      excludes: ["/META-INF/{AL2.0,LGPL2.1}"]
+  # Keep Compose compatible with API 37.0 and the AndroidX BOM.
+  compose:
+    enabled: true
+    version: 1.11.1
+  kotlin:
+    serialization:
+      enabled: true
+      version: 1.11.0

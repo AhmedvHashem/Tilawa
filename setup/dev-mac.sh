@@ -5,6 +5,7 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo_dir=$(cd "$script_dir/.." && pwd)
 tilawa_dir="$repo_dir/Tilawa"
 manifest="$tilawa_dir/shared/build/SwiftPackage/Release/Package.swift"
+link_mode="$tilawa_dir/shared/build/SwiftPackage/Release/.link-mode"
 
 build_core=false
 run_tests=true
@@ -18,7 +19,7 @@ usage() {
 Usage: setup/dev-mac.sh [options]
 
 Options:
-  --core        Rebuild the shared Release Swift package for macOS (runs macosArm64Test first)
+  --core        Rebuild the shared Release Swift package for macOS and run shared tests
   --no-test     Skip shared tests and the --build-only Swift test suite
   --tokens      Regenerate design tokens from design/tokens.json before building
   --smoke       Run InteropSmoke instead of launching TilawaMac
@@ -45,8 +46,11 @@ done
 if [[ ! -f "$manifest" ]]; then
     echo "Shared Swift package not found; enabling --core build."
     build_core=true
-elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/shared/build.gradle.kts" "$tilawa_dir/gradle/libs.versions.toml" -newer "$manifest" -print -quit) ]]; then
+elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/libs.versions.toml" "$tilawa_dir/toolchain" "$tilawa_dir/project.yaml" "$tilawa_dir/kotlin" ! -name '*.md' ! -name android.yaml ! -path '*/android-test-support/*' -newer "$manifest" -print -quit) ]]; then
     echo "Shared core sources changed since the last core build; enabling --core build."
+    build_core=true
+elif [[ ${TILAWA_RELEASE:-} == true && $(cat "$link_mode" 2>/dev/null) != release ]]; then
+    echo "TILAWA_RELEASE requests an optimized core; enabling --core build."
     build_core=true
 fi
 
@@ -55,12 +59,8 @@ if [[ "$regen_tokens" == true ]]; then
 fi
 
 if [[ "$build_core" == true ]]; then
-    gradle_tasks=(:shared:exportReleaseSwiftPackage)
-    if [[ "$run_tests" == true ]]; then
-        gradle_tasks=(:shared:macosArm64Test "${gradle_tasks[@]}")
-    fi
-    (cd "$tilawa_dir" && ./gradlew "${gradle_tasks[@]}")
-    touch "$manifest" # Gradle leaves an up-to-date manifest untouched; mark it current for the check above.
+    (cd "$tilawa_dir" && TILAWA_RUN_TESTS="$run_tests" ./kotlin do exportSwiftPackage)
+    touch "$manifest"
 fi
 
 cd "$tilawa_dir/macosApp"

@@ -1,0 +1,6 @@
+product: jvm/amper-plugin
+pluginInfo:
+  id: swift-export
+  settingsClass: bridges.SwiftSettings
+dependencies:
+  - ../native

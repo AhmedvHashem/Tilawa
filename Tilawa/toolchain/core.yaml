@@ -1,0 +1,46 @@
+product:
+  type: kmp/lib
+  platforms: [android, iosArm64, iosSimulatorArm64, macosArm64, linuxX64, mingwX64]
+
+dependencies:
+  - $libs.kotlin.coroutines.core
+  - $libs.kotlin.serialization
+  - $libs.kotlin.datetime
+  - $libs.ktor.client.core
+  - $libs.ktor.client.content.negotiation
+  - $libs.ktor.serialization.kotlinx.json
+  - $libs.kotlin.io.core
+
+test-dependencies:
+  - $libs.testing.kotlin
+  - $libs.testing.kotlin.coroutines
+  - $libs.ktor.client.mock
+
+dependencies@android:
+  - $libs.ktor.client.okhttp
+  - $libs.androidx.startup.runtime
+
+dependencies@apple:
+  - $libs.ktor.client.darwin
+
+dependencies@linuxX64:
+  - $libs.ktor.client.curl
+  - $libs.nuget.runtime
+  - $libs.nuget.annotations
+
+dependencies@mingwX64:
+  - $libs.ktor.client.winhttp
+  - $libs.nuget.runtime
+  - $libs.nuget.annotations
+
+settings:
+  jvm:
+    release: 11
+  kotlin:
+    serialization:
+      enabled: true
+      version: 1.11.0
+  android:
+    namespace: com.hashem.tilawa.shared
+    compileSdk: 37
+    minSdk: 30
