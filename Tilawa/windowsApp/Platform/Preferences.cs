@@ -25,7 +25,9 @@ public sealed class Preferences
         AccentChoice Accent,
         bool? ShareDiagnostics = null,
         bool AutoCheckUpdates = true,
-        string? Language = null);
+        string? Language = null,
+        [property: JsonPropertyName("reader.textSize")] int ReaderTextSize = 2,
+        [property: JsonPropertyName("reader.dimsOthers")] bool ReaderDimsOthers = true);
 
     private readonly object _saveGate = new();
     private Task _pendingSave = Task.CompletedTask;
@@ -34,6 +36,8 @@ public sealed class Preferences
     private bool? _shareDiagnostics;
     private bool _autoCheckUpdates = true;
     private string? _language;
+    private int _readerTextSize = 2;
+    private bool _readerDimsOthers = true;
 
     public Preferences()
     {
@@ -47,6 +51,8 @@ public sealed class Preferences
                 _shareDiagnostics = stored.ShareDiagnostics;
                 _autoCheckUpdates = stored.AutoCheckUpdates;
                 _language = stored.Language is "en" or "ar" ? stored.Language : null;
+                _readerTextSize = stored.ReaderTextSize;
+                _readerDimsOthers = stored.ReaderDimsOthers;
             }
         }
         catch (Exception)
@@ -98,8 +104,24 @@ public sealed class Preferences
         set { if (_language != value) { _language = value; Save(); } }
     }
 
+    /// <summary>The reader's text size, as a step into its sizes.</summary>
+    public int ReaderTextSize
+    {
+        get => _readerTextSize;
+        set { if (_readerTextSize != value) { _readerTextSize = value; Save(); ReaderChanged?.Invoke(); } }
+    }
+
+    /// <summary>Whether the reader fades the āyāt around the recited one.</summary>
+    public bool ReaderDimsOthers
+    {
+        get => _readerDimsOthers;
+        set { if (_readerDimsOthers != value) { _readerDimsOthers = value; Save(); ReaderChanged?.Invoke(); } }
+    }
+
     /// <summary>Appearance or accent changed.</summary>
     public event Action? Changed;
+    /// <summary>The reader's text size or fading changed.</summary>
+    public event Action? ReaderChanged;
 
     public void Flush(int timeoutMs = 2000)
     {
@@ -110,7 +132,7 @@ public sealed class Preferences
 
     private void Save()
     {
-        var snapshot = new Stored(_appearance, _accent, _shareDiagnostics, _autoCheckUpdates, _language);
+        var snapshot = new Stored(_appearance, _accent, _shareDiagnostics, _autoCheckUpdates, _language, _readerTextSize, _readerDimsOthers);
         lock (_saveGate)
         {
             _pendingSave = _pendingSave.ContinueWith(_ =>

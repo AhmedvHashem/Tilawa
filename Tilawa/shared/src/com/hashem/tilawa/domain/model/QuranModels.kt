@@ -159,11 +159,22 @@ data class Chapter(
 
 enum class RevelationPlace { MAKKAH, MADINAH }
 
-/** One ayah text. */
+/**
+ * One ayah. [text] is the publisher's display text, drawn only with its matching Quran font; it ends with a
+ * no-break space and the code point that font draws as the ayah marker. [plain] is the same ayah in plain
+ * spelling, for screen readers and search.
+ */
 @Serializable
 data class Verse(
     val number: Int,
     val text: String,
+    val plain: String = "",
+)
+
+/** A surah's text for the reader. [basmalah] is the unnumbered opening row; null in surahs 1 and 9. */
+data class ReaderText(
+    val basmalah: String?,
+    val verses: List<Verse>,
 )
 
 /** Ayah start and end timestamps in milliseconds inside a gapless surah audio track. */

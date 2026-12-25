@@ -22,6 +22,8 @@
     <Content Include="../../design/fonts/OFL.txt" Link="fonts/TilawaRuqaaInk-OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../design/fonts/surah-name-v4.ttf" Link="fonts/surah-name-v4.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../../design/fonts/surah-name-v4-NOTICE.txt" Link="fonts/surah-name-v4-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../design/fonts/uthmanic_hafs_v20.ttf" Link="fonts/uthmanic_hafs_v20.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../design/fonts/uthmanic_hafs_v20-NOTICE.txt" Link="fonts/uthmanic_hafs_v20-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(IntermediateOutputPath)tilawa.gresource" TargetPath="tilawa.gresource" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ThemeSource Include="../../design/linux/style.css" />
   </ItemGroup>

@@ -13,6 +13,8 @@
 		A1B2C3D4273AAEEB004C7B03 /* TilawaRuqaaInk-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4273AAEEB004C7B02 /* TilawaRuqaaInk-OFL.txt */; };
 		F76CD8C6374413369877000D /* surah-name-v4.ttf in Resources */ = {isa = PBXBuildFile; fileRef = DBC8071118E7AEF38AE39F24 /* surah-name-v4.ttf */; };
 		1C0CFD4E0CC5192B7637B738 /* surah-name-v4-NOTICE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 64DA2E825F35FACDFE3225C5 /* surah-name-v4-NOTICE.txt */; };
+		7E5A1C0D2F4B4E6A9B3D0102 /* uthmanic_hafs_v20.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7E5A1C0D2F4B4E6A9B3D0101 /* uthmanic_hafs_v20.ttf */; };
+		7E5A1C0D2F4B4E6A9B3D0104 /* uthmanic_hafs_v20-NOTICE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 7E5A1C0D2F4B4E6A9B3D0103 /* uthmanic_hafs_v20-NOTICE.txt */; };
 		5AA83C1A5717D5AF5013F8B7 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 3DB0251BE190F2EF6BA2551F /* Localizable.xcstrings */; };
 		74B8141EF65A8063214B9065 /* TilawaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E14A225EBFF68B675CDB28AD /* TilawaApp.swift */; };
 		433D1EEF41E565D63BF138FE /* AppDependencies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27A85A83949D0D86BBCA2B69 /* AppDependencies.swift */; };
@@ -49,6 +51,7 @@
 		4053B12F5D7B4DE04C2E446F /* AyahLens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68CA350E4021DCBFB0011308 /* AyahLens.swift */; };
 		93F2BC6C552FA5C53BB11F49 /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7871054B8C5B5791A6F7366F /* NowPlayingView.swift */; };
 		B2FE2FACFB51250676CF9264 /* QueueSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96FE9881C4958B097FC0EA1A /* QueueSheet.swift */; };
+		7E5A1C0D2F4B4E6A9B3D0106 /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E5A1C0D2F4B4E6A9B3D0105 /* ReaderView.swift */; };
 		CA88B147764A1A6CEA52C116 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A14D0636FEA3F5E26704FFB /* SettingsView.swift */; };
 		F4045467A832BB1ACD063127 /* Fixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = D469EB16EE13A1F94B531318 /* Fixtures.swift */; };
 		42148865C43D846B3B1CF3B9 /* CatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E5B34513E9E3348F5BB0100 /* CatalogTests.swift */; };
@@ -92,6 +95,8 @@
 		C2A100000000000000000002 /* iosAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DBC8071118E7AEF38AE39F24 /* surah-name-v4.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "surah-name-v4.ttf"; sourceTree = "<group>"; };
 		64DA2E825F35FACDFE3225C5 /* surah-name-v4-NOTICE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "surah-name-v4-NOTICE.txt"; sourceTree = "<group>"; };
+		7E5A1C0D2F4B4E6A9B3D0101 /* uthmanic_hafs_v20.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "uthmanic_hafs_v20.ttf"; sourceTree = "<group>"; };
+		7E5A1C0D2F4B4E6A9B3D0103 /* uthmanic_hafs_v20-NOTICE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "uthmanic_hafs_v20-NOTICE.txt"; sourceTree = "<group>"; };
 		3DB0251BE190F2EF6BA2551F /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = "Localizable.xcstrings"; sourceTree = "<group>"; };
 		E14A225EBFF68B675CDB28AD /* TilawaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TilawaApp.swift"; sourceTree = "<group>"; };
 		27A85A83949D0D86BBCA2B69 /* AppDependencies.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppDependencies.swift"; sourceTree = "<group>"; };
@@ -128,6 +133,7 @@
 		68CA350E4021DCBFB0011308 /* AyahLens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AyahLens.swift"; sourceTree = "<group>"; };
 		7871054B8C5B5791A6F7366F /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NowPlayingView.swift"; sourceTree = "<group>"; };
 		96FE9881C4958B097FC0EA1A /* QueueSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "QueueSheet.swift"; sourceTree = "<group>"; };
+		7E5A1C0D2F4B4E6A9B3D0105 /* ReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ReaderView.swift"; sourceTree = "<group>"; };
 		2A14D0636FEA3F5E26704FFB /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsView.swift"; sourceTree = "<group>"; };
 		D469EB16EE13A1F94B531318 /* Fixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Fixtures.swift"; sourceTree = "<group>"; };
 		2E5B34513E9E3348F5BB0100 /* CatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CatalogTests.swift"; sourceTree = "<group>"; };
@@ -213,6 +219,8 @@
 				A1B2C3D4273AAEEB004C7B02 /* TilawaRuqaaInk-OFL.txt */,
 				DBC8071118E7AEF38AE39F24 /* surah-name-v4.ttf */,
 				64DA2E825F35FACDFE3225C5 /* surah-name-v4-NOTICE.txt */,
+				7E5A1C0D2F4B4E6A9B3D0101 /* uthmanic_hafs_v20.ttf */,
+				7E5A1C0D2F4B4E6A9B3D0103 /* uthmanic_hafs_v20-NOTICE.txt */,
 				3DB0251BE190F2EF6BA2551F /* Localizable.xcstrings */,
 				058557D7273AAEEB004C7B11 /* Preview Content */,
 				1C48CE29E4E135EE62951B22 /* App */,
@@ -329,6 +337,7 @@
 				8520641A7C32397FA6FF86CC /* MiniPlayerBar.swift */,
 				7871054B8C5B5791A6F7366F /* NowPlayingView.swift */,
 				96FE9881C4958B097FC0EA1A /* QueueSheet.swift */,
+				7E5A1C0D2F4B4E6A9B3D0105 /* ReaderView.swift */,
 			);
 			path = Player;
 			sourceTree = "<group>";
@@ -534,6 +543,8 @@
 				A1B2C3D4273AAEEB004C7B03 /* TilawaRuqaaInk-OFL.txt in Resources */,
 				F76CD8C6374413369877000D /* surah-name-v4.ttf in Resources */,
 				1C0CFD4E0CC5192B7637B738 /* surah-name-v4-NOTICE.txt in Resources */,
+				7E5A1C0D2F4B4E6A9B3D0102 /* uthmanic_hafs_v20.ttf in Resources */,
+				7E5A1C0D2F4B4E6A9B3D0104 /* uthmanic_hafs_v20-NOTICE.txt in Resources */,
 				5AA83C1A5717D5AF5013F8B7 /* Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -615,6 +626,7 @@
 				4053B12F5D7B4DE04C2E446F /* AyahLens.swift in Sources */,
 				93F2BC6C552FA5C53BB11F49 /* NowPlayingView.swift in Sources */,
 				B2FE2FACFB51250676CF9264 /* QueueSheet.swift in Sources */,
+				7E5A1C0D2F4B4E6A9B3D0106 /* ReaderView.swift in Sources */,
 				CA88B147764A1A6CEA52C116 /* SettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

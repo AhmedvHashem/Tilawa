@@ -138,7 +138,11 @@ internal sealed class SettingsDialog : IDisposable
         Save();
     }
 
-    private void Save() => changeLibrary(() => PreferencesStore.Write(preferences));
+    // The reader keeps its text size in the same file, so only this dialog's values are replaced.
+    private void Save() => changeLibrary(() => PreferencesStore.Update(saved => preferences with
+    {
+        ReaderTextSize = saved.ReaderTextSize, ReaderDimsOthers = saved.ReaderDimsOthers,
+    }));
 
     private void Apply()
     {

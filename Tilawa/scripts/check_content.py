@@ -4,6 +4,9 @@ import json
 import re
 from pathlib import Path
 
+# The King Fahd Complex font, unmodified. Its text is encoded for this exact file, so every copy is pinned.
+FONT_SHA256 = "d560bbbc7a90a4f4d416d206a5ac48bd8a1ad00273d64d232f16ca54941bd041"
+
 root = Path(__file__).resolve().parents[1]
 local = root / "shared/src/com/hashem/tilawa/data/local"
 resource = root / "shared/resources/quran_text.json"
@@ -21,12 +24,17 @@ for chapter in payload["chapters"]:
     verses = payload["surahs"][str(number)]
     assert [v["number"] for v in verses] == list(range(1, chapter["versesCount"] + 1))
     body = re.search(rf'private fun surah{number}\(\).*?listOf\((.*?)\n    \)', code, re.S)[1]
-    generated = [{"number": int(n), "text": json.loads(text)} for n, text in
-                 re.findall(r'Verse\((\d+), ("(?:[^"\\]|\\.)*")\)', body)]
+    generated = [{"number": int(n), "text": json.loads(text), "plain": json.loads(plain)} for n, text, plain in
+                 re.findall(r'Verse\((\d+), ("(?:[^"\\]|\\.)*"), ("(?:[^"\\]|\\.)*")\)', body)]
     assert generated == verses, f"Compiled text differs in surah {number}"
     assert f"{number} -> surah{number}()" in code
     metadata = re.search(rf'Chapter\({number}, (.*)\),', code)[1]
     fields = re.findall(r'"(?:[^"\\]|\\.)*"', metadata)
     assert [json.loads(v) for v in fields] == [chapter[k] for k in ("name", "translatedName", "arabicName")]
     assert metadata.endswith(f'{chapter["versesCount"]}, RevelationPlace.{chapter["revelationPlace"]}')
-print("Content integrity passed: pinned JSON, 114 chapters, 6,236 identical compiled verses.")
+fonts = sorted(p for p in root.parent.rglob("*.ttf") if p.name.lower().startswith("uthmanic_hafs")
+               and not {"build", "bin", "obj", "explorations"} & set(p.parts))
+assert len(fonts) >= 4, f"Expected the Quran font in design/fonts and the bundling apps, found {len(fonts)}"
+for font in fonts:
+    assert hashlib.sha256(font.read_bytes()).hexdigest() == FONT_SHA256, f"Quran font changed: {font}"
+print(f"Content integrity passed: pinned JSON, 114 chapters, 6,236 identical compiled verses, {len(fonts)} pinned font copies.")

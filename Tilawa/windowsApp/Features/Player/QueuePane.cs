@@ -160,7 +160,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
 
         _actions.NowPlaying.Changed += OnNowPlayingChanged;
         _actions.NowPlaying.Player.Changed += OnPlayerChanged;
-        _actions.Router.QueueToggled += OnQueueToggled;
+        _actions.Router.PanelToggled += OnQueueToggled;
         if (_actions.Router.ShowsQueue)
         {
             _pendingAnchor = true;
@@ -190,7 +190,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
     {
         _actions.NowPlaying.Changed -= OnNowPlayingChanged;
         _actions.NowPlaying.Player.Changed -= OnPlayerChanged;
-        _actions.Router.QueueToggled -= OnQueueToggled;
+        _actions.Router.PanelToggled -= OnQueueToggled;
         _list.SizeChanged -= HookScroll;
         DetachLayoutAnchor();
         if (_scroller != null) _scroller.ViewChanged -= OnScrollChanged;

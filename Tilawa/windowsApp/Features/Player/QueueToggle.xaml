@@ -3,17 +3,9 @@
     x:Class="TilawaWindows.Features.Player.QueueToggle"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <ToggleButton
-        x:Name="Toggle"
-        Width="{ThemeResource TitleBarBackButtonWidth}"
-        Height="44"
-        Margin="2"
-        Padding="0"
-        Background="Transparent"
-        BorderThickness="0"
-        Click="OnClick">
-        <!-- Open shows a subtle selected fill with an accent icon, as on the board, not an accent flood. -->
-        <ToggleButton.Resources>
+    <StackPanel Orientation="Horizontal">
+        <!-- An open pane shows a subtle selected fill with an accent icon, as on the board, not an accent flood. -->
+        <StackPanel.Resources>
             <ResourceDictionary>
                 <ResourceDictionary.ThemeDictionaries>
                     <ResourceDictionary x:Key="Default">
@@ -43,11 +35,51 @@
                     </ResourceDictionary>
                 </ResourceDictionary.ThemeDictionaries>
             </ResourceDictionary>
-        </ToggleButton.Resources>
-        <!-- A play mark leading a list, like Media Player's Play queue; Segoe Fluent Icons has no such glyph. -->
-        <PathIcon
-            Width="16"
-            Height="16"
-            Data="M1.75 2.9 C1.75 2.5 2.15 2.3 2.5 2.5 L4.95 3.85 C5.3 4.05 5.3 4.45 4.95 4.65 L2.5 6 C2.15 6.2 1.75 6 1.75 5.6 Z M6.75 3.75 H12.25 A0.5 0.5 0 0 1 12.25 4.75 H6.75 A0.5 0.5 0 0 1 6.75 3.75 Z M1.75 7.25 H12.25 A0.5 0.5 0 0 1 12.25 8.25 H1.75 A0.5 0.5 0 0 1 1.75 7.25 Z M1.75 10.75 H12.25 A0.5 0.5 0 0 1 12.25 11.75 H1.75 A0.5 0.5 0 0 1 1.75 10.75 Z" />
-    </ToggleButton>
+        </StackPanel.Resources>
+        <!-- Text size and fading, while the reader is open. -->
+        <Button
+            x:Name="TextSize"
+            Width="{ThemeResource TitleBarBackButtonWidth}"
+            Height="44"
+            Margin="2"
+            Padding="0"
+            Background="Transparent"
+            BorderThickness="0">
+            <FontIcon FontSize="16" Glyph="&#xE8E9;" />
+            <Button.Flyout>
+                <MenuFlyout Placement="Bottom">
+                    <MenuFlyoutItem x:Name="Larger" Click="OnLarger" />
+                    <MenuFlyoutItem x:Name="Smaller" Click="OnSmaller" />
+                    <MenuFlyoutSeparator />
+                    <ToggleMenuFlyoutItem x:Name="Dim" Click="OnDim" />
+                </MenuFlyout>
+            </Button.Flyout>
+        </Button>
+        <ToggleButton
+            x:Name="Reader"
+            Width="{ThemeResource TitleBarBackButtonWidth}"
+            Height="44"
+            Margin="2"
+            Padding="0"
+            Background="Transparent"
+            BorderThickness="0"
+            Click="OnReaderClick">
+            <FontIcon FontSize="16" Glyph="&#xE736;" />
+        </ToggleButton>
+        <ToggleButton
+            x:Name="Toggle"
+            Width="{ThemeResource TitleBarBackButtonWidth}"
+            Height="44"
+            Margin="2"
+            Padding="0"
+            Background="Transparent"
+            BorderThickness="0"
+            Click="OnClick">
+            <!-- A play mark leading a list, like Media Player's Play queue; Segoe Fluent Icons has no such glyph. -->
+            <PathIcon
+                Width="16"
+                Height="16"
+                Data="M1.75 2.9 C1.75 2.5 2.15 2.3 2.5 2.5 L4.95 3.85 C5.3 4.05 5.3 4.45 4.95 4.65 L2.5 6 C2.15 6.2 1.75 6 1.75 5.6 Z M6.75 3.75 H12.25 A0.5 0.5 0 0 1 12.25 4.75 H6.75 A0.5 0.5 0 0 1 6.75 3.75 Z M1.75 7.25 H12.25 A0.5 0.5 0 0 1 12.25 8.25 H1.75 A0.5 0.5 0 0 1 1.75 7.25 Z M1.75 10.75 H12.25 A0.5 0.5 0 0 1 12.25 11.75 H1.75 A0.5 0.5 0 0 1 1.75 10.75 Z" />
+        </ToggleButton>
+    </StackPanel>
 </UserControl>

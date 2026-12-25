@@ -12,6 +12,12 @@ namespace TilawaWindows.Playback;
 /// <summary>One timing segment of the recording, in seconds. Āyah 0 is an unlabeled region, such as the opening before āyah 1.</summary>
 public readonly record struct AyahSpan(int Ayah, double Start, double End);
 
+/// <summary>One āyah as the reader draws it: the publisher's display text, which ends in the āyah marker, and its plain spelling for a screen reader.</summary>
+public sealed record ReaderAyah(int Number, string Text, string Plain);
+
+/// <summary>A surah's text for the reader. The basmalah is its unnumbered opening row.</summary>
+public sealed record ReaderSurah(string? Basmalah, IReadOnlyList<ReaderAyah> Ayat);
+
 /// <summary>
 /// The queue the player works through and the surah it holds. Lives for the whole app
 /// session, so playback survives every navigation.
@@ -96,6 +102,8 @@ public sealed class NowPlaying : IDisposable
 
     /// <summary>The current surah's timing; empty when untimed.</summary>
     public IReadOnlyList<AyahSpan> Spans { get; private set; } = [];
+    /// <summary>The current surah's text for the reader. Null while it loads and for a recording the core has no verified text for, which keeps the reader's toggle disabled.</summary>
+    public ReaderSurah? Reader { get; private set; }
     public bool IsLoading { get; private set; }
     public bool IsTimingLoading { get; private set; }
     public string? ErrorMessage { get; private set; }
@@ -260,6 +268,7 @@ public sealed class NowPlaying : IDisposable
         }
         _index = newIndex;
         Spans = [];
+        Reader = null;
         _clock.Ayah = null;
         ErrorMessage = null;
         if (_getLibrary != null)
@@ -323,6 +332,7 @@ public sealed class NowPlaying : IDisposable
             }
 
             Spans = initialSpans;
+            Reader = ReadText(library.ReaderText(track));
             IsLoading = false;
             player.Load(url,
                 new PlaybackMetadata(item.Chapter.Id, item.Chapter.DisplayName, item.Reciter.DisplayName, $"{item.Edition.RiwayahDisplayName} · {item.Edition.RecordingName}"),
@@ -389,6 +399,24 @@ public sealed class NowPlaying : IDisposable
             foreach (var handle in timing) handle.Dispose();
         }
         return spans;
+    }
+
+    /// <summary>Copies the surah's text into managed rows, then disposes the native handles at once.</summary>
+    private static ReaderSurah? ReadText(ReaderText? text)
+    {
+        if (text == null) return null;
+        using (text)
+        {
+            var verses = text.Verses;
+            try
+            {
+                return new ReaderSurah(text.Basmalah, verses.Select(v => new ReaderAyah(v.Number, v.Text, v.Plain)).ToList());
+            }
+            finally
+            {
+                foreach (var verse in verses) verse.Dispose();
+            }
+        }
     }
 
     /// <summary>Continues to the next queued surah, or stops at the end of the queue.</summary>

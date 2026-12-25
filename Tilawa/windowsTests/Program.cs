@@ -61,6 +61,7 @@ public static partial class Program
             TestRowUpdates();
             TestThemeContrast();
             TestAyahLensLookup();
+            TestReader();
             TestManagedEditionModel();
             TestSeekClock();
             TestQueuePlayed();

@@ -19,10 +19,12 @@ import com.hashem.tilawa.domain.model.ListeningSession
 import com.hashem.tilawa.domain.model.PlaybackTrack
 import com.hashem.tilawa.domain.model.QuranErrorCode
 import com.hashem.tilawa.domain.model.QuranFailure
+import com.hashem.tilawa.domain.model.ReaderText
 import com.hashem.tilawa.domain.model.RecordingIdentity
 import com.hashem.tilawa.domain.model.RecitersResult
 import com.hashem.tilawa.domain.model.SurahResult
 import com.hashem.tilawa.domain.model.TextAvailability
+import com.hashem.tilawa.domain.model.Verse
 import com.hashem.tilawa.library.Catalog
 import com.hashem.tilawa.library.ListeningHistory
 import com.hashem.tilawa.platform.FirstAudioTimer
@@ -63,6 +65,7 @@ class NowPlayingTest {
         streamSource: StreamSource = { _, _ -> SurahResult(null, null) },
         timingSource: TimingSource = { _, _ -> emptyList() },
         artworkRenderer: ArtworkRenderer = { null },
+        readerSource: ReaderSource = { null },
     ): Triple<NowPlaying, FakePlaybackEngine, ListeningHistory> {
         val engine = FakePlaybackEngine()
         val executor = ImmediateWriteExecutor()
@@ -86,8 +89,36 @@ class NowPlayingTest {
             scope = scope.backgroundScope,
             elapsedRealtimeMs = { 0L },
             workDispatcher = UnconfinedTestDispatcher(scope.testScheduler),
+            readerSource = readerSource,
         )
         return Triple(nowPlaying, engine, history)
+    }
+
+    @Test
+    fun readerTextArrivesWithTheTrackAndClearsWhenASurahOpens() = runTest(UnconfinedTestDispatcher()) {
+        val identity = RecordingIdentity("mp3quran.net", 53, 51, 1, "Murattal", "v1")
+        val secondSurah = CompletableDeferred<Unit>()
+        val (nowPlaying, _, _) = createNowPlaying(
+            this,
+            streamSource = { chapterId, _ ->
+                if (chapterId == 2) secondSurah.await()
+                SurahResult(
+                    PlaybackTrack(identity, chapterId, "https://example.invalid/$chapterId.mp3", emptyList(), null, TextAvailability.AUDIO_ONLY),
+                    null,
+                )
+            },
+            readerSource = { track -> ReaderText(null, listOf(Verse(track.chapterId, "text", "plain"))) },
+        )
+        nowPlaying.play(listOf(1, 2).map { TestFixtures.queueItem(it) })
+        advanceUntilIdle()
+        assertThat(nowPlaying.state.value.reader?.verses?.single()?.number).isEqualTo(1)
+
+        nowPlaying.nextSurah()
+        assertThat(nowPlaying.state.value.reader).isNull()
+
+        secondSurah.complete(Unit)
+        advanceUntilIdle()
+        assertThat(nowPlaying.state.value.reader?.verses?.single()?.number).isEqualTo(2)
     }
 
     @Test

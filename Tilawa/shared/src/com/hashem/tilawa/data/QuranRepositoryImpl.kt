@@ -18,6 +18,7 @@ import com.hashem.tilawa.domain.model.Riwayah
 import com.hashem.tilawa.domain.model.TextAvailability
 import com.hashem.tilawa.domain.model.defaultRecordingRevision
 import com.hashem.tilawa.domain.model.surahAudioUrl
+import com.hashem.tilawa.domain.model.ReaderText
 import com.hashem.tilawa.domain.model.Verse
 import com.hashem.tilawa.domain.model.VerseTiming
 import com.hashem.tilawa.domain.model.validatedTiming
@@ -196,6 +197,14 @@ internal class QuranRepositoryImpl(
     override suspend fun chapters(): List<Chapter> = localTextSource.chapters()
 
     override suspend fun verses(chapterId: Int): List<Verse> = localTextSource.verses(chapterId)
+
+    override fun readerText(track: PlaybackTrack): ReaderText? {
+        if (track.textAvailability != TextAvailability.VERIFIED) return null
+        // The basmalah row is ayah 1:1 without its marker: the trailing no-break space and one code point.
+        val basmalah = if (track.chapterId == 1 || track.chapterId == 9) null
+        else localTextSource.verses(1).first().text.dropLast(2)
+        return ReaderText(basmalah, localTextSource.verses(track.chapterId))
+    }
 
     override suspend fun playbackStream(chapterId: Int, editionId: Int): PlaybackTrack {
         validateChapterId(chapterId)

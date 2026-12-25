@@ -292,3 +292,12 @@ button.circular.tilawa-player-repeat:checked:hover { background: alpha(currentCo
 .tilawa-lens-surface { color: var(--tilawa-mushaf-bg); }
 .tilawa-lens-accessible { opacity: 0; }
 .tilawa-ayah-lens:focus-within { outline: 1px solid var(--accent-color); outline-offset: -1px; border-radius: 6px; }
+
+/* The reader: the rows beside the recited āyah fade and soften, more with distance. */
+.tilawa-reader-ayah { transition: opacity 350ms ease-in-out, filter 350ms ease-in-out; }
+.tilawa-reader-near { opacity: 0.36; filter: blur(1.5px); }
+.tilawa-reader-far { opacity: 0.22; filter: blur(2.8px); }
+@media (prefers-contrast: more) {
+  .tilawa-reader-near,
+  .tilawa-reader-far { filter: none; }
+}

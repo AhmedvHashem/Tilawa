@@ -37,6 +37,16 @@ enum Theme {
     static let reciterArtworkFont = "TilawaRuqaaInk-Regular"
     /// Bundled QUL calligraphic surah-name face (`U+E001`..`U+E072` for surahs 1..114).
     static let surahNameFont = "surah-name-v4"
+    /// The King Fahd Complex font file. The bundled Quran text is encoded for this exact font.
+    static let quranTextFontFile = "uthmanic_hafs_v20"
+    private static let quranTextFontName = "kfgqpchafsuthmanicscript-Reg"
+
+    /// The Quran text's own font, at a fixed size the reader controls.
+    static func quranText(_ size: CGFloat) -> Font {
+        // Any other font draws this text with wrong marks and no āyah markers, so a missing font must not pass unseen.
+        assert(NSFont(name: quranTextFontName, size: size) != nil, "The Quran font did not load")
+        return .custom(quranTextFontName, fixedSize: size)
+    }
 
     private static let fontLock = NSLock()
     private static var fontsRegistered = false
@@ -49,7 +59,7 @@ enum Theme {
         fontsRegistered = true
         // Packaged .app bundles place resources directly in Contents/Resources; touching
         // SwiftPM's Bundle.module inside a packaged app crashes when built with Xcode 26's accessor.
-        for fontName in [reciterArtworkFont, surahNameFont] {
+        for fontName in [reciterArtworkFont, surahNameFont, quranTextFontFile] {
             let url = Bundle.main.url(forResource: fontName, withExtension: "ttf")
                 ?? (Bundle.main.bundleURL.pathExtension != "app"
                     ? Bundle.module.url(forResource: fontName, withExtension: "ttf")

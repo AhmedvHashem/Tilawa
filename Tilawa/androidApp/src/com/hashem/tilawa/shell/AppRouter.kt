@@ -2,6 +2,7 @@ package com.hashem.tilawa.shell
 
 import com.hashem.tilawa.domain.model.RecitationCollection
 import com.hashem.tilawa.domain.model.SurahRecording
+import com.hashem.tilawa.features.player.NowPlayingPanel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +34,8 @@ data class RouterState(
     val currentTab: AppTab = AppTab.HOME,
     val stacks: Map<AppTab, List<AppRoute>> = AppTab.entries.associateWith { emptyList() },
     val isNowPlayingExpanded: Boolean = false,
-    val isQueueOpen: Boolean = false,
+    /** The queue or the reader, open inside Now Playing. One at a time. */
+    val panel: NowPlayingPanel? = null,
     val namingDialog: CollectionNamingState? = null,
     val focusRecitersSearchToken: Int = 0,
 ) {
@@ -44,7 +46,7 @@ data class RouterState(
         get() = currentStack.lastOrNull()
 
     val canPopBack: Boolean
-        get() = isQueueOpen || isNowPlayingExpanded || currentStack.isNotEmpty()
+        get() = panel != null || isNowPlayingExpanded || currentStack.isNotEmpty()
 }
 
 class AppRouter {
@@ -60,13 +62,13 @@ class AppRouter {
                 current.copy(
                     stacks = current.stacks + (tab to emptyList()),
                     isNowPlayingExpanded = false,
-                    isQueueOpen = false,
+                    panel = null,
                 )
             } else {
                 current.copy(
                     currentTab = tab,
                     isNowPlayingExpanded = false,
-                    isQueueOpen = false,
+                    panel = null,
                 )
             }
         }
@@ -78,7 +80,7 @@ class AppRouter {
                 currentTab = AppTab.RECITERS,
                 stacks = current.stacks + (AppTab.RECITERS to emptyList()),
                 isNowPlayingExpanded = false,
-                isQueueOpen = false,
+                panel = null,
                 focusRecitersSearchToken = if (focusSearch) {
                     current.focusRecitersSearchToken + 1
                 } else {
@@ -139,15 +141,11 @@ class AppRouter {
     }
 
     fun collapseNowPlaying() {
-        _state.update { it.copy(isNowPlayingExpanded = false, isQueueOpen = false) }
+        _state.update { it.copy(isNowPlayingExpanded = false, panel = null) }
     }
 
-    fun openQueue() {
-        _state.update { it.copy(isQueueOpen = true) }
-    }
-
-    fun closeQueue() {
-        _state.update { it.copy(isQueueOpen = false) }
+    fun setPanel(panel: NowPlayingPanel?) {
+        _state.update { it.copy(panel = panel) }
     }
 
     fun showNewCollection(addingRecording: SurahRecording? = null) {
@@ -192,9 +190,9 @@ class AppRouter {
         var handled = false
         _state.update { current ->
             when {
-                current.isQueueOpen -> {
+                current.panel != null -> {
                     handled = true
-                    current.copy(isQueueOpen = false)
+                    current.copy(panel = null)
                 }
                 current.isNowPlayingExpanded -> {
                     handled = true
@@ -235,7 +233,7 @@ class AppRouter {
             current.copy(
                 stacks = current.stacks + (current.currentTab to nextStack),
                 isNowPlayingExpanded = false,
-                isQueueOpen = false,
+                panel = null,
             )
         }
     }

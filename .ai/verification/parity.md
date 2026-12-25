@@ -18,6 +18,24 @@ All targets still need [release validation](release-checklist.md). Desktop featu
 
 **Android playback regression checks, 2026-12-16.** On [2681bdc](https://github.com/AhmedvHashem/Tilawa/commit/2681bdc77ffb3f7d2ebab549f939f36dd680b3da), 41 JVM tests and 9 instrumented tests on the tablet emulator passed. New cases cover Play and Pause while the next stream loads and Retry after restarting a paused surah. Physical headset testing remains open.
 
+### Read-along reader (2026-12-25)
+
+Working tree on `feat/quran-reader`, based on `adb0246`, Debug builds. The shared guard test passes, and the interop smoke suites round-trip 286 ayat of Al-Baqarah on macOS, Windows and Ubuntu. Native suites passed on macOS (14 Swift tests), iOS (39 unit and 3 UI tests), Android (43 JVM and 9 emulator tests, lint with no errors), Windows (140 assertions) and Ubuntu (104 assertions).
+
+Each live check used recording 123 (Alafasy, Hafs, timed), recording 74 (Hafs, no timing) and recording 14 (Warsh), muted, and reached its states through a temporary hook that was removed afterwards. Every platform showed: following with the other ayat faded, the fading switch off with the dot, browsing with Return to Recitation and the return, 2:282 at the largest size starting at its first line, At-Tawbah without a basmalah row, the credits line, a recording without timing with no highlight, the Warsh recording with the reader button disabled, and the Arabic interface. A second run on every platform crossed the silence between ayat 157 and 158 of Al-Baqarah (recording 123, 3601.3 s to 3602.0 s): the last ayah stays in focus, the next surah opens at its top with nothing in focus, and a recording without timing shows no highlight.
+
+| Target | Live check |
+|---|---|
+| macOS | Isolated profile, light, dark and Arabic. Browsing by a mouse-wheel event, the return by a click. A gap between two ayat keeps the last one in focus, and a seek back into the intro clears it. Captures came from the window server's image of the app's own window, because `cacheDisplay` leaves the glass side panels blank. |
+| iOS | `iPhone 18 Pro` and `iPad Pro 11-inch (M5)` simulators; both physical devices were unavailable. Browsing by XCUITest touches. Increased contrast drops the blur. The font notice shows under Acknowledgements. |
+| Android | `Pixel_Phone` emulator, API 37; no physical device attached. Browsing by `adb shell input swipe`. Increased contrast drops the blur. Landscape works. |
+| Windows | 1280×800 window on the VM. Browsing by a real mouse wheel, the return by UIA Invoke. Fades without blur. Light and dark. The published output holds the font with the pinned hash. |
+| Linux | Isolated profile on the signed-in Wayland desktop. Browsing by a real pointer wheel through Mutter RemoteDesktop. Light and dark. The installed Flatpak draws the reader and holds the font with the pinned hash. |
+
+Remaining: a fluent reader's comparison with a printed Madinah Mushaf, spoken screen-reader checks (labels were read from each accessibility tree, not heard), physical phones, Reduce Motion and Reduce Transparency at runtime, DEB, RPM and MSIX packages, and touch or keyboard scrolling on the desktops.
+
+Two things found on the way are not the reader's: `Tilawa/linuxApp/flatpak/smoke.sh` fails when the Flatpak profile holds a saved session, because it requires `Stopped` on the first MPRIS answer and a restored session reports `Paused`; and on Android the mini-player header disappears when the activity is recreated while Now Playing is open.
+
 ### Repeat Surah (2026-12-19)
 
 Working tree based on `4864692`, Debug builds. Native suites passed on macOS (14 Swift tests), Android (16 `NowPlayingTest` JVM tests), Windows (135 assertions) and Ubuntu (98 assertions). Each covers a finish with Repeat on replaying the same surah, Next still advancing, and a finish with Repeat off advancing.

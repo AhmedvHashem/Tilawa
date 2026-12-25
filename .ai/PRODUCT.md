@@ -8,7 +8,7 @@ These requirements describe the intended v1 experience. See the [plan](PRODUCT_P
 
 ## Product definition
 
-Tilawa is a fast, native Quran audio player for Android, iOS, macOS, Windows and Linux. Version 1 is listening only: it shows no Quran text.
+Tilawa is a fast, native Quran audio player for Android, iOS, macOS, Windows and Linux. Listening comes first. An optional read-along reader shows the recited surah's text under Hafs recordings.
 
 Its core experience is:
 
@@ -20,6 +20,8 @@ A personal library surrounds the player: recently played with resume, and collec
 
 **Scope change, 2026-11-23.** The product owner dropped offline downloads and the read-along reader (the text viewer, with its focus mode) from version 1. Ayah bookmarks went with the reader, since a bookmark opens the reader. All three are listed under Later features. Streaming is the only playback source in version 1.
 
+**Scope change, 2026-12-25.** The product owner scheduled the read-along reader ahead of P11 and T8, and it is built on all five platforms on the `feat/quran-reader` branch. It follows whole āyāt under Hafs recordings and opens the way the queue does. The [reader research](research/quran-text-reader.md#what-every-design-keeps) holds its behaviour. Downloads, āyah bookmarks and the old focus-mode screen stay later features.
+
 **Scope change, 2026-12-14.** The product owner removed Shuffle from every platform. A Download button takes its place as a disabled placeholder until [offline listening](ROADMAP.md#p9-offline-listening) arrives.
 
 The [listening-first decision](decisions/listening-first.md) keeps social features, engagement counters, tafsir suites and unrelated utilities outside v1. Listening requires no account.
@@ -28,8 +30,8 @@ The [listening-first decision](decisions/listening-first.md) keeps social featur
 
 - Build the five canonical library screens and the persistent player bar as one connected library, with General settings for appearance.
 - Prioritize audio playback and the functionality around it: fast startup, playback lifecycle, native system controls, queue and continuous surah navigation.
-- Keep the bundled Quran text for ayah counts and timing validation only; it is not displayed in version 1.
-- Defer the reader (which will support verse-level sync only in a later unnamed version), downloads, fixed-page Mushaf rendering, translations and tafsir. Discard word-level sync permanently.
+- The bundled Quran text supplies ayah counts, timing validation and the reader.
+- The reader follows whole āyāt only. Defer downloads, fixed-page Mushaf rendering, translations and tafsir. Discard word-level sync permanently.
 
 ## Audience and user needs
 
@@ -88,7 +90,7 @@ Decided 2026-12-05.
 - Missing timing never prevents audio playback.
 - Network failure never prevents access to history and collections.
 - An unavailable surah is shown clearly rather than producing a broken player.
-- In v1 an incompatible text edition never blocks listening. No Quran text is displayed.
+- An incompatible text edition never blocks listening. Such a recording is audio only and has no reader.
 
 ## Canonical information architecture
 
@@ -249,7 +251,7 @@ The two capability badges are exclusive:
 | Verse Sync | The edition advertises compatible timing. Individual surahs can still lack usable timing. |
 | Full Audio | Continuous audio is available without an advertised compatible timing map. |
 
-`Audio only` returns with the reader. Without a text viewer every recording is audio only, so the badge would say nothing.
+`Audio only` stays out. The reader button is disabled for a recording without text, which tells the listener the same thing where it matters.
 
 The provider publishes no durations, so each length is read from the surah's own audio file when its row appears, and stays blank until then or offline. Tilawa never estimates one. Bitrate is not shown.
 
@@ -396,7 +398,7 @@ The canonical macOS direction is the Claude Design project [Tilawa macOS design 
 
 The Reciter screen (2026-12-09) supersedes the Reciter detail and Recording edition frames.
 
-The Reader, Reader focus mode, Downloads, Settings — Audio, Settings — Reading, the āyah-bookmark section of Favorites and every offline column are later-feature references. General settings uses the Appearance and Accent options from Tweaks.
+The built reader follows the [chosen design](research/quran-text-reader.md#chosen-design), not the Reader frames. The Reader, Reader focus mode, Downloads, Settings — Audio, Settings — Reading, the āyah-bookmark section of Favorites and every offline column are later-feature references. General settings uses the Appearance and Accent options from Tweaks.
 
 The macOS implementation is the living behavioral reference. This product document wins when a mockup conflicts with an accepted product decision.
 
@@ -411,7 +413,7 @@ The macOS implementation is the living behavioral reference. This product docume
 
 ### Quran text
 
-- Bundled Quran text and chapter metadata supply ayah counts and timing validation. Reading is deferred to [P5](ROADMAP.md#p5-focused-listening-and-reading).
+- Bundled Quran text and chapter metadata supply ayah counts, timing validation and the [reader](research/quran-text-reader.md). The text is the King Fahd Complex Hafs text, version 2.0, drawn only with the Complex's own font. Both ship unmodified and are pinned by hash in the content check.
 - The checksum-pinned bundled Hafs text is approved for use unchanged. On 2026-09-21 the product owner confirmed that its license is free and permits use as-is; this resolves the license decision. No specific license identifier or exact upstream URL has been supplied.
 - The initial text edition must be explicitly identified and verified.
 
@@ -427,7 +429,7 @@ The macOS implementation is the living behavioral reference. This product docume
 
 - The native player's actual media position drives highlighting.
 - Buffering, pause and interruption do not advance an independent timer.
-- Check the edition and audio folder, then validate the selected surah’s map. These checks cannot prove immutable revision identity. Require that proof before extending timing behavior. See [Timing compatibility](decisions/timing-compatibility.md).
+- Check the edition and audio folder, then validate the selected surah’s map. These checks cannot prove immutable revision identity. Require that proof before extending timing behavior beyond the lens and the reader highlight. See [Timing compatibility](decisions/timing-compatibility.md).
 - Intervals use deterministic boundary behavior and may include unlabeled intro regions.
 - Intro or basmala time must not incorrectly highlight ayah 1.
 - Missing, partial or invalid timing produces no highlight and a plain scrubber.
@@ -701,7 +703,7 @@ This table defines equivalent product roles, not component dimensions or pixel s
 Release is blocked by any of the following:
 
 - Incorrect, unidentified or unlicensed Quran text.
-- Displaying Quran text in the listening-only release.
+- Displaying Quran text under a recording it does not match, which today means any riwayah other than Hafs.
 - False ayah highlighting caused by invalid timing or an independent clock.
 - Playback tied to a disposable screen lifecycle.
 - A player bar missing from any screen, or showing state the engine did not report.

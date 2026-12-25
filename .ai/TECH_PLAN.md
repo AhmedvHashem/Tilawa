@@ -97,7 +97,7 @@ Smallest required tests:
 
 Acceptance: a platform can implement the complete v1 flow without reaching into shared internals or reproducing a domain rule.
 
-The original audio contract is in place. Before expanding timing behavior, prove immutable audio and timing revision compatibility as described in [Timing compatibility](decisions/timing-compatibility.md).
+The original audio contract is in place. Before expanding timing behavior beyond the lens and the reader highlight, prove immutable audio and timing revision compatibility as described in [Timing compatibility](decisions/timing-compatibility.md).
 
 ### T1 additions for the redesign
 

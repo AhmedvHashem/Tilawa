@@ -190,3 +190,25 @@ await using (var library = new QuranLibrary())
         throw new Exception("Structured domain failure did not survive the native bridge.");
 }
 Console.WriteLine("Native loading, models, cancellation, disposal and structured failures passed.");
+
+// The reader's text: all of Al-Baqarah crosses the bridge with its markers and plain spelling intact.
+await using (var library = new QuranLibrary())
+{
+    using var baqarahResult = await library.SurahStreamAsync(2, 123);
+    using var baqarah = baqarahResult.Track ?? throw new Exception("SurahStreamAsync returned no track for Al-Baqarah.");
+    using var reader = library.ReaderText(baqarah) ?? throw new Exception("ReaderText returned nothing for a Hafs recording.");
+    var verses = reader.Verses;
+    try
+    {
+        if (verses.Count != 286 || string.IsNullOrEmpty(reader.Basmalah))
+            throw new Exception($"Expected 286 ayat and a basmalah, got {verses.Count}.");
+        foreach (var verse in verses)
+            if (verse.Plain.Length == 0 || verse.Text[^1] != (char)(0xFC00 + verse.Number - 1))
+                throw new Exception($"Ayah {verse.Number} did not survive the native bridge.");
+    }
+    finally
+    {
+        foreach (var verse in verses) verse.Dispose();
+    }
+}
+Console.WriteLine("Reader text round-tripped 286 ayat of Al-Baqarah.");

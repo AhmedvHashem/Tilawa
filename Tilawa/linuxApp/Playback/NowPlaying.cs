@@ -76,6 +76,8 @@ internal sealed class NowPlaying : IDisposable
     public bool HasTiming => timing.Length > 0;
     /// <summary>A timed recording's timing is on its way, so the bar keeps room for the lens.</summary>
     public bool TimingLoading { get; private set; }
+    /// <summary>The surah's text for the reader. Null while it loads and for a recording the core has no verified text for.</summary>
+    public ReaderSurah? Reader { get; private set; }
     public QueueEntry? Current => index >= 0 ? queue[index] : null;
     public IEnumerable<QueueEntry> Played => index > 0 ? queue.Take(index) : [];
     public IEnumerable<QueueEntry> Upcoming => queue.Skip(index + 1);
@@ -180,6 +182,7 @@ internal sealed class NowPlaying : IDisposable
         index = -1;
         queue.Clear();
         ClearTiming();
+        Reader = null;
         Player.Clear();
     }
 
@@ -220,6 +223,7 @@ internal sealed class NowPlaying : IDisposable
         lastSaved = Stopwatch.GetTimestamp();
         restoredPaused = !autoplay;
         ClearTiming();
+        Reader = null;
         TimingLoading = queue[index].Item.Edition.Timed;
         Player.Prepare(position, autoplay);
         request = new CancellationTokenSource();
@@ -230,8 +234,10 @@ internal sealed class NowPlaying : IDisposable
     {
         try
         {
-            var (url, error, retryable) = await Stream(item, token);
+            var (url, error, retryable, reader) = await Stream(item, token);
             if (token.IsCancellationRequested) return;
+            Reader = reader;
+            if (reader != null) Changed?.Invoke();
             if (url == null)
             {
                 Diagnostics.Log($"Surah unavailable: {error}");
@@ -254,12 +260,15 @@ internal sealed class NowPlaying : IDisposable
         await LoadTiming(item, token);
     }
 
-    private async Task<(string? Url, string? Error, bool Retryable)> Stream(QueueItem item, CancellationToken token)
+    private async Task<(string? Url, string? Error, bool Retryable, ReaderSurah? Reader)> Stream(QueueItem item, CancellationToken token)
     {
         using var result = await core.SurahStreamAsync(item.Chapter.Id, item.Edition.Key.Id, token);
         using var stream = result.Track;
         using var failure = result.Failure;
-        return (stream?.TrackUrl, failure == null ? null : Text.Failure(failure.Code), failure?.Retryable ?? true);
+        using var surah = stream == null ? null : core.ReaderText(stream);
+        var reader = surah == null ? null
+            : new ReaderSurah(surah.Basmalah, CoreValues.Copy(surah.Verses, verse => new ReaderAyah(verse.Number, verse.Text, verse.Plain)));
+        return (stream?.TrackUrl, failure == null ? null : Text.Failure(failure.Code), failure?.Retryable ?? true, reader);
     }
 
     private async Task LoadTiming(QueueItem item, CancellationToken token)

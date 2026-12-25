@@ -45,6 +45,7 @@ public static class Program
             GLib.Module.Initialize();
             L.Start("en");
             AyahLensTests.Run();
+            ReaderPaneTests.Run();
             TextTests.Run();
             RecitersViewModelTests.Run();
             AppRouterTests.Run();
