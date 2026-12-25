@@ -1,6 +1,10 @@
 package com.hashem.tilawa.playback
 
 import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.google.common.truth.Truth.assertThat
@@ -31,11 +35,28 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import org.mockito.Mockito.mockConstruction
+import org.mockito.Mockito.mockStatic
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NowPlayingTest {
+
+    // Unmocked platform stubs throw. A mocked Looper reports every thread as the main one.
+    private fun runPlayerTest(body: suspend TestScope.() -> Unit) {
+        val mocks = listOf(
+            mockStatic(Looper::class.java),
+            mockStatic(SystemClock::class.java),
+            mockStatic(Uri::class.java),
+            mockConstruction(Handler::class.java),
+        )
+        try {
+            runTest(UnconfinedTestDispatcher(), testBody = body)
+        } finally {
+            mocks.forEach { it.close() }
+        }
+    }
 
     private fun createNowPlaying(
         scope: TestScope,
@@ -360,7 +381,7 @@ class NowPlayingTest {
     }
 
     @Test
-    fun firstAudioTimerStartsOnInitialLoadAndFirstStartOfRestoredTrackNotPauseResume() = runTest(UnconfinedTestDispatcher()) {
+    fun firstAudioTimerStartsOnInitialLoadAndFirstStartOfRestoredTrackNotPauseResume() = runPlayerTest {
         val context = mock<Context>()
         val mediaController = mock<MediaController> {
             on { isConnected } doReturn true
@@ -545,7 +566,7 @@ class NowPlayingTest {
     }
 
     @Test
-    fun replayingEndedTrackResetsCompletionGuardForSecondFinish() = runTest(UnconfinedTestDispatcher()) {
+    fun replayingEndedTrackResetsCompletionGuardForSecondFinish() = runPlayerTest {
         val context = mock<Context>()
         var currentPlaybackState = Player.STATE_READY
         var currentIsPlaying = true

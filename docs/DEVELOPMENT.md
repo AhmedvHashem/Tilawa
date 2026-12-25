@@ -30,7 +30,7 @@ flowchart LR
     Shared -->|"kotlin-native-nuget (.so)"| Linux["Linux · GTK 4/libadwaita + GStreamer"]
 ```
 
-[`QuranLibrary`](../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/QuranLibrary.kt) exposes the shared API. The core retrieves the MP3Quran catalog, checks timing against the exact recording, and resolves reported playback positions to ayat using `[start, end)` intervals. It bundles checksum-pinned Ḥafṣ text and chapter metadata for ayah counts and timing validation. [`LibraryStore`](../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/LibraryStore.kt) writes library documents atomically with `kotlinx-io`.
+[`QuranLibrary`](../Tilawa/shared/src/com/hashem/tilawa/QuranLibrary.kt) exposes the shared API. The core retrieves the MP3Quran catalog, checks timing against the exact recording, and resolves reported playback positions to ayat using `[start, end)` intervals. It bundles checksum-pinned Ḥafṣ text and chapter metadata for ayah counts and timing validation. [`LibraryStore`](../Tilawa/shared/src/com/hashem/tilawa/data/LibraryStore.kt) writes library documents atomically with `kotlinx-io`.
 
 | Platform | Target | UI | Playback and system controls |
 | --- | --- | --- | --- |
@@ -66,7 +66,8 @@ Run the commands for your target from the repository root.
 python3 Tilawa/scripts/check_content.py
 
 # Android
-python3 setup/dev-android.py debug test lint instrumentation
+(cd Tilawa && ./kotlin build -m androidApp && ./kotlin test -m androidApp)
+python3 setup/dev-android.py lint instrumentation
 
 # macOS Apple Silicon
 ./setup/dev-mac.sh --core

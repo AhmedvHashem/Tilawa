@@ -8,12 +8,12 @@ Research snapshot, 29 November 2026. Reference documents: [Product definition](.
 
 ### Where Tilawa Stands Today (`MP3Quran.net` API v3)
 
-Tilawa currently uses https://www.mp3quran.net/api/v3 in [Mp3QuranApi.kt](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/remote/Mp3QuranApi.kt) and [QuranRepositoryImpl.kt](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/QuranRepositoryImpl.kt). While it fits v1’s zero-backend policy and gives ~242 reciters across ~18 *riwāyāt* with continuous surah MP3s, four provider limitations directly affect the codebase today:
+Tilawa currently uses https://www.mp3quran.net/api/v3 in [Mp3QuranApi.kt](../../Tilawa/shared/src/com/hashem/tilawa/data/remote/Mp3QuranApi.kt) and [QuranRepositoryImpl.kt](../../Tilawa/shared/src/com/hashem/tilawa/data/QuranRepositoryImpl.kt). While it fits v1’s zero-backend policy and gives ~242 reciters across ~18 *riwāyāt* with continuous surah MP3s, four provider limitations directly affect the codebase today:
 
 1. **Zero duration, bitrate, or byte-size metadata:** [SurahLengths.swift](../../Tilawa/macosApp/Sources/TilawaMac/Playback/SurahLengths.swift) (`SurahLengths`) must probe every remote MP3 over HTTP via `AVURLAsset` as rows scroll into view, and VBR uploads drift by up to ~17s ([TECH.md](../TECH.md)).
-2. **No immutable revision or checksum binding:** Timing is matched heuristically by `editionId` + `folder_url` ([QuranRepositoryImpl.kt](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/QuranRepositoryImpl.kt)). If a server replaces `002.mp3` in place, ayah seek markers silently drift ([TECH.md](../TECH.md)).
+2. **No immutable revision or checksum binding:** Timing is matched heuristically by `editionId` + `folder_url` ([QuranRepositoryImpl.kt](../../Tilawa/shared/src/com/hashem/tilawa/data/QuranRepositoryImpl.kt)). If a server replaces `002.mp3` in place, ayah seek markers silently drift ([TECH.md](../TECH.md)).
 3. **Sparse Verse Sync & Hafs-only validation:** Only a fraction of the 242 reciters appear in `ayat_timing/reads`, and word-level timing is absent.
-4. **Unstructured edition strings & uneven audio mastering:** Separating *riwāyah* from recitation style requires regex cleanup in [QuranRepositoryImpl.kt](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/QuranRepositoryImpl.kt), and recordings mix 32–64 kbps live captures with 128–192 kbps studio masters without loudness metadata.
+4. **Unstructured edition strings & uneven audio mastering:** Separating *riwāyah* from recitation style requires regex cleanup in [QuranRepositoryImpl.kt](../../Tilawa/shared/src/com/hashem/tilawa/data/QuranRepositoryImpl.kt), and recordings mix 32–64 kbps live captures with 128–192 kbps studio masters without loudness metadata.
 
 ---
 
@@ -82,14 +82,14 @@ To make Tilawa unmistakably **the finest Quran listening app on any operating sy
 * **Instant Qāriʾ Switching at the Same Āyah ("Compare Recitation"):**
   In a music app, tracks are isolated; in the Quran, 240 reciters recite the *same text*. If a user is at *Sūrat Maryam, Āyah 19* with Al-Husary and clicks **"Switch Reciter…"** from the Player Bar context menu, Tilawa can look up `VerseTiming(verseNumber = 19).startMs` in Abdul Basit’s *Mujawwad* edition and seamlessly crossfade into the new reciter **at Āyah 19** instead of restarting Surah Maryam at `00:00`.
 * **First-Class Multi-*Riwāyah* Verse Sync:**
-  Right now [QuranRepositoryImpl.kt](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/QuranRepositoryImpl.kt) restricts `hasTiming` to `rewaya_id = 1` (Hafs) because `LocalQuranTextSource` only carries Kufan verse counts (6,236). Adding lightweight per-*riwāyah* chapter-verse count tables (e.g., Madani 6,214 for *Warsh* and *Qālūn*, Basran for *Al-Dūrī*) unlocks **Verse Sync, ayah badges, and ayah skip** for non-Hafs listeners even before full multi-*riwāyah* text rendering ships.
+  Right now [QuranRepositoryImpl.kt](../../Tilawa/shared/src/com/hashem/tilawa/data/QuranRepositoryImpl.kt) restricts `hasTiming` to `rewaya_id = 1` (Hafs) because `LocalQuranTextSource` only carries Kufan verse counts (6,236). Adding lightweight per-*riwāyah* chapter-verse count tables (e.g., Madani 6,214 for *Warsh* and *Qālūn*, Basran for *Al-Dūrī*) unlocks **Verse Sync, ayah badges, and ayah skip** for non-Hafs listeners even before full multi-*riwāyah* text rendering ships.
 
 ### 3. Sacred Listening Modes (Contemplation, Sleep & *Khatmah*)
 
 * **Āyah-Boundary Sleep Timer ("Finish the Āyah, Never Cut Mid-Verse"):**
   Standard sleep timers cut off audio mid-breath or mid-Divine Name when `30:00` expires. Because Tilawa has `VerseTiming`, a Tilawa sleep timer (`15m`, `30m`, `End of Rubʿ`, `End of Surah`) can wait until `currentAyah.endMs` (the natural *waqf* pause) and apply a gentle volume fade over the silence between ayat — deeply respectful of the recitation.
 * **Continuous *Khatmah* / *Wird* Session Pointer:**
-  Currently `sessions.json` ([LibraryStore.kt](../../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/data/LibraryStore.kt)) stores progress per `(editionId, chapterId)`. Adding a single **"Active Khatmah"** bookmark (which edition you are listening through from *Al-Fātiḥah* to *Al-Nās*, automatically advancing surah-to-surah across days) lets the Home screen offer a calm one-click **"Resume Khatmah — Al-Aʿrāf · Āyah 88"** card without gamification or streak guilt.
+  Currently `sessions.json` ([LibraryStore.kt](../../Tilawa/shared/src/com/hashem/tilawa/data/LibraryStore.kt)) stores progress per `(editionId, chapterId)`. Adding a single **"Active Khatmah"** bookmark (which edition you are listening through from *Al-Fātiḥah* to *Al-Nās*, automatically advancing surah-to-surah across days) lets the Home screen offer a calm one-click **"Resume Khatmah — Al-Aʿrāf · Āyah 88"** card without gamification or streak guilt.
 * **Zero-Seam Āyah & Range Looping (*Ḥifẓ* & *Tadabbur*):**
   Implement single-ayah repeat and A–B ayah range repeat (`Āyah 1–10 × 5`) **inside the single continuous surah stream** using precise `VerseTiming` boundary seeks in `PlaybackController` — zero per-ayah MP3 stitching, zero network fetches per loop, plus an optional *"Pause after each āyah for recitation"* toggle for memorization review.
 

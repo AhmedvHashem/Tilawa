@@ -1,0 +1,10 @@
+tasks:
+  generate:
+    action: !generateBuildConfig
+      versionName: ${module.settings.android.versionName}
+      output: ${taskOutputDir}
+
+generated:
+  sources:
+    - language: kotlin
+      directory: ${tasks.generate.action.output}

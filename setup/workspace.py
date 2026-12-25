@@ -34,7 +34,7 @@ if HOST == "windows":
 # Only the three build input trees. Include .git files from linked worktrees in
 # the exclusions too, since --ignore-vcs alone only handles directories.
 IGNORE = [
-    "/*", "!/Tilawa/", "!/design/", "!/setup/", ".git", ".gitignore", "local.properties",
+    "/*", "!/Tilawa/", "!/design/", "!/setup/", ".git", ".gitignore", "local.properties", "keystore.properties",
     ".env*", "*.pfx", "*.p12", "*.pem", "*.keystore", "*.jks", "*.key", "*.mobileprovision",
     ".gradle/", ".kotlin/", ".build/", ".swiftpm/", "build/", "bin/", "obj/", ".cxx/",
     ".idea/", ".vs/", ".vscode/", ".claude/", ".codex/", "xcuserdata/", "__pycache__/",

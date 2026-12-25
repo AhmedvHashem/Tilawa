@@ -38,7 +38,7 @@ The [roadmap](../.ai/ROADMAP.md#youtube-to-m4a-import) places this feature immed
 
 ## Implementation boundaries
 
-**Shared Kotlin.** Extend the [library model](../Tilawa/shared/src/commonMain/kotlin/com/hashem/tilawa/domain/model/LibraryModels.kt) with an imported recording keyed by a local UUID. Store the source video ID, relative file name, display fields, duration, byte count, checksum and import date. Reconstruct the source link from the ID, discarding share parameters. Store one reference per membership or session. Existing edition and chapter identities remain valid. Catalog download records require a specific edition and chapter, so imports need their own identity.
+**Shared Kotlin.** Extend the [library model](../Tilawa/shared/src/com/hashem/tilawa/domain/model/LibraryModels.kt) with an imported recording keyed by a local UUID. Store the source video ID, relative file name, display fields, duration, byte count, checksum and import date. Reconstruct the source link from the ID, discarding share parameters. Store one reference per membership or session. Existing edition and chapter identities remain valid. Catalog download records require a specific edition and chapter, so imports need their own identity.
 
 **Persistence.** Read existing sessions and collections as catalog entries. Validate and back up both documents before upgrading. Preserve Favorites, manual order and resume offsets. A failed migration must leave the originals recoverable. Guard against older builds overwriting mixed data. Use a recoverable pending operation for changes spanning several documents and the file system.
 

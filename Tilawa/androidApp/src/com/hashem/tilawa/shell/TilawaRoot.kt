@@ -253,16 +253,16 @@ fun TilawaRoot(
                         navigationSuiteItems = {
                             AppTab.entries.forEach { tab ->
                                 val selected = routerState.currentTab == tab
-                                val icon = when (tab) {
-                                    AppTab.HOME -> Icons.Rounded.Home
-                                    AppTab.RECITERS -> TilawaIcons.People
-                                    AppTab.LIBRARY -> TilawaIcons.LibraryMusic
+                                val (icon, label) = when (tab) {
+                                    AppTab.HOME -> Icons.Rounded.Home to R.string.nav_home
+                                    AppTab.RECITERS -> TilawaIcons.People to R.string.nav_reciters
+                                    AppTab.LIBRARY -> TilawaIcons.LibraryMusic to R.string.nav_library
                                 }
                                 item(
                                     selected = selected,
                                     onClick = { router.selectTab(tab) },
                                     icon = { Icon(icon, contentDescription = null) },
-                                    label = { Text(stringResource(tab.labelRes)) },
+                                    label = { Text(stringResource(label)) },
                                 )
                             }
                         },
