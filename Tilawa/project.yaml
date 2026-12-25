@@ -1,0 +1,6 @@
+modules:
+  - toolchain/*
+
+plugins:
+  - ./toolchain/native-nuget
+  - ./toolchain/swift-export

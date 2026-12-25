@@ -19,8 +19,7 @@ import io.sentry.protocol.SentryTransaction
  *
  * Local logs always run; Sentry crash reports, release health sessions, and
  * `first-audio` timing transactions initialize strictly after explicit listener
- * consent when a DSN is configured at build time (`sentryDsn` Gradle property or
- * `SENTRY_DSN_ANDROID` environment variable). Never logs or transmits reciter,
+ * consent when a DSN is configured at build time (via `SENTRY_DSN_ANDROID`). Never logs or transmits reciter,
  * surah, request URLs, breadcrumbs, locale, time zone, or search queries.
  */
 object Diagnostics {

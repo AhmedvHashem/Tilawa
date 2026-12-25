@@ -1,0 +1,26 @@
+// swift-tools-version: 5.9
+import PackageDescription
+
+let package = Package(
+    name: "Shared",
+    platforms: [.macOS("15.0")],
+    products: [.library(name: "SharedLibrary", targets: ["Shared"])],
+    targets: [
+        .binaryTarget(name: "KotlinBridges_Shared", path: "KotlinBridges_Shared.xcframework"),
+        .target(name: "KotlinRuntime"),
+        .target(name: "KotlinRuntimeSupportBridge"),
+        .target(name: "KotlinCoroutineSupportBridge"),
+        .target(name: "ExportedKotlinPackages"),
+        .target(name: "KotlinRuntimeSupport", dependencies: ["KotlinRuntime", "KotlinRuntimeSupportBridge"]),
+        .target(name: "KotlinCoroutineSupport", dependencies: [
+            "KotlinRuntime", "KotlinRuntimeSupport", "KotlinCoroutineSupportBridge"
+        ]),
+        .target(name: "Serialization", dependencies: [
+            "KotlinRuntime", "KotlinRuntimeSupport", "KotlinCoroutineSupport", "ExportedKotlinPackages"
+        ]),
+        .target(name: "Shared", dependencies: [
+            "KotlinRuntime", "KotlinRuntimeSupport", "KotlinCoroutineSupport",
+            "ExportedKotlinPackages", "Serialization", "KotlinBridges_Shared"
+        ], linkerSettings: [.linkedLibrary("c++"), .linkedFramework("Security"), .linkedFramework("SystemConfiguration")])
+    ]
+)

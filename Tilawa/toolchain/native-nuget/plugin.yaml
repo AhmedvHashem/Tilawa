@@ -1,0 +1,9 @@
+tasks:
+  packNuget:
+    action: !bridges.packNuget
+      settings: ${pluginSettings}
+      sources: ${project.rootDir}/shared/src
+      tools: ${module.runtimeClasspath}
+
+commands:
+  - packNuget

@@ -52,17 +52,21 @@ The mobile rows describe the platform stacks for the iOS and Android apps in dev
 | [`design/`](../design) | Design system, source tokens, and macOS, Windows, and Linux design boards |
 | [`docs/images/`](images) | Real Full HD Light and Dark desktop screenshots for macOS, Windows, and Linux |
 | [`Tilawa/shared/`](../Tilawa/shared) | Kotlin Multiplatform core, content, and shared tests |
+| [`Tilawa/toolchain/`](../Tilawa/toolchain/README.md) | Local Swift Export and NuGet build plugins |
 | [`Tilawa/`](../Tilawa) | Native app projects, `interopSmoke`, and maintenance scripts |
 
 ## Build and verify
 
-Use JDK 26 and Python 3 for the shared build. macOS builds use Xcode 26 or later. Windows and Linux builds use the .NET 10 SDK. The native Linux build also needs GTK 4.20, libadwaita 1.8, GStreamer with MP3 playback, Fontconfig, and `glib-compile-resources`. See the [platform setup guide](../setup/SETUP.md) for installation, one-way sync from macOS, and interactive testing on Windows and Ubuntu.
+Use Python 3 for the workspace runners. All targets and release builds use the pinned Kotlin Toolchain wrapper. Android uses the SDK command-line tools. macOS builds use Xcode 26 or later. Windows and Linux builds use the .NET 10 SDK. The native Linux build also needs GTK 4.20, libadwaita 1.8, GStreamer with MP3 playback, Fontconfig, and `glib-compile-resources`. See the [platform setup guide](../setup/SETUP.md) for installation, one-way sync from macOS, and interactive testing on Windows and Ubuntu.
 
 Run the commands for your target from the repository root.
 
 ```sh
 # Verify the pinned SHA-256, all 114 surahs, and 6,236 compiled ayat.
 python3 Tilawa/scripts/check_content.py
+
+# Android
+python3 setup/dev-android.py debug test lint instrumentation
 
 # macOS Apple Silicon
 ./setup/dev-mac.sh --core

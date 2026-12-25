@@ -59,6 +59,10 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
 if [[ -z "$publish_dir" ]]; then
+    if [[ $(cat "$repo_dir/Tilawa/shared/build/nuget/.link-mode" 2>/dev/null) != release ]]; then
+        echo "The shared core is a development build. Run ./setup/dev-linux.sh --rpm first." >&2
+        exit 1
+    fi
     publish_dir="$stage/publish"
     publish_options=("-p:Version=$version")
     if [[ -n "${TILAWA_UPDATE_FEED_URL:-}" ]]; then

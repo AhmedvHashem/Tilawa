@@ -1,4 +1,5 @@
 # Windows worktrees also supply Unix remote build inputs.
 *.sh text eol=lf
-gradlew text eol=lf
 *.py text eol=lf
+kotlin text eol=lf
+kotlin.bat text eol=crlf

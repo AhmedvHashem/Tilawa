@@ -78,6 +78,9 @@ def run(root, action, flags):
             subprocess.run(commands[HOST], check=True)
         return
 
+    if "--release-core" in flags:
+        os.environ["TILAWA_RELEASE"] = "true"
+        flags = ["--core", *(f for f in flags if f not in ("--release-core", "--core"))]
     if HOST == "windows":
         options = {"--core": "-Core", "--smoke": "-Smoke", "--no-test": "-NoTest"}
         command = ps + ["setup/dev-win.ps1", "-BuildOnly", *(options[f] for f in flags)]
@@ -103,7 +106,7 @@ def main(target, key, action, *flags):
             return
         # NTFS sources do not carry POSIX executable bits.
         if HOST != "windows" and key.startswith("windows-"):
-            for path in [root / "Tilawa/gradlew", *root.glob("setup/**/*.sh"),
+            for path in [root / "Tilawa/kotlin", *root.glob("setup/**/*.sh"),
                          *root.glob("Tilawa/linuxApp/flatpak/*.sh")]:
                 path.chmod(path.stat().st_mode | 0o100)
         run(root, action, flags)

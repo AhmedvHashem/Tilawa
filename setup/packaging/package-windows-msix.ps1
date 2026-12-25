@@ -8,6 +8,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ((Get-Content (Join-Path $PSScriptRoot '..\..\Tilawa\shared\build\nuget\.link-mode') -ErrorAction SilentlyContinue) -ne 'release') {
+    throw 'The shared core is a development build. Set TILAWA_RELEASE=true and run .\setup\dev-win.ps1 -BuildOnly first.'
+}
 $ProjectDir = Join-Path $PSScriptRoot '..\..\Tilawa\windowsApp'
 $ManifestPath = (Resolve-Path (Join-Path $ProjectDir 'Package.appxmanifest')).Path
 $OriginalManifest = [IO.File]::ReadAllBytes($ManifestPath)

@@ -1,0 +1,8 @@
+product: jvm/lib
+dependencies:
+  - $libs.kotlin.compiler.embedded
+  - $libs.swift.export
+plugins:
+  swift-export:
+    enabled: true
+    rootPackage: com.hashem.tilawa

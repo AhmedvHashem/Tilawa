@@ -1,0 +1,15 @@
+tasks:
+  exportSwiftPackage:
+    action: !bridges.exportSwiftPackage
+      settings: ${pluginSettings}
+      sources: ${project.rootDir}/shared/src
+      tools: ${module.runtimeClasspath}
+  embedSwiftExportForXcode:
+    action: !bridges.embedSwiftExportForXcode
+      settings: ${pluginSettings}
+      sources: ${project.rootDir}/shared/src
+      tools: ${module.runtimeClasspath}
+
+commands:
+  - exportSwiftPackage
+  - embedSwiftExportForXcode
