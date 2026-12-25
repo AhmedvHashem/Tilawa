@@ -1,7 +1,5 @@
 package com.hashem.tilawa.shell
 
-import androidx.annotation.StringRes
-import com.hashem.tilawa.R
 import com.hashem.tilawa.domain.model.RecitationCollection
 import com.hashem.tilawa.domain.model.SurahRecording
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,11 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-enum class AppTab(@param:StringRes val labelRes: Int) {
-    HOME(R.string.nav_home),
-    RECITERS(R.string.nav_reciters),
-    LIBRARY(R.string.nav_library),
-}
+enum class AppTab { HOME, RECITERS, LIBRARY }
 
 sealed interface AppRoute {
     data class ReciterDetail(

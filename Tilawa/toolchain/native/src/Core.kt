@@ -56,49 +56,27 @@ class Core(val sources: Path, val target: Target) {
     // Packaging scripts refuse a bridge that was not linked for release.
     fun recordLinkMode(dir: Path) = dir.resolve(".link-mode").writeText(if (release) "release" else "development")
 
-    // A separate project keeps the existing KMP source layout intact. Stage a
-    // fresh snapshot to propagate deleted files as well as edits.
+    // KTC 0.15 exposes JVM classpaths to plugins but no native equivalent, so ask
+    // konanc for its actual KLIB paths, including the platform and stdlib. That flag
+    // needs an absolute path, which module.yaml cannot express, so build a fresh copy.
     fun compile() {
         check(module.toFile().deleteRecursively())
         module.createDirectories()
         work.resolve("project.yaml").writeText("modules: [shared]\n")
         root.resolve("libs.versions.toml").copyTo(work.resolve("libs.versions.toml"), overwrite = true)
-        stageSourceSets()
-        val yaml = root.resolve("toolchain/core.yaml").readText()
-        val descriptor = module.resolve("module.yaml")
-        descriptor.writeText(yaml)
-        val cli = root.resolve(if (windows) "kotlin.bat" else "kotlin").toString()
-        if (System.getenv("TILAWA_RUN_TESTS").toBoolean()) {
-            root.runTool(cli, "test", "--project-dir=$work", "-p", target.platform)
+        for (entry in shared.listDirectoryEntries().filter { it.name != "build" }) {
+            entry.toFile().copyRecursively(module.resolve(entry.name).toFile())
         }
-        // KTC 0.15 exposes JVM classpaths to plugins but no native equivalent.
-        // Ask konanc for its actual KLIB paths, including the platform and stdlib.
         val manifestPath = manifest.invariantSeparatorsPathString.replace("'", "''")
-        descriptor.appendText("""
+        module.resolve("module.yaml").appendText("""
 
             settings@${target.platform}:
               kotlin:
                 freeCompilerArgs: ['-Xwrite-dependencies-of-produced-klib-to=$manifestPath']
         """.trimIndent() + "\n")
+        val cli = root.resolve(if (windows) "kotlin.bat" else "kotlin").toString()
         root.runTool(cli, "task", "--project-dir=$work", ":shared:$task")
         check(manifest.exists() && klib.exists())
-    }
-
-    // Map every KMP source set to the toolchain layout so none is silently dropped.
-    private fun stageSourceSets() {
-        for (set in sources.listDirectoryEntries().filterNot { it.name.startsWith(".") }) {
-            val (name, kind) = Regex("(.+)(Main|Test)").matchEntire(set.name)?.destructured
-                ?: error("Unknown source set $set")
-            val suffix = if (name == "common") "" else "@$name"
-            for (dir in set.listDirectoryEntries().filterNot { it.name.startsWith(".") }) {
-                val layout = when (dir.name) {
-                    "kotlin" -> if (kind == "Main") "src" else "test"
-                    "resources" -> if (kind == "Main") "resources" else "testResources"
-                    else -> error("Unknown source directory $dir")
-                }
-                dir.toFile().copyRecursively(module.resolve(layout + suffix).toFile())
-            }
-        }
     }
 
     fun link(kind: String, output: String, options: List<String>, files: List<Path>) {

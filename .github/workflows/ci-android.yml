@@ -34,9 +34,15 @@ jobs:
           java-version: '25'
       - name: Install Android command-line tools for lint
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmdline-tools;24.0"'
-      - name: Build the debug app and run unit tests and lint
-        run: python3 ../setup/dev-android.py debug test lint
+      - name: Build the debug app
+        run: ./kotlin build -m androidApp
+      - name: Run unit tests
+        run: ./kotlin test -m androidApp
+      - name: Run lint
+        run: python3 ../setup/dev-android.py lint
       - name: Build the isolated instrumentation APK
         run: python3 ../setup/dev-android.py instrumentation
       - name: Build the minified release APK, app bundle and R8 mappings
-        run: python3 ../setup/dev-android.py release
+        run: |
+          ./kotlin build -m androidApp -v release
+          ./kotlin package -m androidApp

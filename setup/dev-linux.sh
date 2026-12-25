@@ -61,7 +61,7 @@ fi
 if ! compgen -G "$nuget_out/Tilawa.Core.*.nupkg" >/dev/null; then
     echo "Tilawa.Core NuGet package not found; enabling --core build."
     build_core=true
-elif [[ -n $(find "$tilawa_dir/shared/src" "$tilawa_dir/libs.versions.toml" "$tilawa_dir/toolchain" "$tilawa_dir/project.yaml" "$tilawa_dir/kotlin" ! -name '*.md' ! -name android.yaml ! -path '*/android-test-support/*' -newer "$nuget_out" -print -quit) ]]; then
+elif [[ -n $(find "$tilawa_dir"/{shared,toolchain,libs.versions.toml,project.yaml,kotlin} -path "$tilawa_dir/shared/build" -prune -o ! -name '*.md' -newer "$nuget_out" -print -quit) ]]; then
     echo "Shared core sources changed since the last core build; enabling --core build."
     build_core=true
 elif [[ ${TILAWA_RELEASE:-} == true && $(cat "$link_mode" 2>/dev/null) != release ]]; then
@@ -72,7 +72,10 @@ fi
 cd "$tilawa_dir"
 
 if [[ "$build_core" == true ]]; then
-    TILAWA_RUN_TESTS="$run_tests" ./kotlin do packNuget
+    if [[ "$run_tests" == true ]]; then
+        ./kotlin test -m shared -p linuxX64
+    fi
+    ./kotlin do packNuget
     touch "$nuget_out"
 fi
 

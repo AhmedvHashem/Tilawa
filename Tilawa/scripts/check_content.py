@@ -5,8 +5,8 @@ import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-local = root / "shared/src/commonMain/kotlin/com/hashem/tilawa/data/local"
-resource = root / "shared/src/commonMain/resources/quran_text.json"
+local = root / "shared/src/com/hashem/tilawa/data/local"
+resource = root / "shared/resources/quran_text.json"
 manifest = (local / "LocalQuranTextSource.kt").read_text(encoding="utf-8")
 expected = re.search(r'checksumSha256 = "([a-f0-9]{64})"', manifest)[1]
 raw_bytes = resource.read_bytes().replace(b"\r\n", b"\n")

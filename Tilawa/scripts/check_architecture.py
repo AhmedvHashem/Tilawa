@@ -5,11 +5,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOMAIN = ROOT / "shared/src/commonMain/kotlin/com/hashem/tilawa/domain"
+DOMAIN = ROOT / "shared/src/com/hashem/tilawa/domain"
 APP_ROOTS = (
     ROOT / "macosApp/Sources/TilawaMac",
     ROOT / "iosApp/iosApp",
-    ROOT / "androidApp/src/main/java/com/hashem/tilawa",
+    ROOT / "androidApp/src/com/hashem/tilawa",
     ROOT / "windowsApp",
     ROOT / "linuxApp",
 )

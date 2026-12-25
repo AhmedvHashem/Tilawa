@@ -23,7 +23,6 @@ dependencies:
   - $libs.androidx.media3.session
   - $libs.androidx.material.icons.core
   - $libs.sentry.android
-  # variant dependencies
 
 test-dependencies:
   - $libs.testing.junit
@@ -38,13 +37,15 @@ settings:
     release: 11
   junit: junit-4
   android:
+    # Reads the untracked keystore.properties. Without it, release artifacts are unsigned.
+    signing: enabled
     namespace: com.hashem.tilawa
-    applicationId: @applicationId@
+    applicationId: com.hashem.tilawa
     compileSdk: 37
     targetSdk: 37
     minSdk: 30
-    versionCode: @versionCode@
-    versionName: @versionName@
+    versionCode: 1
+    versionName: "0.2.0"
     resourcePackaging:
       excludes: ["/META-INF/{AL2.0,LGPL2.1}"]
   # Keep Compose compatible with API 37.0 and the AndroidX BOM.
@@ -55,3 +56,6 @@ settings:
     serialization:
       enabled: true
       version: 1.11.0
+
+plugins:
+  build-config: enabled

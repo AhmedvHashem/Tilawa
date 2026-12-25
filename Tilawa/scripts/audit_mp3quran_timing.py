@@ -18,7 +18,7 @@ def fetch_json(url: str):
 
 def load_verse_counts() -> dict[int, int]:
     root = Path(__file__).resolve().parents[1]
-    payload = json.loads((root / "shared/src/commonMain/resources/quran_text.json").read_text(encoding="utf-8"))
+    payload = json.loads((root / "shared/resources/quran_text.json").read_text(encoding="utf-8"))
     return {int(chapter["id"]): int(chapter["versesCount"]) for chapter in payload["chapters"]}
 
 

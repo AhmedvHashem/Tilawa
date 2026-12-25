@@ -116,16 +116,23 @@ On macOS, to regenerate and build together, run `./setup/dev-mac.sh --tokens`. M
 
 ### Android build and tests
 
-Install the Android SDK command-line tools (24.0 or latest), platform 37.0, Build Tools 37.0.0 and a JDK with `jarsigner`. Set `ANDROID_HOME` to the SDK directory. Run any combination of these actions from the repository root.
+Install the Android SDK command-line tools (24.0 or latest) and platform 37.0. Set `ANDROID_HOME` to the SDK directory. Build and test with the toolchain from `Tilawa/`.
 
 ```sh
-python3 setup/dev-android.py debug test lint instrumentation
+./kotlin build -m androidApp
+./kotlin test -m androidApp
+```
+
+The debug APK is `Tilawa/build/tasks/_androidApp_buildAndroidDebug/gradle-project-debug.apk`. Kotlin Toolchain 0.15.0 has no Android lint or device tests, so a script runs the SDK's lint and builds the device suite. Run it from the repository root.
+
+```sh
+python3 setup/dev-android.py lint instrumentation
 ```
 
 The debug APK uses `com.hashem.tilawa`. The instrumentation APK includes its own app under `com.hashem.tilawa.test`, with separate storage. Install only the instrumentation APK to run the device suite. Select a connected device first, or an emulator if no device is attached.
 
 ```sh
-adb -s "$SERIAL" install -r -t Tilawa/androidApp/build/outputs/apk/androidTest/debug/androidApp-debug-androidTest.apk
+adb -s "$SERIAL" install -r -t Tilawa/androidApp/build/androidApp-instrumentation.apk
 adb -s "$SERIAL" shell am instrument -w com.hashem.tilawa.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
@@ -133,8 +140,8 @@ adb -s "$SERIAL" shell am instrument -w com.hashem.tilawa.test/androidx.test.run
 For UI and catalog changes, run the debug APK directly on macOS with the Android CLI's experimental `apksim` (API 37, no VM or emulator boot, about 20 s to first frame):
 
 ```bash
-python3 setup/dev-android.py debug
-ANDROID_CLI_APKSIM=1 android apksim -- Tilawa/androidApp/build/outputs/apk/debug/androidApp-debug.apk
+(cd Tilawa && ./kotlin build -m androidApp)
+ANDROID_CLI_APKSIM=1 android apksim -- Tilawa/build/tasks/_androidApp_buildAndroidDebug/gradle-project-debug.apk
 ```
 
 The command stays attached and prints the app log, and closing the window exits it. Run `android update` first, because older CLIs lack the command. The first run downloads a runtime of about 600 MB once. `apksim` has no system UI, a fixed UTC clock and no intents to other apps, and `android layout` does not work in it, though `android screen capture` does. Use an emulator (`android emulator start Pixel_10`) for media notifications, background playback, audio focus and anything else that needs the full system.
@@ -143,13 +150,28 @@ The command stays attached and prints the app log, and closing the window exits 
 
 Run from the repository root. Keep signing credentials outside Git. Use the public client DSN from the matching Sentry project in `ahmed-hashem`. Omitting the DSN disables remote diagnostics and hides the consent prompt. Leave it unset for automated tests.
 
-**Android** uses `SENTRY_DSN_ANDROID` for `tilawa-android`. Set `RELEASE_STORE_FILE` to the absolute path of the Play upload keystore and supply `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` in the build environment. Without the keystore the build produces unsigned artifacts. Set `TILAWA_VERSION_CODE` and `TILAWA_VERSION_NAME` for each release.
+**Android** uses `SENTRY_DSN_ANDROID` for `tilawa-android`. Set `versionCode` and `versionName` in [module.yaml](../Tilawa/androidApp/module.yaml) for each release. To sign, create `Tilawa/androidApp/keystore.properties` with the Play upload key. Git and the workspace sync ignore this file. Without it the toolchain prints a warning and produces unsigned artifacts.
 
-```sh
-python3 setup/dev-android.py release
+```properties
+storeFile=/absolute/path/to/upload.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
 ```
 
-Keep the release files in `Tilawa/androidApp/build/outputs` together for symbolication. The APK uses `mapping/release/mapping.txt` and the AAB uses `mapping/release/bundle-mapping.txt`. Each artifact has its own R8 invocation. The signed APK is `apk/release/androidApp-release.apk`. Without a signing key, use `apk/release/androidApp-release-unsigned.apk`. The bundle is `bundle/release/androidApp-release.aab`.
+Build the APK and the Play bundle from `Tilawa/`.
+
+```sh
+./kotlin build -m androidApp -v release
+./kotlin package -m androidApp
+```
+
+| Artifact | Output under `Tilawa/build/tasks/` | R8 mapping in the same folder |
+|---|---|---|
+| APK | `_androidApp_buildAndroidRelease/gradle-project-release.apk` (`-release-unsigned.apk` without a key) | `gradle-project/build/_androidApp/outputs/mapping/release/mapping.txt` |
+| AAB | `_androidApp_bundleAndroid/gradle-project-release.aab` | `gradle-project/build/_androidApp/outputs/mapping/release/mapping.txt` |
+
+Each artifact has its own R8 run. Keep each one with its mapping for symbolication, and copy both out before the next build.
 
 **iOS** uses `SENTRY_DSN_IOS` for `tilawa-ios`. Pass the public DSN as a build setting so the archive includes it in `SentryDSN`.
 

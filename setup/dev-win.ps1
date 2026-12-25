@@ -33,12 +33,10 @@ if (-not $hasPkg) {
     $Core = $true
 } elseif (-not $Core) {
     $coreBuilt = (Get-Item $NugetOut).LastWriteTime
-    $coreInputs = 'shared\src', 'libs.versions.toml', 'toolchain', 'project.yaml', 'kotlin.bat' | ForEach-Object { Join-Path $TilawaDir $_ }
-    # Docs and Android-only toolchain files do not affect the native core.
-    $changed = Get-ChildItem -Path $coreInputs -Recurse | Where-Object {
-        $_.LastWriteTime -gt $coreBuilt -and $_.Extension -ne '.md' -and $_.Name -ne 'android.yaml' -and
-            $_.FullName -notlike '*android-test-support*'
-    } | Select-Object -First 1
+    $coreInputs = @(Get-ChildItem (Join-Path $TilawaDir 'shared') | Where-Object { $_.Name -ne 'build' } | ForEach-Object { $_.FullName })
+    $coreInputs += 'libs.versions.toml', 'toolchain', 'project.yaml', 'kotlin.bat' | ForEach-Object { Join-Path $TilawaDir $_ }
+    $changed = Get-ChildItem -Path $coreInputs -Recurse |
+        Where-Object { $_.LastWriteTime -gt $coreBuilt -and $_.Extension -ne '.md' } | Select-Object -First 1
     if ($changed) {
         Write-Host 'Shared core sources changed since the last core build; enabling -Core build.' -ForegroundColor Yellow
         $Core = $true
@@ -51,14 +49,12 @@ if (-not $hasPkg) {
 Push-Location $TilawaDir
 try {
     if ($Core) {
-        $previous = $env:TILAWA_RUN_TESTS
-        try {
-            $env:TILAWA_RUN_TESTS = (-not $NoTest).ToString()
-            & .\kotlin.bat do packNuget
+        if (-not $NoTest) {
+            & .\kotlin.bat test -m shared -p mingwX64
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        } finally {
-            $env:TILAWA_RUN_TESTS = $previous
         }
+        & .\kotlin.bat do packNuget
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         (Get-Item $NugetOut).LastWriteTime = Get-Date
     }
 
