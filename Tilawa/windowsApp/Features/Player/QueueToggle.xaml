@@ -39,10 +39,11 @@
         <!-- Text size and fading, while the reader is open. -->
         <Button
             x:Name="TextSize"
-            Width="{ThemeResource TitleBarBackButtonWidth}"
-            Height="44"
-            Margin="2"
+            Width="32"
+            Height="32"
+            Margin="2,0"
             Padding="0"
+            CornerRadius="16"
             Background="Transparent"
             BorderThickness="0">
             <FontIcon FontSize="16" Glyph="&#xE8E9;" />
@@ -57,10 +58,11 @@
         </Button>
         <ToggleButton
             x:Name="Reader"
-            Width="{ThemeResource TitleBarBackButtonWidth}"
-            Height="44"
-            Margin="2"
+            Width="32"
+            Height="32"
+            Margin="2,0"
             Padding="0"
+            CornerRadius="16"
             Background="Transparent"
             BorderThickness="0"
             Click="OnReaderClick">
@@ -68,10 +70,11 @@
         </ToggleButton>
         <ToggleButton
             x:Name="Toggle"
-            Width="{ThemeResource TitleBarBackButtonWidth}"
-            Height="44"
-            Margin="2"
+            Width="32"
+            Height="32"
+            Margin="2,0"
             Padding="0"
+            CornerRadius="16"
             Background="Transparent"
             BorderThickness="0"
             Click="OnClick">
@@ -81,5 +84,12 @@
                 Height="16"
                 Data="M1.75 2.9 C1.75 2.5 2.15 2.3 2.5 2.5 L4.95 3.85 C5.3 4.05 5.3 4.45 4.95 4.65 L2.5 6 C2.15 6.2 1.75 6 1.75 5.6 Z M6.75 3.75 H12.25 A0.5 0.5 0 0 1 12.25 4.75 H6.75 A0.5 0.5 0 0 1 6.75 3.75 Z M1.75 7.25 H12.25 A0.5 0.5 0 0 1 12.25 8.25 H1.75 A0.5 0.5 0 0 1 1.75 7.25 Z M1.75 10.75 H12.25 A0.5 0.5 0 0 1 12.25 11.75 H1.75 A0.5 0.5 0 0 1 1.75 10.75 Z" />
         </ToggleButton>
+        <!-- Sets the app's buttons apart from the window's caption buttons. -->
+        <Border
+            Width="1"
+            Height="20"
+            Margin="8,0,4,0"
+            VerticalAlignment="Center"
+            Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
     </StackPanel>
 </UserControl>

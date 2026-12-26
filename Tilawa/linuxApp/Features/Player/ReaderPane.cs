@@ -78,6 +78,10 @@ internal sealed class ReaderPane : IDisposable
 
         Pad(rows, 24, 14);
         scroll = Scroll(rows);
+        // A viewport scrolls to its focus, and GTK hands the focus to the link under the text when the focused
+        // control goes away, as on opening another reciter: the text jumped to its end.
+        // ponytail: so Tab to that link does not bring it into view either; scroll there on a key press if it matters.
+        ((Gtk.Viewport)scroll.Child!).ScrollToFocus = false;
         position = scroll.Vadjustment!;
         glide = Adw.TimedAnimation.New(scroll, 0, 0, 400, Adw.CallbackAnimationTarget.New(MoveTo));
         glide.Easing = Adw.Easing.EaseInOutCubic;
@@ -299,15 +303,16 @@ internal sealed class ReaderPane : IDisposable
     }
 
     /// <summary>
-    /// Puts the recited āyah in focus: the rows beside it fade and soften, more with distance. Browsing, the time
-    /// before the first āyah and the switch turned off show every row in full ink, with a dot before the recited āyah.
+    /// Puts the recited āyah in focus: the rows beside it fade and soften, more with distance. Before the first
+    /// āyah the basmalah is in focus. Browsing and the switch turned off show every row in full ink, with a dot
+    /// before the recited āyah.
     /// </summary>
     private void Focus()
     {
-        var focus = dimsOthers && follows && ayah != null;
+        var focus = dimsOthers && follows && timed;
         foreach (var (number, label, _, _) in lines)
         {
-            var distance = focus ? Math.Abs(number - ayah!.Value) : 0;
+            var distance = focus ? Math.Abs(number - (ayah ?? 0)) : 0;
             Class(label, "tilawa-reader-near", distance == 1);
             Class(label, "tilawa-reader-far", distance > 1);
         }

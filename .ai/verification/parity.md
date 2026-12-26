@@ -34,6 +34,8 @@ Each live check used recording 123 (Alafasy, Hafs, timed), recording 74 (Hafs, n
 
 Remaining: a fluent reader's comparison with a printed Madinah Mushaf, spoken screen-reader checks (labels were read from each accessibility tree, not heard), physical phones, Reduce Motion and Reduce Transparency at runtime, DEB, RPM and MSIX packages, and touch or keyboard scrolling on the desktops.
 
+**Follow-up, 2026-12-26.** Before the first ayah of a timed recording the basmalah is now in focus and every ayah is faded, which replaces "nothing in focus" above. Seen paused at 0:00 of Al-Baqarah on macOS, Windows, Ubuntu and the iPhone 18 Pro simulator, and of Ali 'Imran on the Android emulator. A connected iPhone 13 Pro Max took the build but does not trust the developer certificate, so nothing was launched there. On Ubuntu, opening another reciter's page with a real click scrolled the reader to ayah 286 and showed Return to Recitation; with the fix the reader keeps following. On Windows the queue, reader and text size buttons are round and a divider separates them from the caption buttons.
+
 Two things found on the way are not the reader's: `Tilawa/linuxApp/flatpak/smoke.sh` fails when the Flatpak profile holds a saved session, because it requires `Stopped` on the first MPRIS answer and a restored session reports `Paused`; and on Android the mini-player header disappears when the activity is recreated while Now Playing is open.
 
 ### Repeat Surah (2026-12-19)

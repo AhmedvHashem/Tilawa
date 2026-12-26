@@ -71,8 +71,9 @@ struct ReaderView: View {
     private func text(_ surah: ReaderSurah) -> some View {
         let size = Self.sizes[min(max(sizeStep, 0), Self.sizes.count - 1)]
         let timed = nowPlaying.hasTiming
-        // Only the followed āyah is in focus; browsing and the time before the first āyah show every row in full ink.
-        let focus = dimsOthers && follows && ayah != nil
+        // Only the followed āyah is in focus, and before the first āyah the basmalah; browsing shows every row in full ink.
+        let focus = dimsOthers && follows && timed
+        let focused = Int(ayah ?? 0)
         let blurs = !reduceTransparency && contrast != .increased
         let accent = accentChoice.darkStageColor
         return ScrollViewReader { proxy in
@@ -81,14 +82,14 @@ struct ReaderView: View {
                     if let basmalah = surah.basmalah {
                         ReaderRow(
                             text: basmalah, label: Text("Basmalah"), plain: Self.basmalahPlain,
-                            size: size * 0.9, marked: false, distance: focus ? Int(ayah ?? 1) : 0, blurs: blurs, accent: accent
+                            size: size * 0.9, marked: false, distance: focus ? focused : 0, blurs: blurs, accent: accent
                         )
                     }
                     ForEach(surah.ayat) { row in
                         ReaderRow(
                             text: row.text, label: Text(String(localized: "Āyah \(row.number)").localizedDigits), plain: row.plain,
                             size: size, marked: !focus && row.number == ayah,
-                            distance: focus ? abs(Int(row.number) - Int(ayah ?? row.number)) : 0, blurs: blurs, accent: accent
+                            distance: focus ? abs(Int(row.number) - focused) : 0, blurs: blurs, accent: accent
                         )
                         .id(row.number)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in

@@ -260,12 +260,12 @@ public sealed partial class ReaderPane : UserControl, IDisposable
     private void Refresh()
     {
         var ayah = _timed ? _ayah : null;
-        // Only the followed āyah is in focus; browsing and the time before the first āyah show every row in full ink.
-        var focus = _preferences.ReaderDimsOthers && _follows && ayah != null;
+        // Only the followed āyah is in focus, and before the first āyah the basmalah; browsing shows every row in full ink.
+        var focus = _preferences.ReaderDimsOthers && _follows && _timed;
         foreach (var row in _text)
         {
             var number = (int)row.Tag;
-            var distance = focus ? Math.Abs(number - ayah!.Value) : 0;
+            var distance = focus ? Math.Abs(number - (ayah ?? 0)) : 0;
             // shortcut: opacity alone; macOS also blurs the faded rows, which WinUI text cannot do cheaply.
             var opacity = distance == 0 ? 1 : distance == 1 ? 0.36 : 0.22;
             if (row.Opacity != opacity) row.Opacity = opacity;

@@ -34,6 +34,8 @@ SSH runs in Session 0, so UI Automation (PowerShell `UIAutomationClient`) must r
 - Use Python AT-SPI with the session environment from `systemctl --user show-environment`.
 - Playback goes through MPRIS `org.mpris.MediaPlayer2.com.hashem.Tilawa` (Next, Pause).
 - **The installed Flatpak ignores `--env=XDG_*_HOME` overrides** and always uses `~/.var/app/com.hashem.Tilawa`. A run meant to be isolated once replaced the real `queue.json` there. Back that folder up before any Flatpak run that plays audio.
+- A native build takes private `XDG_*_HOME` dirs on the signed-in desktop. Check `flatpak ps` first: `pkill -x TilawaLinux` also ends the installed Flatpak, and a second instance only activates the first.
+- AT-SPI actions skip focus, so they hide focus bugs. For a real click, read the position from a window capture and click through Mutter RemoteDesktop: `WINDOW` extents drift a few pixels per nesting level (33 px inside a reciter page's list).
 - **Isolated runs** (Xvfb in `dbus-run-session`, private HOME/XDG dirs):
   - AT-SPI's synthesized keyboard and mouse never reach that Xvfb. Drive input with XTest through ctypes (`libXtst.so.6`); there is no xdotool or python-xlib.
   - GTK 4 reports `SCREEN` extents as 0,0. Use `WINDOW` coordinates, which match screen coordinates only for the main window. Popover items are relative to the popover, so pick them with arrow keys.

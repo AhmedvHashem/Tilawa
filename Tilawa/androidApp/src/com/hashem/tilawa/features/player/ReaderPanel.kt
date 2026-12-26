@@ -172,8 +172,9 @@ private fun ReaderRows(
     var follows by remember { mutableStateOf(true) }
     var isAppScrolling by remember { mutableStateOf(false) }
     var isPlaced by remember { mutableStateOf(false) }
-    // Only the followed āyah is in focus; browsing and the time before the first āyah show every row in full ink.
-    val focus = dimsOthers && follows && ayah != null
+    // Only the followed āyah is in focus, and before the first āyah the basmalah; browsing shows every row in full ink.
+    val focus = dimsOthers && follows && timed
+    val focused = ayah ?: 0
     val firstAyahIndex = if (text.basmalah != null) 1 else 0
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -212,7 +213,7 @@ private fun ReaderRows(
                         plain = BasmalahPlain,
                         size = size * 0.9f,
                         marked = false,
-                        distance = if (focus) ayah else 0,
+                        distance = if (focus) focused else 0,
                         blurs = blurs,
                     )
                 }
@@ -224,7 +225,7 @@ private fun ReaderRows(
                     plain = verse.plain,
                     size = size.toFloat(),
                     marked = !focus && verse.number == ayah,
-                    distance = if (focus) abs(verse.number - ayah) else 0,
+                    distance = if (focus) abs(verse.number - focused) else 0,
                     blurs = blurs,
                 )
             }
