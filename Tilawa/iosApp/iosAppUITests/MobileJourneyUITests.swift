@@ -54,13 +54,24 @@ final class MobileJourneyUITests: XCTestCase {
             add(shot)
         }
 
+        /// Taps outside the open context menu until `item` is gone. A slow simulator can drop the tap, so the
+        /// second try uses another empty spot.
+        func dismissMenu(showing item: XCUIElement) {
+            for spot in [CGVector(dx: 0.92, dy: 0.85), CGVector(dx: 0.5, dy: 0.08), CGVector(dx: 0.92, dy: 0.85)]
+            where item.exists {
+                app.coordinate(withNormalizedOffset: spot).tap()
+                _ = item.waitForNonExistence(timeout: 3)
+            }
+        }
+
         func preview(_ name: String) {
             let row = app.buttons["surah_row_2"].firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 12))
             row.press(forDuration: 0.9)
-            XCTAssertTrue(app.buttons["Play Next"].firstMatch.waitForExistence(timeout: 3))
+            let playNext = app.buttons["Play Next"].firstMatch
+            XCTAssertTrue(playNext.waitForExistence(timeout: 3))
             capture(name)
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.85)).tap()
+            dismissMenu(showing: playNext)
         }
 
         preview("Home")
@@ -78,9 +89,10 @@ final class MobileJourneyUITests: XCTestCase {
         let upper = wasFirst ? morning : evening
         let lower = wasFirst ? evening : morning
         lower.press(forDuration: 0.9)
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rename'")).firstMatch.waitForExistence(timeout: 3))
+        let rename = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rename'")).firstMatch
+        XCTAssertTrue(rename.waitForExistence(timeout: 3))
         capture("Library")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.85)).tap()
+        dismissMenu(showing: rename)
         app.buttons["Edit"].firstMatch.tap()
         func dragHandle(_ source: XCUIElement, past target: XCUIElement) {
             // Hold until the row's context menu has settled, then cross the target's midpoint: the drag takes over
