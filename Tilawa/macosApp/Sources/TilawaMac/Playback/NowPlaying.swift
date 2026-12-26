@@ -37,6 +37,9 @@ final class NowPlaying: ObservableObject {
     /// opens, so the bar keeps its height while timing loads, then from the
     /// timing that arrived.
     @Published private(set) var showsLens = false
+    /// The current surah's text for the reader. Nil while it loads and for a recording the core has no
+    /// verified text for, which keeps the reader's entry disabled.
+    @Published private(set) var reader: ReaderSurah?
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
     /// Plays the surah again when it ends instead of moving on. Next, Previous
@@ -229,6 +232,7 @@ final class NowPlaying: ObservableObject {
         index = newIndex
         syncCurrentRecording()
         setTiming(nil)
+        reader = nil
         player.clock.ayah = nil
         errorMessage = nil
         isLoading = true
@@ -251,6 +255,7 @@ final class NowPlaying: ObservableObject {
                 return
             }
             setTiming(track.timing)
+            reader = library.readerText(track: track).map(ReaderSurah.init)
             player.load(
                 url,
                 metadata: PlaybackMetadata(

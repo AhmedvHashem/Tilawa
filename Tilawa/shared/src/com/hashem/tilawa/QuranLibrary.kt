@@ -16,6 +16,7 @@ import com.hashem.tilawa.domain.model.RecitationCollection
 import com.hashem.tilawa.domain.model.SavedQueue
 import com.hashem.tilawa.domain.model.SurahRecording
 import com.hashem.tilawa.domain.model.PlaybackTrack
+import com.hashem.tilawa.domain.model.ReaderText
 import com.hashem.tilawa.domain.model.Verse
 import com.hashem.tilawa.domain.model.VerseTiming
 import com.hashem.tilawa.domain.model.verseNumberAt
@@ -81,6 +82,12 @@ class QuranLibrary {
     suspend fun chapters(): List<Chapter> = repository.chapters()
 
     suspend fun verses(chapterId: Int): List<Verse> = repository.verses(chapterId)
+
+    /**
+     * The playing track's text for the reader, one surah at a time. Null unless the track is a compatible Hafs
+     * recording, so no app can show this text under another riwayah. Highlight it with [ayahAt].
+     */
+    fun readerText(track: PlaybackTrack): ReaderText? = repository.readerText(track)
 
     /** Resolves the playable stream immediately without waiting on remote timing requests. */
     @Throws(Exception::class, CancellationException::class)

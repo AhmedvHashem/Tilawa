@@ -49,6 +49,8 @@
     <FontFamily x:Key="QuranFont">Amiri Quran, Segoe UI</FontFamily>
     <FontFamily x:Key="ReciterFont">ms-appx:///Assets/Fonts/TilawaRuqaaInk-Regular.ttf#Tilawa Ruqaa Ink</FontFamily>
     <FontFamily x:Key="SurahNameFont">ms-appx:///Assets/Fonts/surah-name-v4.ttf#surah-name-v4</FontFamily>
+    <!-- The King Fahd Complex font. The reader's text is encoded for this exact font; its family name has that space. -->
+    <FontFamily x:Key="QuranTextFont">ms-appx:///Assets/Fonts/uthmanic_hafs_v20.ttf#kfgqpc_hafs_uthmanic _script</FontFamily>
 
     <!-- Text -->
     <Style x:Key="SecondaryText" TargetType="TextBlock">
@@ -75,6 +77,15 @@
     <Style x:Key="ArabicText" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
         <Setter Property="FontFamily" Value="{StaticResource QuranFont}" />
         <Setter Property="FontSize" Value="14" />
+    </Style>
+    <!-- One āyah in the reader: a centred paragraph whose lines keep one height, so tall marks never push a line. -->
+    <Style x:Key="ReaderText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource QuranTextFont}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+        <Setter Property="IsTextSelectionEnabled" Value="False" />
     </Style>
     <Style x:Key="PlayedMutedText" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
         <Setter Property="Foreground" Value="{ThemeResource TilawaPlayedMutedBrush}" />

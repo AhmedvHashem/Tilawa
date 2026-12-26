@@ -466,6 +466,37 @@ class QuranRepositoryImplTest {
     }
 
     @Test
+    fun `reader text is handed out only for a recording the bundled text is verified for`() = runTest {
+        fun routes() = listOf(
+            MockRoute(
+                "/reciters",
+                "language=eng",
+                """{ "reciters": [{ "id": 1, "name": "Reciter", "moshaf": [{ "id": 101, "name": "Hafs", "rewaya_id": 1, "server": "https://audio/", "surah_list": "1,2,9" }] }] }""",
+            ),
+            MockRoute("/reciters", "language=ar", """{ "reciters": [] }"""),
+            MockRoute("/riwayat", responseJson = """{ "riwayat": [{ "id": 1, "name": "Rewayat Hafs" }] }"""),
+        )
+        val repo = createRepository(routes(), customTextSource = verifiedTextSource())
+
+        val baqarah = assertNotNull(repo.readerText(repo.playbackStream(2, 101)))
+        assertEquals(286, baqarah.verses.size)
+        // The basmalah row is 1:1 without its marker; every ayah keeps its own marker and has plain spelling.
+        assertEquals(repo.verses(1).first().text.dropLast(2), baqarah.basmalah)
+        assertFalse(baqarah.basmalah!!.last().isWhitespace() || baqarah.basmalah!!.last() == '\u00A0')
+        assertTrue(baqarah.verses.all { it.plain.isNotBlank() && it.text.last() == '\uFC00' + (it.number - 1) })
+        assertNull(assertNotNull(repo.readerText(repo.playbackStream(1, 101))).basmalah)
+        assertNull(assertNotNull(repo.readerText(repo.playbackStream(9, 101))).basmalah)
+
+        val unverified = createRepository(routes(), customTextSource = unverifiedTextSource())
+        assertNull(unverified.readerText(unverified.playbackStream(2, 101)))
+        val otherRiwayah = createRepository(
+            routes(),
+            customTextSource = LocalQuranTextSource(manifest = LocalQuranTextSource.CONTENT_MANIFEST.copy(supportedRiwayahIds = setOf(2))),
+        )
+        assertNull(otherRiwayah.readerText(otherRiwayah.playbackStream(2, 101)))
+    }
+
+    @Test
     fun `successful empty catalog is cached but cancelled catalog can retry`() = runTest {
         val english = MockRoute("/reciters", "language=eng", """{"reciters":[]}""", failure = CancellationException("cancelled"))
         val repo = createRepository(listOf(english, MockRoute("/reciters", "language=ar", """{"reciters":[]}""")))

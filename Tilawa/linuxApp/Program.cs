@@ -16,7 +16,7 @@ L.Start(language);
 // GTK and libadwaita translate their own text by LANGUAGE, when the runtime has that translation.
 if (language != null) SetEnv("LANGUAGE", language, 1);
 
-foreach (var fontFile in new[] { "NotoNaskhArabic-Regular.ttf", "TilawaRuqaaInk-Regular.ttf", "surah-name-v4.ttf" })
+foreach (var fontFile in new[] { "NotoNaskhArabic-Regular.ttf", "TilawaRuqaaInk-Regular.ttf", "surah-name-v4.ttf", "uthmanic_hafs_v20.ttf" })
 {
     var fontPath = Path.Combine(AppContext.BaseDirectory, "fonts", fontFile);
     if (AddApplicationFont(IntPtr.Zero, fontPath) == 0)

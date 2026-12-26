@@ -14,8 +14,10 @@ import com.hashem.tilawa.designsystem.localizedMessage
 import com.hashem.tilawa.designsystem.recordingName
 import java.util.Locale
 import com.hashem.tilawa.domain.model.ListeningSession
+import com.hashem.tilawa.domain.model.PlaybackTrack
 import com.hashem.tilawa.domain.model.QuranErrorCode
 import com.hashem.tilawa.domain.model.QuranFailure
+import com.hashem.tilawa.domain.model.ReaderText
 import com.hashem.tilawa.domain.model.SavedQueue
 import com.hashem.tilawa.domain.model.SurahRecording
 import com.hashem.tilawa.domain.model.SurahResult
@@ -43,6 +45,7 @@ typealias TimingSource = suspend (chapterId: Int, editionId: Int) -> List<VerseT
 typealias AyahAtLookup = (editionId: Int, chapterId: Int, positionMs: Long) -> Int?
 typealias AyahStepLookup = (editionId: Int, chapterId: Int, positionMs: Long) -> Long?
 typealias ArtworkRenderer = suspend (chapterId: Int) -> ByteArray?
+typealias ReaderSource = (track: PlaybackTrack) -> ReaderText?
 
 interface QueueStore {
     fun saveQueue(recordings: List<SurahRecording>, index: Int)
@@ -62,6 +65,11 @@ data class NowPlayingState(
     val index: Int? = null,
     val spans: List<AyahSpan> = emptyList(),
     val showsLens: Boolean = false,
+    /**
+     * The current surah's text for the reader. Null while it loads and for a recording the core has no
+     * verified text for, which keeps the reader's button disabled.
+     */
+    val reader: ReaderText? = null,
     val isLoading: Boolean = false,
     val pendingAutoplay: Boolean = false,
     val hideFromContinue: Boolean = false,
@@ -124,6 +132,7 @@ class NowPlaying(
     private val rules: ListeningRules = ListeningRules(),
     private val elapsedRealtimeMs: () -> Long = SystemClock::elapsedRealtime,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val readerSource: ReaderSource = { null },
 ) {
     companion object {
         fun create(
@@ -167,6 +176,7 @@ class NowPlaying(
                         ?: appContext.getString(R.string.error_playback_start)
                 },
                 scope = scope,
+                readerSource = library::readerText,
             )
         }
         private fun isArabicAppLocale(appContext: Context): Boolean {
@@ -661,8 +671,9 @@ class NowPlaying(
         activeArtworkJob = artworkDeferred
         var handedOffArtwork = false
         try {
-            val result = withContext(workDispatcher) {
-                streamSource(item.chapter.id, item.edition.id)
+            val (result, reader) = withContext(workDispatcher) {
+                val result = streamSource(item.chapter.id, item.edition.id)
+                result to result.track?.let(readerSource)
             }
             if (generation != loadGeneration) return
 
@@ -683,6 +694,7 @@ class NowPlaying(
             val initialSpans = track.timing?.toAyahSpans().orEmpty()
             _state.value = _state.value.copy(
                 spans = initialSpans,
+                reader = reader,
                 isLoading = false,
                 pendingAutoplay = false,
                 errorMessage = null,

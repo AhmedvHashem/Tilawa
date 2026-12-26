@@ -133,8 +133,8 @@ struct NowPlayingView: View {
 
 /// Now Playing as a container that grows out of the mini player's own glass to fill the screen, carrying the
 /// mini player inside its top edge. In player mode the mini player fades out at the top; it returns there,
-/// blended into the stage, as the queue's header. The calligraphy is the one shared
-/// element: it flies from the mini player's tile to the hero, and back to the tile as the queue opens.
+/// blended into the stage, as the header of the queue or the reader. The calligraphy is the one shared
+/// element: it flies from the mini player's tile to the hero, and back to the tile as a panel opens.
 private struct NowPlayingContent: View {
     @ObservedObject var nowPlaying: NowPlaying
     @ObservedObject var player: PlaybackController
@@ -148,6 +148,10 @@ private struct NowPlayingContent: View {
     /// The queue is a panel inside the stage. Swiping its handle up tracks the finger: the panel rises,
     /// the calligraphy flies into the mini player's tile, and the surah name and controls lift and fade.
     @State private var queueOpen = false
+    /// The reader is a second panel, which rises over the queue's from below the screen. Only one is open at a
+    /// time.
+    @State private var readerOpen = false
+    private var panelOpen: Bool { queueOpen || readerOpen }
     @GestureState(resetTransaction: Transaction(animation: .snappy(duration: 0.35))) private var queueDrag: CGFloat = 0
     /// Keyed by layout: during rotation the outgoing hero can report after the incoming one.
     @State private var heroFrames: [Bool: CGRect] = [:]
@@ -206,7 +210,7 @@ private struct NowPlayingContent: View {
         .clipShape(shape)
         .environment(\.colorScheme, .dark)
         .accessibilityAction(.escape) {
-            if queueOpen { toggleQueue() } else { collapse() }
+            if panelOpen { closePanel() } else { collapse() }
         }
         .onChange(of: nowPlaying.errorMessage) { _, message in
             if let message, !message.isEmpty {
@@ -244,15 +248,18 @@ private struct NowPlayingContent: View {
         return (rest, now, spread)
     }
 
-    /// Layers the player, the queue panel and the mini player by two progress values: the sheet's expansion,
-    /// and the queue's (0 is the player, 1 the open queue). Dragging sets them continuously; release settles.
+    /// Layers the player, the two panels and the mini player by two progress values: the sheet's expansion,
+    /// and the open panel's (0 is the player, 1 the open queue or reader). Dragging sets them continuously;
+    /// release settles.
     private func stage(item: QueueItem, stageAccent: Color, isCompactHeight: Bool, sheetAlpha: CGFloat) -> some View {
         GeometryReader { proxy in
             let barHeight = max(sheet.miniFrame.height, 48)
             let headerHeight = barHeight + 8
             let collapsedTop = proxy.size.height - (isCompactHeight ? 0 : Self.peekHeight)
             let queueTravel = max(collapsedTop - headerHeight, 1)
-            let p = min(max((queueOpen ? 1 : 0) - queueDrag / queueTravel, 0), 1)
+            let p = min(max((panelOpen ? 1 : 0) - queueDrag / queueTravel, 0), 1)
+            // The drag moves the reader while it is open, and the queue otherwise.
+            let (queueProgress, readerProgress) = readerOpen ? (0, p) : (p, 0)
             let e = sheet.expansion
             // Where the calligraphy is: 0 in the hero, 1 in the mini player's tile.
             let art = 1 - e * (1 - p)
@@ -281,15 +288,22 @@ private struct NowPlayingContent: View {
                     .allowsHitTesting(p == 0)
                     .accessibilityHidden(p > 0.5)
 
-                queuePanel(height: proxy.size.height - headerHeight, progress: p)
+                queuePanel(height: proxy.size.height - headerHeight, progress: queueProgress)
                     .foregroundStyle(.white)
-                    .offset(y: collapsedTop + (headerHeight - collapsedTop) * p)
-                    .opacity((isCompactHeight && p == 0 ? 0 : 1) * sheetAlpha)
+                    .offset(y: collapsedTop + (headerHeight - collapsedTop) * queueProgress)
+                    .opacity((isCompactHeight && queueProgress == 0 ? 0 : 1) * sheetAlpha)
+
+                // Closed, it rests wholly below the screen, past the home indicator.
+                let readerRest = proxy.size.height + insets.bottom
+                readerPanel(height: proxy.size.height - headerHeight)
+                    .foregroundStyle(.white)
+                    .offset(y: readerRest + (headerHeight - readerRest) * readerProgress)
+                    .opacity(sheetAlpha)
 
                 miniPlayer(isHeader: p > 0, isCompactHeight: isCompactHeight)
                     .opacity(barAlpha)
                     .allowsHitTesting(barAlpha > 0.01)
-                    .accessibilityHidden(!queueOpen)
+                    .accessibilityHidden(!panelOpen)
 
                 flyingArt(chapter: item.chapter, isCompactHeight: isCompactHeight, progress: art)
             }
@@ -405,7 +419,21 @@ private struct NowPlayingContent: View {
     }
 
     private func toggleQueue() {
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.4)) { queueOpen.toggle() }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.4)) {
+            queueOpen.toggle()
+            readerOpen = false
+        }
+    }
+
+    private func toggleReader() {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.4)) {
+            readerOpen.toggle()
+            queueOpen = false
+        }
+    }
+
+    private func closePanel() {
+        if readerOpen { toggleReader() } else { toggleQueue() }
     }
 
     /// Tracks a vertical drag in global space (the panel moves under the finger) and settles on release,
@@ -417,6 +445,11 @@ private struct NowPlayingContent: View {
             }
             .onEnded { value in
                 let flick = value.predictedEndTranslation.height
+                // The reader opens from its button alone, so a drag only closes it.
+                if readerOpen {
+                    if flick >= 120 { toggleReader() }
+                    return
+                }
                 let open = queueOpen ? flick < 120 : flick < -120
                 if open != queueOpen {
                     withAnimation(.snappy(duration: 0.35)) { queueOpen = open }
@@ -424,7 +457,7 @@ private struct NowPlayingContent: View {
             }
     }
 
-    /// The mini player itself, where it rests over the tabs. It rides the sheet's top edge and, over the queue,
+    /// The mini player itself, where it rests over the tabs. It rides the sheet's top edge and, over a panel,
     /// sheds its glass to blend into the stage as the header. Tapping it there returns to the player.
     private func miniPlayer(isHeader: Bool, isCompactHeight: Bool) -> some View {
         MiniPlayerBar(
@@ -432,21 +465,21 @@ private struct NowPlayingContent: View {
             usesSystemGlassContainer: sheet.miniUsesSystemGlass,
             // The container draws the glass, so the mini player sits inside it rather than on top of it.
             showsGlass: false,
-            onOpen: { if queueOpen { toggleQueue() } else { router.showsNowPlaying = true } },
+            onOpen: { if panelOpen { closePanel() } else { router.showsNowPlaying = true } },
             openIdentifier: "now_playing_queue_header",
             tileSpace: Self.stageSpace,
             onTileFrame: { tileFrame = $0 },
             hidesTileGlyph: heroFrames[isCompactHeight] != nil
         )
         .environment(\.layoutDirection, layoutDirection)
-        // Over the queue it sits on the dark stage; elsewhere it keeps the app's look, like the one it covers.
+        // Over a panel it sits on the dark stage; elsewhere it keeps the app's look, like the one it covers.
         .environment(\.colorScheme, isHeader ? .dark : appColorScheme)
         .frame(width: sheet.miniFrame.width, height: sheet.miniFrame.height)
         .frame(maxWidth: .infinity)
         .offset(x: sheet.miniFrame.midX - safeOrigin.x - safeSize.width / 2)
         .environment(\.layoutDirection, .leftToRight)
-        .highPriorityGesture(queueDragGesture, including: queueOpen ? .all : .subviews)
-        .highPriorityGesture(sheet.dragGesture(router: router), including: queueOpen ? .subviews : .all)
+        .highPriorityGesture(queueDragGesture, including: panelOpen ? .all : .subviews)
+        .highPriorityGesture(sheet.dragGesture(router: router), including: panelOpen ? .subviews : .all)
     }
 
     @Environment(\.layoutDirection) private var layoutDirection
@@ -473,8 +506,7 @@ private struct NowPlayingContent: View {
     }
 
     private func queuePanel(height: CGFloat, progress p: CGFloat) -> some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             VStack(spacing: 10) {
                 Capsule()
                     .fill(Color.white.opacity(0.32))
@@ -495,20 +527,67 @@ private struct NowPlayingContent: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { toggleQueue() }
             .accessibilityIdentifier("now_playing_queue_handle")
-            .accessibilityHidden(queueOpen)
+            .accessibilityHidden(panelOpen)
 
             QueueList()
                 .opacity(Self.unit(p * 5))
                 .accessibilityHidden(!queueOpen)
         }
         .frame(height: height, alignment: .top)
-        .background(alignment: .top) {
-            // Taller than the panel so the fill runs under the home indicator.
-            shape
-                .fill(Theme.stageTop)
-                .overlay(shape.stroke(Color.white.opacity(0.08), lineWidth: 0.5))
-                .frame(height: height + 120)
+        .background(alignment: .top) { panelFill(height: height) }
+    }
+
+    /// The reader's panel: a handle that closes it, the text menu over its trailing end, and the text. The text
+    /// is mounted only while the panel is open, so it follows the recitation only when it shows.
+    private func readerPanel(height: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .top) {
+                Capsule()
+                    .fill(Color.white.opacity(0.32))
+                    .frame(width: 36, height: 5)
+                    .padding(.top, 8)
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .top)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: toggleReader)
+                    .gesture(queueDragGesture)
+                    .accessibilityElement()
+                    .accessibilityLabel("Hide Reader")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { toggleReader() }
+                ReaderTextMenu()
+                    .padding(.horizontal, 8)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+
+            if readerOpen { ReaderView() }
         }
+        .frame(height: height, alignment: .top)
+        .background(alignment: .top) { panelFill(height: height) }
+        .accessibilityHidden(!readerOpen)
+    }
+
+    /// A panel's fill, taller than the panel so it runs under the home indicator.
+    private func panelFill(height: CGFloat) -> some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous)
+        return shape
+            .fill(Theme.stageTop)
+            .overlay(shape.stroke(Color.white.opacity(0.08), lineWidth: 0.5))
+            .frame(height: height + 120)
+    }
+
+    /// Only a recording with verified text has a reader, so the button is disabled for any other.
+    private var readerButton: some View {
+        Button(action: toggleReader) {
+            Image(systemName: "book")
+                .font(.title3.weight(.medium))
+                .foregroundStyle(Color.white.opacity(nowPlaying.reader == nil ? 0.32 : 0.78))
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(nowPlaying.reader == nil)
+        .accessibilityIdentifier("now_playing_reader_button")
+        .accessibilityLabel("Show Reader")
     }
 
     private var queueButton: some View {
@@ -753,6 +832,10 @@ private struct NowPlayingContent: View {
             AirPlayRoutePicker()
                 .frame(width: 44, height: 44)
                 .accessibilityLabel("Audio Output")
+
+            Spacer()
+
+            readerButton
 
             Spacer()
 

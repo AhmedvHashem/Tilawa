@@ -33,6 +33,7 @@ SSH runs in Session 0, so UI Automation (PowerShell `UIAutomationClient`) must r
 
 - Use Python AT-SPI with the session environment from `systemctl --user show-environment`.
 - Playback goes through MPRIS `org.mpris.MediaPlayer2.com.hashem.Tilawa` (Next, Pause).
+- **The installed Flatpak ignores `--env=XDG_*_HOME` overrides** and always uses `~/.var/app/com.hashem.Tilawa`. A run meant to be isolated once replaced the real `queue.json` there. Back that folder up before any Flatpak run that plays audio.
 - **Isolated runs** (Xvfb in `dbus-run-session`, private HOME/XDG dirs):
   - AT-SPI's synthesized keyboard and mouse never reach that Xvfb. Drive input with XTest through ctypes (`libXtst.so.6`); there is no xdotool or python-xlib.
   - GTK 4 reports `SCREEN` extents as 0,0. Use `WINDOW` coordinates, which match screen coordinates only for the main window. Popover items are relative to the popover, so pick them with arrow keys.
@@ -51,6 +52,7 @@ AT-SPI `do_action` and UIA `Invoke` press a button without focusing it, and GTK 
 ## When captures lie
 
 - On Windows, the screenshot runner once returned a stale early frame (no Home sections, empty player) and later only all-black frames while the app ran fine. Confirm what is on screen with a UIA dump (`AutomationElement.FindAll` on the main window, run as an Interactive task) before calling a UI bug.
+- On macOS 26 and later, `cacheDisplay` leaves the sidebar and the inspector blank, because both are glass. From the same temporary hook, call `CGWindowListCreateImage(.null, 8, windowNumber, 1)` through `dlsym` instead: an app may always picture its own window, glass included, without Screen Recording permission. `open` the app once; a second `open` creates a second window, and each window's root view runs the hook.
 - On a locked Mac, `screencapture` fails ("could not create image from rect"). A temporary hook that renders the window with `cacheDisplay` to a PNG path from an env var works: `open -n --env VAR=path app`, then `open app` again, because the reopen event creates the window. Delete the hook afterwards.
 
 ## One-frame jumps

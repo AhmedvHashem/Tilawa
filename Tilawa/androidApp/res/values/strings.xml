@@ -104,6 +104,23 @@
     <string name="queue_empty_message">Choose Play Next or Add to Queue from any surah’s menu.</string>
     <string name="queue_clear_upcoming">Clear Upcoming Queue</string>
 
+    <!-- Reader -->
+    <string name="reader_show">Show Reader</string>
+    <string name="reader_hide">Hide Reader</string>
+    <string name="reader_return">Return to Recitation</string>
+    <string name="reader_text_size">Text Size</string>
+    <string name="reader_larger_text">Larger Text</string>
+    <string name="reader_smaller_text">Smaller Text</string>
+    <string name="reader_dim_others">Dim Other Ayat</string>
+    <string name="reader_nothing_playing_title">Nothing Is Playing</string>
+    <string name="reader_nothing_playing_message">Play a surah to read along.</string>
+    <string name="reader_no_text_title">No Text for This Recording</string>
+    <string name="reader_no_text_message">The text follows Hafs recordings only.</string>
+    <string name="reader_basmalah">Basmalah</string>
+    <string name="reader_ayah">Ayah %1$s</string>
+    <string name="reader_report_mistake">Report a Mistake</string>
+    <string name="reader_credits">Text and font by the King Fahd Glorious Quran Printing Complex (Uthmanic Hafs 2.0, 2023).</string>
+
     <!-- Actions & Menus -->
     <string name="action_play_next">Play next</string>
     <string name="action_add_to_queue">Add to queue</string>

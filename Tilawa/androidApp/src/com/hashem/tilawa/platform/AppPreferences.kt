@@ -81,6 +81,14 @@ class AppPreferences(context: Context) {
     )
     val shareDiagnostics: StateFlow<Boolean?> = _shareDiagnostics.asStateFlow()
 
+    private val _readerTextSize = MutableStateFlow(prefs.getInt(KEY_READER_TEXT_SIZE, 2).coerceIn(0, 4))
+    /** The reader's text size as a step, 0 (smallest) to 4. */
+    val readerTextSize: StateFlow<Int> = _readerTextSize.asStateFlow()
+
+    private val _readerDimsOthers = MutableStateFlow(prefs.getBoolean(KEY_READER_DIMS_OTHERS, true))
+    /** Whether the reader fades the āyāt around the recited one. */
+    val readerDimsOthers: StateFlow<Boolean> = _readerDimsOthers.asStateFlow()
+
     fun setAppearance(choice: AppearanceChoice) {
         prefs.edit().putString(KEY_APPEARANCE, choice.storageKey).apply()
         _appearance.value = choice
@@ -95,6 +103,17 @@ class AppPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_SHARE_DIAGNOSTICS, sharing).apply()
         _shareDiagnostics.value = sharing
         Diagnostics.applyConsent(sharing)
+    }
+
+    fun setReaderTextSize(step: Int) {
+        val clamped = step.coerceIn(0, 4)
+        prefs.edit().putInt(KEY_READER_TEXT_SIZE, clamped).apply()
+        _readerTextSize.value = clamped
+    }
+
+    fun setReaderDimsOthers(dims: Boolean) {
+        prefs.edit().putBoolean(KEY_READER_DIMS_OTHERS, dims).apply()
+        _readerDimsOthers.value = dims
     }
 
     fun currentLanguage(): LanguageChoice =
@@ -114,5 +133,7 @@ class AppPreferences(context: Context) {
         private const val KEY_APPEARANCE = "appearance"
         private const val KEY_ACCENT = "accent"
         private const val KEY_SHARE_DIAGNOSTICS = "shareDiagnostics"
+        private const val KEY_READER_TEXT_SIZE = "reader.textSize"
+        private const val KEY_READER_DIMS_OTHERS = "reader.dimsOthers"
     }
 }

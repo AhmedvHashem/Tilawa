@@ -1229,12 +1229,162 @@
         }
       }
     },
+    "Ayah %lld" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الآية %lld"
+          }
+        }
+      }
+    },
+    "Basmalah" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البسملة"
+          }
+        }
+      }
+    },
+    "Dim Other Ayat" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعتيم الآيات الأخرى"
+          }
+        }
+      }
+    },
+    "Hide Reader" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إخفاء النص"
+          }
+        }
+      }
+    },
+    "Larger Text" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تكبير النص"
+          }
+        }
+      }
+    },
+    "No Text for This Recording" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد نص لهذه التلاوة"
+          }
+        }
+      }
+    },
+    "Nothing Is Playing" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد تلاوة"
+          }
+        }
+      }
+    },
+    "Play a surah to read along." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شغّل سورة لتقرأ مع التلاوة."
+          }
+        }
+      }
+    },
     "Repeat Surah" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "تكرار السورة"
+          }
+        }
+      }
+    },
+    "Return to Recitation" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العودة إلى التلاوة"
+          }
+        }
+      }
+    },
+    "Report a Mistake" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإبلاغ عن خطأ"
+          }
+        }
+      }
+    },
+    "Text and font by the King Fahd Glorious Quran Printing Complex (Uthmanic Hafs 2.0, 2023)." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النص والخط من مجمع الملك فهد لطباعة المصحف الشريف (حفص بالرسم العثماني، الإصدار ٢٫٠، ٢٠٢٣)."
+          }
+        }
+      }
+    },
+    "Show Reader" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار النص"
+          }
+        }
+      }
+    },
+    "Smaller Text" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصغير النص"
+          }
+        }
+      }
+    },
+    "Text Size" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حجم النص"
+          }
+        }
+      }
+    },
+    "The text follows Hafs recordings only." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النص متاح لتلاوات رواية حفص فقط."
           }
         }
       }

@@ -40,6 +40,8 @@ install -m 644 Sources/TilawaMac/Resources/TilawaRuqaaInk-Regular.ttf "$app/Cont
 install -m 644 Sources/TilawaMac/Resources/TilawaRuqaaInk-OFL.txt "$app/Contents/Resources/TilawaRuqaaInk-OFL.txt"
 install -m 644 Sources/TilawaMac/Resources/surah-name-v4.ttf "$app/Contents/Resources/surah-name-v4.ttf"
 install -m 644 Sources/TilawaMac/Resources/surah-name-v4-NOTICE.txt "$app/Contents/Resources/surah-name-v4-NOTICE.txt"
+install -m 644 Sources/TilawaMac/Resources/uthmanic_hafs_v20.ttf "$app/Contents/Resources/uthmanic_hafs_v20.ttf"
+install -m 644 Sources/TilawaMac/Resources/uthmanic_hafs_v20-NOTICE.txt "$app/Contents/Resources/uthmanic_hafs_v20-NOTICE.txt"
 ditto "$sparkle_fw" "$app/Contents/Frameworks/Sparkle.framework"
 xcrun xcstringstool compile Localizable.xcstrings --output-directory "$app/Contents/Resources"
 

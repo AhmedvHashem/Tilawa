@@ -58,6 +58,14 @@ struct InteropSmoke {
         precondition(result.failure == nil)
         let track = result.track!
         precondition(track.verses.count == 7)
+        // The reader's text: all of Al-Baqarah crosses the bridge with its markers and plain spelling intact.
+        let baqarah = try await library.surahStream(chapterId: 2, editionId: 123).track!
+        let reader = library.readerText(track: baqarah)!
+        precondition(reader.verses.count == 286 && reader.basmalah?.isEmpty == false)
+        precondition(reader.verses.allSatisfy {
+            !$0.plain.isEmpty && $0.text.unicodeScalars.last?.value == 0xFC00 + UInt32($0.number) - 1
+        })
+        print("Reader text round-tripped 286 āyāt of Al-Baqarah.")
         if let timing = track.timing, let first = timing.first {
             precondition(library.verseAt(positionMs: first.startMs, timing: timing) == first.verseNumber)
         }

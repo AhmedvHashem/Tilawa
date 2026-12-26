@@ -1,6 +1,7 @@
 package com.hashem.tilawa.shell
 
 import com.google.common.truth.Truth.assertThat
+import com.hashem.tilawa.features.player.NowPlayingPanel
 import org.junit.Test
 
 class AppRouterTest {
@@ -37,13 +38,13 @@ class AppRouterTest {
         val router = AppRouter()
         router.openHistory()
         router.expandNowPlaying()
-        router.openQueue()
+        router.setPanel(NowPlayingPanel.QUEUE)
 
         assertThat(router.state.value.canPopBack).isTrue()
 
         // 1. Closes Queue first
         assertThat(router.popBack()).isTrue()
-        assertThat(router.state.value.isQueueOpen).isFalse()
+        assertThat(router.state.value.panel).isNull()
         assertThat(router.state.value.isNowPlayingExpanded).isTrue()
 
         // 2. Collapses Now Playing next

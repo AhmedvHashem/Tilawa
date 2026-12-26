@@ -127,6 +127,7 @@ import com.hashem.tilawa.designsystem.secondaryName
 import com.hashem.tilawa.designsystem.shortName
 import com.hashem.tilawa.domain.model.RecitationCollection
 import com.hashem.tilawa.library.UserLibrary
+import com.hashem.tilawa.platform.AppPreferences
 import com.hashem.tilawa.playback.NowPlaying
 import com.hashem.tilawa.playback.NowPlayingState
 import com.hashem.tilawa.playback.PlaybackClockState
@@ -140,6 +141,9 @@ private val PeekHeight = 46.dp
 private val SettleSpec = spring<Float>(stiffness = Spring.StiffnessMediumLow)
 
 private fun unit(x: Float) = x.coerceIn(0f, 1f)
+
+/** What rises over the player inside Now Playing, one at a time. */
+enum class NowPlayingPanel { QUEUE, READER }
 
 /** Where the calligraphy flies between: the player's hero and the mini player's tile, measured in the stage. */
 private class ArtAnchors {
@@ -173,21 +177,23 @@ private fun queueName(state: NowPlayingState, isArabic: Boolean): String {
 
 /**
  * Now Playing as a sheet that slides up from the mini player, which rides its top edge. In player mode the
- * mini player fades out at the top; it returns there as the queue's header. The calligraphy is the one
- * shared element: it flies from the mini player's tile to the hero and back to the tile as the queue opens.
+ * mini player fades out at the top; it returns there as the header of the queue or the reader. The calligraphy
+ * is the one shared element: it flies from the mini player's tile to the hero and back to the tile as either opens.
  */
 @Composable
 fun NowPlayingScreen(
     nowPlaying: NowPlaying,
     userLibrary: UserLibrary,
     surahLengths: SurahLengths,
+    preferences: AppPreferences,
     /** 0 rests on the mini player, 1 shows the player. The root owns it so the mini player can drag it. */
     expansion: Animatable<Float, AnimationVector1D>,
     /** The resting mini player's bounds in the root, and how far the sheet travels up from it. */
     miniBar: Rect,
     sheetTravel: Float,
-    isQueueOpen: Boolean,
-    onQueueOpenChange: (Boolean) -> Unit,
+    /** The queue or the reader, open over the player. */
+    panel: NowPlayingPanel?,
+    onPanelChange: (NowPlayingPanel?) -> Unit,
     onExpand: () -> Unit,
     onCollapse: () -> Unit,
     /** The mini player's own drag while it isn't the queue's header. */
@@ -203,6 +209,7 @@ fun NowPlayingScreen(
     val collections by userLibrary.collections.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
     val item = state.current
+    val isPanelOpen = panel != null
     val context = LocalContext.current
     val view = LocalView.current
     val isCompactHeight = LocalConfiguration.current.screenHeightDp < 540
@@ -222,9 +229,16 @@ fun NowPlayingScreen(
     }
     val fallbackCorner = with(density) { 28.dp.toPx() }
 
-    // 0 shows the player, 1 the queue. A drag moves it with the finger and release settles it.
-    val queueProgress = remember { Animatable(if (isQueueOpen) 1f else 0f) }
-    LaunchedEffect(isQueueOpen) { queueProgress.animateTo(if (isQueueOpen) 1f else 0f, SettleSpec) }
+    // 0 shows the player, 1 the queue or the reader. A drag moves it with the finger and release settles it.
+    val queueProgress = remember { Animatable(if (isPanelOpen) 1f else 0f) }
+    // The panel keeps its content while it slides shut, then rests as the queue's handle.
+    var lastPanel by remember { mutableStateOf(NowPlayingPanel.QUEUE) }
+    val shownPanel = panel ?: lastPanel
+    LaunchedEffect(panel) {
+        if (panel != null) lastPanel = panel
+        queueProgress.animateTo(if (panel != null) 1f else 0f, SettleSpec)
+        if (panel == null) lastPanel = NowPlayingPanel.QUEUE
+    }
     // Where the calligraphy is: 0 in the hero, 1 in the mini player's tile.
     val artProgress = { 1f - expansion.value * (1f - queueProgress.value) }
     // The mini player and the flying calligraphy exist only away from the plain player, so at rest they
@@ -239,9 +253,9 @@ fun NowPlayingScreen(
     }
     val settleQueue: suspend (Float) -> Unit = { velocity ->
         val projected = queueProgress.value - velocity * 0.15f / queueTravel
-        val open = if (isQueueOpen) projected > 0.8f else projected > 0.2f
-        if (open != isQueueOpen) {
-            onQueueOpenChange(open)
+        val open = if (isPanelOpen) projected > 0.8f else projected > 0.2f
+        if (open != isPanelOpen) {
+            onPanelChange(if (open) shownPanel else null)
         } else {
             queueProgress.animateTo(if (open) 1f else 0f, SettleSpec)
         }
@@ -258,7 +272,7 @@ fun NowPlayingScreen(
             scope.launch { expansion.snapTo(unit(expansion.value - delta / travel)) }
         },
         orientation = Orientation.Vertical,
-        enabled = !isQueueOpen,
+        enabled = !isPanelOpen,
         onDragStopped = { velocity ->
             if (expansion.value < 0.85f || (velocity > 1500f && expansion.value < 1f)) {
                 onCollapse()
@@ -343,7 +357,8 @@ fun NowPlayingScreen(
                                 stage = stage,
                                 isArabic = isArabic,
                                 isCompact = compact,
-                                onOpenQueue = { onQueueOpenChange(true) },
+                                onOpenReader = { onPanelChange(NowPlayingPanel.READER) },
+                                onOpenQueue = { onPanelChange(NowPlayingPanel.QUEUE) },
                                 onMore = openMore,
                                 onShowOutputs = { showOutputSwitcher(context) },
                                 bottomBarModifier = queueDrag,
@@ -360,7 +375,7 @@ fun NowPlayingScreen(
                                 .fillMaxSize()
                                 .offset { IntOffset(0, (-140.dp.toPx() * queueProgress.value).roundToInt()) }
                                 .graphicsLayer { alpha = unit(1f - 1.8f * queueProgress.value) }
-                                .then(if (isQueueOpen) Modifier.clearAndSetSemantics {} else Modifier)
+                                .then(if (isPanelOpen) Modifier.clearAndSetSemantics {} else Modifier)
                                 .then(dismissDrag)
                                 .padding(top = grabberHeight, bottom = (if (isCompactHeight) navBottom else peek) + 8.dp),
                         ) {
@@ -450,7 +465,7 @@ fun NowPlayingScreen(
                                 .fillMaxWidth()
                                 .height(grabberHeight)
                                 .graphicsLayer { alpha = unit(1f - 1.6f * queueProgress.value) }
-                                .then(if (isQueueOpen) Modifier.clearAndSetSemantics {} else Modifier),
+                                .then(if (isPanelOpen) Modifier.clearAndSetSemantics {} else Modifier),
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
@@ -460,7 +475,7 @@ fun NowPlayingScreen(
                                     .clickable(
                                         interactionSource = null,
                                         indication = null,
-                                        enabled = !isQueueOpen,
+                                        enabled = !isPanelOpen,
                                         role = Role.Button,
                                         onClick = onCollapse,
                                     )
@@ -475,7 +490,7 @@ fun NowPlayingScreen(
                             }
                         }
 
-                        // The queue: a handle at rest, sliding up under the mini player when open.
+                        // The queue or the reader: the queue's handle at rest, sliding up under the mini player when open.
                         val panelShape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
                         Column(
                             modifier = Modifier
@@ -491,50 +506,71 @@ fun NowPlayingScreen(
                                 .background(stage.obsidianTop, panelShape)
                                 .border(1.dp, Color.White.copy(alpha = 0.08f), panelShape),
                         ) {
-                            val queueLabel = stringResource(R.string.queue_title)
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = barHeight)
-                                    .clickable(interactionSource = null, indication = null, role = Role.Button) {
-                                        onQueueOpenChange(!isQueueOpen)
-                                    }
-                                    .then(queueDrag)
-                                    .semantics { contentDescription = queueLabel }
-                                    .padding(top = 8.dp),
-                            ) {
-                                Box(
+                            val showsReader = shownPanel == NowPlayingPanel.READER
+                            val handleLabel = stringResource(if (showsReader) R.string.reader_hide else R.string.queue_title)
+                            Box {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                     modifier = Modifier
-                                        .size(width = 36.dp, height = 5.dp)
-                                        .background(Color.White.copy(alpha = 0.32f), CircleShape),
+                                        .fillMaxWidth()
+                                        .heightIn(min = if (showsReader) 48.dp else barHeight)
+                                        .clickable(interactionSource = null, indication = null, role = Role.Button) {
+                                            onPanelChange(if (isPanelOpen) null else NowPlayingPanel.QUEUE)
+                                        }
+                                        .then(queueDrag)
+                                        .semantics { contentDescription = handleLabel }
+                                        .padding(top = 8.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(width = 36.dp, height = 5.dp)
+                                            .background(Color.White.copy(alpha = 0.32f), CircleShape),
+                                    )
+                                    if (!showsReader) {
+                                        Text(
+                                            text = queueName(state, isArabic),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.padding(horizontal = 20.dp),
+                                        )
+                                    }
+                                }
+                                if (showsReader) {
+                                    ReaderTextMenu(
+                                        preferences = preferences,
+                                        modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
+                                    )
+                                }
+                            }
+                            val contentModifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .graphicsLayer { alpha = unit(queueProgress.value * 5f) }
+                                .then(if (isPanelOpen) Modifier else Modifier.clearAndSetSemantics {})
+                            if (showsReader) {
+                                ReaderPanel(
+                                    nowPlaying = nowPlaying,
+                                    preferences = preferences,
+                                    bottomInset = navBottom,
+                                    modifier = contentModifier,
                                 )
-                                Text(
-                                    text = queueName(state, isArabic),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.White,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 20.dp),
+                            } else {
+                                QueueList(
+                                    nowPlaying = nowPlaying,
+                                    userLibrary = userLibrary,
+                                    surahLengths = surahLengths,
+                                    onOpenReciter = onOpenReciter,
+                                    onOpenRecording = onOpenRecording,
+                                    onOpenActions = onOpenActions,
+                                    contentPadding = PaddingValues(bottom = navBottom + 8.dp),
+                                    modifier = contentModifier,
                                 )
                             }
-                            QueueList(
-                                nowPlaying = nowPlaying,
-                                userLibrary = userLibrary,
-                                surahLengths = surahLengths,
-                                onOpenReciter = onOpenReciter,
-                                onOpenRecording = onOpenRecording,
-                                onOpenActions = onOpenActions,
-                                contentPadding = PaddingValues(bottom = navBottom + 8.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .graphicsLayer { alpha = unit(queueProgress.value * 5f) }
-                                    .then(if (isQueueOpen) Modifier else Modifier.clearAndSetSemantics {}),
-                            )
                         }
                 }
             }
@@ -555,15 +591,15 @@ fun NowPlayingScreen(
                                 unit((queueProgress.value - 0.55f) / 0.45f),
                             )
                         }
-                        .then(if (isQueueOpen) Modifier else Modifier.clearAndSetSemantics {}),
+                        .then(if (isPanelOpen) Modifier else Modifier.clearAndSetSemantics {}),
                 ) {
                     val bar: @Composable () -> Unit = {
                         MiniPlayerBar(
                             nowPlaying = nowPlaying,
-                            onExpand = { if (isQueueOpen) onQueueOpenChange(false) else onExpand() },
-                            onSwipe = { delta -> if (isQueueOpen) dragQueue(delta) else onBarSwipe(delta) },
+                            onExpand = { if (isPanelOpen) onPanelChange(null) else onExpand() },
+                            onSwipe = { delta -> if (isPanelOpen) dragQueue(delta) else onBarSwipe(delta) },
                             onSwipeEnd = { velocity ->
-                                if (isQueueOpen) settleQueue(velocity) else onBarSwipeEnd(velocity)
+                                if (isPanelOpen) settleQueue(velocity) else onBarSwipeEnd(velocity)
                             },
                             artGlyphModifier = Modifier
                                 .onGloballyPositioned { anchors.tile = it }
@@ -635,6 +671,7 @@ private fun NowPlayingControlsColumn(
     stage: TilawaStageColors,
     isArabic: Boolean,
     isCompact: Boolean,
+    onOpenReader: () -> Unit,
     onOpenQueue: () -> Unit,
     onMore: () -> Unit,
     onShowOutputs: () -> Unit,
@@ -914,6 +951,14 @@ private fun NowPlayingControlsColumn(
                 imageVector = TilawaIcons.Speaker,
                 contentDescription = stringResource(R.string.player_audio_output),
                 tint = Color.White.copy(alpha = 0.78f),
+            )
+        }
+        // Only a compatible Hafs recording has text.
+        IconButton(onClick = onOpenReader, enabled = state.reader != null) {
+            Icon(
+                imageVector = TilawaIcons.MenuBook,
+                contentDescription = stringResource(R.string.reader_show),
+                tint = Color.White.copy(alpha = if (state.reader != null) 0.78f else 0.3f),
             )
         }
         IconButton(onClick = onOpenQueue) {

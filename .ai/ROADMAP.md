@@ -1,6 +1,6 @@
 # Tilawa roadmap
 
-Updated 2026-12-19. Tilawa helps people find a particular recitation, listen without interruption and return to the right place. [Product](PRODUCT.md) defines v1. The [product](PRODUCT_PLAN.md) and [technical](TECH_PLAN.md) plans track delivery.
+Updated 2026-12-25. Tilawa helps people find a particular recitation, listen without interruption and return to the right place. [Product](PRODUCT.md) defines v1. The [product](PRODUCT_PLAN.md) and [technical](TECH_PLAN.md) plans track delivery.
 
 ## Committed for v1
 
@@ -32,7 +32,13 @@ Support Favorites, collections, the queue and History with resume. Verify decodi
 
 Require [recording and timing compatibility](decisions/timing-compatibility.md) before synchronized features. Consider repeat for an āyah or range, with count and pause controls. Offer an optional reader from the expanded player. Opening or dismissing it must preserve playback. Library bookmarks reopen the reader at the saved āyah and playback position. Keep focus mode, independent text size and dark appearance in the reader.
 
-Use accessible reflowing Unicode text first. Confirm the bundled font and verify Arabic shaping, scaling and license notices. The redesign favored Scheherazade New while the original choice was [Amiri Quran](https://github.com/aliftype/amiri) under [SIL OFL 1.1](https://github.com/aliftype/amiri/blob/main/OFL.txt). Resolve this during P5. Only display compatible text. Reserve the Audio only label for that distinction.
+Use accessible reflowing Unicode text first, with one row per āyah. Highlight the whole row so no style boundary falls inside a word. Choose the text and its font as one matched pair. Each published text is encoded for a specific font, and a mismatch draws wrong marks without a missing glyph.
+
+The [reader research](research/quran-text-reader.md) of 2026-12-24 recommends the King Fahd Complex Hafs verse text with its own Uthmanic Hafs font, both unmodified from the same package. Two checks come before any reader screen. Confirm the terms that ship inside the package, since the research read them only from archived pages and the Complex's site is unreachable outside Saudi Arabia. Then render a fixed set of difficult āyāt on all five platforms and compare them with a printed Madinah Mushaf. If either check fails, use Tanzil Uthmani 1.1 with the design system's [Amiri Quran](https://github.com/aliftype/amiri) under [SIL OFL 1.1](https://github.com/aliftype/amiri/blob/main/OFL.txt), keeping Scheherazade New as the alternate, and accept that sukun and the silent-letter ring look alike.
+
+Record a named publisher, package and checksum for the bundled text before displaying it, since its exact upstream is not recorded today. Verify once that the text holds no code point the font lacks, then pin both files by hash in the content check. Never normalize the text. Give screen readers a plain-spelling text when the display encoding reuses code points. Verify Arabic shaping, scaling and license notices. Only display compatible text, which means Hafs recordings at first. Reserve the Audio only label for that distinction.
+
+The reader research also holds the behaviour every design keeps and the [delivery steps](research/quran-text-reader.md#delivery-steps). The owner chose the [design](research/quran-text-reader.md#chosen-design) on 2026-12-25, and the reader was built on all five platforms the same day on the `feat/quran-reader` branch. Both package checks passed in practice: the terms were read from the font itself, and the pair renders on all five platforms. The [open checks](research/quran-text-reader.md#7-check-parity-and-close) remain, chiefly a fluent reader's comparison with a printed Madinah Mushaf. Āyah repeat, bookmarks and focus mode stay proposals.
 
 ### Questions for listener research
 
@@ -45,8 +51,10 @@ Use voluntary feedback and observed usability sessions. Keep listening activity 
 ### Unscheduled
 
 - Verify seamless transitions between separate surah files before promising them.
-- Consider Quran text search, copy and share with citations, additional riwayah text packs, translations and tafsir only after the reader proves useful.
-- Exact fixed-page Mushaf rendering would need one verified page set, matching āyah bounds and an accessible Unicode representation.
-- Add providers or a Quran Foundation token broker only for demonstrated coverage gaps. Consider accounts and synchronization only for demonstrated cross-device needs.
+- Consider Quran text search, copy and share with citations, translations and tafsir only after the reader proves useful.
+- Additional riwayah text packs need timing numbered in each riwayah's own verse division, because āyah counts and boundaries differ from Hafs. The King Fahd Complex publishes verified text for eight riwayat.
+- Tajweed colours wait for an annotation set verified against the shipped text and a colouring method that keeps shaping intact on all five platforms. IndoPak script waits for a font Tilawa may distribute.
+- Exact fixed-page Mushaf rendering would need one verified page set, matching āyah bounds and an accessible Unicode representation. Page images or per-page fonts add 18–198 MB per edition.
+- Add providers or a Quran Foundation token broker only for demonstrated coverage gaps. Its developer terms of 2026-11-20 forbid a bundled copy of its text, so it cannot supply the reader. Consider accounts and synchronization only for demonstrated cross-device needs.
 
 Word-level synchronization remains permanently excluded. See [Listening first](decisions/listening-first.md).

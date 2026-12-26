@@ -63,18 +63,18 @@ struct RootView: View {
                 .frame(width: proxy.size.width, height: proxy.size.height)
                 .onAppear { arrangePanels(compact: compact) }
                 .onChange(of: compact) { arrangePanels(compact: $0) }
-                .onChange(of: router.showsQueue) { _ in arrangePanels(compact: compact) }
+                .onChange(of: router.showsPanel) { _ in arrangePanels(compact: compact) }
                 .onChange(of: columns) { visibility in
-                    if compact, visibility != .detailOnly, router.showsQueue {
+                    if compact, visibility != .detailOnly, router.showsPanel {
                         restoreSidebar = false
-                        router.showsQueue = false
+                        router.closePanel()
                     }
                 }
         }
     }
 
     private func arrangePanels(compact: Bool) {
-        if compact && router.showsQueue {
+        if compact && router.showsPanel {
             if columns != .detailOnly {
                 restoreSidebar = true
                 columns = .detailOnly
@@ -117,16 +117,20 @@ struct RootView: View {
     private var split: some View {
         if #available(macOS 14, *) {
             navigationSplit
-                .inspector(isPresented: $router.showsQueue) {
-                    QueueView(isPresented: router.showsQueue)
-                        .inspectorColumnWidth(min: 270, ideal: 310, max: 420)
-                        .toolbar {
-                            // Open, the button keeps to the queue's inner edge,
-                            // as the sidebar's does.
-                            ToolbarItem(placement: .primaryAction) {
-                                queueToggleButton
-                            }
+                .inspector(isPresented: panelPresented) {
+                    Group {
+                        if router.showsReader { ReaderView() } else { QueueView(isPresented: router.showsQueue) }
+                    }
+                    .inspectorColumnWidth(min: 270, ideal: 310, max: 420)
+                    .toolbar {
+                        // Open, the buttons keep to the panel's inner edge,
+                        // as the sidebar's does.
+                        ToolbarItemGroup(placement: .primaryAction) {
+                            if router.showsReader { ReaderTextMenu() }
+                            ReaderToggleButton(nowPlaying: nowPlaying, router: router)
+                            queueToggleButton
                         }
+                    }
                 }
         } else {
             HStack(spacing: 0) {
@@ -144,6 +148,10 @@ struct RootView: View {
                 }
             }
         }
+    }
+
+    private var panelPresented: Binding<Bool> {
+        Binding(get: { router.showsPanel }, set: { if !$0 { router.closePanel() } })
     }
 
     private var queueToggleButton: some View {
@@ -500,5 +508,21 @@ private struct FreezeSize: ViewModifier {
             } action: { size in
                 if let size, size.width > 0, size.height > 0 { lastSize.value = size }
             }
+    }
+}
+
+/// Opens the reader in the queue's slot. Only a compatible Hafs recording has text, so the button is
+/// disabled for any other.
+private struct ReaderToggleButton: View {
+    @ObservedObject var nowPlaying: NowPlaying
+    @ObservedObject var router: AppRouter
+
+    var body: some View {
+        let title: LocalizedStringKey = router.showsReader ? "Hide Reader" : "Show Reader"
+        Button { router.showsReader.toggle() } label: {
+            Label(title, systemImage: router.showsReader ? "book.fill" : "book")
+        }
+        .help(title)
+        .disabled(nowPlaying.reader == nil && !router.showsReader)
     }
 }
