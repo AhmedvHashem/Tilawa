@@ -123,6 +123,7 @@ class NowPlaying(
     private val streamSource: StreamSource,
     private val timingSource: TimingSource,
     private val ayahAtLookup: AyahAtLookup,
+    private val recitedAyahAtLookup: AyahAtLookup,
     private val nextAyahStartLookup: AyahStepLookup,
     private val previousAyahStartLookup: AyahStepLookup,
     private val artworkRenderer: ArtworkRenderer,
@@ -153,6 +154,7 @@ class NowPlaying(
                 streamSource = { chapterId, editionId -> library.surahStream(chapterId, editionId) },
                 timingSource = { chapterId, editionId -> library.surahTiming(chapterId, editionId) },
                 ayahAtLookup = { editionId, chapterId, posMs -> library.ayahAt(editionId, chapterId, posMs) },
+                recitedAyahAtLookup = { editionId, chapterId, posMs -> library.recitedAyahAt(editionId, chapterId, posMs) },
                 nextAyahStartLookup = { editionId, chapterId, posMs -> library.nextAyahStartMs(editionId, chapterId, posMs) },
                 previousAyahStartLookup = { editionId, chapterId, posMs -> library.previousAyahStartMs(editionId, chapterId, posMs) },
                 artworkRenderer = { chapterId ->
@@ -285,14 +287,11 @@ class NowPlaying(
                 if (clock.elapsedMs > 0L) {
                     lastKnownPositionMs = clock.elapsedMs
                 }
-                val ayah = if (currentState.hasTiming && item != null) {
-                    ayahAtLookup(item.edition.id, item.chapter.id, clock.elapsedMs)
-                } else {
-                    null
-                }
+                val timed = item.takeIf { currentState.hasTiming }
+                val ayah = timed?.let { ayahAtLookup(it.edition.id, it.chapter.id, clock.elapsedMs) }
+                val recited = timed?.let { recitedAyahAtLookup(it.edition.id, it.chapter.id, clock.elapsedMs) }
                 engine.updateAyah(ayah)
-                val mergedClock = if (clock.ayah == ayah) clock else clock.copy(ayah = ayah)
-                _playbackClock.value = mergedClock
+                _playbackClock.value = clock.copy(ayah = ayah, recited = recited)
                 if (engine.state.value.isPlaying &&
                     rules.periodicSaveDue(elapsedRealtimeMs() - lastSavedRealtimeMs)
                 ) {
@@ -340,6 +339,7 @@ class NowPlaying(
             elapsedMs = resumeAt,
             durationMs = session.durationMs.coerceAtLeast(0L),
             ayah = session.ayah,
+            recited = session.ayah,
         )
         _state.value = NowPlayingState(
             queue = items.map { QueueEntry(item = it) },
@@ -747,7 +747,10 @@ class NowPlaying(
                     val elapsed = _playbackClock.value.elapsedMs
                     val ayah = ayahAtLookup(item.edition.id, item.chapter.id, elapsed)
                     engine.updateAyah(ayah)
-                    _playbackClock.value = _playbackClock.value.copy(ayah = ayah)
+                    _playbackClock.value = _playbackClock.value.copy(
+                        ayah = ayah,
+                        recited = recitedAyahAtLookup(item.edition.id, item.chapter.id, elapsed),
+                    )
                 }
             } else {
                 _state.value = _state.value.copy(showsLens = initialSpans.isNotEmpty())

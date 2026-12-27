@@ -133,6 +133,7 @@ await using (var library = new QuranLibrary())
         if (timing.Count != 7) throw new Exception($"Expected 7 timing segments, got {timing.Count}.");
         var (first, second, last) = (timing[0], timing[1], timing[6]);
         if (library.AyahAt(123, 1, first.StartMs) != first.VerseNumber ||
+            library.RecitedAyahAt(123, 1, last.EndMs) != last.VerseNumber ||
             library.NextAyahStartMs(123, 1, first.StartMs) != second.StartMs ||
             library.PreviousAyahStartMs(123, 1, second.StartMs) != first.StartMs ||
             library.NextAyahStartMs(123, 1, last.StartMs) != null ||

@@ -86,6 +86,8 @@
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
         <Setter Property="IsTextSelectionEnabled" Value="False" />
+        <!-- The reader has its own five sizes, and its line height is set in pixels. -->
+        <Setter Property="IsTextScaleFactorEnabled" Value="False" />
     </Style>
     <Style x:Key="PlayedMutedText" TargetType="TextBlock" BasedOn="{StaticResource SecondaryText}">
         <Setter Property="Foreground" Value="{ThemeResource TilawaPlayedMutedBrush}" />

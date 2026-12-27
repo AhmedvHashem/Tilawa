@@ -179,6 +179,15 @@ enum AccentChoice: String, CaseIterable {
         }
     }
 
+    /// The colour of a label on a fill of this accent. Tilawa's own accents are bright in the dark appearance.
+    var onColor: Color {
+        switch self {
+        case .system: .white
+        case .green: Self.onGreenColor
+        case .gold: Self.onGoldColor
+        }
+    }
+
     static var current: AccentChoice {
         AccentChoice(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .system
     }
@@ -212,6 +221,8 @@ enum AccentChoice: String, CaseIterable {
     // that reads it.
     private static let greenColor = Color(light: 0x1B7A5A, dark: 0x3FBF8F)
     private static let goldColor = Color(light: 0x97762B, dark: 0xD8B463)
+    private static let onGreenColor = Color(light: 0xFFFFFF, dark: 0x062117)
+    private static let onGoldColor = Color(light: 0xFFFFFF, dark: 0x211705)
 }
 
 private struct TilawaAccentKey: EnvironmentKey {

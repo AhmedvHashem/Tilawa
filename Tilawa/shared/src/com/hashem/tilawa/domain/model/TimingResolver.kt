@@ -10,8 +10,8 @@ internal fun List<VerseTiming>?.validatedTiming(verseCount: Int): List<VerseTimi
     return segments
 }
 
-internal fun verseNumberAt(positionMs: Long, timing: List<VerseTiming>): Int? {
-    if (timing.isEmpty()) return null
+/** The segment that started last at [positionMs], whether or not it has ended. */
+private fun lastStarted(positionMs: Long, timing: List<VerseTiming>): VerseTiming? {
     var low = 0
     var high = timing.size - 1
     var candidate = -1
@@ -24,11 +24,12 @@ internal fun verseNumberAt(positionMs: Long, timing: List<VerseTiming>): Int? {
             high = mid - 1
         }
     }
-    if (candidate >= 0) {
-        val segment = timing[candidate]
-        if (positionMs >= segment.startMs && positionMs < segment.endMs) {
-            return segment.verseNumber.takeIf { it > 0 }
-        }
-    }
-    return null
+    return timing.getOrNull(candidate)
 }
+
+internal fun verseNumberAt(positionMs: Long, timing: List<VerseTiming>): Int? =
+    lastStarted(positionMs, timing)?.takeIf { positionMs < it.endMs }?.verseNumber?.takeIf { it > 0 }
+
+/** The verse whose recitation started last: it lasts through the silence after it. Null before the first. */
+internal fun recitedVerseNumberAt(positionMs: Long, timing: List<VerseTiming>): Int? =
+    lastStarted(positionMs, timing)?.verseNumber?.takeIf { it > 0 }

@@ -42,6 +42,7 @@ struct InteropSmoke {
         // Āyah lookups read the timing the core cached above; an edition without any answers nil.
         let (first, second, last) = (asyncTiming[0], asyncTiming[1], asyncTiming[6])
         precondition(library.ayahAt(editionId: 123, chapterId: 1, positionMs: first.startMs) == first.verseNumber)
+        precondition(library.recitedAyahAt(editionId: 123, chapterId: 1, positionMs: first.startMs) == first.verseNumber)
         precondition(library.nextAyahStartMs(editionId: 123, chapterId: 1, positionMs: first.startMs) == second.startMs)
         precondition(library.previousAyahStartMs(editionId: 123, chapterId: 1, positionMs: second.startMs) == first.startMs)
         precondition(library.nextAyahStartMs(editionId: 123, chapterId: 1, positionMs: last.startMs) == nil)

@@ -36,7 +36,22 @@ Remaining: a fluent reader's comparison with a printed Madinah Mushaf, spoken sc
 
 **Follow-up, 2026-12-26.** Before the first ayah of a timed recording the basmalah is now in focus and every ayah is faded, which replaces "nothing in focus" above. Seen paused at 0:00 of Al-Baqarah on macOS, Windows, Ubuntu and the iPhone 18 Pro simulator, and of Ali 'Imran on the Android emulator. A connected iPhone 13 Pro Max took the build but does not trust the developer certificate, so nothing was launched there. On Ubuntu, opening another reciter's page with a real click scrolled the reader to ayah 286 and showed Return to Recitation; with the fix the reader keeps following. On Windows the queue, reader and text size buttons are round and a divider separates them from the caption buttons.
 
+**Review follow-up, 2026-12-27.** Working tree on `bbe5f23`, Debug builds, paused and muted in isolated profiles. The reader now takes the ayah whose recitation started last from the shared core (`recitedAyahAt`), so it holds its focus when opened inside a silence. Suites passed: shared (219 tests), macOS (14 Swift tests), iOS (39 unit and 3 UI tests), Android (43 JVM and 9 emulator tests, lint with no errors), Windows (140 assertions), Ubuntu (104 assertions) and the interop smoke runs on the three desktops.
+
+| Check | macOS | iOS | Android | Windows | Linux |
+|---|---|---|---|---|---|
+| Opened paused at 3601.5 s of Al-Baqarah (recording 123), between ayat 157 and 158: 157 is centred and in focus | Seen | Seen | Paused inside ayah 158 instead; a silence under a second cannot be reached by hand | Seen | Seen |
+| Before ayah 1 of Al-Baqarah: the basmalah is centred and in focus | Seen | Seen | Seen | Seen | Seen |
+| Before ayah 1 of At-Tawbah (recording 5), which has no basmalah row: nothing is faded | Seen | Seen | Seen | Seen | Seen |
+| Scrolling by hand shows every row in full ink; Return to Recitation in the intro goes back to the top | Seen | Not pressed | Seen | Seen | Seen |
+
+iOS ran on the `iPhone 18 Pro` simulator, because the connected iPhone 13 Pro Max still does not trust the developer profile, and Android on the `Pixel_Phone` emulator with no phone attached. Linux ran the native build in a private Xvfb display with XTest input, not under Wayland, because the installed Flatpak was running on the desktop. Verse lines stop at 600 points on the `iPad Pro 11-inch (M5)` simulator and on the Android emulator resized to 800 by 1280 dp. On macOS the Return to Recitation label is dark on the gold accent in dark mode.
+
+Keyboard and pointer results on the desktops, with real input. On Windows a press 4 px above or below each round title-bar button acts as a press on it, in English and Arabic; Tab reaches the text, which is named by its surah; Escape closes the reader and focuses its button; Return to Recitation leaves focus on the text. On Linux Space with focus on Report a Mistake plays and pauses instead of opening a browser, Tab brings that link into view, Escape closes the reader, and the text menu sits in the pane's own header, where a narrow window no longer covers it. Not checked: scales other than 100% on Windows, the Windows text-scale setting, the Arabic layout of the moved Linux menu, and following during real playback.
+
 Two things found on the way are not the reader's: `Tilawa/linuxApp/flatpak/smoke.sh` fails when the Flatpak profile holds a saved session, because it requires `Stopped` on the first MPRIS answer and a restored session reports `Paused`; and on Android the mini-player header disappears when the activity is recreated while Now Playing is open.
+
+**Text panel, 2026-12-27.** The text button now opens a panel with a five-stop slider between a small and a large letter button, above the fading switch. Checked on Debug builds: macOS (driven in-process on an isolated profile while the screen was locked), the iPhone 18 Pro simulator (a temporary UI test, removed afterwards) and the Android emulator. On each, either letter moves one stop and is disabled at its end, the slider saves the stop it lands on, the switch saves both ways and the text resizes behind the open panel. macOS built with its 14 Swift tests passing and Android compiled without warnings. Windows and Linux are written but not built or run, because both hosts were offline. Not checked: dragging the slider with a real pointer or finger, a screen reader, Arabic layout and light appearance.
 
 ### Repeat Surah (2026-12-19)
 

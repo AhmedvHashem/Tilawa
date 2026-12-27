@@ -51,8 +51,6 @@ public sealed partial class ReaderPane : UserControl, IDisposable
     private int _messageShown;
     private bool _follows = true;
     private bool _timed;
-    /// <summary>The last recited āyah of this surah; a gap between two āyāt keeps it.</summary>
-    private int? _ayah;
     // An animated scroll is on its way. A jump during it would send the view to an end of the text.
     private bool _gliding;
 
@@ -73,6 +71,10 @@ public sealed partial class ReaderPane : UserControl, IDisposable
         }
 
         _scroller = V.Scroller(_rows, default);
+        // The text is the pane's tab stop, where the arrow keys scroll it. Without one, Tab went straight to the
+        // link after the last āyah and threw the view to the end of the surah.
+        _scroller.IsTabStop = true;
+        _scroller.UseSystemFocusVisuals = true;
         // Scrolling by hand suspends following. Only input does: the pane's own scrolling raises none of these.
         _scroller.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, _) => Browse()), true);
         _scroller.DirectManipulationStarted += (_, _) => Browse();
@@ -98,17 +100,20 @@ public sealed partial class ReaderPane : UserControl, IDisposable
         };
 
         // Who the text and its font belong to, and where to report a mistake, after the last āyah.
+        var report = new HyperlinkButton
+        {
+            Content = L.T("Report a Mistake"), NavigateUri = new Uri("https://github.com/AhmedvHashem/Tilawa/issues/new"),
+            FontSize = 11, Padding = new Thickness(6, 3, 6, 3), HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        // Focus scrolls the link into view at the end of the text, so reaching it is browsing.
+        report.GotFocus += (_, _) => Browse();
         _credits = V.VStack(0,
             new TextBlock
             {
                 Text = L.T("Text and font by the King Fahd Glorious Quran Printing Complex (Uthmanic Hafs 2.0, 2023)."),
                 Style = V.Style("SecondaryText"), FontSize = 11, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
             },
-            new HyperlinkButton
-            {
-                Content = L.T("Report a Mistake"), NavigateUri = new Uri("https://github.com/AhmedvHashem/Tilawa/issues/new"),
-                FontSize = 11, Padding = new Thickness(6, 3, 6, 3), HorizontalAlignment = HorizontalAlignment.Center,
-            });
+            report);
         _credits.FlowDirection = L.IsArabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         _credits.Margin = new Thickness(0, 12, 0, 0);
 
@@ -132,7 +137,7 @@ public sealed partial class ReaderPane : UserControl, IDisposable
         ActualThemeChanged += OnThemeChanged;
         ThemeService.AccentChanged += Refresh;
         _nowPlaying.Changed += Update;
-        _nowPlaying.Player.Clock.AyahChanged += OnAyahChanged;
+        _nowPlaying.Player.Clock.RecitedChanged += OnRecitedChanged;
         _preferences.ReaderChanged += OnPreferencesChanged;
         _router.PanelToggled += OnPanelToggled;
     }
@@ -142,7 +147,7 @@ public sealed partial class ReaderPane : UserControl, IDisposable
         ActualThemeChanged -= OnThemeChanged;
         ThemeService.AccentChanged -= Refresh;
         _nowPlaying.Changed -= Update;
-        _nowPlaying.Player.Clock.AyahChanged -= OnAyahChanged;
+        _nowPlaying.Player.Clock.RecitedChanged -= OnRecitedChanged;
         _preferences.ReaderChanged -= OnPreferencesChanged;
         _router.PanelToggled -= OnPanelToggled;
     }
@@ -158,10 +163,14 @@ public sealed partial class ReaderPane : UserControl, IDisposable
         Jump();
     }
 
-    private void OnAyahChanged()
+    /// <summary>
+    /// The āyah whose recitation started last. Unlike the lens's āyah it lasts through the silence that follows
+    /// almost every āyah, so the focus does not blink at each boundary. Null before the first āyah.
+    /// </summary>
+    private int? Ayah => _timed ? _nowPlaying.Recited : null;
+
+    private void OnRecitedChanged()
     {
-        // The silence between two āyāt keeps the last one, so the focus does not blink at every boundary.
-        if (_nowPlaying.Ayah is int recited) _ayah = recited;
         if (!_router.ShowsReader) return;
         Refresh();
         Follow(animated: true);
@@ -177,9 +186,6 @@ public sealed partial class ReaderPane : UserControl, IDisposable
 
     private void Update()
     {
-        // A surah has no text while it loads, and no recited āyah yet. A closed pane forgets the last surah's
-        // here too, and keeps the āyah it hears after that, so it opens right in a silence between two āyāt.
-        if (_nowPlaying.Reader == null) _ayah = null;
         if (!_router.ShowsReader) return;
         var text = _nowPlaying.Reader;
         if (!ReferenceEquals(text, _shown))
@@ -187,10 +193,14 @@ public sealed partial class ReaderPane : UserControl, IDisposable
             // A new surah starts from its top, following again.
             _shown = text;
             _follows = true;
+            // The text is a tab stop, named for a screen reader by its surah.
+            AutomationProperties.SetName(_scroller, _nowPlaying.Current?.Chapter.DisplayName ?? "");
             Build(text);
             _scroller.ChangeView(null, 0, null, disableAnimation: true);
         }
-        var message = text != null || (_nowPlaying.Current != null && _nowPlaying.IsLoading) ? 0 : _nowPlaying.Current == null ? 1 : 2;
+        // A surah that failed to load says so itself; the last message is for a recording the text does not follow.
+        var waits = _nowPlaying.Current != null && (_nowPlaying.IsLoading || _nowPlaying.ErrorMessage != null);
+        var message = text != null || waits ? 0 : _nowPlaying.Current == null ? 1 : 2;
         if (message != _messageShown)
         {
             _messageShown = message;
@@ -259,9 +269,10 @@ public sealed partial class ReaderPane : UserControl, IDisposable
 
     private void Refresh()
     {
-        var ayah = _timed ? _ayah : null;
-        // Only the followed āyah is in focus, and before the first āyah the basmalah; browsing shows every row in full ink.
-        var focus = _preferences.ReaderDimsOthers && _follows && _timed;
+        var ayah = Ayah;
+        // Only the followed āyah is in focus, and before the first āyah the basmalah, where the surah has that row.
+        // Browsing shows every row in full ink.
+        var focus = _preferences.ReaderDimsOthers && _follows && _timed && (ayah != null || _shown?.Basmalah != null);
         foreach (var row in _text)
         {
             var number = (int)row.Tag;
@@ -286,6 +297,8 @@ public sealed partial class ReaderPane : UserControl, IDisposable
 
     private void Resume()
     {
+        // The button hides once following resumes; a key press on it leaves focus on the text, not the title bar.
+        if (_return.FocusState != FocusState.Unfocused) _scroller.Focus(FocusState.Keyboard);
         _follows = true;
         Refresh();
         Follow(animated: true);
@@ -298,13 +311,16 @@ public sealed partial class ReaderPane : UserControl, IDisposable
         Follow(animated: false);
     });
 
-    /// <summary>Scrolls to the recited āyah. An intro has no āyah, and a gap keeps the last one, so both hold the position.</summary>
+    /// <summary>
+    /// Scrolls to the recited āyah. Before the first āyah that is the surah's opening row, so a surah that starts
+    /// again shows its top again.
+    /// </summary>
     private void Follow(bool animated)
     {
         // A jump waits for an animated scroll to end, which follows again.
         if (_gliding && !animated) return;
-        if (!_follows || !_timed || _ayah is not int ayah || _scroller.ViewportHeight <= 0) return;
-        if (_text.Find(row => (int)row.Tag == ayah) is not { } recited) return;
+        if (!_follows || !_timed || _text.Count == 0 || _scroller.ViewportHeight <= 0) return;
+        if ((Ayah is int ayah ? _text.Find(row => (int)row.Tag == ayah) : _text[0]) is not { } recited) return;
         var glide = animated && Motion.AnimationsEnabled;
         if (_scroller.ChangeView(null, Offset(recited.ActualOffset.Y, recited.ActualHeight, _scroller.ViewportHeight), null, disableAnimation: !glide))
             _gliding = glide;

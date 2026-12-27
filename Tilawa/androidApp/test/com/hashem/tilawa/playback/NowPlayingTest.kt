@@ -79,6 +79,7 @@ class NowPlayingTest {
             streamSource = streamSource,
             timingSource = timingSource,
             ayahAtLookup = { _, _, _ -> null },
+            recitedAyahAtLookup = { _, _, _ -> null },
             nextAyahStartLookup = { _, _, _ -> null },
             previousAyahStartLookup = { _, _, _ -> null },
             artworkRenderer = artworkRenderer,

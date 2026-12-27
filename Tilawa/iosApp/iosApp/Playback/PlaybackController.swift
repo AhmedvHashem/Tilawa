@@ -157,6 +157,7 @@ final class PlaybackController: ObservableObject {
         player.replaceCurrentItem(with: nil)
         clock.elapsed = pendingStart
         clock.ayah = ayah
+        clock.recited = ayah
         self.duration = max(duration, 0)
         state = .paused
     }
@@ -175,6 +176,7 @@ final class PlaybackController: ObservableObject {
         player.pause()
         clock.elapsed = pendingStart
         clock.ayah = nil
+        clock.recited = nil
         duration = 0
         state = .preparing
     }
@@ -185,6 +187,7 @@ final class PlaybackController: ObservableObject {
         uncommittedResumeStart = clamped > 0 ? clamped : nil
         clock.elapsed = clamped
         clock.ayah = nil
+        clock.recited = nil
     }
 
     func play() {

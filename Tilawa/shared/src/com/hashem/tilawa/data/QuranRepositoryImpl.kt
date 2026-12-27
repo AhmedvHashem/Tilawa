@@ -203,7 +203,13 @@ internal class QuranRepositoryImpl(
         // The basmalah row is ayah 1:1 without its marker: the trailing no-break space and one code point.
         val basmalah = if (track.chapterId == 1 || track.chapterId == 9) null
         else localTextSource.verses(1).first().text.dropLast(2)
-        return ReaderText(basmalah, localTextSource.verses(track.chapterId))
+        // The publisher binds each āyah marker to its last word with a no-break space, in all but 2:286, which
+        // has a plain one. Bound here, so no marker wraps onto a line of its own and the pinned text stays verbatim.
+        val verses = localTextSource.verses(track.chapterId).map { verse ->
+            if (verse.text.dropLast(1).endsWith(' ')) verse.copy(text = verse.text.dropLast(2) + '\u00A0' + verse.text.last())
+            else verse
+        }
+        return ReaderText(basmalah, verses)
     }
 
     override suspend fun playbackStream(chapterId: Int, editionId: Int): PlaybackTrack {
@@ -321,7 +327,9 @@ internal class QuranRepositoryImpl(
             style = style,
             revision = defaultRecordingRevision(PROVIDER, editionId, baseUrl),
         )
-        val compatible = isTextCompatible(identity)
+        // Only the provider's own riwayah id vouches for the text. A riwayah guessed from the recording's name
+        // is good enough to show, and not to put another riwayah's words under a recitation.
+        val compatible = moshaf.rewayaId == riwayah.id && isTextCompatible(identity)
         val verses = if (compatible && includeVerses) localTextSource.verses(chapterId) else emptyList()
         val cachedTiming = if (compatible) cachedTimings[timingKey(editionId, chapterId)] else null
         return moshaf to PlaybackTrack(

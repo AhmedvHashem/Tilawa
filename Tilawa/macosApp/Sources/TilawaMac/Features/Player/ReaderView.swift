@@ -52,15 +52,15 @@ struct ReaderView: View {
                     .id(nowPlaying.currentID)
             } else if nowPlaying.current == nil {
                 StateMessage(symbol: "book", title: "Nothing Is Playing", message: "Play a surah to read along.")
-            } else if !nowPlaying.isLoading {
+            } else if !nowPlaying.isLoading, nowPlaying.errorMessage == nil {
+                // A surah that failed to load says so itself; this is for a recording the text does not follow.
                 StateMessage(symbol: "book", title: "No Text for This Recording", message: "The text follows Hafs recordings only.")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // The āyah whose recitation started last. Unlike the lens's āyah it lasts through the silence that follows
         // almost every āyah, so the focus does not blink at each boundary. Nil before the first āyah.
-        .onReceive(nowPlaying.player.clock.$elapsed.combineLatest(nowPlaying.$spans)
-            .map { elapsed, spans in spans.last { $0.start <= elapsed }?.ayah }.removeDuplicates()) { ayah = $0 }
+        .onReceive(nowPlaying.player.clock.$recited) { ayah = $0 }
         .onChange(of: nowPlaying.currentID) {
             follows = true
             heights.value = [:]
@@ -70,8 +70,9 @@ struct ReaderView: View {
     private func text(_ surah: ReaderSurah) -> some View {
         let size = Self.sizes[min(max(sizeStep, 0), Self.sizes.count - 1)]
         let timed = nowPlaying.hasTiming
-        // Only the followed āyah is in focus, and before the first āyah the basmalah; browsing shows every row in full ink.
-        let focus = dimsOthers && follows && timed
+        // Only the followed āyah is in focus, and before the first āyah the basmalah, where the surah has that row.
+        // Browsing shows every row in full ink.
+        let focus = dimsOthers && follows && timed && (ayah != nil || surah.basmalah != nil)
         let focused = Int(ayah ?? 0)
         let blurs = !reduceTransparency && contrast != .increased
         return ScrollViewReader { proxy in
@@ -82,6 +83,7 @@ struct ReaderView: View {
                             text: basmalah, label: Text("Basmalah"), plain: surah.ayat.isEmpty ? "" : Self.basmalahPlain,
                             size: size * 0.9, marked: false, distance: focus ? focused : 0, blurs: blurs
                         )
+                        .id(Self.basmalahRow)
                     }
                     ForEach(surah.ayat) { row in
                         ReaderRow(
@@ -103,9 +105,8 @@ struct ReaderView: View {
                 .padding(.vertical, timed ? max(viewport / 2, 24) : 24)
                 .environment(\.layoutDirection, .rightToLeft)
             }
-            .onScrollGeometryChange(for: CGFloat.self) {
-                $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom
-            } action: { _, height in viewport = height }
+            // The container already leaves out the insets: the toolbar and the player bar's clearance.
+            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, height in viewport = height }
             // Scroll content clears the floating player bar through its margins; the button has to be told.
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.bottom } action: { _, inset in barInset = inset }
             // Scrolling by hand suspends following; the app's own scrolling reports `.animating`.
@@ -123,7 +124,7 @@ struct ReaderView: View {
                     } label: {
                         Label("Return to Recitation", systemImage: "location.fill")
                             .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(AccentChoice.current.onColor)
                             .padding(.horizontal, 16)
                             .padding(.vertical, 9)
                             // Drawn by hand: a prominent system button turns grey, and see-through, in an inactive window.
@@ -140,14 +141,18 @@ struct ReaderView: View {
     }
 
     /// Scrolls to the recited āyah: centred when it fits, from its first line when it is taller than the panel.
-    /// An intro has no āyah, and a gap keeps the last one, so both hold the position.
+    /// Before the first āyah that is the surah's opening row, so a surah that starts again shows its top again.
     private func follow(_ proxy: ScrollViewProxy, animated: Bool) {
-        guard follows, let ayah, viewport > 0 else { return }
-        let anchor: UnitPoint = (heights.value[ayah] ?? 0) > viewport - 40 ? .top : .center
+        guard follows, nowPlaying.hasTiming, viewport > 0, let surah = nowPlaying.reader,
+              let row = ayah ?? (surah.basmalah != nil ? Self.basmalahRow : surah.ayat.first?.number) else { return }
+        let anchor: UnitPoint = (heights.value[row] ?? 0) > viewport - 40 ? .top : .center
         withAnimation(animated && !reduceMotion ? .easeInOut(duration: 0.4) : nil) {
-            proxy.scrollTo(ayah, anchor: anchor)
+            proxy.scrollTo(row, anchor: anchor)
         }
     }
+
+    /// The basmalah's row, as āyah numbers name the others.
+    private static let basmalahRow: Int32 = 0
 
     /// Who the text and its font belong to, and where to report a mistake, after the last āyah.
     private var credits: some View {
@@ -208,22 +213,51 @@ private struct ReaderRow: View {
     }
 }
 
-/// Text size and the fading switch, in the panel's toolbar while the reader is open.
+/// Text size and the fading switch, in a popover from the panel's toolbar while the reader is open.
 struct ReaderTextMenu: View {
     @AppStorage(ReaderView.sizeKey) private var sizeStep = 2
     @AppStorage(ReaderView.dimKey) private var dimsOthers = true
+    @State private var isOpen = false
 
     var body: some View {
-        Menu {
-            Button("Larger Text") { sizeStep = min(sizeStep + 1, ReaderView.sizes.count - 1) }
-                .disabled(sizeStep >= ReaderView.sizes.count - 1)
-            Button("Smaller Text") { sizeStep = max(sizeStep - 1, 0) }
-                .disabled(sizeStep <= 0)
-            Divider()
-            Toggle("Dim Other Ayat", isOn: $dimsOthers)
-        } label: {
+        Button { isOpen.toggle() } label: {
             Label("Text Size", systemImage: "textformat.size")
         }
         .help("Text Size")
+        .popover(isPresented: $isOpen, arrowEdge: .bottom) {
+            VStack(spacing: 10) {
+                // A stop for each size. The letter at either end moves it one stop.
+                HStack(spacing: 8) {
+                    stepButton("Smaller Text", symbol: "textformat.size.smaller", by: -1)
+                    Slider(value: stop, in: 0...Double(ReaderView.sizes.count - 1), step: 1)
+                        .accessibilityLabel("Text Size")
+                    stepButton("Larger Text", symbol: "textformat.size.larger", by: 1)
+                }
+                Divider()
+                Toggle(isOn: $dimsOthers) {
+                    Text("Dim Other Ayat").frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+            .padding(12)
+            .frame(width: 240)
+        }
+    }
+
+    private var stop: Binding<Double> {
+        Binding(get: { Double(sizeStep) }, set: { sizeStep = Int($0.rounded()) })
+    }
+
+    private func stepButton(_ title: LocalizedStringKey, symbol: String, by change: Int) -> some View {
+        let next = sizeStep + change
+        return Button { sizeStep = next } label: {
+            Image(systemName: symbol).frame(width: 16, height: 16)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.circle)
+        .disabled(!ReaderView.sizes.indices.contains(next))
+        .accessibilityLabel(title)
+        .help(title)
     }
 }

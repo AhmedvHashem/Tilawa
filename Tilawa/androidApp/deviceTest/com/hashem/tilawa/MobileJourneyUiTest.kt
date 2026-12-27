@@ -180,13 +180,8 @@ class MobileJourneyUiTest {
                 }
             },
             timingSource = { _, _ -> emptyList() },
-            ayahAtLookup = { _, _, posMs ->
-                when {
-                    posMs < 6_000L -> 1
-                    posMs < 14_000L -> 2
-                    else -> 3
-                }
-            },
+            ayahAtLookup = ::ayahAt,
+            recitedAyahAtLookup = ::ayahAt,
             nextAyahStartLookup = { _, _, _ -> 6_000L },
             previousAyahStartLookup = { _, _, _ -> 0L },
             artworkRenderer = { null },
@@ -364,6 +359,7 @@ class MobileJourneyUiTest {
             streamSource = { _, _ -> SurahResult(null, null) },
             timingSource = { _, _ -> emptyList() },
             ayahAtLookup = { _, _, _ -> null },
+            recitedAyahAtLookup = { _, _, _ -> null },
             nextAyahStartLookup = { _, _, _ -> null },
             previousAyahStartLookup = { _, _, _ -> null },
             artworkRenderer = { null },
@@ -532,4 +528,12 @@ private class FakeUiPlaybackEngine : PlaybackEngine {
     fun emitClock(elapsedMs: Long, durationMs: Long) {
         _clock.value = _clock.value.copy(elapsedMs = elapsedMs, durationMs = durationMs)
     }
+}
+
+/** Three back-to-back ayat, so the ayah at a position is also the one recited last. */
+@Suppress("UNUSED_PARAMETER")
+private fun ayahAt(editionId: Int, chapterId: Int, positionMs: Long): Int = when {
+    positionMs < 6_000L -> 1
+    positionMs < 14_000L -> 2
+    else -> 3
 }

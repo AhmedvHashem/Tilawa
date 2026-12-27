@@ -16,12 +16,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -29,16 +32,18 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -62,6 +67,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -80,7 +86,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hashem.tilawa.R
 import com.hashem.tilawa.components.StateMessage
@@ -92,6 +100,7 @@ import com.hashem.tilawa.domain.model.ReaderText
 import com.hashem.tilawa.platform.AppPreferences
 import com.hashem.tilawa.playback.NowPlaying
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * The King Fahd Complex font. The bundled Quran text is encoded for this exact file, and any other font
@@ -135,7 +144,8 @@ fun ReaderPanel(
                 title = stringResource(R.string.reader_nothing_playing_title),
                 message = stringResource(R.string.reader_nothing_playing_message),
             )
-            !state.isLoading -> StateMessage(
+            // A surah that failed to load says so itself; this is for a recording the text does not follow.
+            !state.isLoading && state.errorMessage == null -> StateMessage(
                 icon = TilawaIcons.MenuBook,
                 title = stringResource(R.string.reader_no_text_title),
                 message = stringResource(R.string.reader_no_text_message),
@@ -154,13 +164,11 @@ private fun ReaderRows(
 ) {
     val sizeStep by preferences.readerTextSize.collectAsStateWithLifecycle()
     val dimsOthers by preferences.readerDimsOthers.collectAsStateWithLifecycle()
-    // The lens's āyah: null in a gap, an intro and without timing. Derived, so a clock tick alone redraws nothing.
+    // The āyah whose recitation started last. Unlike the lens's āyah it lasts through the silence that follows
+    // almost every āyah, so the focus does not blink at each boundary. Null before the first āyah and without
+    // timing. Derived, so a clock tick alone redraws nothing.
     val clock = nowPlaying.playbackClock.collectAsStateWithLifecycle()
-    val clockAyah by remember { derivedStateOf { clock.value.ayah } }
-    // The silence between two āyāt keeps the last one, so the focus does not blink at every boundary.
-    var heldAyah by remember(text) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(clockAyah) { clockAyah?.let { heldAyah = it } }
-    val ayah = heldAyah.takeIf { timed }
+    val ayah by remember(timed) { derivedStateOf { clock.value.recited.takeIf { timed } } }
     val isArabic = isArabicUi()
     val context = LocalContext.current
     // Android has no reduce-transparency setting; increased contrast (Android 14+) drops the blur.
@@ -172,8 +180,9 @@ private fun ReaderRows(
     var follows by remember { mutableStateOf(true) }
     var isAppScrolling by remember { mutableStateOf(false) }
     var isPlaced by remember { mutableStateOf(false) }
-    // Only the followed āyah is in focus, and before the first āyah the basmalah; browsing shows every row in full ink.
-    val focus = dimsOthers && follows && timed
+    // Only the followed āyah is in focus, and before the first āyah the basmalah, where the surah has that row.
+    // Browsing shows every row in full ink.
+    val focus = dimsOthers && follows && timed && (ayah != null || text.basmalah != null)
     val focused = ayah ?: 0
     val firstAyahIndex = if (text.basmalah != null) 1 else 0
 
@@ -182,12 +191,13 @@ private fun ReaderRows(
         val half = if (timed) (maxHeight - bottomInset) / 2 else 24.dp
         val topMargin = with(LocalDensity.current) { 16.dp.roundToPx() }
 
-        // An intro has no āyah, and a gap keeps the last one, so both hold the position. System animations off makes this a jump.
-        LaunchedEffect(ayah, follows, size, half) {
-            if (!follows || ayah == null) return@LaunchedEffect
+        // Before the first āyah the reader shows the surah's opening row, so a surah that starts again shows its top
+        // again. System animations off makes this a jump.
+        LaunchedEffect(ayah, follows, size, half, timed) {
+            if (!follows || !timed) return@LaunchedEffect
             isAppScrolling = true
             try {
-                listState.follow(ayah - 1 + firstAyahIndex, topMargin, animated = isPlaced)
+                listState.follow(ayah?.let { it - 1 + firstAyahIndex } ?: 0, topMargin, animated = isPlaced)
                 isPlaced = true
             } finally {
                 isAppScrolling = false
@@ -327,6 +337,9 @@ private fun ReaderRow(
         ),
         modifier = Modifier
             .fillMaxWidth()
+            // A readable line on a tablet, centred in the panel.
+            .wrapContentWidth()
+            .widthIn(max = 600.dp)
             .alpha(alpha)
             // Unbounded, or the layer clips the marks that reach past the line.
             .blur(blur, BlurredEdgeTreatment.Unbounded)
@@ -362,7 +375,7 @@ private fun ReaderCredits() {
     }
 }
 
-/** Text size and the fading switch, in the reader's header. */
+/** Text size and the fading switch, in a menu from the reader's header. */
 @Composable
 fun ReaderTextMenu(preferences: AppPreferences, modifier: Modifier = Modifier) {
     val sizeStep by preferences.readerTextSize.collectAsStateWithLifecycle()
@@ -376,22 +389,39 @@ fun ReaderTextMenu(preferences: AppPreferences, modifier: Modifier = Modifier) {
                 tint = Color.White.copy(alpha = 0.78f),
             )
         }
-        // The menu stays open after a choice, so the size can be stepped more than once.
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.reader_larger_text)) },
-                enabled = sizeStep < ReaderSizes.lastIndex,
-                onClick = { preferences.setReaderTextSize(sizeStep + 1) },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.reader_smaller_text)) },
-                enabled = sizeStep > 0,
-                onClick = { preferences.setReaderTextSize(sizeStep - 1) },
-            )
+            // A stop for each size. The letter at either end moves it one stop.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.width(280.dp).padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+            ) {
+                SizeStepButton(
+                    name = stringResource(R.string.reader_smaller_text),
+                    glyphSize = 14.sp,
+                    enabled = sizeStep > 0,
+                    onClick = { preferences.setReaderTextSize(sizeStep - 1) },
+                )
+                val name = stringResource(R.string.reader_text_size)
+                // The saved step is the value: the slider shows it and only reports where it was moved to.
+                val slider = remember { SliderState(sizeStep.toFloat(), ReaderSizes.size - 2, 0f..ReaderSizes.lastIndex.toFloat()) }
+                slider.value = sizeStep.toFloat()
+                Slider(
+                    state = slider,
+                    onValueChange = { preferences.setReaderTextSize(it.roundToInt()) },
+                    modifier = Modifier.weight(1f).semantics { contentDescription = name },
+                )
+                SizeStepButton(
+                    name = stringResource(R.string.reader_larger_text),
+                    glyphSize = 22.sp,
+                    enabled = sizeStep < ReaderSizes.lastIndex,
+                    onClick = { preferences.setReaderTextSize(sizeStep + 1) },
+                )
+            }
             HorizontalDivider()
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.reader_dim_others)) },
-                trailingIcon = { if (dimsOthers) Icon(Icons.Rounded.Check, contentDescription = null) },
+                trailingIcon = { Switch(checked = dimsOthers, onCheckedChange = null) },
                 onClick = { preferences.setReaderDimsOthers(!dimsOthers) },
                 modifier = Modifier.semantics {
                     role = Role.Switch
@@ -399,5 +429,17 @@ fun ReaderTextMenu(preferences: AppPreferences, modifier: Modifier = Modifier) {
                 },
             )
         }
+    }
+}
+
+/** The letter A on a round button, small or large, named for what it does. */
+@Composable
+private fun SizeStepButton(name: String, glyphSize: TextUnit, enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalIconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.semantics { contentDescription = name },
+    ) {
+        Text("A", fontSize = glyphSize, modifier = Modifier.clearAndSetSemantics {})
     }
 }

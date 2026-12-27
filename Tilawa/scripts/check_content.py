@@ -32,9 +32,16 @@ for chapter in payload["chapters"]:
     fields = re.findall(r'"(?:[^"\\]|\\.)*"', metadata)
     assert [json.loads(v) for v in fields] == [chapter[k] for k in ("name", "translatedName", "arabicName")]
     assert metadata.endswith(f'{chapter["versesCount"]}, RevelationPlace.{chapter["revelationPlace"]}')
-fonts = sorted(p for p in root.parent.rglob("*.ttf") if p.name.lower().startswith("uthmanic_hafs")
-               and not {"build", "bin", "obj", "explorations"} & set(p.parts))
-assert len(fonts) >= 4, f"Expected the Quran font in design/fonts and the bundling apps, found {len(fonts)}"
-for font in fonts:
+# The copies the apps bundle, each with its notice. Windows and Linux link the one in design/fonts.
+FONTS = {
+    "design/fonts": "design/fonts",
+    "Tilawa/macosApp/Sources/TilawaMac/Resources": "Tilawa/macosApp/Sources/TilawaMac/Resources",
+    "Tilawa/iosApp/iosApp": "Tilawa/iosApp/iosApp",
+    "Tilawa/androidApp/res/font": "Tilawa/androidApp/assets/fonts",
+}
+for folder, notice in FONTS.items():
+    font = root.parent / folder / "uthmanic_hafs_v20.ttf"
+    assert font.is_file(), f"Quran font missing: {font}"
     assert hashlib.sha256(font.read_bytes()).hexdigest() == FONT_SHA256, f"Quran font changed: {font}"
-print(f"Content integrity passed: pinned JSON, 114 chapters, 6,236 identical compiled verses, {len(fonts)} pinned font copies.")
+    assert (root.parent / notice / "uthmanic_hafs_v20-NOTICE.txt").is_file(), f"Quran font notice missing: {notice}"
+print(f"Content integrity passed: pinned JSON, 114 chapters, 6,236 identical compiled verses, {len(FONTS)} pinned font copies.")

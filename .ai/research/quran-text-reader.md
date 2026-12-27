@@ -46,7 +46,7 @@ Open, for the owner:
 
 Chosen by the owner on 25 December 2026 from three variations. The study `design/explorations/reader-02-chosen.html` draws it with the real pair from step 1 embedded. Rebuild it with `python3 design/explorations/reader_chosen.py`. Both files are git-ignored, like the pair.
 
-- **Lyrics focus.** The recited ayah is in full ink. The other ayat are faded and softly blurred, more with distance. Before the first ayah of a timed recording, the basmalah is in focus and every ayah is faded. Blur is a per-row effect on five toolkits. Fade without blur under Reduce Transparency and high contrast.
+- **Lyrics focus.** The recited ayah is in full ink. The other ayat are faded and softly blurred, more with distance. Before the first ayah of a timed recording, the basmalah is in focus and every ayah is faded. Surahs 1 and 9 have no basmalah row, so there nothing fades until ayah 1 starts. Blur is a per-row effect on five toolkits. Fade without blur under Reduce Transparency and high contrast.
 - **The fading can be switched off.** The switch sits with text size and is on by default. With it off, every ayah is in full ink and a small accent dot before its first word marks the recited ayah. Browsing looks the same, so the listener can read ahead.
 - **Centred text on the app surface.** No Mushaf paper.
 - **Phones open it from player mode, like the queue.** A reader button joins the queue button in player mode. The reader rises as a panel inside the stage while the mini player returns as the header, and the header returns to player mode. The stage is dark in both appearances, so the phone reader is too.
@@ -59,13 +59,13 @@ Tinted row and Fade and rule were shown and not chosen.
 - **Enter and leave.** The reader opens the way the queue does, from player mode on phones and as a side panel on desktop. There is one playback session. Opening, scrolling, resizing or closing the reader never changes the queue or the position. Back, collapse or Escape returns to the control that opened it.
 - **Follow.** The current ayah stays in view, centred when it fits. An ayah taller than the viewport starts at its first line. Pause holds the current ayah.
 - **Browse.** Any manual scroll suspends following and shows **Return to recitation**, which only scrolls. Touching text never seeks.
-- **Gap or intro.** Before the first ayah nothing is highlighted. The silence between two ayat keeps the last recited ayah, and the scroll position holds. Real timing leaves a silence after almost every ayah (277 of 285 boundaries in Al-Baqarah for recording 123, about 0.3 s each), so clearing the highlight there made the fading blink at every ayah. The rule is the ayah whose recitation started last, taken from the playback position.
+- **Gap or intro.** Before the first ayah the reader shows the top of the surah, so a surah that starts again scrolls back to it. The silence between two ayat keeps the last recited ayah, and the scroll position holds. Real timing leaves a silence after almost every ayah (277 of 285 boundaries in Al-Baqarah for recording 123, about 0.3 s each), so clearing the highlight there made the fading blink at every ayah. The rule is the ayah whose recitation started last, taken from the playback position by the shared core (`recitedAyahAt`), so a seek, a repeat and a reader opened in a silence all land on the right ayah.
 - **No valid timing.** The same text with no highlight and no Return button.
 - **Not a compatible Hafs recording.** No reader entry. The recording is audio only, and Hafs text is never shown under another riwayah.
-- **Basmalah.** A separate unnumbered row at the top, except in surah 1, where it is ayah 1, and surah 9, which has none. Its text is ayah 1:1 without the marker. It is not highlighted, because `ayahAt` reports no ayah before ayah 1. Highlight it once the shared timing exposes that stretch as its own interval.
+- **Basmalah.** A separate unnumbered row at the top, except in surah 1, where it is ayah 1, and surah 9, which has none. Its text is ayah 1:1 without the marker. It is in focus until ayah 1 starts.
 - **Track change.** Clear the text and highlight, then load the new surah at its position.
 - **Text.** One right-to-left paragraph per ayah, even in the English interface. Loose line height that scales with the text size. No letter spacing, synthetic bold or justification. The ayah marker comes from the font.
-- **Settings.** Text size and the fading switch, both kept on the device. Text size is independent of the app's text size. Light and dark follow the app on desktop. The phone reader sits on the player stage, which is always dark.
+- **Settings.** Text size and the fading switch, both kept on the device. They open from the text button as a panel that stays open: a five-stop slider with a small and a large letter at its ends, each a button that moves it one stop, above the switch. Text size is independent of the app's text size. Light and dark follow the app on desktop. The phone reader sits on the player stage, which is always dark.
 - **Accessibility.** Each row is one element labelled with the ayah number and the plain-spelling text, tagged as Arabic. Focus never moves on its own. Reduce Motion removes the scroll animation.
 - **Credits.** A line after the last ayah names the King Fahd Complex, the package and its year, with a Report a Mistake link.
 
@@ -127,7 +127,9 @@ Done on 25 December 2026. The gate passed.
 - `QuranLibrary.readerText(track)` returns the basmalah row and the surah's verses, display and plain, only when the track's text is verified, and nothing otherwise. No app can show text under an incompatible recording.
 - It takes the track the app already loaded for playback, so it never touches the network and hands over one surah at a time.
 - One shared test covers the guard. Both interop smoke suites round-trip all 286 rows of Al-Baqarah, on macOS, Windows and Linux.
-- The highlight reuses `ayahAt`. No new timing code.
+- The focus uses `recitedAyahAt`, the ayah whose recitation started last, beside the lens's `ayahAt`. One shared test covers an intro, a gap, a repeated ayah and the ending.
+- Only the provider's own riwayah id vouches for the text. A riwayah guessed from a recording's name shows in the catalog and gets no text.
+- The reader binds each ayah marker to its last word. The publisher's text does that with a no-break space in every ayah but 2:286, and the bundled text stays verbatim.
 
 ### 5. Build the macOS reader
 
@@ -141,17 +143,17 @@ Built on 25 December 2026 on the same branch as macOS, not one pull request per 
 
 | Platform | Where the reader lives | Notes |
 |---|---|---|
-| iOS | A panel in the Now Playing stage, from a button beside the queue button. Also on iPad. | Simulator only. |
-| Android | The same, in Compose. | Emulator only. Blur needs Android 12. |
+| iOS | A panel in the Now Playing stage, from a button beside the queue button. Also on iPad, where lines stop at 600 points. | Simulator only. |
+| Android | The same, in Compose, with the same line limit on tablets. | Emulator only. Blur needs Android 12. |
 | Windows | A pane in the queue's slot, with buttons in the title bar. | Fades without blur. |
-| Linux | A pane in the queue's sidebar, with buttons in the header. | Works in the Flatpak. |
+| Linux | A pane in the queue's sidebar, with its button in the window's header and the text menu in the pane's own. | Works in the Flatpak. |
 
 Known limits:
 
 - **Phones after a relaunch.** A restored, paused session has no text until Play is pressed, because the text arrives with the track.
 - **Long surahs on Windows and Linux.** Every ayah is a live row. Al-Baqarah takes about half a second to lay out when it opens or the text size changes.
-- **A seek or a repeat into silence, except on macOS.** macOS takes the ayah from the playback position. The other four hold the last ayah the clock reported, so after a seek into a gap or the intro, or when Repeat Surah restarts the surah, the earlier ayah stays in focus until the next one starts. On iOS and Android the reader exists only while its panel is open, so opening it while paused inside a gap shows nothing in focus. Move them to the macOS rule.
-- **The link under the text on Linux.** The reader does not scroll to the keyboard focus, because GTK hands that focus to Report a Mistake whenever the focused control goes away, which scrolled the text to its end. Tab still reaches the link, but does not bring it into view.
+- **Tab to the link under the text, on Windows and Linux.** Reaching Report a Mistake with Tab scrolls to the end of the text, which counts as browsing and shows Return to Recitation.
+- **A resize while the reader is hidden, on Linux.** After the window narrows until the panel hides, the next open can show the wrong ayah with every row faded. Opening it again is correct.
 - **Android has no screen for notices.** The font's notice ships in the app's assets beside the others.
 
 ### 7. Check parity and close

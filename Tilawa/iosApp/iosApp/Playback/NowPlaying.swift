@@ -554,10 +554,13 @@ final class NowPlaying: ObservableObject {
 
     private func elapsedChanged(_ elapsed: Double) {
         guard engineLoadedForCurrentTrack else { return }
-        let number = hasTiming ? current.flatMap {
-            library.ayahAt(editionId: $0.edition.id, chapterId: $0.chapter.id, positionMs: Self.ms(elapsed))
-        } : nil
+        let item = hasTiming ? current : nil, positionMs = Self.ms(elapsed)
+        let number = item.flatMap { library.ayahAt(editionId: $0.edition.id, chapterId: $0.chapter.id, positionMs: positionMs) }
         if player.clock.ayah != number { player.clock.ayah = number }
+        let recited = item.flatMap {
+            library.recitedAyahAt(editionId: $0.edition.id, chapterId: $0.chapter.id, positionMs: positionMs)
+        }
+        if player.clock.recited != recited { player.clock.recited = recited }
         if player.isPlaying, rules.periodicSaveDue(sinceLastSaveMs: Self.ms(Date().timeIntervalSince(lastSaved))) {
             saveSession(elapsed: elapsed)
         }

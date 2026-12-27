@@ -120,6 +120,14 @@ public sealed partial class MainWindow : Window
         _playerBar = new PlayerBar(_actions);
         _queuePane = new QueuePane(_actions);
         _readerPane = new ReaderPane(app.NowPlaying, app.Router, app.Preferences);
+        // Escape in the reader closes it and returns to the button that opened it.
+        _readerPane.KeyDown += (_, e) =>
+        {
+            if (e.Key != VirtualKey.Escape) return;
+            e.Handled = true;
+            app.Router.ShowsReader = false;
+            _queueToggle.FocusReader();
+        };
         PlayerHost.Child = _playerBar;
         QueueHost.Child = new Grid { Children = { _queuePane, _readerPane } };
         _updateBannerButton.Click += (_, _) => _ = _app.Updates.ApplyUpdateAsync();

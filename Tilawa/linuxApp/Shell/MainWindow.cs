@@ -129,7 +129,6 @@ internal sealed class MainWindow
         header.PackStart(back);
         header.PackEnd(queueButton);
         header.PackEnd(readerButton);
-        header.PackEnd(reader.Menu);
         header.PackEnd(searchButton);
         header.PackEnd(clearHistory);
         header.PackEnd(collectionHeader);
@@ -241,6 +240,16 @@ internal sealed class MainWindow
             return true;
         };
         window.AddController(keys);
+        // Escape in the reader closes it and returns to the button that opened it.
+        var readerKeys = Gtk.EventControllerKey.New();
+        readerKeys.OnKeyPressed += (_, args) =>
+        {
+            if (args.Keyval != 0xff1b) return false;
+            TogglePanel("reader");
+            readerButton.GrabFocus();
+            return true;
+        };
+        reader.Root.AddController(readerKeys);
         // Ctrl+←/→ move by surah and Ctrl+Shift+←/→ by āyah, as ⌘←/→ and ⌥⌘←/→ do on macOS; GNOME keeps
         // Ctrl+Alt+←/→ for workspaces. They are not accelerators, which would take word movement from text
         // fields. The window takes them before its lists and scrolled windows do.
@@ -471,9 +480,11 @@ internal sealed class MainWindow
         var readerOpen = PanelOpen("reader");
         queueButton.TooltipText = queueOpen ? L.T("Hide Queue") : L.T("Show Queue");
         readerButton.TooltipText = readerOpen ? L.T("Hide Reader") : L.T("Show Reader");
+        // An icon alone has no name for a screen reader; the tooltip is only its description.
+        AccessibleName(queueButton, queueButton.TooltipText!);
+        AccessibleName(readerButton, readerButton.TooltipText!);
         // Only a recording the core has verified text for opens the reader; an open one can always close.
         readerButton.Sensitive = readerOpen || nowPlaying.Reader != null;
-        reader.Menu.Visible = readerOpen;
         if (queueOpen && !queueSidebarOpen) queue.Render(anchorOnOpen: true);
         queueSidebarOpen = queueOpen;
     }
@@ -617,6 +628,10 @@ internal sealed class MainWindow
         restoringPage = false;
         clearHistory.Sensitive = library.History.HasSessions;
 
+        // GTK hands the focus of a page that goes away to the next control, which is the side panel's first
+        // button when one is open, and Space would press that instead of playing. Nothing has the focus until
+        // the listener moves it.
+        if (window.FocusWidget?.IsAncestor(pageStack) == true) window.SetFocus(null);
         ClearTransientBody();
         if (route != null)
         {

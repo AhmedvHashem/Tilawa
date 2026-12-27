@@ -19,6 +19,7 @@ import com.hashem.tilawa.domain.model.PlaybackTrack
 import com.hashem.tilawa.domain.model.ReaderText
 import com.hashem.tilawa.domain.model.Verse
 import com.hashem.tilawa.domain.model.VerseTiming
+import com.hashem.tilawa.domain.model.recitedVerseNumberAt
 import com.hashem.tilawa.domain.model.verseNumberAt
 import com.hashem.tilawa.domain.policy.nextAyahStartMs
 import com.hashem.tilawa.domain.policy.previousAyahStartMs
@@ -118,6 +119,13 @@ class QuranLibrary {
     /** The āyah at [positionMs]; null in a gap, before āyah 1 or after the last. */
     fun ayahAt(editionId: Int, chapterId: Int, positionMs: Long): Int? =
         repository.cachedTiming(editionId, chapterId)?.let { verseNumberAt(positionMs, it) }
+
+    /**
+     * The āyah whose recitation started last at [positionMs], for the reader. Unlike [ayahAt] it lasts through
+     * the silence after an āyah and after the last; null only before āyah 1.
+     */
+    fun recitedAyahAt(editionId: Int, chapterId: Int, positionMs: Long): Int? =
+        repository.cachedTiming(editionId, chapterId)?.let { recitedVerseNumberAt(positionMs, it) }
 
     /** Where Next Āyah seeks. Null after the last āyah, so playback stays in this surah. */
     fun nextAyahStartMs(editionId: Int, chapterId: Int, positionMs: Long): Long? =

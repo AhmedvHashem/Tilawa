@@ -139,6 +139,7 @@ public sealed class NowPlaying : IDisposable
 
     /// <summary>The ayah at the media position; only a timed recording has one.</summary>
     public int? Ayah => _clock.Ayah;
+    public int? Recited => _clock.Recited;
 
     public bool HasTiming => Spans.Count > 0;
 
@@ -270,6 +271,7 @@ public sealed class NowPlaying : IDisposable
         Spans = [];
         Reader = null;
         _clock.Ayah = null;
+        _clock.Recited = null;
         ErrorMessage = null;
         if (_getLibrary != null)
         {
@@ -468,7 +470,9 @@ public sealed class NowPlaying : IDisposable
     private void ElapsedChanged()
     {
         if (_disposed || _player is not { } player) return;
-        _clock.Ayah = HasTiming && Current is { } item ? _library?.AyahAt(item.Edition.Id, item.Chapter.Id, PositionMs) : null;
+        var item = HasTiming ? Current : null;
+        _clock.Ayah = item != null ? _library?.AyahAt(item.Edition.Id, item.Chapter.Id, PositionMs) : null;
+        _clock.Recited = item != null ? _library?.RecitedAyahAt(item.Edition.Id, item.Chapter.Id, PositionMs) : null;
         if (player.IsPlaying && Text.Rules.PeriodicSaveDue((long)(DateTime.Now - _lastSaved).TotalMilliseconds)) SaveSession();
     }
 

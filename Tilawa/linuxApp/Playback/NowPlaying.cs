@@ -71,6 +71,8 @@ internal sealed class NowPlaying : IDisposable
     public event Action? ClockChanged;
     public event Action<long>? Seeked;
     public int? Ayah { get; private set; }
+    /// <summary>The āyah whose recitation started last, for the reader. It lasts through the silence after an āyah.</summary>
+    public int? Recited { get; private set; }
     /// <summary>The surah's timing; empty while it loads and for an untimed recording.</summary>
     public IReadOnlyList<AyahSpan> Timing => timing;
     public bool HasTiming => timing.Length > 0;
@@ -289,13 +291,18 @@ internal sealed class NowPlaying : IDisposable
         finally { if (!token.IsCancellationRequested) { TimingLoading = false; Changed?.Invoke(); } }
     }
 
-    private void UpdateAyah() =>
-        Ayah = HasTiming && Current is { Item: var item } ? core.AyahAt(item.Edition.Key.Id, item.Chapter.Id, Player.Position) : null;
+    private void UpdateAyah()
+    {
+        var item = HasTiming ? Current?.Item : null;
+        Ayah = item != null ? core.AyahAt(item.Edition.Key.Id, item.Chapter.Id, Player.Position) : null;
+        Recited = item != null ? core.RecitedAyahAt(item.Edition.Key.Id, item.Chapter.Id, Player.Position) : null;
+    }
 
     private void ClearTiming()
     {
         timing = [];
         Ayah = null;
+        Recited = null;
         TimingLoading = false;
     }
 

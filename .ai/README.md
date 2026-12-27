@@ -13,6 +13,7 @@ Start with [agent instructions](../AGENTS.md) and the [setup runners](../setup/S
 | What has been verified? | [Parity and evidence](verification/parity.md) · [Release checklist](verification/release-checklist.md) |
 | What alternatives were explored? | [Research snapshots](research/). Recheck dated provider data before relying on it. |
 | When does the user switch development machines? | [Between tasks](memory/task-host.md) |
+| What does the user test after a major change? | [Release installs on every platform, left open](memory/release-installs.md) |
 
 ## Platform status
 

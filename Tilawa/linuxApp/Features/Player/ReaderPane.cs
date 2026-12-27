@@ -40,8 +40,10 @@ internal sealed class ReaderPane : IDisposable
     private readonly Gtk.Label accent = Gtk.Label.New(null);
     private readonly Gtk.Widget nothingPlaying = Status("tilawa-reader-symbolic", L.T("Nothing Is Playing"), L.T("Play a surah to read along."));
     private readonly Gtk.Widget noText = Status("tilawa-reader-symbolic", L.T("No Text for This Recording"), L.T("The text follows Hafs recordings only."));
-    private readonly Gtk.Button larger = MenuItem(L.T("Larger Text"));
-    private readonly Gtk.Button smaller = MenuItem(L.T("Smaller Text"));
+    // A stop for each text size. The letter at either end moves it one stop.
+    private readonly Gtk.Scale size = Gtk.Scale.NewWithRange(Gtk.Orientation.Horizontal, 0, Sizes.Length - 1, 1);
+    private readonly Gtk.Button larger = StepButton("x-large", L.T("Larger Text"));
+    private readonly Gtk.Button smaller = StepButton("small", L.T("Smaller Text"));
     // The basmalah is row 0; a surah without one starts at āyah 1.
     private readonly List<(int Number, Gtk.Label Label, string Text, string Name)> lines = [];
     private ReaderSurah? surah;
@@ -56,8 +58,8 @@ internal sealed class ReaderPane : IDisposable
     private bool settling;
 
     public Adw.ToolbarView Root { get; } = Adw.ToolbarView.New();
-    /// <summary>Text size and the fading switch, for the window's header while the reader is open.</summary>
-    public Gtk.MenuButton Menu { get; } = Gtk.MenuButton.New();
+    // Text size and the fading switch.
+    private readonly Gtk.MenuButton textSize = Gtk.MenuButton.New();
 
     public ReaderPane(NowPlaying nowPlaying, Action<Action> changeLibrary)
     {
@@ -74,13 +76,14 @@ internal sealed class ReaderPane : IDisposable
         header.ShowTitle = false;
         header.ShowBackButton = false;
         header.ShowStartTitleButtons = false;
+        // In the pane's own header: a narrow window lays the pane over the window's header.
+        header.PackStart(textSize);
         Root.AddTopBar(header);
 
         Pad(rows, 24, 14);
         scroll = Scroll(rows);
-        // A viewport scrolls to its focus, and GTK hands the focus to the link under the text when the focused
-        // control goes away, as on opening another reciter: the text jumped to its end.
-        // ponytail: so Tab to that link does not bring it into view either; scroll there on a key press if it matters.
+        // A viewport scrolls to its focus, and GTK hands the focus on to the next control when the focused one
+        // goes away. When that was the link under the text, the text jumped to its end. Only Tab scrolls there.
         ((Gtk.Viewport)scroll.Child!).ScrollToFocus = false;
         position = scroll.Vadjustment!;
         glide = Adw.TimedAnimation.New(scroll, 0, 0, 400, Adw.CallbackAnimationTarget.New(MoveTo));
@@ -94,9 +97,10 @@ internal sealed class ReaderPane : IDisposable
             follows = false;
             Focus();
         };
-        // Hidden, the reader stands still; shown again, it catches up without a glide.
+        // Hidden, the reader stands still; shown again, it follows again and catches up without a glide.
         Root.OnMap += (_, _) =>
         {
+            follows = true;
             Render();
             Settle();
         };
@@ -135,6 +139,23 @@ internal sealed class ReaderPane : IDisposable
         var report = Gtk.LinkButton.NewWithLabel("https://github.com/AhmedvHashem/Tilawa/issues/new", L.T("Report a Mistake"));
         report.AddCssClass("caption");
         report.Halign = Gtk.Align.Center;
+        // The link can hold the focus out of view: a side panel takes the focus when it opens over a narrow
+        // window. Space there opened a browser. It plays and pauses, as elsewhere, and Enter opens the link.
+        var linkKeys = Gtk.EventControllerKey.New();
+        linkKeys.PropagationPhase = Gtk.PropagationPhase.Capture;
+        linkKeys.OnKeyPressed += (_, args) =>
+        {
+            if (args.Keyval != 0x20) return false;
+            nowPlaying.Toggle();
+            return true;
+        };
+        // Tab's release arrives at the control its press moved to. The end of the text is clear of Return to
+        // Recitation, which scrolling by hand brings up.
+        linkKeys.OnKeyReleased += (_, args) =>
+        {
+            if (args.Keyval is 0xff09 or 0xfe20) position.Value = position.Upper - position.PageSize;
+        };
+        report.AddController(linkKeys);
         credits.MarginTop = 12;
         credits.Append(source);
         credits.Append(report);
@@ -157,17 +178,34 @@ internal sealed class ReaderPane : IDisposable
         dimRow.Append(dim);
         larger.OnClicked += (_, _) => Resize(step + 1);
         smaller.OnClicked += (_, _) => Resize(step - 1);
+        size.DrawValue = false;
+        size.RoundDigits = 0;
+        size.Hexpand = true;
+        size.WidthRequest = 150;
+        for (var stop = 0; stop < Sizes.Length; stop++) size.AddMark(stop, Gtk.PositionType.Bottom, null);
+        size.SetValue(step);
+        AccessibleName(size, L.T("Text Size"));
+        // Resize moves the slider to the step it lands on, which is not another change.
+        size.OnValueChanged += (_, _) =>
+        {
+            var next = (int)Math.Round(size.GetValue());
+            if (next != step) Resize(next);
+        };
+        var sizeRow = Pad(Horizontal(8), 6, 10);
+        sizeRow.Append(smaller);
+        sizeRow.Append(size);
+        sizeRow.Append(larger);
         var menu = Pad(Vertical(2), 6, 6);
-        menu.Append(larger);
-        menu.Append(smaller);
+        menu.Append(sizeRow);
         menu.Append(Gtk.Separator.New(Gtk.Orientation.Horizontal));
         menu.Append(dimRow);
         var popover = Gtk.Popover.New();
         popover.Child = menu;
-        Menu.Popover = popover;
-        Menu.IconName = "tilawa-text-size-symbolic";
-        Menu.TooltipText = L.T("Text Size");
-        Menu.AddCssClass("flat");
+        textSize.Popover = popover;
+        textSize.IconName = "tilawa-text-size-symbolic";
+        textSize.TooltipText = L.T("Text Size");
+        AccessibleName(textSize, L.T("Text Size"));
+        textSize.AddCssClass("flat");
         larger.Sensitive = step < Sizes.Length - 1;
         smaller.Sensitive = step > 0;
 
@@ -175,11 +213,9 @@ internal sealed class ReaderPane : IDisposable
         playbackChanged = () => { if (weakSelf.TryGetTarget(out var self) && self.Root.GetMapped()) self.Render(); };
         clockChanged = () =>
         {
-            // The silence between two āyāt keeps the last one, so the focus does not blink at every boundary.
-            if (!weakSelf.TryGetTarget(out var self) || self.nowPlaying.Ayah is not { } recited || recited == self.ayah) return;
-            self.ayah = recited;
-            // Hidden, the reader only keeps count, so one opened in a silence shows the āyah just recited.
-            if (!self.Root.GetMapped()) return;
+            // Hidden, the reader stands still. The clock ticks five times a second; only a new āyah moves the text.
+            if (!weakSelf.TryGetTarget(out var self) || !self.Root.GetMapped() || self.Recited == self.ayah) return;
+            self.ayah = self.Recited;
             self.Focus();
             self.Follow(animated: true);
         };
@@ -187,13 +223,25 @@ internal sealed class ReaderPane : IDisposable
         nowPlaying.ClockChanged += clockChanged;
     }
 
-    private static Gtk.Button MenuItem(string title)
+    /// <summary>The letter A on a round button, small or large, named for what it does.</summary>
+    private static Gtk.Button StepButton(string glyphSize, string name)
     {
-        var button = Gtk.Button.NewWithLabel(title);
-        button.AddCssClass("flat");
-        if (button.Child is Gtk.Label label) label.Xalign = 0;
+        var glyph = Gtk.Label.New(null);
+        glyph.SetMarkup($"<span size='{glyphSize}'>A</span>");
+        var button = Gtk.Button.New();
+        button.Child = glyph;
+        button.AddCssClass("circular");
+        button.Valign = Gtk.Align.Center;
+        button.TooltipText = name;
+        AccessibleName(button, name);
         return button;
     }
+
+    /// <summary>
+    /// The āyah whose recitation started last. Unlike the lens's āyah it lasts through the silence that follows
+    /// almost every āyah, so the focus does not blink at each boundary. Null before the first āyah.
+    /// </summary>
+    private int? Recited => timed ? nowPlaying.Recited : null;
 
     /// <summary>Redraws what is painted in the accent colour.</summary>
     public void Redraw() => Draw(marked);
@@ -204,13 +252,13 @@ internal sealed class ReaderPane : IDisposable
         if (!ReferenceEquals(surah, nowPlaying.Reader))
         {
             surah = nowPlaying.Reader;
-            ayah = null;
             Fill();
         }
         var content = surah != null ? text
             : nowPlaying.Current == null ? nothingPlaying
-            // The text arrives with the surah's address, so nothing is said about it until then.
-            : nowPlaying.Player.State == PlaybackState.Preparing ? null : noText;
+            // The text arrives with the surah's address, so nothing is said about it until then. A surah that failed
+            // to load says so itself.
+            : nowPlaying.Player.State is PlaybackState.Preparing or PlaybackState.Failed ? null : noText;
         if (Root.Content != content) Root.Content = content;
         // Timing arrives after the text, and with it the first āyah to follow.
         if (timed != nowPlaying.HasTiming)
@@ -218,7 +266,7 @@ internal sealed class ReaderPane : IDisposable
             timed = nowPlaying.HasTiming;
             Settle();
         }
-        ayah = timed ? nowPlaying.Ayah ?? ayah : null;
+        ayah = Recited;
         Focus();
     }
 
@@ -265,6 +313,7 @@ internal sealed class ReaderPane : IDisposable
         }
         larger.Sensitive = step < Sizes.Length - 1;
         smaller.Sensitive = step > 0;
+        size.SetValue(step);
         // Each line carries its extra leading half above and half below, so the rows sit that much closer.
         rows.Spacing = (int)Math.Round(Sizes[step] * (0.9 - Leading));
         foreach (var (number, _, _, _) in lines) Draw(number);
@@ -304,12 +353,12 @@ internal sealed class ReaderPane : IDisposable
 
     /// <summary>
     /// Puts the recited āyah in focus: the rows beside it fade and soften, more with distance. Before the first
-    /// āyah the basmalah is in focus. Browsing and the switch turned off show every row in full ink, with a dot
-    /// before the recited āyah.
+    /// āyah the basmalah is in focus, where the surah has that row. Browsing and the switch turned off show every
+    /// row in full ink, with a dot before the recited āyah.
     /// </summary>
     private void Focus()
     {
-        var focus = dimsOthers && follows && timed;
+        var focus = dimsOthers && follows && timed && (ayah != null || surah?.Basmalah != null);
         foreach (var (number, label, _, _) in lines)
         {
             var distance = focus ? Math.Abs(number - (ayah ?? 0)) : 0;
@@ -356,11 +405,11 @@ internal sealed class ReaderPane : IDisposable
 
     /// <summary>
     /// Scrolls to the recited āyah: centred when it fits, from its first line when it is taller than the panel.
-    /// An intro has no āyah, and a gap keeps the last one, so both hold the position.
+    /// Before the first āyah that is the surah's opening row, so a surah that starts again shows its top again.
     /// </summary>
     private void Follow(bool animated)
     {
-        if (!follows || ayah is not { } number || Line(number) is not { } label || position.PageSize <= 0
+        if (!follows || !timed || lines.Count == 0 || Line(ayah ?? lines[0].Number) is not { } label || position.PageSize <= 0
             || !label.ComputeBounds(scroll, out var bounds))
             return;
         double target;
