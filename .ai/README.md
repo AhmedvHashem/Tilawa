@@ -13,6 +13,7 @@ Start with [agent instructions](../AGENTS.md) and the [setup runners](../setup/S
 | What has been verified? | [Parity and evidence](verification/parity.md) · [Release checklist](verification/release-checklist.md) |
 | What alternatives were explored? | [Research snapshots](research/). Recheck dated provider data before relying on it. |
 | When does the user switch development machines? | [Between tasks](memory/task-host.md) |
+| How do I test Android UI on the development Mac? | [Use the APK simulator for app UI checks](memory/android-ui-simulator.md) |
 | What does the user test after a major change? | [Release installs on every platform, left open](memory/release-installs.md) |
 | How are icon buttons shaped on Windows? | [Round, 32 across, in the title bar and pane headers](memory/windows-round-buttons.md) |
 
