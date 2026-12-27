@@ -578,8 +578,7 @@ private struct NowPlayingContent: View {
     /// Only a recording with verified text has a reader, so the button is disabled for any other.
     private var readerButton: some View {
         Button(action: toggleReader) {
-            Image(systemName: "book")
-                .font(.title3.weight(.medium))
+            ReaderIcon()
                 .foregroundStyle(Color.white.opacity(nowPlaying.reader == nil ? 0.32 : 0.78))
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Circle())

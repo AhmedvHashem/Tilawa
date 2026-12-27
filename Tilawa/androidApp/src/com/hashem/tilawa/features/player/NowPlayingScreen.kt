@@ -956,7 +956,7 @@ private fun NowPlayingControlsColumn(
         // Only a compatible Hafs recording has text.
         IconButton(onClick = onOpenReader, enabled = state.reader != null) {
             Icon(
-                imageVector = TilawaIcons.MenuBook,
+                imageVector = TilawaIcons.Reader,
                 contentDescription = stringResource(R.string.reader_show),
                 tint = Color.White.copy(alpha = if (state.reader != null) 0.78f else 0.3f),
             )

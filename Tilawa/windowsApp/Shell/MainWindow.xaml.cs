@@ -60,7 +60,7 @@ public sealed partial class MainWindow : Window
     {
         _app = app;
         _actions = new RecordingActions(app.Catalog, app.UserLibrary, app.NowPlaying, app.Router);
-        _queueToggle = new QueueToggle(app.Router, app.NowPlaying, app.Preferences);
+        _queueToggle = new QueueToggle(app.Router, app.NowPlaying);
         InitializeComponent();
         if (L.IsArabic) Root.FlowDirection = FlowDirection.RightToLeft;
         // RightHeader mirrors with the side pane to the left in RTL.
@@ -72,6 +72,15 @@ public sealed partial class MainWindow : Window
             if (Descendant(AppTitleBar, "PART_BackButton") is not { Parent: Grid bar } back ||
                 Descendant(AppTitleBar, "PART_PaneToggleButton") is not { } toggle) return;
             titleBarInitialized = true;
+            // Round, 32 across in a 36 cell, as every button in the title bar is.
+            foreach (var button in new[] { back, toggle })
+            {
+                button.Width = 32;
+                button.Height = 32;
+                button.Margin = new Thickness(2, 0, 2, 0);
+                button.VerticalAlignment = VerticalAlignment.Center;
+                if (button is Control control) control.CornerRadius = new CornerRadius(16);
+            }
             // WinUI sizes the caption-button gap in pixels as if they were DIPs, so above 100% it is
             // too wide and holds the queue away from Minimise. Size it in DIPs.
             void FitInsets()

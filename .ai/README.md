@@ -14,6 +14,7 @@ Start with [agent instructions](../AGENTS.md) and the [setup runners](../setup/S
 | What alternatives were explored? | [Research snapshots](research/). Recheck dated provider data before relying on it. |
 | When does the user switch development machines? | [Between tasks](memory/task-host.md) |
 | What does the user test after a major change? | [Release installs on every platform, left open](memory/release-installs.md) |
+| How are icon buttons shaped on Windows? | [Round, 32 across, in the title bar and pane headers](memory/windows-round-buttons.md) |
 
 ## Platform status
 

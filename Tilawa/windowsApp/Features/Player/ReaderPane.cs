@@ -32,7 +32,6 @@ public sealed partial class ReaderPane : UserControl, IDisposable
     private const double LineHeight = 2.05;
     // The width, in ems, of the font's marker for āyah 1. No other font draws U+FC00 that wide.
     private const double MarkerWidth = 1595.0 / 2048;
-    private const string Book = "\uE736";
     private static readonly SolidColorBrush Clear = new(Colors.Transparent);
     private static readonly FontFamily DotFont = new("Segoe UI");
     private static readonly UISettings Motion = new();
@@ -46,6 +45,7 @@ public sealed partial class ReaderPane : UserControl, IDisposable
     private readonly StackPanel _credits;
     private readonly ContentControl _message = new() { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
     private readonly Button _return;
+    private readonly ReaderTextMenu _textMenu;
     private readonly TextBlock _accentProbe = new() { Style = V.Style("AccentText"), Width = 0, Height = 0, Opacity = 0, IsHitTestVisible = false };
     private ReaderSurah? _shown;
     private int _messageShown;
@@ -129,8 +129,13 @@ public sealed partial class ReaderPane : UserControl, IDisposable
 
         // The text fades out under the title bar, as the queue does.
         var fade = new Border { Style = V.Style("TitleBarFade"), Height = 12, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
+        // Text size and fading, at the leading end of the pane's own header, as on Linux.
+        _textMenu = new ReaderTextMenu(preferences) { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(8, 4, 8, 4) };
         var root = new Grid();
-        root.Add(_scroller, fade, _message, _return, _accentProbe);
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition());
+        root.Add(_textMenu, _scroller, fade, _message, _return, _accentProbe);
+        foreach (var below in new FrameworkElement[] { _scroller, fade, _message, _return, _accentProbe }) Grid.SetRow(below, 1);
         Content = root;
         AutomationProperties.SetAccessibilityView(_accentProbe, AccessibilityView.Raw);
 
@@ -150,6 +155,7 @@ public sealed partial class ReaderPane : UserControl, IDisposable
         _nowPlaying.Player.Clock.RecitedChanged -= OnRecitedChanged;
         _preferences.ReaderChanged -= OnPreferencesChanged;
         _router.PanelToggled -= OnPanelToggled;
+        _textMenu.Dispose();
     }
 
     private void OnThemeChanged(FrameworkElement sender, object args) => Refresh();
@@ -206,8 +212,8 @@ public sealed partial class ReaderPane : UserControl, IDisposable
             _messageShown = message;
             _message.Content = message switch
             {
-                1 => V.StateMessage(Book, L.T("Nothing Is Playing"), L.T("Play a surah to read along.")),
-                2 => V.StateMessage(Book, L.T("No Text for This Recording"), L.T("The text follows Hafs recordings only.")),
+                1 => V.StateMessage(V.ReaderIcon(32, "TertiaryPathIcon"), L.T("Nothing Is Playing"), L.T("Play a surah to read along.")),
+                2 => V.StateMessage(V.ReaderIcon(32, "TertiaryPathIcon"), L.T("No Text for This Recording"), L.T("The text follows Hafs recordings only.")),
                 _ => null,
             };
         }

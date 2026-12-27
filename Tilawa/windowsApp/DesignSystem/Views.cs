@@ -162,6 +162,33 @@ public static class V
         return icon;
     }
 
+    /// <summary>
+    /// The reader's mark, which Segoe Fluent Icons lacks: one line in focus between two faded ones, on a
+    /// 16-unit grid. Each icon is as large as its own lines, so nothing depends on where a PathIcon puts its path.
+    /// </summary>
+    public static Grid ReaderIcon(double size, string? style = null)
+    {
+        var k = size / 16;
+        PathIcon Lines(double width, double thickness, double opacity, params double[] tops)
+        {
+            var lines = new GeometryGroup();
+            foreach (var top in tops)
+                lines.Children.Add(new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, top * k, width * k, thickness * k) });
+            var icon = new PathIcon
+            {
+                Data = lines, Width = width * k, Height = (tops[^1] + thickness) * k, Opacity = opacity,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
+            if (style != null) icon.Style = Style(style);
+            return icon;
+        }
+        var mark = new Grid { Width = size, Height = size };
+        mark.Children.Add(Lines(6, 1.5, 0.4, 0, 8));
+        mark.Children.Add(Lines(12, 2, 1, 0));
+        AutomationProperties.SetAccessibilityView(mark, AccessibilityView.Raw);
+        return mark;
+    }
+
     private static readonly FontFamily TileSerif = new("Sitka Display");
 
     /// <summary>
@@ -446,10 +473,13 @@ public static class V
     }
 
     /// <summary>A centred status: loading, empty, no results, failure.</summary>
-    public static FrameworkElement StateMessage(string glyph, string title, string? message = null, string? action = null, Action? onAction = null)
+    public static FrameworkElement StateMessage(string glyph, string title, string? message = null, string? action = null, Action? onAction = null) =>
+        StateMessage(Icon(glyph, 32, "TertiaryIcon"), title, message, action, onAction);
+
+    public static FrameworkElement StateMessage(UIElement icon, string title, string? message = null, string? action = null, Action? onAction = null)
     {
         var stack = VStack(6,
-            Icon(glyph, 32, "TertiaryIcon"),
+            icon,
             Text(title, 15, semibold: true),
             message == null ? null : new TextBlock
             {

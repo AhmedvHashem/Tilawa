@@ -51,10 +51,10 @@ struct ReaderView: View {
                     // A new surah starts from its top, following again.
                     .id(nowPlaying.currentID)
             } else if nowPlaying.current == nil {
-                StateMessage(symbol: "book", title: "Nothing Is Playing", message: "Play a surah to read along.")
+                StateMessage(icon: .reader(), title: "Nothing Is Playing", message: "Play a surah to read along.")
             } else if !nowPlaying.isLoading, nowPlaying.errorMessage == nil {
                 // A surah that failed to load says so itself; this is for a recording the text does not follow.
-                StateMessage(symbol: "book", title: "No Text for This Recording", message: "The text follows Hafs recordings only.")
+                StateMessage(icon: .reader(), title: "No Text for This Recording", message: "The text follows Hafs recordings only.")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

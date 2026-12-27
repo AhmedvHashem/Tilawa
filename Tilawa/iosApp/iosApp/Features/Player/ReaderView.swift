@@ -50,7 +50,7 @@ struct ReaderView: View {
                     .id(nowPlaying.currentID)
             } else if !nowPlaying.isLoading, nowPlaying.errorMessage == nil {
                 // A surah that failed to load says so itself; this is for a recording the text does not follow.
-                StateMessage(symbol: "book", title: "No Text for This Recording", message: "The text follows Hafs recordings only.")
+                StateMessage(icon: ReaderIcon(size: 36), title: "No Text for This Recording", message: "The text follows Hafs recordings only.")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

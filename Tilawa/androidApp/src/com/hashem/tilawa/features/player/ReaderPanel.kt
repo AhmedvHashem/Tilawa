@@ -140,13 +140,13 @@ fun ReaderPanel(
                 ReaderRows(text, state.hasTiming, nowPlaying, preferences, bottomInset)
             }
             state.current == null -> StateMessage(
-                icon = TilawaIcons.MenuBook,
+                icon = TilawaIcons.Reader,
                 title = stringResource(R.string.reader_nothing_playing_title),
                 message = stringResource(R.string.reader_nothing_playing_message),
             )
             // A surah that failed to load says so itself; this is for a recording the text does not follow.
             !state.isLoading && state.errorMessage == null -> StateMessage(
-                icon = TilawaIcons.MenuBook,
+                icon = TilawaIcons.Reader,
                 title = stringResource(R.string.reader_no_text_title),
                 message = stringResource(R.string.reader_no_text_message),
             )
@@ -384,7 +384,7 @@ fun ReaderTextMenu(preferences: AppPreferences, modifier: Modifier = Modifier) {
     Box(modifier = modifier) {
         IconButton(onClick = { isOpen = true }) {
             Icon(
-                imageVector = TilawaIcons.FormatSize,
+                imageVector = TilawaIcons.TextSize,
                 contentDescription = stringResource(R.string.reader_text_size),
                 tint = Color.White.copy(alpha = 0.78f),
             )

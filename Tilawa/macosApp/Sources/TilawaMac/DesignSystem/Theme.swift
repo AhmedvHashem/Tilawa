@@ -784,7 +784,7 @@ private struct ProgressTrackLayout: Layout {
 
 /// Loading, empty, no-results and failure states, centered in the content area.
 struct StateMessage: View {
-    let symbol: String
+    let icon: Image
     let title: LocalizedStringKey
     var message: LocalizedStringKey? = nil
     var actionTitle: LocalizedStringKey? = nil
@@ -792,7 +792,7 @@ struct StateMessage: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: symbol)
+            icon
                 .font(.system(size: 18))
                 .foregroundStyle(Theme.labelSecondary)
                 .frame(width: 40, height: 40)
@@ -811,5 +811,33 @@ struct StateMessage: View {
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+extension StateMessage {
+    init(
+        symbol: String, title: LocalizedStringKey, message: LocalizedStringKey? = nil,
+        actionTitle: LocalizedStringKey? = nil, action: (() -> Void)? = nil
+    ) {
+        self.init(icon: Image(systemName: symbol), title: title, message: message, actionTitle: actionTitle, action: action)
+    }
+}
+
+extension Image {
+    /// The reader's mark: one line in focus between two faded ones, as the panel shows the ayah being recited.
+    /// A template image, so a toolbar draws it as it draws a symbol.
+    static func reader(size: CGFloat = 22) -> Image {
+        let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { _ in
+            for (width, height, center, alpha) in [(0.41, 0.075, 0.27, 0.4), (0.77, 0.105, 0.5, 1), (0.41, 0.075, 0.73, 0.4)] {
+                NSColor.black.withAlphaComponent(alpha).setFill()
+                let line = NSRect(
+                    x: (1 - width) / 2 * size, y: (center - height / 2) * size, width: width * size, height: height * size
+                )
+                NSBezierPath(roundedRect: line, xRadius: line.height / 2, yRadius: line.height / 2).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        return Image(nsImage: image)
     }
 }

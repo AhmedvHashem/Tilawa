@@ -123,12 +123,15 @@ struct RootView: View {
                     }
                     .inspectorColumnWidth(min: 270, ideal: 310, max: 420)
                     .toolbar {
-                        // Open, the buttons keep to the panel's inner edge,
-                        // as the sidebar's does.
+                        // Open, the buttons keep to the panel's inner edge, as the sidebar's does,
+                        // and the reader's text button to its outer edge.
                         ToolbarItemGroup(placement: .primaryAction) {
-                            if router.showsReader { ReaderTextMenu() }
                             ReaderToggleButton(nowPlaying: nowPlaying, router: router)
                             queueToggleButton
+                        }
+                        if router.showsReader {
+                            ToolbarItem(placement: .primaryAction) { Spacer() }
+                            ToolbarItem(placement: .primaryAction) { ReaderTextMenu() }
                         }
                     }
                 }
@@ -520,7 +523,7 @@ private struct ReaderToggleButton: View {
     var body: some View {
         let title: LocalizedStringKey = router.showsReader ? "Hide Reader" : "Show Reader"
         Button { router.showsReader.toggle() } label: {
-            Label(title, systemImage: router.showsReader ? "book.fill" : "book")
+            Label { Text(title) } icon: { Image.reader() }
         }
         .help(title)
         .disabled(nowPlaying.reader == nil && !router.showsReader)

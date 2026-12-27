@@ -42,79 +42,6 @@
                 </Style>
             </ResourceDictionary>
         </StackPanel.Resources>
-        <!-- Text size and fading, while the reader is open. -->
-        <Grid x:Name="TextSizeCell" Style="{StaticResource Cell}" Tapped="OnCellTapped">
-            <Button
-                x:Name="TextSize"
-                Width="32"
-                Height="32"
-                Padding="0"
-                CornerRadius="16"
-                Background="Transparent"
-                BorderThickness="0">
-                <FontIcon FontSize="16" Glyph="&#xE8E9;" />
-                <Button.Flyout>
-                    <Flyout Placement="Bottom">
-                        <StackPanel Width="232" Spacing="10">
-                            <!-- A stop for each size. The letter at either end moves it one stop. -->
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <Button
-                                    x:Name="Smaller"
-                                    Width="32"
-                                    Height="32"
-                                    Padding="0"
-                                    CornerRadius="16"
-                                    Click="OnSmaller">
-                                    <TextBlock FontSize="12" Text="A" />
-                                </Button>
-                                <Slider
-                                    x:Name="Size"
-                                    Grid.Column="1"
-                                    VerticalAlignment="Center"
-                                    IsThumbToolTipEnabled="False"
-                                    Minimum="0"
-                                    SnapsTo="StepValues"
-                                    StepFrequency="1"
-                                    TickFrequency="1"
-                                    TickPlacement="Outside"
-                                    ValueChanged="OnSizeChanged" />
-                                <Button
-                                    x:Name="Larger"
-                                    Grid.Column="2"
-                                    Width="32"
-                                    Height="32"
-                                    Padding="0"
-                                    CornerRadius="16"
-                                    Click="OnLarger">
-                                    <TextBlock FontSize="19" Text="A" />
-                                </Button>
-                            </Grid>
-                            <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
-                            <Grid ColumnSpacing="8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="DimLabel" VerticalAlignment="Center" />
-                                <!-- No On or Off beside it: the label names it. -->
-                                <ToggleSwitch
-                                    x:Name="Dim"
-                                    Grid.Column="1"
-                                    MinWidth="0"
-                                    OffContent=""
-                                    OnContent=""
-                                    Toggled="OnDim" />
-                            </Grid>
-                        </StackPanel>
-                    </Flyout>
-                </Button.Flyout>
-            </Button>
-        </Grid>
         <Grid x:Name="ReaderCell" Style="{StaticResource Cell}" Tapped="OnCellTapped">
             <ToggleButton
                 x:Name="Reader"
@@ -124,9 +51,7 @@
                 CornerRadius="16"
                 Background="Transparent"
                 BorderThickness="0"
-                Click="OnReaderClick">
-                <FontIcon FontSize="16" Glyph="&#xE736;" />
-            </ToggleButton>
+                Click="OnReaderClick" />
         </Grid>
         <Grid x:Name="ToggleCell" Style="{StaticResource Cell}" Tapped="OnCellTapped">
             <ToggleButton

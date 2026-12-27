@@ -110,6 +110,9 @@
     <Style x:Key="AccentIcon" TargetType="FontIcon">
         <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
     </Style>
+    <Style x:Key="TertiaryPathIcon" TargetType="PathIcon">
+        <Setter Property="Foreground" Value="{ThemeResource TextFillColorTertiaryBrush}" />
+    </Style>
     <Style x:Key="AccentPathIcon" TargetType="PathIcon">
         <Setter Property="Foreground" Value="{ThemeResource AccentTextFillColorPrimaryBrush}" />
     </Style>

@@ -145,7 +145,7 @@ Built on 25 December 2026 on the same branch as macOS, not one pull request per 
 |---|---|---|
 | iOS | A panel in the Now Playing stage, from a button beside the queue button. Also on iPad, where lines stop at 600 points. | Simulator only. |
 | Android | The same, in Compose, with the same line limit on tablets. | Emulator only. Blur needs Android 12. |
-| Windows | A pane in the queue's slot, with buttons in the title bar. | Fades without blur. |
+| Windows | A pane in the queue's slot, with its button in the title bar and the text menu in the pane's own header. | Fades without blur. |
 | Linux | A pane in the queue's sidebar, with its button in the window's header and the text menu in the pane's own. | Works in the Flatpak. |
 
 Known limits:
