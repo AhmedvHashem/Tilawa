@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Centered empty, no-results, or failure state matching `design/ios/Required-states.dc.html`.
-struct StateMessage: View {
-    let symbol: String
+struct StateMessage<Icon: View>: View {
+    let icon: Icon
     let title: LocalizedStringKey
     var message: LocalizedStringKey? = nil
     var actionTitle: LocalizedStringKey? = nil
@@ -10,7 +10,7 @@ struct StateMessage: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: symbol)
+            icon
                 .font(.title.weight(.light))
                 .foregroundStyle(Theme.labelTertiary)
                 .padding(.bottom, 2)
@@ -32,6 +32,32 @@ struct StateMessage: View {
         .padding(.horizontal, 28)
         .padding(.vertical, 36)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+extension StateMessage where Icon == Image {
+    init(
+        symbol: String, title: LocalizedStringKey, message: LocalizedStringKey? = nil,
+        actionTitle: LocalizedStringKey? = nil, action: (() -> Void)? = nil
+    ) {
+        self.init(icon: Image(systemName: symbol), title: title, message: message, actionTitle: actionTitle, action: action)
+    }
+}
+
+/// The reader's mark: one line in focus between two faded ones, as the panel shows the ayah being recited.
+struct ReaderIcon: View {
+    var size: CGFloat = 26
+    /// Grows with Dynamic Type, as the symbols beside it do.
+    @ScaledMetric private var scale: CGFloat = 1
+
+    var body: some View {
+        let size = size * scale
+        VStack(spacing: size * 0.14) {
+            Capsule().frame(width: size * 0.41, height: size * 0.075).opacity(0.4)
+            Capsule().frame(width: size * 0.77, height: size * 0.105)
+            Capsule().frame(width: size * 0.41, height: size * 0.075).opacity(0.4)
+        }
+        .frame(width: size, height: size)
     }
 }
 

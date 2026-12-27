@@ -3,7 +3,9 @@ using System.Text.Json.Serialization;
 
 namespace Tilawa.Linux;
 
-internal sealed record Preferences(uint Appearance = 0, uint Accent = 0, bool? ShareDiagnostics = null, string? Language = null);
+internal sealed record Preferences(uint Appearance = 0, uint Accent = 0, bool? ShareDiagnostics = null, string? Language = null,
+    [property: JsonPropertyName("reader.textSize")] int ReaderTextSize = 2,
+    [property: JsonPropertyName("reader.dimsOthers")] bool ReaderDimsOthers = true);
 
 [JsonSerializable(typeof(Preferences))]
 internal sealed partial class PreferencesJson : JsonSerializerContext;
@@ -35,13 +37,20 @@ internal static class PreferencesStore
             {
                 using var stream = File.OpenRead(PreferencesPath);
                 if (JsonSerializer.Deserialize(stream, PreferencesJson.Default.Preferences) is { } saved)
-                    return new(Math.Min(saved.Appearance, 2), Math.Min(saved.Accent, 2), saved.ShareDiagnostics,
-                        Array.IndexOf(Languages, saved.Language) > 0 ? saved.Language : null);
+                    return saved with
+                    {
+                        Appearance = Math.Min(saved.Appearance, 2), Accent = Math.Min(saved.Accent, 2),
+                        Language = Array.IndexOf(Languages, saved.Language) > 0 ? saved.Language : null,
+                        ReaderTextSize = Math.Clamp(saved.ReaderTextSize, 0, ReaderPane.Sizes.Length - 1),
+                    };
             }
         }
         catch (Exception error) { Console.Error.WriteLine(error.Message); }
         return new();
     }
+
+    /// <summary>Changes the saved preferences, so the window's parts each keep their own without a shared copy.</summary>
+    public static void Update(Func<Preferences, Preferences> change) => Write(change(Read()));
 
     public static void Write(Preferences preferences)
     {

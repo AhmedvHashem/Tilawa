@@ -38,6 +38,9 @@ final class NowPlaying: ObservableObject {
     @Published private var queueTitle: String?
     @Published private(set) var spans: [AyahSpan] = []
     @Published private(set) var showsLens = false
+    /// The current surah's text for the reader. Nil while it loads and for a recording the core has no
+    /// verified text for, which keeps the reader's button disabled.
+    @Published private(set) var reader: ReaderSurah?
     @Published private(set) var isLoading = false
     @Published private(set) var pendingAutoplay = false
     @Published private(set) var errorMessage: String?
@@ -362,6 +365,7 @@ final class NowPlaying: ObservableObject {
         index = newIndex
         syncCurrentRecording()
         setTiming(nil)
+        reader = nil
         errorMessage = nil
         isLoading = true
 
@@ -405,6 +409,7 @@ final class NowPlaying: ObservableObject {
                 return
             }
             setTiming(track.timing)
+            reader = library.readerText(track: track).map(ReaderSurah.init)
             engineLoadedForCurrentTrack = true
             player.load(
                 url,
@@ -549,10 +554,13 @@ final class NowPlaying: ObservableObject {
 
     private func elapsedChanged(_ elapsed: Double) {
         guard engineLoadedForCurrentTrack else { return }
-        let number = hasTiming ? current.flatMap {
-            library.ayahAt(editionId: $0.edition.id, chapterId: $0.chapter.id, positionMs: Self.ms(elapsed))
-        } : nil
+        let item = hasTiming ? current : nil, positionMs = Self.ms(elapsed)
+        let number = item.flatMap { library.ayahAt(editionId: $0.edition.id, chapterId: $0.chapter.id, positionMs: positionMs) }
         if player.clock.ayah != number { player.clock.ayah = number }
+        let recited = item.flatMap {
+            library.recitedAyahAt(editionId: $0.edition.id, chapterId: $0.chapter.id, positionMs: positionMs)
+        }
+        if player.clock.recited != recited { player.clock.recited = recited }
         if player.isPlaying, rules.periodicSaveDue(sinceLastSaveMs: Self.ms(Date().timeIntervalSince(lastSaved))) {
             saveSession(elapsed: elapsed)
         }

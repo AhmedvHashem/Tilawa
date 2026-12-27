@@ -23,6 +23,19 @@ class TimingResolverTest {
     }
 
     @Test
+    fun `the recited verse lasts through gaps and the ending and is absent only in the intro`() {
+        assertNull(recitedVerseNumberAt(0, timing))
+        assertNull(recitedVerseNumberAt(999, timing))
+        assertEquals(1, recitedVerseNumberAt(1_000, timing))
+        assertEquals(1, recitedVerseNumberAt(2_500, timing))
+        assertEquals(2, recitedVerseNumberAt(3_000, timing))
+        assertEquals(2, recitedVerseNumberAt(4_999, timing))
+        assertEquals(1, recitedVerseNumberAt(6_000, timing))
+        assertEquals(1, recitedVerseNumberAt(Long.MAX_VALUE, timing))
+        assertNull(recitedVerseNumberAt(0, emptyList()))
+    }
+
+    @Test
     fun `rejects partial overlapping and missing timing`() {
         assertNull(null.validatedTiming(2))
         assertNull(listOf(VerseTiming(1, 0, 1_000)).validatedTiming(2))

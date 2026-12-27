@@ -96,11 +96,47 @@ object TilawaIcons {
         )
     }
 
+    /** A small and a large letter, as the other platforms draw the reader's text button. */
+    val TextSize: ImageVector by lazy {
+        vectorIcon(
+            name = "TextSize",
+            autoMirrored = false,
+            "M15.75,3.75H18.15L23.85,20.25H21.3L19.95,16.2H13.95L12.6,20.25H10.05ZM14.7,13.95H19.2L16.95,7.35Z",
+            "M4.35,10.5H6.15L9.75,20.25H7.875L7.05,17.85H3.45L2.625,20.25H0.75ZM4.05,16.2H6.45L5.25,12.75Z",
+        )
+    }
+
+    /** The reader's mark: one line in focus between two faded ones, as the panel shows the ayah being recited. */
+    val Reader: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Reader",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            val fill = SolidColor(Color.Black)
+            fun line(pathData: String, alpha: Float) =
+                addPath(pathData = PathParser().parsePathString(pathData).toNodes(), fill = fill, fillAlpha = alpha)
+            line("M8,5.6H16A0.9,0.9 0 0 1 16,7.4H8A0.9,0.9 0 0 1 8,5.6Z", 0.4f)
+            line("M4,10.75H20A1.25,1.25 0 0 1 20,13.25H4A1.25,1.25 0 0 1 4,10.75Z", 1f)
+            line("M8,16.6H16A0.9,0.9 0 0 1 16,18.4H8A0.9,0.9 0 0 1 8,16.6Z", 0.4f)
+        }.build()
+    }
+
     val MusicNote: ImageVector by lazy {
         vectorIcon(
             name = "MusicNote",
             autoMirrored = false,
             "M12,5v8.55c-0.94,-0.54,-2.1,-0.75,-3.33,-0.32c-1.34,0.48,-2.37,1.67,-2.61,3.07c-0.46,2.74,1.86,5.08,4.59,4.65c1.96,-0.31,3.35,-2.11,3.35,-4.1V7h2c1.1,0,2,-0.9,2,-2s-0.9,-2,-2,-2h-2c-1.1,0,-2,0.9,-2,2Z",
+        )
+    }
+
+    val NearMe: ImageVector by lazy {
+        vectorIcon(
+            name = "NearMe",
+            autoMirrored = false,
+            "M18.75,3.94L4.07,10.08c-0.83,0.35,-0.81,1.53,0.02,1.85L9.43,14c0.26,0.1,0.47,0.31,0.57,0.57l2.06,5.33c0.32,0.84,1.51,0.86,1.86,0.03l6.15,-14.67c0.33,-0.83,-0.5,-1.66,-1.32,-1.32Z",
         )
     }
 

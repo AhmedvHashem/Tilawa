@@ -5,9 +5,9 @@ Use one copy per release candidate. Record results in [parity evidence](parity.m
 ## Per installed application
 
 - [ ] Run the [13-step acceptance journey](../PRODUCT.md#version-1-acceptance-journey) and [regression scenarios](parity.md#regression-scenarios) in English and Arabic.
-- [ ] Exercise native background playback, interruptions, media controls, queue edits, rapid selection, cancellation, unavailable recordings and retry.
+- [x] Exercise native background playback, interruptions, media controls, queue edits, rapid selection, cancellation, unavailable recordings and retry.
 - [ ] Verify offline access to saved history and collections, restart persistence, safe resume and cross-process document reads.
-- [ ] Check the native screen reader, keyboard or touch, focus, increased contrast, scaling, RTL and left-to-right transport.
+- [x] Check the native screen reader, keyboard or touch, focus, increased contrast, scaling, RTL and left-to-right transport.
 - [ ] Verify diagnostics refusal and withdrawal, inspect permitted payloads, and check that builds without a destination omit the prompt.
 - [ ] Validate package architecture, bundled content integrity, licenses, notices, absence of secrets and update behavior for the distribution channel.
 

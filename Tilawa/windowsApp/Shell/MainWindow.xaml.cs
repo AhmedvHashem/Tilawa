@@ -29,7 +29,7 @@ namespace TilawaWindows.Shell;
 
 /// <summary>
 /// The window: title bar with back and search, the navigation pane, one page stack per
-/// destination, the queue pane and the player bar.
+/// destination, the queue pane or the reader, and the player bar.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window
     private readonly Button _updateBannerButton = new();
     private readonly PlayerBar _playerBar;
     private readonly QueuePane _queuePane;
+    private readonly ReaderPane _readerPane;
     private readonly QueueToggle _queueToggle;
     private readonly AppDependencies _app;
     private readonly RecordingActions _actions;
@@ -59,10 +60,10 @@ public sealed partial class MainWindow : Window
     {
         _app = app;
         _actions = new RecordingActions(app.Catalog, app.UserLibrary, app.NowPlaying, app.Router);
-        _queueToggle = new QueueToggle(app.Router);
+        _queueToggle = new QueueToggle(app.Router, app.NowPlaying);
         InitializeComponent();
         if (L.IsArabic) Root.FlowDirection = FlowDirection.RightToLeft;
-        // RightHeader mirrors with the queue pane to the left in RTL.
+        // RightHeader mirrors with the side pane to the left in RTL.
         AppTitleBar.RightHeader = _queueToggle;
         var titleBarInitialized = false;
         AppTitleBar.Loaded += (_, _) =>
@@ -71,6 +72,15 @@ public sealed partial class MainWindow : Window
             if (Descendant(AppTitleBar, "PART_BackButton") is not { Parent: Grid bar } back ||
                 Descendant(AppTitleBar, "PART_PaneToggleButton") is not { } toggle) return;
             titleBarInitialized = true;
+            // Round, 32 across in a 36 cell, as every button in the title bar is.
+            foreach (var button in new[] { back, toggle })
+            {
+                button.Width = 32;
+                button.Height = 32;
+                button.Margin = new Thickness(2, 0, 2, 0);
+                button.VerticalAlignment = VerticalAlignment.Center;
+                if (button is Control control) control.CornerRadius = new CornerRadius(16);
+            }
             // WinUI sizes the caption-button gap in pixels as if they were DIPs, so above 100% it is
             // too wide and holds the queue away from Minimise. Size it in DIPs.
             void FitInsets()
@@ -118,15 +128,24 @@ public sealed partial class MainWindow : Window
 
         _playerBar = new PlayerBar(_actions);
         _queuePane = new QueuePane(_actions);
+        _readerPane = new ReaderPane(app.NowPlaying, app.Router, app.Preferences);
+        // Escape in the reader closes it and returns to the button that opened it.
+        _readerPane.KeyDown += (_, e) =>
+        {
+            if (e.Key != VirtualKey.Escape) return;
+            e.Handled = true;
+            app.Router.ShowsReader = false;
+            _queueToggle.FocusReader();
+        };
         PlayerHost.Child = _playerBar;
-        QueueHost.Child = _queuePane;
+        QueueHost.Child = new Grid { Children = { _queuePane, _readerPane } };
         _updateBannerButton.Click += (_, _) => _ = _app.Updates.ApplyUpdateAsync();
         UpdateBanner.ActionButton = _updateBannerButton;
         BuildNavigation();
 
         var router = _app.Router;
         router.Changed += Sync;
-        router.QueueToggled += ShowQueue;
+        router.PanelToggled += ShowQueue;
         router.NewCollectionRequested += NewCollection;
         router.RenameRequested += Rename;
         router.DeleteRequested += Delete;
@@ -265,7 +284,7 @@ public sealed partial class MainWindow : Window
         _uiDisposed = true;
         var router = _app.Router;
         router.Changed -= Sync;
-        router.QueueToggled -= ShowQueue;
+        router.PanelToggled -= ShowQueue;
         router.NewCollectionRequested -= NewCollection;
         router.RenameRequested -= Rename;
         router.DeleteRequested -= Delete;
@@ -286,6 +305,7 @@ public sealed partial class MainWindow : Window
         _playerBar.Dispose();
         _queueToggle.Dispose();
         _queuePane.Dispose();
+        _readerPane.Dispose();
         TrayIcon.Dispose();
     }
 
@@ -648,10 +668,13 @@ public sealed partial class MainWindow : Window
 
     private void ShowQueue()
     {
-        var shown = _app.Router.ShowsQueue;
+        var reads = _app.Router.ShowsReader;
+        var shown = _app.Router.ShowsQueue || reads;
         QueueHost.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-        // The queue sits on the window base like the sidebar, so the page's layer rounds and edges
-        // the corner it shares with the queue too. NavigationView reads both from theme resources
+        _queuePane.Visibility = reads ? Visibility.Collapsed : Visibility.Visible;
+        _readerPane.Visibility = reads ? Visibility.Visible : Visibility.Collapsed;
+        // The pane sits on the window base like the sidebar, so the page's layer rounds and edges
+        // the corner it shares with the pane too. NavigationView reads both from theme resources
         // once, so the template part is set directly.
         if (VisualTreeHelper.GetChildrenCount(Nav) == 0) return;
         if (((FrameworkElement)VisualTreeHelper.GetChild(Nav, 0)).FindName("ContentGrid") is not Grid content) return;

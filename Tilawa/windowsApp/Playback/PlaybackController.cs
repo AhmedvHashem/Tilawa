@@ -21,6 +21,7 @@ public sealed record PlaybackMetadata(int ChapterId, string Title, string Artist
 public sealed class PlaybackClock
 {
     private int? _ayah;
+    private int? _recited;
 
     // The scrubber, lens and transport commands share one optimistic position.
     // A second seek replaces it immediately, even while the media timer is paused.
@@ -60,8 +61,16 @@ public sealed class PlaybackClock
         set { if (_ayah != value) { _ayah = value; AyahChanged?.Invoke(); } }
     }
 
+    /// <summary>The ayah whose recitation started last, for the reader. It lasts through the silence after an ayah.</summary>
+    public int? Recited
+    {
+        get => _recited;
+        set { if (_recited != value) { _recited = value; RecitedChanged?.Invoke(); } }
+    }
+
     public event Action? Tick;
     public event Action? AyahChanged;
+    public event Action? RecitedChanged;
 
     internal void RaiseTick() => Tick?.Invoke();
 }

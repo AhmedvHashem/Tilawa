@@ -104,6 +104,23 @@
     <string name="queue_empty_message">اختر «تشغيل التالي» أو «إضافة إلى قائمة التشغيل» من قائمة أي سورة.</string>
     <string name="queue_clear_upcoming">مسح السور التالية</string>
 
+    <!-- Reader -->
+    <string name="reader_show">إظهار النص</string>
+    <string name="reader_hide">إخفاء النص</string>
+    <string name="reader_return">العودة إلى التلاوة</string>
+    <string name="reader_text_size">حجم النص</string>
+    <string name="reader_larger_text">تكبير النص</string>
+    <string name="reader_smaller_text">تصغير النص</string>
+    <string name="reader_dim_others">تعتيم الآيات الأخرى</string>
+    <string name="reader_nothing_playing_title">لا توجد تلاوة</string>
+    <string name="reader_nothing_playing_message">شغّل سورة لتقرأ مع التلاوة.</string>
+    <string name="reader_no_text_title">لا يوجد نص لهذه التلاوة</string>
+    <string name="reader_no_text_message">النص متاح لتلاوات رواية حفص فقط.</string>
+    <string name="reader_basmalah">البسملة</string>
+    <string name="reader_ayah">الآية %1$s</string>
+    <string name="reader_report_mistake">الإبلاغ عن خطأ</string>
+    <string name="reader_credits">النص والخط من مجمع الملك فهد لطباعة المصحف الشريف (حفص بالرسم العثماني، الإصدار ٢٫٠، ٢٠٢٣).</string>
+
     <!-- Actions & Menus -->
     <string name="action_play_next">تشغيل التالي</string>
     <string name="action_add_to_queue">إضافة إلى قائمة التشغيل</string>

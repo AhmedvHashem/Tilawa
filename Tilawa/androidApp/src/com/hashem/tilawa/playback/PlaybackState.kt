@@ -47,6 +47,8 @@ data class PlaybackClockState(
     val elapsedMs: Long = 0L,
     val durationMs: Long = 0L,
     val ayah: Int? = null,
+    /** The āyah whose recitation started last, for the reader. It lasts through the silence after an āyah. */
+    val recited: Int? = null,
 )
 
 /**

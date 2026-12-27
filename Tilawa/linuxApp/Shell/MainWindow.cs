@@ -21,6 +21,8 @@ internal sealed class MainWindow
     private readonly Adw.Banner updateBanner = Adw.Banner.New("");
     private readonly Adw.NavigationSplitView navigation = Adw.NavigationSplitView.New();
     private readonly Adw.OverlaySplitView queueSplit = Adw.OverlaySplitView.New();
+    // The queue and the reader share the split's side panel, one at a time.
+    private readonly Gtk.Stack panels = Gtk.Stack.New();
     private readonly Gtk.Box sidebar = Vertical(3);
     private readonly Gtk.Box main = Vertical();
     private readonly Gtk.Stack pageStack = Gtk.Stack.New();
@@ -33,6 +35,7 @@ internal sealed class MainWindow
     private readonly Gtk.Button destinations;
     private readonly Gtk.Button searchButton;
     private readonly Gtk.Button queueButton;
+    private readonly Gtk.Button readerButton;
     private readonly Gtk.Button clearHistory;
     private readonly Dictionary<string, Gtk.ListBoxRow> sidebarRows = [];
     private readonly List<Gtk.ListBox> sidebarLists = [];
@@ -47,6 +50,7 @@ internal sealed class MainWindow
     private readonly Stack<ReciterSurahRow> reciterRows = [];
     private readonly PlayerBar playerBar;
     private readonly QueuePane queue;
+    private readonly ReaderPane reader;
     private readonly SettingsDialog settings;
     private bool restoringPage;
     private bool queueSidebarOpen;
@@ -83,11 +87,13 @@ internal sealed class MainWindow
             () => router.Page.Query = search.Text_ = "");
         historyPage = new HistoryPage(actions, () => Switch(AppRouter.Reciters), Retry);
         collectionPage = new CollectionPage(actions, Retry);
-        queue = new QueuePane(actions, () => queueSplit.ShowSidebar);
+        queue = new QueuePane(actions, () => PanelOpen("queue"));
+        reader = new ReaderPane(nowPlaying, ChangeLibrary);
         playerBar = new PlayerBar(actions, window.Announce);
         settings = new SettingsDialog(window, playerBar.AccentProbe, () =>
         {
             playerBar.Redraw();
+            reader.Redraw();
             mpris?.RefreshArtwork();
         }, ChangeLibrary);
 
@@ -116,11 +122,13 @@ internal sealed class MainWindow
         back = Icon("go-previous-symbolic", L.T("Back"), Back);
         destinations = Icon("sidebar-show-symbolic", L.T("Show Library"), () => navigation.ShowContent = false);
         searchButton = Icon("system-search-symbolic", L.T("Search"), ToggleSearch);
-        queueButton = Icon("tilawa-queue-symbolic", L.T("Show Queue"), ToggleQueue);
+        queueButton = Icon("tilawa-queue-symbolic", L.T("Show Queue"), () => TogglePanel("queue"));
+        readerButton = Icon("tilawa-reader-symbolic", L.T("Show Reader"), () => TogglePanel("reader"));
         clearHistory = Icon("edit-clear-all-symbolic", L.T("Clear History"), ConfirmClearHistory);
         header.PackStart(destinations);
         header.PackStart(back);
         header.PackEnd(queueButton);
+        header.PackEnd(readerButton);
         header.PackEnd(searchButton);
         header.PackEnd(clearHistory);
         header.PackEnd(collectionHeader);
@@ -173,7 +181,9 @@ internal sealed class MainWindow
         contentView.Content = main;
 
         queueSplit.Content = contentView;
-        queueSplit.Sidebar = queue.Root;
+        panels.AddNamed(queue.Root, "queue");
+        panels.AddNamed(reader.Root, "reader");
+        queueSplit.Sidebar = panels;
         queueSplit.SidebarPosition = Gtk.PackType.End;
         queueSplit.MinSidebarWidth = 270;
         queueSplit.MaxSidebarWidth = 376;
@@ -181,19 +191,9 @@ internal sealed class MainWindow
         queueSplit.ShowSidebar = false;
         queueSplit.OnNotify += (_, props) =>
         {
-            if (props.Pspec.GetName() != "show-sidebar") return;
-            var open = queueSplit.ShowSidebar;
-            queueButton.TooltipText = open ? L.T("Hide Queue") : L.T("Show Queue");
-            if (open && !queueSidebarOpen)
-            {
-                queueSidebarOpen = true;
-                queue.Render(anchorOnOpen: true);
-            }
-            else if (!open)
-            {
-                queueSidebarOpen = false;
-            }
+            if (props.Pspec.GetName() == "show-sidebar") SyncPanels();
         };
+        SyncPanels();
         navigation.Content = Adw.NavigationPage.New(queueSplit, "Tilawa");
         navigation.ShowContent = true;
         var root = Adw.ToolbarView.New();
@@ -221,8 +221,8 @@ internal sealed class MainWindow
         RegisterCommand(application, "new-collection", "<Primary>n", () => NameCollection());
         RegisterCommand(application, "search", "<Primary>f", ToggleSearch);
         RegisterCommand(application, "back", "<Alt>Left", Back);
-        RegisterCommand(application, "queue", "<Primary>j", ToggleQueue);
-        Gtk.Widget[] areas = [sidebarView, main, queue.Root, playerBar.Root];
+        RegisterCommand(application, "queue", "<Primary>j", () => TogglePanel("queue"));
+        Gtk.Widget[] areas = [sidebarView, main, panels, playerBar.Root];
         RegisterCommand(application, "next-area", "F6", () => FocusArea(areas, 1));
         RegisterCommand(application, "previous-area", "<Shift>F6", () => FocusArea(areas, -1));
         RegisterCommand(application, "quit", "<Primary>q", application.Quit);
@@ -240,6 +240,16 @@ internal sealed class MainWindow
             return true;
         };
         window.AddController(keys);
+        // Escape in the reader closes it and returns to the button that opened it.
+        var readerKeys = Gtk.EventControllerKey.New();
+        readerKeys.OnKeyPressed += (_, args) =>
+        {
+            if (args.Keyval != 0xff1b) return false;
+            TogglePanel("reader");
+            readerButton.GrabFocus();
+            return true;
+        };
+        reader.Root.AddController(readerKeys);
         // Ctrl+←/→ move by surah and Ctrl+Shift+←/→ by āyah, as ⌘←/→ and ⌥⌘←/→ do on macOS; GNOME keeps
         // Ctrl+Alt+←/→ for workspaces. They are not accelerators, which would take word movement from text
         // fields. The window takes them before its lists and scrolled windows do.
@@ -453,7 +463,31 @@ internal sealed class MainWindow
         if (searchBar.SearchModeEnabled) search.GrabFocus();
     }
 
-    private void ToggleQueue() => queueSplit.ShowSidebar = !queueSplit.ShowSidebar;
+    private bool PanelOpen(string panel) => queueSplit.ShowSidebar && panels.VisibleChildName == panel;
+
+    /// <summary>Opens the queue or the reader in the side panel, in place of the other, or closes it.</summary>
+    private void TogglePanel(string panel)
+    {
+        var open = PanelOpen(panel);
+        panels.VisibleChildName = panel;
+        queueSplit.ShowSidebar = !open;
+        SyncPanels();
+    }
+
+    private void SyncPanels()
+    {
+        var queueOpen = PanelOpen("queue");
+        var readerOpen = PanelOpen("reader");
+        queueButton.TooltipText = queueOpen ? L.T("Hide Queue") : L.T("Show Queue");
+        readerButton.TooltipText = readerOpen ? L.T("Hide Reader") : L.T("Show Reader");
+        // An icon alone has no name for a screen reader; the tooltip is only its description.
+        AccessibleName(queueButton, queueButton.TooltipText!);
+        AccessibleName(readerButton, readerButton.TooltipText!);
+        // Only a recording the core has verified text for opens the reader; an open one can always close.
+        readerButton.Sensitive = readerOpen || nowPlaying.Reader != null;
+        if (queueOpen && !queueSidebarOpen) queue.Render(anchorOnOpen: true);
+        queueSidebarOpen = queueOpen;
+    }
 
     private void InitSidebar()
     {
@@ -594,6 +628,10 @@ internal sealed class MainWindow
         restoringPage = false;
         clearHistory.Sensitive = library.History.HasSessions;
 
+        // GTK hands the focus of a page that goes away to the next control, which is the side panel's first
+        // button when one is open, and Space would press that instead of playing. Nothing has the focus until
+        // the listener moves it.
+        if (window.FocusWidget?.IsAncestor(pageStack) == true) window.SetFocus(null);
         ClearTransientBody();
         if (route != null)
         {
@@ -638,6 +676,7 @@ internal sealed class MainWindow
     private void PlaybackChanged()
     {
         SyncTransportActions();
+        SyncPanels();
         historyPage.RefreshPlayback();
         collectionPage.RefreshPlayback();
         RenderHomeListening();
@@ -865,7 +904,7 @@ internal sealed class MainWindow
         {
             if (!ProbeVisible(collectionPage.ProbeTargets(), collectionPage.Root)) return;
         }
-        if (queueSplit.ShowSidebar && queue.Viewport is { } viewport) ProbeVisible(queue.ProbeTargets(), viewport);
+        if (PanelOpen("queue") && queue.Viewport is { } viewport) ProbeVisible(queue.ProbeTargets(), viewport);
     }
 
     /// <summary>Returns false once two reads are running.</summary>
@@ -898,6 +937,7 @@ internal sealed class MainWindow
         lengths.Dispose();
         recitersPage.Dispose();
         queue.Dispose();
+        reader.Dispose();
         playerBar.Dispose();
         historyPage.Dispose();
         collectionPage.Dispose();

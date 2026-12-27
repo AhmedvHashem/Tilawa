@@ -28,7 +28,7 @@ P10 Accessibility and failure recovery across every increment
 P11 Five-platform release parity after all in-scope increments
 ```
 
-P5 (reader) and P9 (downloads) are deferred to Later features since 2026-11-23; their numbers are kept so references stay stable. P6 to P8 use the T2 store. Desktop interop smoke tests now exercise cross-process persistence. Hosted CI evidence and mobile verification remain open.
+P9 (downloads) is deferred to Later features since 2026-11-23, and P5 (reader) was deferred with it until the owner scheduled it on 2026-12-25. Their numbers are kept so references stay stable. P6 to P8 use the T2 store. Desktop interop smoke tests now exercise cross-process persistence. Hosted CI evidence and mobile verification remain open.
 
 ## P0 — Lock the v1 product contract
 
@@ -164,7 +164,14 @@ Technical dependency: T1 and T3, then T4 to T7.
 
 ## P5 — Read-along reader
 
-Deferred until after P11 and T8. Resolve font selection, text compatibility and rendering under [P5](ROADMAP.md#p5-focused-listening-and-reading).
+Built on all five platforms on 2026-12-25, on the `feat/quran-reader` branch. The [reader research](research/quran-text-reader.md) holds the findings, the behaviour every design keeps and the [delivery steps](research/quran-text-reader.md#delivery-steps) with their results. The [parity log](verification/parity.md#read-along-reader-2026-12-25) holds the evidence. The [roadmap](ROADMAP.md#p5-focused-listening-and-reading) keeps the wider scope.
+
+- [x] Land the King Fahd Complex text and font, pinned by hash.
+- [x] Guard the text in the shared core so only a verified recording gets it.
+- [x] Build the reader on macOS, iOS, Android, Windows and Linux.
+- [ ] A reader fluent in Quranic Arabic compares the captures with a printed Madinah Mushaf.
+- [ ] Listen to each platform's screen reader read a row.
+- [ ] Run the reader on a physical iPhone and a physical Android phone.
 
 ## P6 — Library search and filtering
 

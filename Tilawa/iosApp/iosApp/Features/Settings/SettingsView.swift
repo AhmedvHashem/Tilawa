@@ -143,23 +143,16 @@ private struct AcknowledgementsView: View {
                     .foregroundStyle(Theme.labelSecondary)
             }
 
-            if let ruqaa = readBundledNotice(name: "TilawaRuqaaInk-OFL") {
-                Section {
-                    Text(ruqaa)
-                        .font(.caption)
-                        .foregroundStyle(Theme.labelSecondary)
-                } header: {
-                    Text(verbatim: "TilawaRuqaaInk")
-                }
-            }
-
-            if let surahNotice = readBundledNotice(name: "surah-name-v4-NOTICE") {
-                Section {
-                    Text(surahNotice)
-                        .font(.caption)
-                        .foregroundStyle(Theme.labelSecondary)
-                } header: {
-                    Text(verbatim: "surah-name-v4")
+            // Each bundled font and the notice file that ships beside it.
+            ForEach([("TilawaRuqaaInk", "OFL"), ("surah-name-v4", "NOTICE"), ("uthmanic_hafs_v20", "NOTICE")], id: \.0) { font, kind in
+                if let notice = readBundledNotice(name: "\(font)-\(kind)") {
+                    Section {
+                        Text(notice)
+                            .font(.caption)
+                            .foregroundStyle(Theme.labelSecondary)
+                    } header: {
+                        Text(verbatim: font)
+                    }
                 }
             }
         }

@@ -37,6 +37,16 @@ enum Theme {
     static let reciterArtworkFont = "TilawaRuqaaInk-Regular"
     /// Bundled QUL calligraphic surah-name face (`U+E001`..`U+E072` for surahs 1..114).
     static let surahNameFont = "surah-name-v4"
+    /// The King Fahd Complex font file. The bundled Quran text is encoded for this exact font.
+    static let quranTextFontFile = "uthmanic_hafs_v20"
+    private static let quranTextFontName = "kfgqpchafsuthmanicscript-Reg"
+
+    /// The Quran text's own font, at a fixed size the reader controls.
+    static func quranText(_ size: CGFloat) -> Font {
+        // Any other font draws this text with wrong marks and no āyah markers, so a missing font must not pass unseen.
+        assert(NSFont(name: quranTextFontName, size: size) != nil, "The Quran font did not load")
+        return .custom(quranTextFontName, fixedSize: size)
+    }
 
     private static let fontLock = NSLock()
     private static var fontsRegistered = false
@@ -49,7 +59,7 @@ enum Theme {
         fontsRegistered = true
         // Packaged .app bundles place resources directly in Contents/Resources; touching
         // SwiftPM's Bundle.module inside a packaged app crashes when built with Xcode 26's accessor.
-        for fontName in [reciterArtworkFont, surahNameFont] {
+        for fontName in [reciterArtworkFont, surahNameFont, quranTextFontFile] {
             let url = Bundle.main.url(forResource: fontName, withExtension: "ttf")
                 ?? (Bundle.main.bundleURL.pathExtension != "app"
                     ? Bundle.module.url(forResource: fontName, withExtension: "ttf")
@@ -169,6 +179,15 @@ enum AccentChoice: String, CaseIterable {
         }
     }
 
+    /// The colour of a label on a fill of this accent. Tilawa's own accents are bright in the dark appearance.
+    var onColor: Color {
+        switch self {
+        case .system: .white
+        case .green: Self.onGreenColor
+        case .gold: Self.onGoldColor
+        }
+    }
+
     static var current: AccentChoice {
         AccentChoice(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .system
     }
@@ -202,6 +221,8 @@ enum AccentChoice: String, CaseIterable {
     // that reads it.
     private static let greenColor = Color(light: 0x1B7A5A, dark: 0x3FBF8F)
     private static let goldColor = Color(light: 0x97762B, dark: 0xD8B463)
+    private static let onGreenColor = Color(light: 0xFFFFFF, dark: 0x062117)
+    private static let onGoldColor = Color(light: 0xFFFFFF, dark: 0x211705)
 }
 
 private struct TilawaAccentKey: EnvironmentKey {
@@ -763,7 +784,7 @@ private struct ProgressTrackLayout: Layout {
 
 /// Loading, empty, no-results and failure states, centered in the content area.
 struct StateMessage: View {
-    let symbol: String
+    let icon: Image
     let title: LocalizedStringKey
     var message: LocalizedStringKey? = nil
     var actionTitle: LocalizedStringKey? = nil
@@ -771,7 +792,7 @@ struct StateMessage: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: symbol)
+            icon
                 .font(.system(size: 18))
                 .foregroundStyle(Theme.labelSecondary)
                 .frame(width: 40, height: 40)
@@ -790,5 +811,33 @@ struct StateMessage: View {
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+extension StateMessage {
+    init(
+        symbol: String, title: LocalizedStringKey, message: LocalizedStringKey? = nil,
+        actionTitle: LocalizedStringKey? = nil, action: (() -> Void)? = nil
+    ) {
+        self.init(icon: Image(systemName: symbol), title: title, message: message, actionTitle: actionTitle, action: action)
+    }
+}
+
+extension Image {
+    /// The reader's mark: one line in focus between two faded ones, as the panel shows the ayah being recited.
+    /// A template image, so a toolbar draws it as it draws a symbol.
+    static func reader(size: CGFloat = 22) -> Image {
+        let image = NSImage(size: NSSize(width: size, height: size), flipped: false) { _ in
+            for (width, height, center, alpha) in [(0.41, 0.075, 0.27, 0.4), (0.77, 0.105, 0.5, 1), (0.41, 0.075, 0.73, 0.4)] {
+                NSColor.black.withAlphaComponent(alpha).setFill()
+                let line = NSRect(
+                    x: (1 - width) / 2 * size, y: (center - height / 2) * size, width: width * size, height: height * size
+                )
+                NSBezierPath(roundedRect: line, xRadius: line.height / 2, yRadius: line.height / 2).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        return Image(nsImage: image)
     }
 }

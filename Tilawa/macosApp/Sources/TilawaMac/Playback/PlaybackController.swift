@@ -32,6 +32,8 @@ final class PlaybackClock: ObservableObject {
     @Published var elapsed: Double = 0 { didSet { tickedAt = Date() } }
     /// The ayah at the position; only a timed recording has one.
     @Published var ayah: Int32?
+    /// The ayah whose recitation started last, for the reader. It lasts through the silence after an ayah.
+    @Published var recited: Int32?
     private var tickedAt = Date()
 
     /// The position at `date`. While playing it runs on from the last tick, at

@@ -18,7 +18,9 @@
   <data name="App theme" xml:space="preserve"><value>مظهر التطبيق</value></data>
   <data name="App updates" xml:space="preserve"><value>تحديثات التطبيق</value></data>
   <data name="Appearance" xml:space="preserve"><value>المظهر</value></data>
+  <data name="Ayah {0}" xml:space="preserve"><value>الآية {0}</value></data>
   <data name="Ayah {0} of {1}" xml:space="preserve"><value>الآية {0} من {1}</value></data>
+  <data name="Basmalah" xml:space="preserve"><value>البسملة</value></data>
   <data name="Buttons, the selected item and the player. System uses your Windows accent." xml:space="preserve"><value>الأزرار والعنصر المحدد والمشغّل. يستخدم خيار النظام لون التمييز في Windows.</value></data>
   <data name="Cancel" xml:space="preserve"><value>إلغاء</value></data>
   <data name="Catalogue loaded with no reciters." xml:space="preserve"><value>حُمّل الفهرس بلا قرّاء.</value></data>
@@ -50,6 +52,7 @@
   <data name="Delete Collection" xml:space="preserve"><value>حذف المجموعة</value></data>
   <data name="Delete “{0}”?" xml:space="preserve"><value>حذف «{0}»؟</value></data>
   <data name="Delete…" xml:space="preserve"><value>حذف…</value></data>
+  <data name="Dim Other Ayat" xml:space="preserve"><value>تعتيم الآيات الأخرى</value></data>
   <data name="Don’t share" xml:space="preserve"><value>عدم المشاركة</value></data>
   <data name="Download" xml:space="preserve"><value>تنزيل</value></data>
   <data name="Downloading update from Microsoft Store…" xml:space="preserve"><value>جارٍ تنزيل التحديث من Microsoft Store…</value></data>
@@ -69,12 +72,14 @@
   <data name="Gold" xml:space="preserve"><value>ذهبي</value></data>
   <data name="Green" xml:space="preserve"><value>أخضر</value></data>
   <data name="Hide Queue" xml:space="preserve"><value>إخفاء قائمة التشغيل</value></data>
+  <data name="Hide Reader" xml:space="preserve"><value>إخفاء النص</value></data>
   <data name="History" xml:space="preserve"><value>السجل</value></data>
   <data name="Home" xml:space="preserve"><value>الرئيسية</value></data>
   <data name="Install update" xml:space="preserve"><value>تثبيت التحديث</value></data>
   <data name="Installed package" xml:space="preserve"><value>الحزمة المثبّتة</value></data>
   <data name="Just now" xml:space="preserve"><value>الآن</value></data>
   <data name="Language" xml:space="preserve"><value>اللغة</value></data>
+  <data name="Larger Text" xml:space="preserve"><value>تكبير النص</value></data>
   <data name="Library" xml:space="preserve"><value>المكتبة</value></data>
   <data name="Light" xml:space="preserve"><value>فاتح</value></data>
   <data name="Listened" xml:space="preserve"><value>استمعت إليها</value></data>
@@ -104,7 +109,9 @@
   <data name="No surah matches “{0}”" xml:space="preserve"><value>لا سورة تطابق «{0}»</value></data>
   <data name="No surah selected" xml:space="preserve"><value>لم تُختر سورة</value></data>
   <data name="No surahs available in this edition" xml:space="preserve"><value>لا سور متاحة في هذا التسجيل</value></data>
+  <data name="No Text for This Recording" xml:space="preserve"><value>لا يوجد نص لهذه التلاوة</value></data>
   <data name="No upcoming surahs" xml:space="preserve"><value>لا سور تالية</value></data>
+  <data name="Nothing Is Playing" xml:space="preserve"><value>لا توجد تلاوة</value></data>
   <data name="Nothing listened to yet" xml:space="preserve"><value>لم تستمع إلى شيء بعد</value></data>
   <data name="Open Tilawa" xml:space="preserve"><value>فتح تلاوة</value></data>
   <data name="Pause" xml:space="preserve"><value>إيقاف مؤقت</value></data>
@@ -113,6 +120,7 @@
   <data name="Play" xml:space="preserve"><value>تشغيل</value></data>
   <data name="Play (Space)" xml:space="preserve"><value>تشغيل (مسافة)</value></data>
   <data name="Play a surah or add one from its menu." xml:space="preserve"><value>شغّل سورة أو أضفها من قائمتها.</value></data>
+  <data name="Play a surah to read along." xml:space="preserve"><value>شغّل سورة لتقرأ مع التلاوة.</value></data>
   <data name="Play All" xml:space="preserve"><value>تشغيل الكل</value></data>
   <data name="Play Complete Muṣḥaf" xml:space="preserve"><value>تشغيل المصحف كاملًا</value></data>
   <data name="Play Next" xml:space="preserve"><value>تشغيل التالي</value></data>
@@ -143,8 +151,10 @@
   <data name="Rename or delete this collection" xml:space="preserve"><value>إعادة تسمية هذه المجموعة أو حذفها</value></data>
   <data name="Rename…" xml:space="preserve"><value>إعادة التسمية…</value></data>
   <data name="Repeat Surah" xml:space="preserve"><value>تكرار السورة</value></data>
+  <data name="Report a Mistake" xml:space="preserve"><value>الإبلاغ عن خطأ</value></data>
   <data name="Restart Now" xml:space="preserve"><value>إعادة التشغيل الآن</value></data>
   <data name="Retry" xml:space="preserve"><value>إعادة المحاولة</value></data>
+  <data name="Return to Recitation" xml:space="preserve"><value>العودة إلى التلاوة</value></data>
   <data name="Riwayah" xml:space="preserve"><value>الرواية</value></data>
   <data name="Search favorites" xml:space="preserve"><value>البحث في المفضلة</value></data>
   <data name="Search history" xml:space="preserve"><value>البحث في السجل</value></data>
@@ -157,6 +167,8 @@
   <data name="Show Favorites" xml:space="preserve"><value>عرض المفضلة</value></data>
   <data name="Show History" xml:space="preserve"><value>عرض السجل</value></data>
   <data name="Show Queue" xml:space="preserve"><value>إظهار قائمة التشغيل</value></data>
+  <data name="Show Reader" xml:space="preserve"><value>إظهار النص</value></data>
+  <data name="Smaller Text" xml:space="preserve"><value>تصغير النص</value></data>
   <data name="Start" xml:space="preserve"><value>ابدأ</value></data>
   <data name="Surah {0}" xml:space="preserve"><value>السورة {0}</value></data>
   <data name="Surahs" xml:space="preserve"><value>السور</value></data>
@@ -166,8 +178,11 @@
   <data name="System" xml:space="preserve"><value>النظام</value></data>
   <data name="System follows your Windows display language." xml:space="preserve"><value>يتبع خيار النظام لغة عرض Windows.</value></data>
   <data name="System follows your Windows setting. Light and Dark apply at once." xml:space="preserve"><value>يتبع خيار النظام إعداد Windows. ويُطبَّق الفاتح والداكن فورًا.</value></data>
+  <data name="Text and font by the King Fahd Glorious Quran Printing Complex (Uthmanic Hafs 2.0, 2023)." xml:space="preserve"><value>النص والخط من مجمع الملك فهد لطباعة المصحف الشريف (حفص بالرسم العثماني، الإصدار ٢٫٠، ٢٠٢٣).</value></data>
+  <data name="Text Size" xml:space="preserve"><value>حجم النص</value></data>
   <data name="The catalogue currently lists no reciters." xml:space="preserve"><value>لا يضم الفهرس أي قارئ حاليًا.</value></data>
   <data name="The collection is removed. The recitations in it stay in the catalog." xml:space="preserve"><value>تُحذف المجموعة، وتبقى تلاواتها في الفهرس.</value></data>
+  <data name="The text follows Hafs recordings only." xml:space="preserve"><value>النص متاح لتلاوات رواية حفص فقط.</value></data>
   <data name="This collection is empty" xml:space="preserve"><value>هذه المجموعة فارغة</value></data>
   <data name="This collection no longer exists" xml:space="preserve"><value>لم تعد هذه المجموعة موجودة</value></data>
   <data name="This recording is no longer available." xml:space="preserve"><value>لم يعد هذا التسجيل متاحًا.</value></data>

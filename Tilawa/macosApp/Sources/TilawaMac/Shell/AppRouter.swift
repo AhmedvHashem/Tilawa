@@ -51,7 +51,15 @@ final class AppRouter: ObservableObject {
             }
         }
     }
-    @Published var showsQueue = false
+    /// The queue and the reader share one side panel, so opening either closes the other.
+    @Published var showsQueue = false { didSet { if showsQueue { showsReader = false } } }
+    @Published var showsReader = false { didSet { if showsReader { showsQueue = false } } }
+    var showsPanel: Bool { showsQueue || showsReader }
+
+    func closePanel() {
+        showsQueue = false
+        showsReader = false
+    }
     @Published private var paths: [Destination: [Route]] = [:]
     @Published var recordingLink: RecordingLink?
     @Published var naming: Naming?

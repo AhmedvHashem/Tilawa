@@ -24,6 +24,8 @@ struct PlaybackMetadata {
 final class PlaybackClock: ObservableObject {
     @Published var elapsed: Double = 0 { didSet { tickedAt = Date() } }
     @Published var ayah: Int32?
+    /// The āyah whose recitation started last, for the reader. It lasts through the silence after an āyah.
+    @Published var recited: Int32?
     private var tickedAt = Date()
 
     func position(at date: Date, playing: Bool) -> Double {

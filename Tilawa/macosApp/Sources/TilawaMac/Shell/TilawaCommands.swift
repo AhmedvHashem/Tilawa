@@ -41,6 +41,8 @@ struct TilawaCommands: Commands {
                 .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
                 .disabled(!nowPlaying.hasTiming)
             Button(router.showsQueue ? "Hide Queue" : "Show Queue") { router.showsQueue.toggle() }
+            Button(router.showsReader ? "Hide Reader" : "Show Reader") { router.showsReader.toggle() }
+                .disabled(nowPlaying.reader == nil && !router.showsReader)
             Divider()
             Button("Go to Reciter") {
                 if let item = nowPlaying.current { router.open(.reciter(item.reciter)) }

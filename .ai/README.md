@@ -13,6 +13,8 @@ Start with [agent instructions](../AGENTS.md) and the [setup runners](../setup/S
 | What has been verified? | [Parity and evidence](verification/parity.md) · [Release checklist](verification/release-checklist.md) |
 | What alternatives were explored? | [Research snapshots](research/). Recheck dated provider data before relying on it. |
 | When does the user switch development machines? | [Between tasks](memory/task-host.md) |
+| What does the user test after a major change? | [Release installs on every platform, left open](memory/release-installs.md) |
+| How are icon buttons shaped on Windows? | [Round, 32 across, in the title bar and pane headers](memory/windows-round-buttons.md) |
 
 ## Platform status
 
@@ -20,6 +22,8 @@ As of 2026-12-16, all five native apps implement the v1 listening journey. The [
 
 - **macOS, Windows and Linux** ship desktop previews. macOS remains the reference for playback, recording selection and resume. See the [desktop checks](verification/parity.md#isolated-desktop-checks) for packaging and recovery results.
 - **Android and iOS** have working development builds with browsing, playback, queues and a persistent library. [PR #29](https://github.com/AhmedvHashem/Tilawa/pull/29) merged both apps. Device testing, diagnostics checks and release signing remain open.
+
+The [read-along reader](research/quran-text-reader.md) is built on all five platforms on the `feat/quran-reader` branch (2026-12-25) and has [open checks](research/quran-text-reader.md#7-check-parity-and-close).
 
 Spoken screen-reader feedback was confirmed on all five platforms. The [platform matrix](verification/parity.md#platform-matrix) lists the evidence and remaining checks for each target.
 

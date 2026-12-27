@@ -28,7 +28,7 @@ The governing boundary is:
 
 - Build the audio player and its surrounding listening functionality first: fast playback startup decoupled from timing fetches, native playback engines, the persistent player bar, lifecycle, system media controls, queue and continuous surah navigation.
 - Build history and collections on the durable library store with provider- and revision-namespaced identities. Verify cross-process persistence on all five targets.
-- Defer downloads, the reader (verse-level sync only in a later unnamed version) and ayah bookmarks (product scope change, 2026-11-23). The shared download store and bundled text stay: the text validates timing and supplies ayah counts.
+- Defer downloads and ayah bookmarks (product scope change, 2026-11-23). The [read-along reader](research/quran-text-reader.md) is built, with verse-level sync only. The shared download store and bundled text stay: the text validates timing and supplies ayah counts.
 - Defer fixed-page Mushaf rendering, translations and tafsir. Word-level timing is permanently discarded (2026-12-04).
 
 ### Supported targets
@@ -267,7 +267,7 @@ Examples:
 | Highlight an ayah | Pure mapping from media position to a validated timing segment | Position observation, rendering, scrolling and animation |
 | Download a surah (later) | Download identity, requested state and metadata rules | Background transfer, file destination, permissions and OS scheduling |
 | Navigate reciter → edition → surahs | Available entities and selection state | Navigation container, transitions, restoration and window/device adaptation |
-| Open the reader from the player bar (later) | Nothing; the reader reads existing playback state | Overlay presentation, focus movement, focus mode and the guarantee that audio is untouched |
+| Open the reader | The text for a verified recording and the ayah whose recitation started last | The panel in the queue's slot, scrolling, fading and the guarantee that audio is untouched |
 | Resume a surah | Eligibility and safe position for the current recording revision | Observe position and end events, seek and restore the screen |
 | Keep a collection | Collection and item identity, manual order and validity | Reorder gesture, rename affordance, drag and drop and list animation |
 | Bookmark an ayah (later) | Edition, surah, ayah and media position | Creation affordance, list presentation and opening the reader at that ayah |

@@ -4,6 +4,7 @@ import com.hashem.tilawa.domain.model.Chapter
 import com.hashem.tilawa.domain.model.PlaybackTrack
 import com.hashem.tilawa.domain.model.RecitationEdition
 import com.hashem.tilawa.domain.model.Reciter
+import com.hashem.tilawa.domain.model.ReaderText
 import com.hashem.tilawa.domain.model.Verse
 import com.hashem.tilawa.domain.model.VerseTiming
 
@@ -19,6 +20,9 @@ internal interface QuranRepository {
     suspend fun allEditions(): List<RecitationEdition>
     suspend fun chapters(): List<Chapter>
     suspend fun verses(chapterId: Int): List<Verse>
+
+    /** The track's text for the reader; null unless the bundled text is verified for its recording. */
+    fun readerText(track: PlaybackTrack): ReaderText? = null
     suspend fun playbackStream(chapterId: Int, editionId: Int): PlaybackTrack
     suspend fun timing(chapterId: Int, editionId: Int): List<VerseTiming>?
     /** The validated timing a previous call cached, without a request. */

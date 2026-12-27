@@ -37,6 +37,15 @@ enum Theme {
 
     static let reciterArtworkFont = "TilawaRuqaaInk-Regular"
     static let surahNameFont = "surah-name-v4"
+    /// The King Fahd Complex font (`uthmanic_hafs_v20.ttf`). The bundled Quran text is encoded for this exact font.
+    private static let quranTextFont = "kfgqpchafsuthmanicscript-Reg"
+
+    /// The Quran text's own font, at a fixed size the reader controls.
+    static func quranText(_ size: CGFloat) -> Font {
+        // Any other font draws this text with wrong marks and no āyah markers, so a missing font must not pass unseen.
+        assert(UIFont(name: quranTextFont, size: size) != nil, "The Quran font did not load")
+        return .custom(quranTextFont, fixedSize: size)
+    }
 
     static func arabic(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
         if UIFont(name: "Amiri Quran", size: size) != nil {

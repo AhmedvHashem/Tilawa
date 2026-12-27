@@ -31,6 +31,7 @@ public sealed class AppRouter(Catalog catalog)
     private readonly Dictionary<Destination, List<Route>> _paths = new();
     private Destination _destination = Destination.Home;
     private bool _showsQueue;
+    private bool _showsReader;
 
     public Destination Destination
     {
@@ -43,22 +44,33 @@ public sealed class AppRouter(Catalog catalog)
         }
     }
 
+    /// <summary>The queue and the reader share one side panel, so opening either closes the other.</summary>
     public bool ShowsQueue
     {
         get => _showsQueue;
-        set
-        {
-            if (_showsQueue == value) return;
-            _showsQueue = value;
-            QueueToggled?.Invoke();
-        }
+        set => ShowPanel(queue: value, reader: !value && _showsReader);
+    }
+
+    public bool ShowsReader
+    {
+        get => _showsReader;
+        set => ShowPanel(queue: !value && _showsQueue, reader: value);
+    }
+
+    private void ShowPanel(bool queue, bool reader)
+    {
+        if (_showsQueue == queue && _showsReader == reader) return;
+        _showsQueue = queue;
+        _showsReader = reader;
+        PanelToggled?.Invoke();
     }
 
     private RecordingLink? _recordingLink;
 
     /// <summary>The destination or its stack changed.</summary>
     public event Action? Changed;
-    public event Action? QueueToggled;
+    /// <summary>The queue or the reader opened or closed.</summary>
+    public event Action? PanelToggled;
     /// <summary>Name a new collection, optionally adding a recording to it.</summary>
     public event Action<Recording?>? NewCollectionRequested;
     public event Action<CollectionInfo>? RenameRequested;

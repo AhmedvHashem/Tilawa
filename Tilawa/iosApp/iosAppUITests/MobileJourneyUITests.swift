@@ -54,13 +54,24 @@ final class MobileJourneyUITests: XCTestCase {
             add(shot)
         }
 
+        /// Taps outside the open context menu until `item` is gone. A slow simulator can drop the tap, so the
+        /// second try uses another empty spot.
+        func dismissMenu(showing item: XCUIElement) {
+            for spot in [CGVector(dx: 0.92, dy: 0.85), CGVector(dx: 0.5, dy: 0.08), CGVector(dx: 0.92, dy: 0.85)]
+            where item.exists {
+                app.coordinate(withNormalizedOffset: spot).tap()
+                _ = item.waitForNonExistence(timeout: 3)
+            }
+        }
+
         func preview(_ name: String) {
             let row = app.buttons["surah_row_2"].firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 12))
             row.press(forDuration: 0.9)
-            XCTAssertTrue(app.buttons["Play Next"].firstMatch.waitForExistence(timeout: 3))
+            let playNext = app.buttons["Play Next"].firstMatch
+            XCTAssertTrue(playNext.waitForExistence(timeout: 3))
             capture(name)
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.85)).tap()
+            dismissMenu(showing: playNext)
         }
 
         preview("Home")
@@ -78,18 +89,20 @@ final class MobileJourneyUITests: XCTestCase {
         let upper = wasFirst ? morning : evening
         let lower = wasFirst ? evening : morning
         lower.press(forDuration: 0.9)
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rename'")).firstMatch.waitForExistence(timeout: 3))
+        let rename = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rename'")).firstMatch
+        XCTAssertTrue(rename.waitForExistence(timeout: 3))
         capture("Library")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.85)).tap()
+        dismissMenu(showing: rename)
         app.buttons["Edit"].firstMatch.tap()
         func dragHandle(_ source: XCUIElement, past target: XCUIElement) {
-            // Let the row lift, then cross the target's midpoint before releasing.
+            // Hold until the row's context menu has settled, then cross the target's midpoint: the drag takes over
+            // from the menu. A slow simulator loses a move that starts while the menu is still opening.
             let start = source.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
                 .withOffset(CGVector(dx: -30, dy: 0))
             let dropY: CGFloat = source.frame.midY < target.frame.midY ? 0.75 : 0.25
             let end = target.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: dropY))
                 .withOffset(CGVector(dx: -30, dy: 0))
-            start.press(forDuration: 1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
+            start.press(forDuration: 2.5, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 1)
         }
         dragHandle(lower, past: upper)
         app.buttons["Done"].firstMatch.tap()
@@ -109,8 +122,11 @@ final class MobileJourneyUITests: XCTestCase {
         XCTAssertGreaterThan(first.frame.midY, second.frame.midY)
         capture("Reordered")
         app.buttons["Done"].firstMatch.tap()
-        // Start moving before a long press opens the row’s context menu.
-        first.press(forDuration: 0.5, thenDragTo: second)
+        // Start moving after the row lifts and before a long press opens its context menu. A slow simulator can
+        // miss that window, so try again.
+        for _ in 0..<3 where first.frame.midY > second.frame.midY {
+            first.press(forDuration: 0.5, thenDragTo: second)
+        }
         XCTAssertLessThan(first.frame.midY, second.frame.midY)
     }
 
