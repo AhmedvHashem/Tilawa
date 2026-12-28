@@ -1,6 +1,7 @@
 package com.hashem.tilawa.data
 
 import com.hashem.tilawa.data.local.Document
+import com.hashem.tilawa.domain.model.ImportedRecording
 import com.hashem.tilawa.domain.model.RecitationCollection.Companion.FAVORITES_ID
 import com.hashem.tilawa.domain.model.SavedQueue
 import com.hashem.tilawa.domain.model.SurahRecording
@@ -39,7 +40,45 @@ class LibraryStoreTest {
     private val sessions = MemoryDocument()
     private val collections = MemoryDocument()
     private val queue = MemoryDocument()
-    private fun store() = LibraryStore(sessions, collections, queue)
+    private val imports = MemoryDocument()
+    private val backups = mutableMapOf<String, MemoryDocument>()
+    private fun store() = LibraryStore(sessions, collections, queue, imports) { backups.getOrPut(it) { MemoryDocument() } }
+
+    @Test
+    fun `an import is kept once and renamed in place then forgotten everywhere it was held`() {
+        fun imported(id: String) = ImportedRecording(id, "video-$id", "$id.m4a", "Night $id", null, 60_000, 9, "a".repeat(64), 1)
+        store().addToCollection(FAVORITES_ID, recording(1), nowMs = 1)
+        val before = collections.read()
+
+        store().addImport(imported("a"))
+        assertEquals(before, backups["collections"]?.read(), "Collections are copied aside before the first import")
+        assertNull(backups["sessions"], "History had nothing to copy")
+        store().addImport(imported("b"))
+        store().addImport(imported("a"))
+        assertEquals(listOf("a", "b"), store().imports().map { it.id }, "Newest first, each once")
+        assertEquals(1, backups["collections"]?.writes, "The copy is made once")
+
+        val a = imported("a").recording
+        assertEquals("a", a.importId)
+        assertNull(recording(1).importId)
+        assertFalse(a.sameTrack(imported("b").recording), "Two imports are two tracks")
+        store().addToCollection(FAVORITES_ID, a, nowMs = 2)
+        store().recordSession(a, 5_000, 60_000, null, playedAtMs = 3)
+        store().saveQueue(listOf(recording(1), a, recording(2)), index = 2)
+
+        assertTrue(store().updateImport("a", "  Tarawih  ", " "))
+        assertEquals("Tarawih" to null, store().imports().first().let { it.title to it.reciter })
+        assertTrue(store().updateImport("a", " ", "Reciter"))
+        assertEquals("Tarawih" to "Reciter", store().imports().first().let { it.title to it.reciter }, "A blank title keeps the name")
+        assertFalse(store().updateImport("missing", "x", null))
+
+        assertTrue(store().removeImport("a"))
+        assertFalse(store().removeImport("a"))
+        assertEquals(listOf("b"), store().imports().map { it.id })
+        assertEquals(listOf(recording(1)), store().collections().first().items.map { it.recording })
+        assertTrue(store().sessions().isEmpty())
+        assertEquals(SavedQueue(listOf(recording(1), recording(2)), 1), store().restoredQueue(recording(2)), "The queue keeps its place")
+    }
 
     @Test
     fun `a relaunch restores the saved queue at the restored surah`() {

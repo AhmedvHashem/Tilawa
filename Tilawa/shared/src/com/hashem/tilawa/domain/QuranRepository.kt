@@ -27,6 +27,10 @@ internal interface QuranRepository {
     suspend fun timing(chapterId: Int, editionId: Int): List<VerseTiming>?
     /** The validated timing a previous call cached, without a request. */
     fun cachedTiming(editionId: Int, chapterId: Int): List<VerseTiming>? = null
+    /** The saved copy, whichever version the catalog lists now; null when none is saved. */
+    suspend fun savedTrack(chapterId: Int, editionId: Int): PlaybackTrack? = null
+    /** The provider's own file with its timing, never a saved copy. */
+    suspend fun remoteTrack(chapterId: Int, editionId: Int): PlaybackTrack = playbackTrack(chapterId, editionId)
     suspend fun playbackTrack(chapterId: Int, editionId: Int): PlaybackTrack {
         val stream = playbackStream(chapterId, editionId)
         if (stream.timing != null) return stream

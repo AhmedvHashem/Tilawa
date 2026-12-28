@@ -1,5 +1,6 @@
 package com.hashem.tilawa.data.remote
 
+import com.hashem.tilawa.data.local.Document
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -156,5 +157,32 @@ class Mp3QuranApiTest {
         )
 
         assertFailsWith<IllegalStateException> { api.reciters() }
+    }
+
+    @Test
+    fun `a kept catalog response stands in when the request fails`() = runTest {
+        val body = """{ "reciters": [ { "id": 7, "name": "Kept", "moshaf": [] } ] }"""
+        val kept = mutableMapOf<String, String>()
+        val saved = { name: String ->
+            object : Document {
+                override fun read(): String? = kept[name]
+                override fun write(text: String) {
+                    kept[name] = text
+                }
+            }
+        }
+        var online = true
+        val api = Mp3QuranApi(
+            HttpClient(MockEngine { if (online) respond(body) else error("offline") }),
+            saved,
+        )
+
+        assertEquals(7, api.reciters("eng").single().id)
+        assertEquals(body, kept["reciters-eng"])
+        online = false
+        assertEquals(7, api.reciters("eng").single().id)
+        // Another language was never kept, and a surah's timing never is.
+        assertFailsWith<IllegalStateException> { api.reciters("ar") }
+        assertFailsWith<IllegalStateException> { api.timing(surahId = 1, readId = 1) }
     }
 }

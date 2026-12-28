@@ -4,6 +4,7 @@ import com.hashem.tilawa.data.LibraryStore
 import com.hashem.tilawa.data.QuranRepositoryImpl
 import com.hashem.tilawa.data.defaultDownloadStore
 import com.hashem.tilawa.data.emptyRecord
+import com.hashem.tilawa.data.local.FileDocument
 import com.hashem.tilawa.data.local.LocalQuranTextSource
 import com.hashem.tilawa.data.local.recordUncaughtCrashes
 import com.hashem.tilawa.data.remote.Mp3QuranApi
@@ -11,6 +12,7 @@ import com.hashem.tilawa.domain.model.Chapter
 import com.hashem.tilawa.domain.model.ContentManifest
 import com.hashem.tilawa.domain.model.DownloadRecord
 import com.hashem.tilawa.domain.model.DownloadStatus
+import com.hashem.tilawa.domain.model.ImportedRecording
 import com.hashem.tilawa.domain.model.ListeningSession
 import com.hashem.tilawa.domain.model.RecitationCollection
 import com.hashem.tilawa.domain.model.SavedQueue
@@ -46,7 +48,7 @@ class QuranLibrary {
     private val libraryStore = LibraryStore()
     private val repository by lazy {
         QuranRepositoryImpl(
-            Mp3QuranApi(Mp3QuranApi.defaultClient()),
+            Mp3QuranApi(Mp3QuranApi.defaultClient()) { FileDocument("catalog-$it.json") },
             localTextSource,
             downloadStore,
         )
@@ -135,6 +137,21 @@ class QuranLibrary {
     fun previousAyahStartMs(editionId: Int, chapterId: Int, positionMs: Long): Long? =
         repository.cachedTiming(editionId, chapterId)?.let { previousAyahStartMs(positionMs, it) }
 
+    /**
+     * The saved copy of a surah, whichever version the catalog lists now, without a request. Null when
+     * none is saved. Downloads plays through this; the catalog's own rows play [surahStream], which
+     * uses a saved copy only while it is the version the catalog lists.
+     */
+    @Throws(Exception::class, CancellationException::class)
+    suspend fun savedSurah(chapterId: Int, editionId: Int): PlaybackTrack? = repository.savedTrack(chapterId, editionId)
+
+    /** The provider's own file for a surah with its timing, never a saved copy: what a download transfers. */
+    @Throws(Exception::class, CancellationException::class)
+    suspend fun remoteSurah(chapterId: Int, editionId: Int): SurahResult {
+        val (value, failure) = quranRequest { repository.remoteTrack(chapterId, editionId) }
+        return SurahResult(value, failure)
+    }
+
     fun download(provider: String, editionId: Int, chapterId: Int): DownloadRecord =
         downloadStore.record(editionId, chapterId, provider)
 
@@ -151,6 +168,7 @@ class QuranLibrary {
         localPath: String,
         checksumSha256: String,
         byteCount: Long,
+        recording: SurahRecording,
     ) {
         require(track.chapterId == chapterId) { "The downloaded chapter does not match the playback track" }
         require(localPath.isNotBlank()) { "A downloaded file path is required" }
@@ -170,6 +188,7 @@ class QuranLibrary {
                 },
                 timing = track.timing,
                 provider = track.identity.provider,
+                recording = recording,
             )
         )
     }
@@ -203,6 +222,17 @@ class QuranLibrary {
     fun removeDownload(provider: String, editionId: Int, chapterId: Int) {
         downloadStore.remove(editionId, chapterId, provider)
     }
+
+    // Imported recordings. Newest first; each is one file under a local id.
+
+    fun imports(): List<ImportedRecording> = libraryStore.imports()
+
+    fun addImport(recording: ImportedRecording) = libraryStore.addImport(recording)
+
+    fun updateImport(id: String, title: String, reciter: String?): Boolean = libraryStore.updateImport(id, title, reciter)
+
+    /** Also drops the import from history, every collection and the saved queue. The file is the app's to delete. */
+    fun removeImport(id: String): Boolean = libraryStore.removeImport(id)
 
     // Listening history. Newest first; one session per provider, edition and surah.
 

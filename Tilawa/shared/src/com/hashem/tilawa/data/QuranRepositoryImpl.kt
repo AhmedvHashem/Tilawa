@@ -66,7 +66,10 @@ internal class QuranRepositoryImpl(
     @Volatile
     private var cachedTimedReads: Map<Int, Set<String>>? = null
     @Volatile
-    private var cachedTimings: Map<Long, List<VerseTiming>> = emptyMap()
+    private var cachedTimings: Map<Long, RevisionTiming> = emptyMap()
+
+    /** Timing belongs to one version of the audio: a saved earlier copy and the listed recording each keep their own. */
+    private class RevisionTiming(val revision: String, val timing: List<VerseTiming>)
 
     companion object {
         private const val PROVIDER = DEFAULT_PROVIDER
@@ -215,21 +218,41 @@ internal class QuranRepositoryImpl(
     override suspend fun playbackStream(chapterId: Int, editionId: Int): PlaybackTrack {
         validateChapterId(chapterId)
         downloadedTrack(chapterId, editionId, includeVerses = false)?.let { track ->
-            cacheTimingIfPresent(editionId, chapterId, track.timing)
+            cacheTimingIfPresent(track)
             return track
         }
         return resolveEditionTrack(chapterId, editionId, includeVerses = false).second
     }
 
+    override suspend fun savedTrack(chapterId: Int, editionId: Int): PlaybackTrack? {
+        validateChapterId(chapterId)
+        return downloadedTrack(chapterId, editionId, includeVerses = false, anyRevision = true)?.also {
+            cacheTimingIfPresent(it)
+        }
+    }
+
+    override suspend fun remoteTrack(chapterId: Int, editionId: Int): PlaybackTrack {
+        validateChapterId(chapterId)
+        val (moshaf, stream) = resolveEditionTrack(chapterId, editionId, includeVerses = true)
+        if (stream.timing != null || stream.textAvailability != TextAvailability.VERIFIED) return stream
+        return stream.copy(timing = remoteTiming(moshaf, stream))
+    }
+
     override suspend fun timing(chapterId: Int, editionId: Int): List<VerseTiming>? {
         validateChapterId(chapterId)
         downloadedTrack(chapterId, editionId, includeVerses = false)?.let { downloaded ->
-            cacheTimingIfPresent(editionId, chapterId, downloaded.timing)
+            cacheTimingIfPresent(downloaded)
             return downloaded.timing
         }
         val (moshaf, track) = resolveEditionTrack(chapterId, editionId, includeVerses = false)
         if (track.textAvailability != TextAvailability.VERIFIED) return null
         track.timing?.let { return it }
+        return remoteTiming(moshaf, track)
+    }
+
+    private suspend fun remoteTiming(moshaf: Mp3QuranMoshafDto, track: PlaybackTrack): List<VerseTiming>? {
+        val chapterId = track.chapterId
+        val editionId = track.identity.editionId
         if (!moshaf.matchesTiming(loadTimedReads())) return null
 
         val resolved = try {
@@ -241,17 +264,17 @@ internal class QuranRepositoryImpl(
         } catch (_: QuranException) {
             null
         }
-        cacheTimingIfPresent(editionId, chapterId, resolved)
+        cacheTimingIfPresent(track.copy(timing = resolved))
         return resolved
     }
 
     override fun cachedTiming(editionId: Int, chapterId: Int): List<VerseTiming>? =
-        cachedTimings[timingKey(editionId, chapterId)]
+        cachedTimings[timingKey(editionId, chapterId)]?.timing
 
     override suspend fun playbackTrack(chapterId: Int, editionId: Int): PlaybackTrack {
         validateChapterId(chapterId)
         downloadedTrack(chapterId, editionId, includeVerses = true)?.let { track ->
-            cacheTimingIfPresent(editionId, chapterId, track.timing)
+            cacheTimingIfPresent(track)
             return track
         }
         val stream = resolveEditionTrack(chapterId, editionId, includeVerses = true).second
@@ -259,14 +282,14 @@ internal class QuranRepositoryImpl(
         return stream.copy(timing = timing(chapterId, editionId))
     }
 
-    private suspend fun cacheTimingIfPresent(editionId: Int, chapterId: Int, timing: List<VerseTiming>?) {
-        if (timing == null) return
-        val key = timingKey(editionId, chapterId)
-        if (cachedTimings[key] == timing) return
+    /** Keeps the track's timing for the āyah lookups, which follow whichever version of the surah was resolved last. */
+    private suspend fun cacheTimingIfPresent(track: PlaybackTrack) {
+        val timing = track.timing ?: return
+        val key = timingKey(track.identity.editionId, track.chapterId)
+        fun isCached() = cachedTimings[key]?.let { it.revision == track.identity.revision && it.timing == timing } == true
+        if (isCached()) return
         timingMutex.withLock {
-            if (cachedTimings[key] != timing) {
-                cachedTimings = cachedTimings + (key to timing)
-            }
+            if (!isCached()) cachedTimings = cachedTimings + (key to RevisionTiming(track.identity.revision, timing))
         }
     }
 
@@ -279,10 +302,25 @@ internal class QuranRepositoryImpl(
         }
     }
 
-    private fun downloadedTrack(chapterId: Int, editionId: Int, includeVerses: Boolean): PlaybackTrack? {
+    /**
+     * The saved copy, when it is the version the catalog lists or the catalog isn't loaded to say. An
+     * earlier version stays playable from Downloads ([anyRevision]) and never stands in for the listed one.
+     */
+    private fun downloadedTrack(
+        chapterId: Int,
+        editionId: Int,
+        includeVerses: Boolean,
+        anyRevision: Boolean = false,
+    ): PlaybackTrack? {
         val downloaded = downloadStore.record(editionId = editionId, chapterId = chapterId, provider = PROVIDER)
         if (!downloaded.hasCompleteMetadata()) return null
         val identity = checkNotNull(downloaded.identity)
+        if (!anyRevision) {
+            val listed = cachedReciters?.editionById?.get(editionId)?.second
+            if (listed != null &&
+                defaultRecordingRevision(PROVIDER, editionId, listed.server.withTrailingSlash()) != identity.revision
+            ) return null
+        }
         val compatible = downloaded.textEditionId == localTextSource.manifest.textEditionId &&
             isTextCompatible(identity)
         val verses = if (compatible && includeVerses) localTextSource.verses(chapterId) else emptyList()
@@ -331,7 +369,8 @@ internal class QuranRepositoryImpl(
         // is good enough to show, and not to put another riwayah's words under a recitation.
         val compatible = moshaf.rewayaId == riwayah.id && isTextCompatible(identity)
         val verses = if (compatible && includeVerses) localTextSource.verses(chapterId) else emptyList()
-        val cachedTiming = if (compatible) cachedTimings[timingKey(editionId, chapterId)] else null
+        val cachedTiming = cachedTimings[timingKey(editionId, chapterId)]
+            ?.takeIf { compatible && it.revision == identity.revision }?.timing
         return moshaf to PlaybackTrack(
             identity = identity,
             chapterId = chapterId,

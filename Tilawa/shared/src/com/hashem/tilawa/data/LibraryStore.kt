@@ -5,6 +5,8 @@ import com.hashem.tilawa.data.local.FileDocument
 import com.hashem.tilawa.domain.model.CollectionItem
 import com.hashem.tilawa.domain.model.DEFAULT_PROVIDER
 import com.hashem.tilawa.domain.model.FavoriteReciter
+import com.hashem.tilawa.domain.model.IMPORT_PROVIDER
+import com.hashem.tilawa.domain.model.ImportedRecording
 import com.hashem.tilawa.domain.model.ListeningSession
 import com.hashem.tilawa.domain.model.RecitationCollection
 import com.hashem.tilawa.domain.model.RecitationCollection.Companion.FAVORITES_ID
@@ -22,6 +24,9 @@ internal class LibraryStore(
     private val sessionsDocument: Document = FileDocument("sessions.json"),
     private val collectionsDocument: Document = FileDocument("collections.json"),
     private val queueDocument: Document = FileDocument("queue.json"),
+    private val importsDocument: Document = FileDocument("imports.json"),
+    /** Where history and collections are copied before the first import is written into them. */
+    private val backup: (String) -> Document = { FileDocument("$it.before-imports.json") },
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -35,6 +40,8 @@ internal class LibraryStore(
         collectionsDocument.decode<List<RecitationCollection>>().orEmpty().withFavoritesFirst()
 
     private var queue: SavedQueue? = queueDocument.decode<SavedQueue>()
+
+    private var imports: List<ImportedRecording> = importsDocument.decode<List<ImportedRecording>>().orEmpty()
 
     // MARK: history
 
@@ -113,6 +120,62 @@ internal class LibraryStore(
             ?: saved.recordings.indexOfFirst { it.sameTrack(recording) }.takeIf { it >= 0 }
             ?: return null
         return saved.copy(index = at)
+    }
+
+    // MARK: imports
+
+    /** Newest first. */
+    fun imports(): List<ImportedRecording> = imports
+
+    /**
+     * Keeps a finished import. Before the first one, history and collections are copied aside: a build
+     * from before imports reads an import's reference as a surah that has left the catalog.
+     */
+    fun addImport(recording: ImportedRecording) {
+        if (importsDocument.read() == null) {
+            sessionsDocument.read()?.let { backup("sessions").write(it) }
+            collectionsDocument.read()?.let { backup("collections").write(it) }
+        }
+        imports = listOf(recording) + imports.filterNot { it.id == recording.id }
+        importsDocument.write(json.encodeToString(imports))
+    }
+
+    /** Renames an import. A blank title keeps the old one; a blank reciter clears it. */
+    fun updateImport(id: String, title: String, reciter: String?): Boolean {
+        val current = imports.firstOrNull { it.id == id } ?: return false
+        val updated = current.copy(
+            title = title.trim().ifEmpty { current.title },
+            reciter = reciter?.trim()?.takeIf { it.isNotEmpty() },
+        )
+        if (updated == current) return true
+        imports = imports.map { if (it.id == id) updated else it }
+        importsDocument.write(json.encodeToString(imports))
+        return true
+    }
+
+    /** Forgets an import and every place that holds it: its session, collections and the saved queue. */
+    fun removeImport(id: String): Boolean {
+        if (imports.none { it.id == id }) return false
+        val provider = IMPORT_PROVIDER + id
+        imports = imports.filterNot { it.id == id }
+        importsDocument.write(json.encodeToString(imports))
+        if (sessions.any { it.recording.provider == provider }) {
+            sessions = sessions.filterNot { it.recording.provider == provider }
+            sessionsDocument.write(json.encodeToString(sessions))
+        }
+        if (collections.any { collection -> collection.items.any { it.recording.provider == provider } }) {
+            save(collections.map { collection ->
+                collection.copy(items = collection.items.filterNot { it.recording.provider == provider })
+            })
+        }
+        queue?.let { saved ->
+            val kept = saved.recordings.filterNot { it.provider == provider }
+            if (kept.size != saved.recordings.size) {
+                val before = saved.recordings.take(saved.index).count { it.provider == provider }
+                saveQueue(kept, (saved.index - before).coerceIn(0, maxOf(kept.size - 1, 0)))
+            }
+        }
+        return true
     }
 
     // MARK: collections

@@ -27,6 +27,47 @@ data class SurahRecording(
     /** Matches the same surah in the same provider edition across master revisions. */
     fun sameTrack(other: SurahRecording): Boolean =
         provider == other.provider && editionId == other.editionId && chapterId == other.chapterId
+
+    /** The imported file this names, or null for a surah of a catalog recording. */
+    val importId: String?
+        get() = provider.takeIf { it.startsWith(IMPORT_PROVIDER) }?.removePrefix(IMPORT_PROVIDER)
+}
+
+/**
+ * An import's reference carries its id in the provider, as `import:<id>`, with no edition or surah.
+ * Everything that tells recordings apart by provider, edition and surah then tells imports apart too.
+ */
+const val IMPORT_PROVIDER = "import:"
+
+/**
+ * A recording the listener imported: one audio file under a local id, with the names they gave it.
+ * It has no reciter identity, riwayah, surah or timing, and nothing infers them from the title.
+ */
+@Serializable
+data class ImportedRecording(
+    val id: String,
+    /** The source video, which a second link to the same video is recognised by. */
+    val sourceVideoId: String,
+    /** The file's name inside the imports folder. */
+    val fileName: String,
+    val title: String,
+    val reciter: String? = null,
+    val durationMs: Long,
+    val byteCount: Long,
+    val checksumSha256: String,
+    val importedAtMs: Long,
+) {
+    /** What Favorites, collections, history and the queue hold. The names are a snapshot; lists show the live ones. */
+    val recording: SurahRecording
+        get() = SurahRecording(
+            editionId = 0,
+            chapterId = 0,
+            reciterId = 0,
+            reciterName = reciter.orEmpty(),
+            style = title,
+            riwayah = "",
+            provider = IMPORT_PROVIDER + id,
+        )
 }
 
 /** The last place the user reached in one recording of one surah. */

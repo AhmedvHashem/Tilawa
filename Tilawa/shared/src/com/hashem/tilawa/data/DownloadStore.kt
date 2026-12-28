@@ -6,6 +6,7 @@ import com.hashem.tilawa.domain.model.DownloadStatus
 import com.hashem.tilawa.data.local.Document
 import com.hashem.tilawa.data.local.FileDocument
 import kotlinx.serialization.json.Json
+import kotlin.concurrent.Volatile
 
 private data class DownloadKey(
     val provider: String,
@@ -69,10 +70,13 @@ internal class DocumentDownloadStore(
         encodeDefaults = true
     },
 ) : DownloadStore {
-    private val records = document.read()
+    // Replaced whole, never mutated: playback looks a surah up on one thread while a finished
+    // transfer saves on another. Writers still take turns, as the apps' write queues make them.
+    @Volatile
+    private var records: Map<DownloadKey, DownloadRecord> = document.read()
         ?.let { runCatching { json.decodeFromString<List<DownloadRecord>>(it) }.getOrNull() }
         .orEmpty()
-        .associateByTo(mutableMapOf()) { DownloadKey(it.provider, it.editionId, it.chapterId) }
+        .associateBy { DownloadKey(it.provider, it.editionId, it.chapterId) }
 
     override fun all(): List<DownloadRecord> = records.values.toList()
 
@@ -80,12 +84,12 @@ internal class DocumentDownloadStore(
         records[DownloadKey(provider, editionId, chapterId)] ?: emptyRecord(editionId, chapterId, provider)
 
     override fun set(record: DownloadRecord) {
-        records[DownloadKey(record.provider, record.editionId, record.chapterId)] = record
+        records = records + (DownloadKey(record.provider, record.editionId, record.chapterId) to record)
         persist()
     }
 
     override fun remove(editionId: Int, chapterId: Int, provider: String) {
-        records.remove(DownloadKey(provider, editionId, chapterId))
+        records = records - DownloadKey(provider, editionId, chapterId)
         persist()
     }
 
