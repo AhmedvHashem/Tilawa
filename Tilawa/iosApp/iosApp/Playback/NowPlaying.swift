@@ -44,6 +44,30 @@ final class NowPlaying: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var pendingAutoplay = false
     @Published private(set) var errorMessage: String?
+    /// Whether the failure was the network's, which a saved surah wouldn't have met.
+    @Published private(set) var errorIsNetwork = false
+    /// Whether an item's audio is on this device, and whether the device has a connection, as
+    /// Downloads answers both. Tests leave everything unsaved and online.
+    var isSaved: (QueueItem) -> Bool = { _ in false }
+    var isOffline: () -> Bool = { false }
+
+    /// The queue waiting at a surah that isn't on this device and couldn't be streamed. It holds
+    /// its place there, never moving to another surah by itself.
+    struct OfflineStop: Equatable {
+        let title: String
+        /// How many of the queue's surahs play without a connection.
+        let saved: Int
+        let total: Int
+        let isOffline: Bool
+    }
+
+    var offlineStop: OfflineStop? {
+        guard errorMessage != nil, errorIsNetwork, let item = current, !isSaved(item) else { return nil }
+        return OfflineStop(
+            title: item.chapter.displayName, saved: queue.filter { isSaved($0.item) }.count, total: queue.count,
+            isOffline: isOffline()
+        )
+    }
     /// Plays the surah again when it ends instead of moving on. Next, Previous
     /// and the queue still move freely. Off at each launch.
     @Published var repeatsSurah = false
@@ -107,6 +131,7 @@ final class NowPlaying: ObservableObject {
                 }
                 if state == .paused || state == .ended { self.saveSession() }
                 if case .failed = state {
+                    self.errorIsNetwork = true
                     self.errorMessage = String(localized: "Couldn’t play. Check your connection.")
                 }
             }
@@ -392,19 +417,24 @@ final class NowPlaying: ObservableObject {
             shouldFailNextStreamOnce = false
             isLoading = false
             pendingAutoplay = false
+            errorIsNetwork = true
             errorMessage = QuranFailure(code: .NETWORK, retryable: true, message: "Network unavailable").localizedMessage
             showsLens = false
             return
         }
         #endif
         do {
-            let result = try await stream(item.chapter.id, item.edition.id)
+            // Downloads plays the file it lists, whichever version the catalog names now.
+            let saved = item.playsSavedCopy
+                ? try await library.savedSurah(chapterId: item.chapter.id, editionId: item.edition.id) : nil
+            let result = saved == nil ? try await stream(item.chapter.id, item.edition.id) : nil
             guard generation == loadGeneration else { return }
             isLoading = false
             pendingAutoplay = false
-            guard let track = result.track, let url = URL(string: track.trackUrl) else {
-                Diagnostics.log.error("Surah unavailable: \(String(describing: result.failure?.code), privacy: .public)")
-                errorMessage = result.failure?.localizedMessage ?? String(localized: "This surah can't be played right now.")
+            guard let track = saved ?? result?.track, let url = Downloads.playbackURL(track.trackUrl) else {
+                Diagnostics.log.error("Surah unavailable: \(String(describing: result?.failure?.code), privacy: .public)")
+                errorIsNetwork = result?.failure?.code == .NETWORK
+                errorMessage = result?.failure?.localizedMessage ?? String(localized: "This surah can't be played right now.")
                 showsLens = false
                 return
             }
@@ -436,6 +466,7 @@ final class NowPlaying: ObservableObject {
             Diagnostics.log.error("Surah failed to load")
             isLoading = false
             pendingAutoplay = false
+            errorIsNetwork = true
             errorMessage = String(localized: "Could not connect. Please try again.")
             showsLens = false
         }
@@ -492,6 +523,14 @@ final class NowPlaying: ObservableObject {
     }
 
     func nextSurah() { advance() }
+
+    /// Keeps only what plays without a connection, in the queue's order, and plays from where it stopped.
+    func playDownloaded() {
+        guard let index else { return }
+        let kept = queue.enumerated().filter { isSaved($0.element.item) }
+        guard let start = kept.firstIndex(where: { $0.offset > index }) ?? kept.indices.last else { return }
+        open(at: start, in: kept.map(\.element))
+    }
 
     func previousSurah() {
         if let index, rules.previousSurahGoesBack(positionMs: Self.ms(player.elapsed), queueIndex: Int32(index)) {

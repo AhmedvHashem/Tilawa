@@ -1,0 +1,29 @@
+import Shared
+@testable import Tilawa
+import XCTest
+
+final class DownloadsTests: XCTestCase {
+    func testASavedPathIsBuiltFromIdsAndStaysUnderTheRoot() throws {
+        let path = try XCTUnwrap(Downloads.relativePath(for: Fixture.item(2)))
+        // The edition's revision is hashed, so nothing the provider names reaches the file system.
+        XCTAssertNotNil(path.range(of: #"^audio/v1/mp3quran\.net/53/[0-9a-f]{64}/002\.mp3$"#, options: .regularExpression))
+        XCTAssertEqual(Downloads.fileURL(path)?.path, Downloads.root.path + "/" + path)
+        XCTAssertNil(Downloads.fileURL("../outside.mp3"))
+        XCTAssertNil(Downloads.fileURL("audio/../../outside.mp3"))
+    }
+
+    func testThePlayerOpensAStreamOrTheSavedFile() {
+        XCTAssertEqual(Downloads.playbackURL("https://example.invalid/53/002.mp3")?.scheme, "https")
+        XCTAssertEqual(Downloads.playbackURL("audio/v1/mp3quran.net/53/ab/002.mp3")?.isFileURL, true)
+        XCTAssertNil(Downloads.playbackURL("../../etc/hosts"))
+    }
+
+    /// A background task outlives the app, and its description is all that says which surah it carries.
+    func testATaskNamesItsSurah() {
+        let key = TrackKey(provider: "import:6f1c", editionId: 53, chapterId: 114)
+        XCTAssertEqual(Downloads.key(Downloads.describe(key)), key)
+        for text in [nil, "", "mp3quran.net|53", "mp3quran.net|x|2", "a|1|2|3"] {
+            XCTAssertNil(Downloads.key(text), text ?? "nil")
+        }
+    }
+}

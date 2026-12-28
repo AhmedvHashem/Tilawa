@@ -142,9 +142,16 @@ struct CollectionView: View {
         )
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Download", systemImage: "arrow.down.circle") {}
-                    .tint(.primary)
-                    .disabled(true)
+                DownloadButton(
+                    title: "Download this collection", detail: collection.title, items: playable,
+                    unavailable: catalog.isLoaded ? collection.items.count - playable.count : 0
+                ) { isComplete, open in
+                    Button(
+                        isComplete ? "Downloaded" : "Download",
+                        systemImage: isComplete ? "checkmark.circle.fill" : "arrow.down.circle", action: open
+                    )
+                    .tint(isComplete ? accent : .primary)
+                }
             }
             if !collection.isFavorites {
                 ToolbarItem(placement: .topBarTrailing) {

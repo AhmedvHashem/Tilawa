@@ -56,6 +56,8 @@ struct SettingsView: View {
                     Text("Opens iOS Settings, where Tilawa’s language is set.")
                 }
 
+                StorageSettings()
+
                 if Diagnostics.isAvailable {
                     Section {
                         Toggle("Share crash reports", isOn: Binding(

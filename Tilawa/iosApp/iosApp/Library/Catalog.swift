@@ -363,6 +363,14 @@ final class Catalog: ObservableObject {
         return matches(recording, queryKey: queryKey, queryNumber: Int32(queryKey))
     }
 
+    func item(for key: TrackKey) -> QueueItem? {
+        guard let edition = editionsById[CatalogKey(provider: key.provider, id: key.editionId)],
+              edition.hasSurah(key.chapterId),
+              let reciter = reciter(of: edition),
+              let chapter = chapter(key.chapterId) else { return nil }
+        return QueueItem(reciter: reciter, edition: edition, chapter: chapter)
+    }
+
     func item(for recording: SurahRecording) -> QueueItem? {
         guard let edition = edition(of: recording),
               edition.hasSurah(recording.chapterId),

@@ -44,6 +44,7 @@ struct RootView: View {
         .environmentObject(dependencies.userLibrary)
         .environmentObject(dependencies.history)
         .environmentObject(dependencies.nowPlaying)
+        .environmentObject(dependencies.downloads)
         .environmentObject(router)
         .environment(\.navigator, Navigator(router))
         .environment(\.playbackActions, dependencies.playbackActions)
@@ -53,6 +54,7 @@ struct RootView: View {
             dependencies.player.refreshArtwork()
         }
         .onReceive(dependencies.catalog.$isLoaded.filter { $0 }.first()) { _ in
+            dependencies.downloads.attach(dependencies.catalog)
             if dependencies.nowPlaying.current == nil,
                let session = dependencies.history.newestUnfinished(in: dependencies.catalog) {
                 dependencies.nowPlaying.restore(session, from: dependencies.catalog)
@@ -63,6 +65,7 @@ struct RootView: View {
         }
         .sheet(isPresented: $router.showsSettings) {
             SettingsView()
+                .environmentObject(dependencies.downloads)
                 .preferredColorScheme(appearance.preferredColorScheme)
                 .tint(accent.color)
                 .environment(\.tilawaAccent, accent.color)
@@ -169,6 +172,7 @@ struct RootView: View {
         case .home: HomeView()
         case .reciters: RecitersView()
         case .history: HistoryView()
+        case .downloads: DownloadsView()
         case .collection(let id): CollectionView(collectionId: id)
         }
     }
@@ -178,6 +182,7 @@ struct RootView: View {
         switch route {
         case .reciter(let reciter): ReciterDetailView(reciter: reciter)
         case .history: HistoryView()
+        case .downloads: DownloadsView()
         case .collection(let id): CollectionView(collectionId: id)
         }
     }
@@ -274,6 +279,8 @@ private struct SidebarList: View {
                 .tag(AppRouter.SidebarDestination.reciters)
             Label("History", systemImage: "clock")
                 .tag(AppRouter.SidebarDestination.history)
+            Label("Downloads", systemImage: "arrow.down.circle")
+                .tag(AppRouter.SidebarDestination.downloads)
 
             Section {
                 HStack {

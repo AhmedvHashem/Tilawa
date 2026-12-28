@@ -15,12 +15,14 @@ final class AppRouter: ObservableObject {
         case home
         case reciters
         case history
+        case downloads
         case collection(String)
     }
 
     enum Route: Hashable {
         case reciter(Reciter)
         case history
+        case downloads
         case collection(String)
     }
 
@@ -141,6 +143,7 @@ final class AppRouter: ObservableObject {
         } else {
             let current = sidebarSelection ?? .home
             if current == .history, case .history = route { return }
+            if current == .downloads, case .downloads = route { return }
             if case .collection(let currentId) = current, case .collection(let targetId) = route, currentId == targetId { return }
             var stack = splitPaths[current] ?? []
             pushUnique(route, onto: &stack)

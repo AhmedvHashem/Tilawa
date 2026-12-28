@@ -64,6 +64,10 @@
 		C1A1000000000000000000A3 /* DiagnosticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A1000000000000000000B3 /* DiagnosticsTests.swift */; };
 		D1A100000000000000000003 /* SentrySPM in Frameworks */ = {isa = PBXBuildFile; productRef = D1A100000000000000000002 /* SentrySPM */; };
 		8544A118E36A327FB1198B3B /* MobileJourneyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4393AFEBC1AC460EE7CDF5A9 /* MobileJourneyUITests.swift */; };
+		D0A1000000000000000000A1 /* Downloads.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000B1 /* Downloads.swift */; };
+		D0A1000000000000000000A2 /* DownloadControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000B2 /* DownloadControls.swift */; };
+		D0A1000000000000000000A3 /* DownloadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000B3 /* DownloadsView.swift */; };
+		D0A1000000000000000000A4 /* DownloadsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1000000000000000000B4 /* DownloadsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -145,6 +149,10 @@
 		C1A1000000000000000000B2 /* LocalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LocalizationTests.swift"; sourceTree = "<group>"; };
 		C1A1000000000000000000B3 /* DiagnosticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DiagnosticsTests.swift"; sourceTree = "<group>"; };
 		4393AFEBC1AC460EE7CDF5A9 /* MobileJourneyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MobileJourneyUITests.swift"; sourceTree = "<group>"; };
+		D0A1000000000000000000B1 /* Downloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Downloads.swift"; sourceTree = "<group>"; };
+		D0A1000000000000000000B2 /* DownloadControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DownloadControls.swift"; sourceTree = "<group>"; };
+		D0A1000000000000000000B3 /* DownloadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DownloadsView.swift"; sourceTree = "<group>"; };
+		D0A1000000000000000000B4 /* DownloadsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DownloadsTests.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -247,6 +255,7 @@
 				C1A1000000000000000000B1 /* UserLibraryTests.swift */,
 				C1A1000000000000000000B2 /* LocalizationTests.swift */,
 				C1A1000000000000000000B3 /* DiagnosticsTests.swift */,
+				D0A1000000000000000000B4 /* DownloadsTests.swift */,
 			);
 			path = iosAppTests;
 			sourceTree = "<group>";
@@ -282,6 +291,7 @@
 				718A9C5677EF20F3F96F3DE7 /* RecordingActions.swift */,
 				5229CA39F3CB6ACB88093F16 /* StateMessage.swift */,
 				BF1F8B672579AF7178559102 /* FavoriteReciterStrip.swift */,
+				D0A1000000000000000000B2 /* DownloadControls.swift */,
 				88E6FF014FFE7481D7E18DBE /* SurahRow.swift */,
 			);
 			path = Components;
@@ -304,6 +314,14 @@
 				5BCF8F5F77BD86951CAE6937 /* CollectionView.swift */,
 			);
 			path = Collections;
+			sourceTree = "<group>";
+		};
+		D0A1000000000000000000C1 /* Downloads */ = {
+			isa = PBXGroup;
+			children = (
+				D0A1000000000000000000B3 /* DownloadsView.swift */,
+			);
+			path = Downloads;
 			sourceTree = "<group>";
 		};
 		53F4B30BDE79D0C7D55FF83A /* History */ = {
@@ -371,6 +389,7 @@
 			isa = PBXGroup;
 			children = (
 				F9E82A75A5F0D805820BCDF6 /* Collections */,
+				D0A1000000000000000000C1 /* Downloads */,
 				53F4B30BDE79D0C7D55FF83A /* History */,
 				346D548FE56AB5B8C33AD008 /* Home */,
 				84B003C38803037861DE62AF /* Library */,
@@ -388,6 +407,7 @@
 				76D58BB1ED401A6F05FD8219 /* Catalog.swift */,
 				F82552CFDFC18D0C1B806ED8 /* LibraryWriteQueue.swift */,
 				EE80784C6C8320184AEA272F /* ListeningHistory.swift */,
+				D0A1000000000000000000B1 /* Downloads.swift */,
 				A6B1B71336F1B2E1F52B57D4 /* UserLibrary.swift */,
 			);
 			path = Library;
@@ -604,6 +624,9 @@
 				622FC20C399C593FDF50A375 /* Catalog.swift in Sources */,
 				4F88D61685B194340DF7AC5C /* ListeningHistory.swift in Sources */,
 				3075B7B10FEF36710B00F79B /* UserLibrary.swift in Sources */,
+				D0A1000000000000000000A1 /* Downloads.swift in Sources */,
+				D0A1000000000000000000A2 /* DownloadControls.swift in Sources */,
+				D0A1000000000000000000A3 /* DownloadsView.swift in Sources */,
 				13159922FE6CA82575D13A95 /* QueueItem.swift in Sources */,
 				58A056AB770189727CDD7C9A /* PlaybackState.swift in Sources */,
 				126BF5065D4DD334CD72774A /* PlaybackController.swift in Sources */,
@@ -644,6 +667,7 @@
 				C1A1000000000000000000A1 /* UserLibraryTests.swift in Sources */,
 				C1A1000000000000000000A2 /* LocalizationTests.swift in Sources */,
 				C1A1000000000000000000A3 /* DiagnosticsTests.swift in Sources */,
+				D0A1000000000000000000A4 /* DownloadsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

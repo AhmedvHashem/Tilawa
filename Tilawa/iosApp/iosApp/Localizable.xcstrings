@@ -3992,6 +3992,788 @@
           }
         }
       }
+    },
+    "%@ downloaded": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم تنزيل %@"
+          }
+        }
+      }
+    },
+    "%@ free": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المتاح %@"
+          }
+        }
+      }
+    },
+    "%@ isn’t downloaded": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ غير منزَّلة"
+          }
+        }
+      }
+    },
+    "%lld in progress": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld قيد التنزيل"
+          }
+        }
+      }
+    },
+    "%lld of %lld surahs in this queue are saved on this device.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المحفوظ على هذا الجهاز من سور هذه القائمة: %1$lld من %2$lld."
+          }
+        }
+      }
+    },
+    "%lld saved": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld محفوظة"
+          }
+        }
+      }
+    },
+    "%lld stopped": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld متوقفة"
+          }
+        }
+      }
+    },
+    "%lld unavailable": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld غير متاحة"
+          }
+        }
+      }
+    },
+    "Allow Once": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السماح هذه المرة"
+          }
+        }
+      }
+    },
+    "Browse Reciters": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصفّح القرّاء"
+          }
+        }
+      }
+    },
+    "Cancel All Transfers": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء كل عمليات التنزيل"
+          }
+        }
+      }
+    },
+    "Cancel Download": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء التنزيل"
+          }
+        }
+      }
+    },
+    "Cancel Downloads": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء التنزيلات"
+          }
+        }
+      }
+    },
+    "Could not connect.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر الاتصال."
+          }
+        }
+      }
+    },
+    "Download All (%@)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيل الكل (%@)"
+          }
+        }
+      }
+    },
+    "Download New Version": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيل النسخة الجديدة"
+          }
+        }
+      }
+    },
+    "Download Remaining (%@)": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيل المتبقي (%@)"
+          }
+        }
+      }
+    },
+    "Download failed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر التنزيل"
+          }
+        }
+      }
+    },
+    "Download of %@ failed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّر تنزيل %@"
+          }
+        }
+      }
+    },
+    "Download on mobile data": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التنزيل عبر بيانات الجوال"
+          }
+        }
+      }
+    },
+    "Download this collection": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيل هذه المجموعة"
+          }
+        }
+      }
+    },
+    "Download this recording": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيل هذا التسجيل"
+          }
+        }
+      }
+    },
+    "Downloaded": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم التنزيل"
+          }
+        }
+      }
+    },
+    "Downloading": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التنزيل"
+          }
+        }
+      }
+    },
+    "Downloading %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ تنزيل %@"
+          }
+        }
+      }
+    },
+    "Downloading %lld surahs": {
+      "localizations": {
+        "ar": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ تنزيل %lld سور"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ تنزيل %lld سورة"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ تنزيل سورة واحدة"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ تنزيل %lld سورة"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ تنزيل سورتين"
+                }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ تنزيل %lld سورة"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Downloads": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التنزيلات"
+          }
+        }
+      }
+    },
+    "Downloads finished": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتملت التنزيلات"
+          }
+        }
+      }
+    },
+    "Downloads paused": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التنزيلات متوقفة مؤقتًا"
+          }
+        }
+      }
+    },
+    "Downloads stop at the limit, and saved audio is never removed for you. With mobile data off, downloads wait for Wi-Fi unless you allow them once.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتوقف التنزيل عند بلوغ الحد، ولا يُزال الصوت المحفوظ تلقائيًا أبدًا. عند إيقاف بيانات الجوال، ينتظر التنزيل شبكة Wi-Fi ما لم تسمح به مرة."
+          }
+        }
+      }
+    },
+    "Earlier version": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسخة سابقة"
+          }
+        }
+      }
+    },
+    "Error": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خطأ"
+          }
+        }
+      }
+    },
+    "Free on this device": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المتاح على هذا الجهاز"
+          }
+        }
+      }
+    },
+    "In Progress": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قيد التنزيل"
+          }
+        }
+      }
+    },
+    "Loading": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحميل"
+          }
+        }
+      }
+    },
+    "Manage": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إدارة"
+          }
+        }
+      }
+    },
+    "No downloads yet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا تنزيلات بعد"
+          }
+        }
+      }
+    },
+    "No limit": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بلا حد"
+          }
+        }
+      }
+    },
+    "Not enough space": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المساحة غير كافية"
+          }
+        }
+      }
+    },
+    "Not enough space to download": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد مساحة كافية للتنزيل"
+          }
+        }
+      }
+    },
+    "Pause All": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف الكل مؤقتًا"
+          }
+        }
+      }
+    },
+    "Pause Download": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف التنزيل مؤقتًا"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متوقف مؤقتًا"
+          }
+        }
+      }
+    },
+    "Play Downloaded": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تشغيل المنزَّل"
+          }
+        }
+      }
+    },
+    "Playing": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قيد التشغيل"
+          }
+        }
+      }
+    },
+    "Queued": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في الانتظار"
+          }
+        }
+      }
+    },
+    "Remove %lld downloads?": {
+      "localizations": {
+        "ar": {
+          "variations": {
+            "plural": {
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إزالة %lld تنزيلات؟"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إزالة %lld تنزيلًا؟"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إزالة تنزيل واحد؟"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إزالة %lld تنزيل؟"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إزالة تنزيلين؟"
+                }
+              },
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إزالة %lld تنزيل؟"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Remove All Downloads…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة كل التنزيلات…"
+          }
+        }
+      }
+    },
+    "Remove Download": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة التنزيل"
+          }
+        }
+      }
+    },
+    "Remove Downloads": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة التنزيلات"
+          }
+        }
+      }
+    },
+    "Remove Downloads…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة التنزيلات…"
+          }
+        }
+      }
+    },
+    "Remove…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة…"
+          }
+        }
+      }
+    },
+    "Resume All": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استئناف الكل"
+          }
+        }
+      }
+    },
+    "Resume Download": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استئناف التنزيل"
+          }
+        }
+      }
+    },
+    "Retry Failed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة محاولة ما تعذّر"
+          }
+        }
+      }
+    },
+    "Skip": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تخطي"
+          }
+        }
+      }
+    },
+    "Storage": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التخزين"
+          }
+        }
+      }
+    },
+    "Storage Settings…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعدادات التخزين…"
+          }
+        }
+      }
+    },
+    "Storage limit": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حد التخزين"
+          }
+        }
+      }
+    },
+    "Surahs you download are kept on this device and play without a connection.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السور التي تنزّلها تُحفظ على هذا الجهاز وتُشغَّل دون اتصال."
+          }
+        }
+      }
+    },
+    "The connection was lost.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انقطع الاتصال."
+          }
+        }
+      }
+    },
+    "The download didn't finish. Try again.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يكتمل التنزيل. أعد المحاولة."
+          }
+        }
+      }
+    },
+    "This frees %@ on this device. The surahs stay in your collections and history, and play over the network.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوفّر هذا %@ على هذا الجهاز. تبقى السور في مجموعاتك وسجلّك، وتُشغَّل عبر الشبكة."
+          }
+        }
+      }
+    },
+    "This surah can't be downloaded right now.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يمكن تنزيل هذه السورة الآن."
+          }
+        }
+      }
+    },
+    "Unfinished downloads": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيلات غير مكتملة"
+          }
+        }
+      }
+    },
+    "Verifying": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ التحقق"
+          }
+        }
+      }
+    },
+    "Waiting for Wi-Fi": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في انتظار Wi-Fi"
+          }
+        }
+      }
+    },
+    "Waiting for a connection": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في انتظار الاتصال"
+          }
+        }
+      }
+    },
+    "Wi-Fi only. On mobile data this waits until you allow it once.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عبر Wi-Fi فقط. على بيانات الجوال ينتظر التنزيل حتى تسمح به مرة."
+          }
+        }
+      }
+    },
+    "You’re offline.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنت غير متصل."
+          }
+        }
+      }
+    },
+    "You’re offline. Connect to download surahs, then they play without a connection.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنت غير متصل. اتصل بالشبكة لتنزيل السور، ثم تُشغَّل دون اتصال."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

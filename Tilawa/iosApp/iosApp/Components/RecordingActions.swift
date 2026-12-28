@@ -118,6 +118,9 @@ struct RecordingActions: View {
             Label("Add to Collection", systemImage: "rectangle.stack.badge.plus")
         }
 
+        Divider()
+        DownloadActions(recording: recording)
+
         if let collectionId, collectionId != userLibrary.favorites.id {
             Divider()
             Button(role: .destructive) {

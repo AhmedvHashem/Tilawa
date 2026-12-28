@@ -6,15 +6,16 @@ typealias CollectionItem = com.hashem.tilawa.domain.model.CollectionItem
 typealias FavoriteReciter = com.hashem.tilawa.domain.model.FavoriteReciter
 typealias RecitationCollection = com.hashem.tilawa.domain.model.RecitationCollection
 
-private struct TrackKey: Hashable {
+/// One surah of one recording, whichever version of its audio the catalog lists.
+struct TrackKey: Hashable {
     let provider: String
     let editionId: Int32
     let chapterId: Int32
+}
 
+extension TrackKey {
     init(_ recording: SurahRecording) {
-        self.provider = recording.provider
-        self.editionId = recording.editionId
-        self.chapterId = recording.chapterId
+        self.init(provider: recording.provider, editionId: recording.editionId, chapterId: recording.chapterId)
     }
 }
 

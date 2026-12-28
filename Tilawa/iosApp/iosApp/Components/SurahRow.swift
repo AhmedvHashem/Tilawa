@@ -104,6 +104,8 @@ struct SurahRow<Actions: View>: View {
                     .lineLimit(1)
             }
 
+            DownloadBadge(recording: recording)
+
             if showsReorderHandle {
                 RowReorderHandle()
             } else if showsFavoriteButton || showsMoreButton {
