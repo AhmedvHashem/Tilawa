@@ -30,7 +30,7 @@ struct ReciterGrid: View {
                 .contextMenu {
                     if let play = actions.play {
                         Button(actions.isComplete ? LocalizedStringKey("Play Complete Muṣḥaf") : LocalizedStringKey("Start"), action: play)
-                        Button("Download") {}.disabled(true) // A placeholder until downloads exist.
+                        Button("Download…") { navigator.download(reciter) }
                     }
                 }
             }

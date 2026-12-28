@@ -49,7 +49,13 @@ struct PlayerBar: View {
             .padding(.bottom, 7)
             .frame(height: 56)
 
-            if nowPlaying.showsLens {
+            if let stop = nowPlaying.offlineStop {
+                OfflineStopBand(
+                    stop: stop, canSkip: nowPlaying.nextItem != nil,
+                    retry: nowPlaying.retry, skip: nowPlaying.skip, playDownloaded: nowPlaying.playDownloaded
+                )
+                .frame(height: Self.lensHeight)
+            } else if nowPlaying.showsLens {
                 AyahLensBand(
                     clock: player.clock,
                     spans: nowPlaying.spans,
@@ -63,7 +69,7 @@ struct PlayerBar: View {
                 .frame(height: Self.lensHeight)
             }
         }
-        .frame(height: Self.height(showsLens: nowPlaying.showsLens), alignment: .top)
+        .frame(height: Self.height(showsLens: nowPlaying.showsLens || nowPlaying.offlineStop != nil), alignment: .top)
         .surface(.plain, in: Rectangle(), fallback: Theme.playerSurface)
         .overlay(alignment: .top) { Theme.hairline.frame(height: 0.5) }
     }
@@ -83,9 +89,9 @@ struct PlayerBar: View {
                             Text(error).foregroundStyle(.red)
                         } else {
                             // The calligraphy names the surah in Arabic, so the Arabic
-                            // interface needs only the reciter.
+                            // interface needs only the reciter. An import's title is the line above.
                             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                if !Interface.isArabic {
+                                if !Interface.isArabic, item.imported == nil {
                                     SurahTitle(title: item.chapter.displayName, recording: item.recording)
                                     Text(verbatim: "·")
                                 }
@@ -210,7 +216,14 @@ private struct SurahCalligraphyLink: View {
 
     var body: some View {
         Button {
-            navigator.openRecording(item.edition, of: item.reciter, chapterId: item.chapter.id)
+            // An import lives in Imports, and a saved copy the catalog no longer lists in Downloads.
+            if item.imported != nil {
+                navigator.show(.imports)
+            } else if item.playsSavedCopy {
+                navigator.show(.downloads)
+            } else {
+                navigator.openRecording(item.edition, of: item.reciter, chapterId: item.chapter.id)
+            }
         } label: {
             Group {
                 if let bounds = SurahCalligraphy.glyphPath(for: item.chapter.id)?.bounds {
@@ -232,8 +245,41 @@ private struct SurahCalligraphyLink: View {
         .linkPointer()
         .help(item.chapter.displayName)
         .accessibilityLabel(item.chapter.displayName)
-        .accessibilityHint("Show this surah in its recording")
+        .accessibilityHint(item.imported == nil ? "Show this surah in its recording" : "Show Imports")
         .accessibilityAddTraits(.isLink)
+    }
+}
+
+/// Where the queue waits at a surah that isn't on this Mac, in the āyah lens's place: what
+/// happened, and the three ways on. Nothing here changes the queue's order.
+private struct OfflineStopBand: View {
+    let stop: NowPlaying.OfflineStop
+    let canSkip: Bool
+    let retry: () -> Void
+    let skip: () -> Void
+    let playDownloaded: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "wifi.slash").foregroundStyle(Theme.labelSecondary)
+            Text("\(stop.title) isn’t downloaded").fontWeight(.semibold)
+            (Text(stop.isOffline ? "You’re offline." : "Could not connect.")
+                + Text(verbatim: " ")
+                + Text("\(stop.saved) of \(stop.total) surahs in this queue are saved on this Mac."))
+                .foregroundStyle(Theme.labelSecondary)
+                .truncationMode(.tail)
+            Spacer(minLength: 8)
+            Button("Retry", action: retry)
+            Button("Skip", action: skip).disabled(!canSkip)
+            Button("Play Downloaded", action: playDownloaded).disabled(stop.saved == 0)
+        }
+        .font(.system(size: 11.5))
+        .lineLimit(1)
+        .controlSize(.small)
+        .padding(.horizontal, 16)
+        .frame(maxHeight: .infinity)
+        .overlay(alignment: .top) { Theme.hairline.frame(height: 0.5) }
+        .accessibilityElement(children: .contain)
     }
 }
 

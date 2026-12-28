@@ -107,7 +107,11 @@ struct ReciterDetailView: View {
                 ReciterFavoriteButton(reciter: reciter)
                 if open != nil, !queue.isEmpty {
                     PillButton(title: "Start", symbol: "play.fill", isPrimary: true) { playback.play(queue) }
-                    DownloadButton()
+                    DownloadButton(
+                        title: "Download this recording",
+                        detail: open.map { "\($0.riwayah.displayName) · \($0.recordingName)" },
+                        items: queue
+                    )
                 }
             }
             .padding(.top, 16)

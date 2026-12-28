@@ -217,7 +217,7 @@ struct HistoryView: View {
             )
             let model = HistoryRowModel(
                 session: session,
-                chapter: catalog.chapter(session.recording.chapterId),
+                chapter: catalog.chapter(of: session.recording),
                 riwayah: catalog.riwayahShortName(of: session.recording),
                 isAvailable: catalog.item(for: session.recording) != nil,
                 isCurrent: isCurrentRecording(session.recording),

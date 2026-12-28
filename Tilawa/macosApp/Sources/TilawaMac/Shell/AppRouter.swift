@@ -9,6 +9,8 @@ final class AppRouter: ObservableObject {
         case home
         case reciters
         case history
+        case downloads
+        case imports
         case collection(String)
     }
 
@@ -63,6 +65,8 @@ final class AppRouter: ObservableObject {
     @Published private var paths: [Destination: [Route]] = [:]
     @Published var recordingLink: RecordingLink?
     @Published var naming: Naming?
+    /// The reciter whose card asked to download a recording.
+    @Published var downloading: Reciter?
     private var suppressPopFor: Destination?
     private var switchGeneration: UInt64 = 0
 
@@ -128,6 +132,8 @@ final class AppRouter: ObservableObject {
             case .home: return String(localized: "Home")
             case .reciters: return String(localized: "Reciters")
             case .history: return String(localized: "History")
+            case .downloads: return String(localized: "Downloads")
+            case .imports: return String(localized: "Imports")
             case .collection(let id): return collectionName(id) ?? String(localized: "Back")
 
             }
@@ -178,6 +184,10 @@ struct Navigator {
 
     @MainActor func show(_ destination: AppRouter.Destination) {
         router?.destination = destination
+    }
+
+    @MainActor func download(_ reciter: Reciter) {
+        router?.downloading = reciter
     }
 }
 

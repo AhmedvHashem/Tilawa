@@ -130,6 +130,9 @@ final class PlaybackController: ObservableObject {
         if autoplay {
             firstAudio = FirstAudio()
             player.play()
+        } else {
+            // A player that was playing keeps its rate across items, so loading paused says so.
+            player.pause()
         }
         updateNowPlaying()
         scheduleArtworkRender(for: metadata?.chapterId)

@@ -6,6 +6,8 @@ struct RecordingActions: View {
     let recording: SurahRecording
     /// The collection this row belongs to, which offers removal from it.
     var collectionId: String? = nil
+    /// The row's own item, for a saved surah the catalog no longer lists.
+    var item: QueueItem? = nil
     let play: (() -> Void)?
     var showsQueueInsertion = true
 
@@ -15,11 +17,20 @@ struct RecordingActions: View {
     @Environment(\.playbackActions) private var playback
 
     var body: some View {
+        if recording.importId != nil {
+            ImportActions(recording: recording, collectionId: collectionId, play: play, showsQueueInsertion: showsQueueInsertion)
+        } else {
+            catalogActions
+        }
+    }
+
+    @ViewBuilder
+    private var catalogActions: some View {
         let reciter = catalog.reciter(of: recording)
         let edition = catalog.edition(of: recording)
+        let item = item ?? catalog.item(for: recording)
         Button("Play") { play?() }.disabled(play == nil)
         if showsQueueInsertion {
-            let item = catalog.item(for: recording)
             Button("Play Next") {
                 if let item { playback.enqueue(item, next: true) }
             }
@@ -39,6 +50,7 @@ struct RecordingActions: View {
         }
         .disabled(edition == nil || reciter == nil)
         Divider()
+        DownloadActions(recording: recording)
         Button(userLibrary.isFavorite(recording) ? "Remove from Favorites" : "Add to Favorites") {
             userLibrary.toggleFavorite(recording)
         }

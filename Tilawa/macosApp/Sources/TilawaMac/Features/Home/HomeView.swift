@@ -79,7 +79,7 @@ struct HomeView: View {
                     let isAvailable = catalog.item(for: session.recording) != nil
                     HistoryRow(
                         session: session,
-                        chapter: catalog.chapter(session.recording.chapterId),
+                        chapter: catalog.chapter(of: session.recording),
                         riwayah: catalog.riwayahShortName(of: session.recording),
                         isAvailable: isAvailable,
                         isCurrent: current?.sameTrack(other: session.recording) ?? false,
@@ -133,7 +133,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private func favoriteRow(_ recording: SurahRecording, playable: [QueueItem], in favorites: RecitationCollection) -> some View {
-        if let chapter = catalog.chapter(recording.chapterId) {
+        if let chapter = catalog.chapter(of: recording) {
             let item = catalog.item(for: recording)
             // Plays Favorites from this surah, as the Favorites page does.
             let play = { () -> Void in

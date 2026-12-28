@@ -33,6 +33,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
     var linksToRecording = false
     var showsAyat = true
     var showsTime = true
+    var showsDownload = true
     /// The audio file the row's length is read from.
     var audio: URL? = nil
     var titleWeight: Font.Weight = .medium
@@ -84,7 +85,8 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
             titleColumn(title)
             detail
             if showsAyat, let chapter {
-                Text("\(chapter.versesCount) āyāt")
+                // An import has no āyāt to count; its slot stays, so the columns line up.
+                (chapter.versesCount > 0 ? Text("\(chapter.versesCount) āyāt") : Text(verbatim: ""))
                     .font(.system(size: 11.5).monospacedDigit())
                     .foregroundStyle(Theme.labelSecondary)
                     .lineLimit(1)
@@ -95,6 +97,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
                     .frame(width: SurahColumns.time, alignment: .trailing)
             }
             trailing
+            if showsDownload { DownloadBadge(recording: recording, name: title) }
             control
         }
         .padding(.horizontal, horizontalPadding)
@@ -271,11 +274,14 @@ struct RowPlayButton: View {
                     Group {
                         if isCurrent {
                             PlayingBars()
-                        } else {
+                        } else if number > 0 {
                             Text(number.formatted())
                                 .font(.system(size: 13, design: .serif).monospacedDigit())
                                 .foregroundStyle(accent)
                                 .lineLimit(1)
+                        } else {
+                            // An imported recording has no surah number.
+                            Image(systemName: "waveform").font(.system(size: 12)).foregroundStyle(accent)
                         }
                     }
                     .frame(width: SurahColumns.play, height: SurahColumns.play)

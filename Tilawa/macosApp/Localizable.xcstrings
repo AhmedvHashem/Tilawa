@@ -18,6 +18,38 @@
         }
       }
     },
+    "%@ · %@ · kept until you delete them" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ · تبقى حتى تحذفها"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · kept until you delete them"
+          }
+        }
+      }
+    },
+    "%@ · %@ on this Mac" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ على جهاز Mac هذا"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ on this Mac"
+          }
+        }
+      }
+    },
     "%@ accent" : {
       "localizations" : {
         "ar" : {
@@ -28,13 +60,88 @@
         }
       }
     },
+    "%@ downloaded" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تنزيل %@"
+          }
+        }
+      }
+    },
+    "%@ free" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المتاح %@"
+          }
+        }
+      }
+    },
+    "%@ free on this Mac" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المتاح على جهاز Mac هذا %@"
+          }
+        }
+      }
+    },
+    "%@ imported" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم استيراد %@"
+          }
+        }
+      }
+    },
+    "%@ isn’t downloaded" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ غير منزَّلة"
+          }
+        }
+      }
+    },
     "%@ left" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "يتبقى %@"
+          }
+        }
+      }
+    },
+    "%@ of %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ من %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "%@ used by Tilawa" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يستخدم تلاوة %@"
           }
         }
       }
@@ -212,6 +319,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@، مزامنة الآيات"
+          }
+        }
+      }
+    },
+    "%@. Removing them keeps every recording playable." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. تبقى كل التسجيلات قابلة للتشغيل بعد إزالتها."
           }
         }
       }
@@ -409,6 +526,16 @@
         }
       }
     },
+    "%lld in progress" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld قيد التنزيل"
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "localizations" : {
         "ar" : {
@@ -421,6 +548,22 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "%lld of %lld surahs in this queue are saved on this Mac." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المحفوظ على جهاز Mac هذا من سور هذه القائمة: %1$lld من %2$lld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld surahs in this queue are saved on this Mac."
           }
         }
       }
@@ -640,7 +783,6 @@
       }
     },
     "%lld recordings" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "variations" : {
@@ -769,6 +911,16 @@
         }
       }
     },
+    "%lld saved" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld محفوظة"
+          }
+        }
+      }
+    },
     "%lld sessions" : {
       "localizations" : {
         "ar" : {
@@ -829,6 +981,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld stopped" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld متوقفة"
           }
         }
       }
@@ -1092,6 +1254,26 @@
         }
       }
     },
+    "%lld unavailable" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld غير متاحة"
+          }
+        }
+      }
+    },
+    "A live or upcoming video can't be imported. Try again once it has ended, or use another link." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن استيراد بث مباشر أو فيديو لم يبدأ بعد. حاول مجددًا بعد انتهائه، أو استخدم رابطًا آخر."
+          }
+        }
+      }
+    },
     "Accent color" : {
       "localizations" : {
         "ar" : {
@@ -1183,6 +1365,36 @@
         }
       }
     },
+    "Allow Once" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السماح هذه المرة"
+          }
+        }
+      }
+    },
+    "Already in Imports. Same video, so nothing is copied." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "موجود في المستوردات. الفيديو نفسه، فلن يُنسخ شيء."
+          }
+        }
+      }
+    },
+    "Also add to" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافة أيضًا إلى"
+          }
+        }
+      }
+    },
     "Appearance" : {
       "localizations" : {
         "ar" : {
@@ -1229,168 +1441,7 @@
         }
       }
     },
-    "Ayah %lld" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الآية %lld"
-          }
-        }
-      }
-    },
-    "Basmalah" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "البسملة"
-          }
-        }
-      }
-    },
-    "Dim Other Ayat" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تعتيم الآيات الأخرى"
-          }
-        }
-      }
-    },
-    "Hide Reader" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إخفاء النص"
-          }
-        }
-      }
-    },
-    "Larger Text" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تكبير النص"
-          }
-        }
-      }
-    },
-    "No Text for This Recording" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا يوجد نص لهذه التلاوة"
-          }
-        }
-      }
-    },
-    "Nothing Is Playing" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "لا توجد تلاوة"
-          }
-        }
-      }
-    },
-    "Play a surah to read along." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "شغّل سورة لتقرأ مع التلاوة."
-          }
-        }
-      }
-    },
-    "Repeat Surah" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تكرار السورة"
-          }
-        }
-      }
-    },
-    "Return to Recitation" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "العودة إلى التلاوة"
-          }
-        }
-      }
-    },
-    "Report a Mistake" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الإبلاغ عن خطأ"
-          }
-        }
-      }
-    },
-    "Text and font by the King Fahd Glorious Quran Printing Complex (Uthmanic Hafs 2.0, 2023)." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "النص والخط من مجمع الملك فهد لطباعة المصحف الشريف (حفص بالرسم العثماني، الإصدار ٢٫٠، ٢٠٢٣)."
-          }
-        }
-      }
-    },
-    "Show Reader" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "إظهار النص"
-          }
-        }
-      }
-    },
-    "Smaller Text" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تصغير النص"
-          }
-        }
-      }
-    },
-    "Text Size" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "حجم النص"
-          }
-        }
-      }
-    },
-    "The text follows Hafs recordings only." : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "النص متاح لتلاوات رواية حفص فقط."
-          }
-        }
-      }
-    },
     "Āyah %d of %d" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -1402,6 +1453,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Āyah %1$d of %2$d"
+          }
+        }
+      }
+    },
+    "Ayah %lld" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الآية %lld"
           }
         }
       }
@@ -1449,12 +1510,62 @@
         }
       }
     },
+    "Basmalah" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البسملة"
+          }
+        }
+      }
+    },
+    "Browse Reciters" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصفّح القرّاء"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "إلغاء"
+          }
+        }
+      }
+    },
+    "Cancel All Transfers" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء كل عمليات التنزيل"
+          }
+        }
+      }
+    },
+    "Cancel Download" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء التنزيل"
+          }
+        }
+      }
+    },
+    "Cancel Downloads" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء التنزيلات"
           }
         }
       }
@@ -1475,6 +1586,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تحقق من اتصالك وحاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "Checking audio…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ فحص الصوت…"
           }
         }
       }
@@ -1579,6 +1700,26 @@
         }
       }
     },
+    "Continue" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متابعة"
+          }
+        }
+      }
+    },
+    "Could not connect." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر الاتصال."
+          }
+        }
+      }
+    },
     "Could not connect. Please try again." : {
       "localizations" : {
         "ar" : {
@@ -1649,6 +1790,16 @@
         }
       }
     },
+    "Delete “%@” from your library?" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف «%@» من مكتبتك؟"
+          }
+        }
+      }
+    },
     "Delete “%@”?" : {
       "localizations" : {
         "ar" : {
@@ -1669,12 +1820,52 @@
         }
       }
     },
+    "Delete from Library…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف من المكتبة…"
+          }
+        }
+      }
+    },
+    "Delete Recording" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف التسجيل"
+          }
+        }
+      }
+    },
     "Delete…" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "حذف…"
+          }
+        }
+      }
+    },
+    "Dim Other Ayat" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعتيم الآيات الأخرى"
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تجاهل"
           }
         }
       }
@@ -1689,6 +1880,16 @@
         }
       }
     },
+    "Done" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم"
+          }
+        }
+      }
+    },
     "Download" : {
       "localizations" : {
         "ar" : {
@@ -1699,12 +1900,274 @@
         }
       }
     },
+    "Download %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيل %@"
+          }
+        }
+      }
+    },
+    "Download All (%lld)" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيل الكل (%lld)"
+          }
+        }
+      }
+    },
+    "Download failed" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر التنزيل"
+          }
+        }
+      }
+    },
+    "Download New Version" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيل النسخة الجديدة"
+          }
+        }
+      }
+    },
+    "Download of %@ failed" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تنزيل %@"
+          }
+        }
+      }
+    },
+    "Download on metered networks" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التنزيل على الشبكات محدودة البيانات"
+          }
+        }
+      }
+    },
+    "Download Remaining (%lld)" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيل المتبقي (%lld)"
+          }
+        }
+      }
+    },
+    "Download this collection" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيل هذه المجموعة"
+          }
+        }
+      }
+    },
+    "Download this recording" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيل هذا التسجيل"
+          }
+        }
+      }
+    },
+    "Download…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيل…"
+          }
+        }
+      }
+    },
+    "Downloaded" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم التنزيل"
+          }
+        }
+      }
+    },
+    "Downloading" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التنزيل"
+          }
+        }
+      }
+    },
+    "Downloading · %@ of %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التنزيل · %1$@ من %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Downloading · %1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "Downloading %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ تنزيل %@"
+          }
+        }
+      }
+    },
+    "Downloading %lld surahs" : {
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "جارٍ تنزيل %lld سور"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "جارٍ تنزيل %lld سورة"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "جارٍ تنزيل سورة واحدة"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "جارٍ تنزيل %lld سورة"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "جارٍ تنزيل سورتين"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "جارٍ تنزيل %lld سورة"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Downloads" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التنزيلات"
+          }
+        }
+      }
+    },
+    "Downloads finished" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتملت التنزيلات"
+          }
+        }
+      }
+    },
+    "Downloads paused" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التنزيلات متوقفة مؤقتًا"
+          }
+        }
+      }
+    },
+    "Downloads stop at the limit, and saved audio is never removed for you. On a Personal Hotspot or in Low Data Mode, downloads wait unless you allow them." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتوقف التنزيل عند بلوغ الحد، ولا يُزال الصوت المحفوظ تلقائيًا أبدًا. على نقطة الاتصال الشخصية أو في نمط البيانات المنخفضة، ينتظر التنزيل حتى تسمح به."
+          }
+        }
+      }
+    },
     "Earlier this week" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "في وقت سابق من هذا الأسبوع"
+          }
+        }
+      }
+    },
+    "Earlier version" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسخة سابقة"
+          }
+        }
+      }
+    },
+    "Edit Details" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعديل التفاصيل"
+          }
+        }
+      }
+    },
+    "Edit Details…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعديل التفاصيل…"
           }
         }
       }
@@ -1780,6 +2243,26 @@
         }
       }
     },
+    "First import only. They are kept apart from your recordings and can be removed in Settings." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "للاستيراد الأول فقط. تُحفظ بمعزل عن تسجيلاتك ويمكن إزالتها من الإعدادات."
+          }
+        }
+      }
+    },
+    "Free on this Mac" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المتاح على جهاز Mac هذا"
+          }
+        }
+      }
+    },
     "Full Audio" : {
       "localizations" : {
         "ar" : {
@@ -1850,6 +2333,16 @@
         }
       }
     },
+    "Hide Reader" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إخفاء النص"
+          }
+        }
+      }
+    },
     "History" : {
       "localizations" : {
         "ar" : {
@@ -1870,6 +2363,126 @@
         }
       }
     },
+    "Import from YouTube" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استيراد من YouTube"
+          }
+        }
+      }
+    },
+    "Import from YouTube…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استيراد من YouTube…"
+          }
+        }
+      }
+    },
+    "Import M4A" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استيراد M4A"
+          }
+        }
+      }
+    },
+    "Import tools" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدوات الاستيراد"
+          }
+        }
+      }
+    },
+    "Imported recording" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تسجيل مستورد"
+          }
+        }
+      }
+    },
+    "Importing" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ الاستيراد"
+          }
+        }
+      }
+    },
+    "Imports" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المستوردات"
+          }
+        }
+      }
+    },
+    "In Progress" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قيد التنزيل"
+          }
+        }
+      }
+    },
+    "Install & Import" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تثبيت واستيراد"
+          }
+        }
+      }
+    },
+    "Install import tools?" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تثبيت أدوات الاستيراد؟"
+          }
+        }
+      }
+    },
+    "Installing tools · %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ تثبيت الأدوات · %@"
+          }
+        }
+      }
+    },
+    "Interrupted. Tilawa quit during this import; its details are kept." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توقف الاستيراد. أُغلق تلاوة أثناءه، وتفاصيله محفوظة."
+          }
+        }
+      }
+    },
     "Just now" : {
       "localizations" : {
         "ar" : {
@@ -1880,12 +2493,32 @@
         }
       }
     },
+    "Known after download" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُعرف بعد التنزيل"
+          }
+        }
+      }
+    },
     "Language" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "اللغة"
+          }
+        }
+      }
+    },
+    "Larger Text" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تكبير النص"
           }
         }
       }
@@ -1906,6 +2539,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "فاتح"
+          }
+        }
+      }
+    },
+    "Link" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرابط"
           }
         }
       }
@@ -1936,6 +2579,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "جارٍ تحميل القرّاء"
+          }
+        }
+      }
+    },
+    "Manage" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدارة"
+          }
+        }
+      }
+    },
+    "Manage…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدارة…"
           }
         }
       }
@@ -2050,12 +2713,52 @@
         }
       }
     },
+    "No downloads yet" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا تنزيلات بعد"
+          }
+        }
+      }
+    },
     "No favorites yet" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "لا مفضلة بعد"
+          }
+        }
+      }
+    },
+    "No imports match" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا مستوردات مطابقة"
+          }
+        }
+      }
+    },
+    "No imports yet" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا مستوردات بعد"
+          }
+        }
+      }
+    },
+    "No limit" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بلا حد"
           }
         }
       }
@@ -2130,6 +2833,16 @@
         }
       }
     },
+    "No Text for This Recording" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يوجد نص لهذه التلاوة"
+          }
+        }
+      }
+    },
     "No upcoming surahs" : {
       "localizations" : {
         "ar" : {
@@ -2140,12 +2853,122 @@
         }
       }
     },
+    "None" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا شيء"
+          }
+        }
+      }
+    },
+    "Not enough space" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المساحة غير كافية"
+          }
+        }
+      }
+    },
+    "Not enough space on this Mac to finish the import. Nothing saved was removed." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد مساحة كافية على جهاز Mac هذا لإتمام الاستيراد. لم يُزَل أي شيء محفوظ."
+          }
+        }
+      }
+    },
+    "Not enough space on this Mac to install the import tools." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد مساحة كافية على جهاز Mac هذا لتثبيت أدوات الاستيراد."
+          }
+        }
+      }
+    },
+    "Not enough space to download" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد مساحة كافية للتنزيل"
+          }
+        }
+      }
+    },
+    "Not Imported" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يُستورد"
+          }
+        }
+      }
+    },
+    "Not installed. The first import installs them." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير مثبّتة. تُثبَّت عند أول استيراد."
+          }
+        }
+      }
+    },
+    "Nothing Is Playing" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد تلاوة"
+          }
+        }
+      }
+    },
     "Nothing listened to yet" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "لم تستمع إلى شيء بعد"
+          }
+        }
+      }
+    },
+    "Only import recordings you have permission to download." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا تستورد إلا التسجيلات المصرَّح لك بتنزيلها."
+          }
+        }
+      }
+    },
+    "Optional" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختياري"
+          }
+        }
+      }
+    },
+    "Paste a YouTube link to keep its audio on this Mac, with a title and reciter of your own." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصق رابط YouTube لحفظ صوته على جهاز Mac هذا، بعنوان وقارئ تختارهما."
           }
         }
       }
@@ -2166,6 +2989,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "إيقاف %@ مؤقتًا"
+          }
+        }
+      }
+    },
+    "Pause All" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف الكل مؤقتًا"
+          }
+        }
+      }
+    },
+    "Pause Download" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف التنزيل مؤقتًا"
+          }
+        }
+      }
+    },
+    "Paused" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "متوقف مؤقتًا"
           }
         }
       }
@@ -2200,6 +3053,16 @@
         }
       }
     },
+    "Play a surah to read along." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شغّل سورة لتقرأ مع التلاوة."
+          }
+        }
+      }
+    },
     "Play All" : {
       "localizations" : {
         "ar" : {
@@ -2216,6 +3079,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تشغيل المصحف كاملًا"
+          }
+        }
+      }
+    },
+    "Play Downloaded" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تشغيل المنزَّل"
           }
         }
       }
@@ -2290,12 +3163,32 @@
         }
       }
     },
+    "Queue" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قائمة التشغيل"
+          }
+        }
+      }
+    },
     "Queue actions for %@" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "إجراءات قائمة التشغيل لـ %@"
+          }
+        }
+      }
+    },
+    "Queued" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في الانتظار"
           }
         }
       }
@@ -2331,7 +3224,6 @@
       }
     },
     "Reciter" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -2393,12 +3285,136 @@
         }
       }
     },
+    "Reimport" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة الاستيراد"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة"
+          }
+        }
+      }
+    },
     "Remove %@ from Favorites" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "إزالة %@ من المفضلة"
+          }
+        }
+      }
+    },
+    "Remove %lld downloads?" : {
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "إزالة %lld تنزيلات؟"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "إزالة %lld تنزيلًا؟"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "إزالة تنزيل واحد؟"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "إزالة %lld تنزيل؟"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "إزالة تنزيلين؟"
+                }
+              },
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "إزالة %lld تنزيل؟"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld download?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remove %lld downloads?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Remove All Downloads…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة كل التنزيلات…"
+          }
+        }
+      }
+    },
+    "Remove Download" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة التنزيل"
+          }
+        }
+      }
+    },
+    "Remove Downloads" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة التنزيلات"
+          }
+        }
+      }
+    },
+    "Remove Downloads…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة التنزيلات…"
           }
         }
       }
@@ -2453,6 +3469,16 @@
         }
       }
     },
+    "Remove…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة…"
+          }
+        }
+      }
+    },
     "Rename" : {
       "localizations" : {
         "ar" : {
@@ -2493,6 +3519,26 @@
         }
       }
     },
+    "Repeat Surah" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تكرار السورة"
+          }
+        }
+      }
+    },
+    "Report a Mistake" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإبلاغ عن خطأ"
+          }
+        }
+      }
+    },
     "Restart Now" : {
       "localizations" : {
         "ar" : {
@@ -2513,6 +3559,26 @@
         }
       }
     },
+    "Resume All" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استئناف الكل"
+          }
+        }
+      }
+    },
+    "Resume Download" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استئناف التنزيل"
+          }
+        }
+      }
+    },
     "Retry" : {
       "localizations" : {
         "ar" : {
@@ -2523,12 +3589,62 @@
         }
       }
     },
+    "Retry Failed" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة محاولة ما تعذّر"
+          }
+        }
+      }
+    },
+    "Return to Recitation" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العودة إلى التلاوة"
+          }
+        }
+      }
+    },
     "Riwayah" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "الرواية"
+          }
+        }
+      }
+    },
+    "Save" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حفظ"
+          }
+        }
+      }
+    },
+    "Save the original M4A audio to Imports on this Mac, for offline listening." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احفظ صوت M4A الأصلي في المستوردات على جهاز Mac هذا، للاستماع دون اتصال."
+          }
+        }
+      }
+    },
+    "Saved" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المحفوظة"
           }
         }
       }
@@ -2549,6 +3665,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "البحث في السجل"
+          }
+        }
+      }
+    },
+    "Search imports" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث في المستوردات"
           }
         }
       }
@@ -2603,6 +3729,16 @@
         }
       }
     },
+    "Show" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار"
+          }
+        }
+      }
+    },
     "Show Favorites" : {
       "localizations" : {
         "ar" : {
@@ -2623,12 +3759,52 @@
         }
       }
     },
+    "Show Imports" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار المستوردات"
+          }
+        }
+      }
+    },
+    "Show in Imports" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار في المستوردات"
+          }
+        }
+      }
+    },
     "Show Queue" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "إظهار قائمة التشغيل"
+          }
+        }
+      }
+    },
+    "Show Reader" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار النص"
+          }
+        }
+      }
+    },
+    "Show Recording" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار التسجيل"
           }
         }
       }
@@ -2674,6 +3850,36 @@
         }
       }
     },
+    "Sizes appear as files arrive" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تظهر الأحجام مع وصول الملفات"
+          }
+        }
+      }
+    },
+    "Skip" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تخطي"
+          }
+        }
+      }
+    },
+    "Smaller Text" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تصغير النص"
+          }
+        }
+      }
+    },
     "Start" : {
       "localizations" : {
         "ar" : {
@@ -2685,12 +3891,41 @@
       }
     },
     "Stopped at %@" : {
-      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "توقف عند %@"
+          }
+        }
+      }
+    },
+    "Storage" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التخزين"
+          }
+        }
+      }
+    },
+    "Storage limit" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حد التخزين"
+          }
+        }
+      }
+    },
+    "Storage Settings…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعدادات التخزين…"
           }
         }
       }
@@ -2726,6 +3961,16 @@
         }
       }
     },
+    "Surahs you download are kept on this Mac and play without a connection." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السور التي تنزّلها تُحفظ على جهاز Mac هذا وتُشغَّل دون اتصال."
+          }
+        }
+      }
+    },
     "Surahs you listen to appear here, newest first, so you can pick up where you stopped." : {
       "localizations" : {
         "ar" : {
@@ -2756,12 +4001,122 @@
         }
       }
     },
+    "Text and font by the King Fahd Glorious Quran Printing Complex (Uthmanic Hafs 2.0, 2023)." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النص والخط من مجمع الملك فهد لطباعة المصحف الشريف (حفص بالرسم العثماني، الإصدار ٢٫٠، ٢٠٢٣)."
+          }
+        }
+      }
+    },
+    "Text Size" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حجم النص"
+          }
+        }
+      }
+    },
+    "That isn't a link to a YouTube video. Paste one that opens a single video." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا ليس رابطًا لفيديو على YouTube. الصق رابطًا يفتح فيديو واحدًا."
+          }
+        }
+      }
+    },
+    "That link is a playlist. Paste the link to one video in it." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الرابط لقائمة تشغيل. الصق رابط فيديو واحد منها."
+          }
+        }
+      }
+    },
     "The collection is removed. The recitations in it stay in the catalog." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "تُحذف المجموعة، وتبقى تلاواتها في الفهرس."
+          }
+        }
+      }
+    },
+    "The connection was lost." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقطع الاتصال."
+          }
+        }
+      }
+    },
+    "The download didn't finish. Try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يكتمل التنزيل. أعد المحاولة."
+          }
+        }
+      }
+    },
+    "The import didn't finish. Try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يكتمل الاستيراد. حاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "The import tools couldn't be installed. Check your connection and try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر تثبيت أدوات الاستيراد. تحقق من اتصالك وحاول مرة أخرى."
+          }
+        }
+      }
+    },
+    "The import tools couldn't be verified. Try again to install them." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر التحقق من أدوات الاستيراد. حاول مجددًا لتثبيتها."
+          }
+        }
+      }
+    },
+    "The recording is in Imports. Its collection was deleted, so it wasn't added to one." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التسجيل في المستوردات. حُذفت مجموعته، فلم يُضف إلى أي مجموعة."
+          }
+        }
+      }
+    },
+    "The text follows Hafs recordings only." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النص متاح لتلاوات رواية حفص فقط."
           }
         }
       }
@@ -2786,12 +4141,88 @@
         }
       }
     },
+    "This deletes its audio file and frees %@ on this Mac. It can't be undone." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحذف هذا ملفه الصوتي ويوفّر %@ على جهاز Mac هذا. لا يمكن التراجع عنه."
+          }
+        }
+      }
+    },
+    "This deletes its audio file and frees %@ on this Mac. It is also removed from %@. It can't be undone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This deletes its audio file and frees %1$@ on this Mac. It is also removed from %2$@. It can't be undone."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحذف هذا ملفه الصوتي ويوفّر %1$@ على جهاز Mac هذا. ويُزال أيضًا من %2$@. لا يمكن التراجع عنه."
+          }
+        }
+      }
+    },
+    "This frees %@ on this Mac. The surahs stay in your collections and history, and play over the network." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يوفّر هذا %@ على جهاز Mac هذا. تبقى السور في مجموعاتك وسجلّك، وتُشغَّل عبر الشبكة."
+          }
+        }
+      }
+    },
+    "This import’s file is missing." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملف هذا التسجيل المستورد مفقود."
+          }
+        }
+      }
+    },
+    "This Mac couldn't play the audio it received, so nothing was kept. Try another video." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر على جهاز Mac هذا تشغيل الصوت المستلَم، فلم يُحفظ شيء. جرّب فيديو آخر."
+          }
+        }
+      }
+    },
+    "This recording" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا التسجيل"
+          }
+        }
+      }
+    },
     "This recording is no longer available." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "لم يعد هذا التسجيل متاحًا."
+          }
+        }
+      }
+    },
+    "This surah can't be downloaded right now." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن تنزيل هذه السورة الآن."
           }
         }
       }
@@ -2812,6 +4243,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "هذه السورة غير متاحة في التسجيل المحدد."
+          }
+        }
+      }
+    },
+    "This video has no compatible M4A audio. Try another video." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يتضمن هذا الفيديو صوت M4A متوافقًا. جرّب فيديو آخر."
+          }
+        }
+      }
+    },
+    "This video is unavailable. Try another link." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا الفيديو غير متاح. جرّب رابطًا آخر."
+          }
+        }
+      }
+    },
+    "This video needs a sign-in, so it can't be imported. Try another link." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتطلب هذا الفيديو تسجيل الدخول، فلا يمكن استيراده. جرّب رابطًا آخر."
           }
         }
       }
@@ -2843,6 +4304,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "المدة"
+          }
+        }
+      }
+    },
+    "Title" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "العنوان"
           }
         }
       }
@@ -2898,6 +4369,26 @@
         }
       }
     },
+    "Unavailable · file missing" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير متاح · الملف مفقود"
+          }
+        }
+      }
+    },
+    "Unfinished downloads" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنزيلات غير مكتملة"
+          }
+        }
+      }
+    },
     "Up Next" : {
       "localizations" : {
         "ar" : {
@@ -2944,6 +4435,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استخدم النجمة بجانب أي سورة أو قارئ."
+          }
+        }
+      }
+    },
+    "Verifying" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التحقق"
           }
         }
       }
@@ -3023,6 +4524,16 @@
         }
       }
     },
+    "Video title" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنوان الفيديو"
+          }
+        }
+      }
+    },
     "Volume" : {
       "localizations" : {
         "ar" : {
@@ -3033,12 +4544,72 @@
         }
       }
     },
+    "Waiting for a connection" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في انتظار الاتصال"
+          }
+        }
+      }
+    },
+    "Waiting for an unmetered network" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في انتظار شبكة غير محدودة البيانات"
+          }
+        }
+      }
+    },
     "Yesterday" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "أمس"
+          }
+        }
+      }
+    },
+    "You’re offline." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنت غير متصل."
+          }
+        }
+      }
+    },
+    "You're offline. Connect to download surahs, then they play without a connection." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنت غير متصل. اتصل لتنزيل السور، ثم تُشغَّل دون اتصال."
+          }
+        }
+      }
+    },
+    "Your link is not sent until you choose Install & Import." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يُرسل رابطك حتى تختار «تثبيت واستيراد»."
+          }
+        }
+      }
+    },
+    "YouTube video" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فيديو YouTube"
           }
         }
       }

@@ -1,3 +1,4 @@
+import Combine
 import Shared
 import SwiftUI
 
@@ -45,6 +46,13 @@ final class Catalog: ObservableObject {
     private var editionSearchKeys: [CatalogKey: (arabicStyle: String, arabicRiwayah: String)] = [:]
     private var snapshotKeyCache: [String: String] = [:]
     private let library: api.QuranLibrary
+    /// The listener's imported recordings, which favorites, collections, history and the queue hold
+    /// beside the catalog's own.
+    weak var imports: Imports? {
+        // A rename or a deletion redraws every row that names the import.
+        didSet { importsChanged = imports?.$recordings.dropFirst().sink { [weak self] _ in self?.objectWillChange.send() } }
+    }
+    private var importsChanged: AnyCancellable?
 
     private static let styleOrder = ["Murattal", "Mujawwad", "Muʿallim", "مرتل", "مجود", "معلم"]
 
@@ -201,7 +209,10 @@ final class Catalog: ObservableObject {
 
     /// The catalog's current name for a saved recording's reciter, else the saved snapshot.
     func reciterName(of recording: SurahRecording) -> String {
-        reciter(of: recording)?.displayName ?? recording.displayReciterName
+        if let id = recording.importId {
+            return imports?.recording(id)?.reciter ?? String(localized: "Imported recording")
+        }
+        return reciter(of: recording)?.displayName ?? recording.displayReciterName
     }
 
     /// The catalog's short riwayah for a saved recording, else the saved snapshot's.
@@ -227,6 +238,12 @@ final class Catalog: ObservableObject {
 
     func chapter(_ id: Int32) -> Chapter? {
         chapters.indices.contains(Int(id) - 1) ? chapters[Int(id) - 1] : nil
+    }
+
+    /// The surah a saved recording names. An import has none: its title stands where the name goes.
+    func chapter(of recording: SurahRecording) -> Chapter? {
+        if let id = recording.importId { return imports?.recording(id).map { QueueItem($0).chapter } }
+        return chapter(recording.chapterId)
     }
 
     /// The edition a reciter's shortcuts play: the one their page opens on.
@@ -291,6 +308,11 @@ final class Catalog: ObservableObject {
 
     func matches(_ recording: SurahRecording, queryKey: String, queryNumber: Int32?) -> Bool {
         if queryKey.isEmpty { return true }
+        if let id = recording.importId {
+            guard let imported = imports?.recording(id) else { return false }
+            return cachedSearchKey(imported.title).contains(queryKey)
+                || imported.reciter.map { cachedSearchKey($0).contains(queryKey) } == true
+        }
         if let chapter = chapter(recording.chapterId), matches(chapter, queryKey: queryKey, queryNumber: queryNumber) {
             return true
         }
@@ -338,11 +360,14 @@ final class Catalog: ObservableObject {
     }
 
     /// A saved recording, or nil when it has left the catalog.
-    func item(for recording: SurahRecording) -> QueueItem? {
-        guard let edition = edition(of: recording),
-              edition.hasSurah(recording.chapterId),
+    func item(for recording: SurahRecording) -> QueueItem? { item(for: TrackKey(recording)) }
+
+    func item(for key: TrackKey) -> QueueItem? {
+        if let id = key.importId { return imports?.item(id) }
+        guard let edition = editionsById[CatalogKey(provider: key.provider, id: key.editionId)],
+              edition.hasSurah(key.chapterId),
               let reciter = reciter(of: edition),
-              let chapter = chapter(recording.chapterId) else { return nil }
+              let chapter = chapter(key.chapterId) else { return nil }
         return QueueItem(reciter: reciter, edition: edition, chapter: chapter)
     }
 }
@@ -377,7 +402,8 @@ extension Reciter {
 
 extension Chapter {
     var displayName: String { Interface.isArabic ? arabicName : name }
-    var secondaryName: String? { Interface.isArabic ? nil : arabicName }
+    /// An import's title stands alone: it has no second name to show beside it.
+    var secondaryName: String? { Interface.isArabic || id == 0 ? nil : arabicName }
     var spokenName: String { secondaryName.map { "\(displayName), \($0)" } ?? displayName }
 }
 

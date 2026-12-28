@@ -1,17 +1,29 @@
 import SwiftUI
 
-/// Tilawa › Settings (⌘,). General only for now: the interface language, the
-/// design's Appearance and Accent tweaks, automatic updates when Sparkle is
-/// configured, and crash reporting when this build can send reports.
+/// Tilawa › Settings (⌘,). General holds the interface language, the design's
+/// Appearance and Accent tweaks, automatic updates when Sparkle is configured,
+/// and crash reporting when this build can send reports. Storage holds what
+/// downloads and imports keep on this Mac.
 struct SettingsView: View {
     @Binding var appearance: AppearanceChoice
     @ObservedObject var updater: AppUpdater
+    let downloads: Downloads
+    let imports: Imports
+    let router: AppRouter
+
+    enum Tab: String {
+        case general, storage
+    }
+
+    /// The open tab, which a "Storage Settings…" button elsewhere sets before it opens Settings.
+    static let tabKey = "settingsTab"
+    @AppStorage(SettingsView.tabKey) private var tab = Tab.general
     @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
     @State private var language = LanguageChoice.saved
     @AppStorage(Diagnostics.consentKey) private var shareDiagnostics: Bool?
 
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             Form {
                 Section {
                     Picker("Language", selection: $language) {
@@ -74,6 +86,11 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
             .tabItem { Label("General", systemImage: "gearshape") }
+            .tag(Tab.general)
+
+            StorageSettings(downloads: downloads, imports: imports, router: router)
+                .tabItem { Label("Storage", systemImage: "internaldrive") }
+                .tag(Tab.storage)
         }
         .frame(width: 460)
         .fixedSize(horizontal: false, vertical: true)

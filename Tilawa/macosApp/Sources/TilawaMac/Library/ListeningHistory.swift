@@ -29,6 +29,9 @@ final class ListeningHistory: ObservableObject {
         sessions = LibraryWriteQueue.sync { library.sessions() }
     }
 
+    /// Reads the sessions again after the core changed them itself, as deleting an import does.
+    func reload() { sessions = LibraryWriteQueue.sync { library.sessions() } }
+
     func record(_ recording: SurahRecording, positionMs: Int64, durationMs: Int64, ayah: Int32?) {
         let playedAtMs = Int64(Date().timeIntervalSince1970 * 1000)
         if durationMs > 0 {
