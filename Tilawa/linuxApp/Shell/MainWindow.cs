@@ -41,11 +41,16 @@ internal sealed class MainWindow
     private readonly List<Gtk.ListBox> sidebarLists = [];
     private Gio.SimpleAction? previousSurahAction, nextSurahAction, previousAyahAction, nextAyahAction;
     private Gtk.Label? favoritesCountLabel;
+    private Gtk.Label? downloadsCountLabel;
     private Gtk.Box? userCollectionsSidebarSlot;
     private readonly HomePage homePage;
     private readonly RecitersPage recitersPage;
     private readonly HistoryPage historyPage;
     private readonly CollectionPage collectionPage;
+    private readonly DownloadsPage downloadsPage;
+    private readonly ImportsPage importsPage;
+    private Gtk.Label? importsCountLabel;
+    private string importsShown = "";
     // Surah rows outlive a reciter page, so opening the next reciter binds rows instead of building them.
     private readonly Stack<ReciterSurahRow> reciterRows = [];
     private readonly PlayerBar playerBar;
@@ -77,16 +82,20 @@ internal sealed class MainWindow
         var css = Gtk.CssProvider.New();
         css.LoadFromResource("/com/hashem/Tilawa/layout.css");
         Gtk.StyleContext.AddProviderForDisplay(window.GetDisplay(), css, 600);
-        lengths = new SurahLengths(nowPlaying);
+        lengths = new SurahLengths(nowPlaying, library.Downloads);
         actions = new RecordingActions(library.Catalog, library.UserLibrary, library.History, nowPlaying, lengths, key => OpenReciter(key),
-            (key, chapter) => OpenEdition(key, chapter), recording => NameCollection(adding: recording), ChangeLibrary, ScheduleDurationProbe);
+            (key, chapter) => OpenEdition(key, chapter), recording => NameCollection(adding: recording), ChangeLibrary, ScheduleDurationProbe,
+            library.Downloads, library.Imports, () => settings!.Present(), Switch, window);
+        Action<Gtk.Widget, ReciterInfo> downloadReciter = (anchor, reciter) => DownloadControls.ShowReciterPopover(anchor, reciter, actions);
         var cardActions = new ReciterCardActions(library.Catalog, library.UserLibrary, nowPlaying, library.Catalog.PreferredEdition,
-            (key, edition) => OpenReciter(key, edition), ChangeLibrary);
+            (key, edition) => OpenReciter(key, edition), ChangeLibrary, downloadReciter);
         homePage = new HomePage(actions, cardActions, Switch, Retry);
         recitersPage = new RecitersPage(library.Catalog, library.UserLibrary, nowPlaying, (key, edition) => OpenReciter(key, edition), ChangeLibrary, Retry,
-            () => router.Page.Query = search.Text_ = "");
+            () => router.Page.Query = search.Text_ = "", downloadReciter);
         historyPage = new HistoryPage(actions, () => Switch(AppRouter.Reciters), Retry);
         collectionPage = new CollectionPage(actions, Retry);
+        downloadsPage = new DownloadsPage(actions);
+        importsPage = new ImportsPage(actions);
         queue = new QueuePane(actions, () => PanelOpen("queue"));
         reader = new ReaderPane(nowPlaying, ChangeLibrary);
         playerBar = new PlayerBar(actions, window.Announce);
@@ -95,13 +104,19 @@ internal sealed class MainWindow
             playerBar.Redraw();
             reader.Redraw();
             mpris?.RefreshArtwork();
-        }, ChangeLibrary);
+        }, ChangeLibrary, library, Switch);
+        library.Announced += text => window.Announce(text, Gtk.AccessibleAnnouncementPriority.Medium);
+        library.Downloads.Changed += () =>
+        {
+            if (downloadsCountLabel != null) UpdateLabel(downloadsCountLabel, L.Number(library.Downloads.SavedCount));
+        };
 
         var sidebarHeader = Adw.HeaderBar.New();
         sidebarHeader.TitleWidget = Adw.WindowTitle.New("Tilawa", "");
         sidebarHeader.ShowEndTitleButtons = false;
         var mainMenu = MenuButton(sidebarHeader, "open-menu-symbolic", L.T("Main Menu"), (menu, item) =>
         {
+            item(menu, L.T("Import from YouTube…"), () => ImportDialogs.Ask(actions));
             item(menu, L.T("Preferences"), settings.Present);
             item(menu, L.T("Keyboard Shortcuts"), ShowShortcuts);
             item(menu, L.T("Quit"), application.Quit);
@@ -152,6 +167,7 @@ internal sealed class MainWindow
                 if (router.At(AppRouter.Reciters)) recitersPage.Search(query);
                 else if (reciterPage != null) reciterPage.Search(query);
                 else if (router.At(AppRouter.History)) historyPage.Search(query);
+                else if (router.At(AppRouter.Imports)) importsPage.Show(query);
                 else if (router.IsCollection && router.Current == null) collectionPage.Show(router.CollectionId, query, keepScroll: false);
             }
         };
@@ -167,6 +183,8 @@ internal sealed class MainWindow
         pageStack.AddNamed(recitersPage.Root, "reciters");
         pageStack.AddNamed(historyPage.Root, "history");
         pageStack.AddNamed(collectionPage.Root, "collection");
+        pageStack.AddNamed(downloadsPage.Root, "downloads");
+        pageStack.AddNamed(importsPage.Root, "imports");
         pageStack.AddNamed(reciterHost, "reciter");
 
         updateBanner.Revealed = false;
@@ -271,22 +289,45 @@ internal sealed class MainWindow
         };
         window.AddController(transportKeys);
 
-        library.Catalog.Changed += () =>
+        // The last session opens paused once both the catalog and the imports can name it.
+        void RestoreLast()
         {
-            if (library.Catalog.Loaded && !nowPlaying.CanPlay && nowPlaying.Current == null
+            if (library.Catalog.Loaded && library.Imports.IsLoaded && !nowPlaying.CanPlay && nowPlaying.Current == null
                 && library.History.Sessions.FirstOrDefault(s => library.Catalog.Resolve(s.Recording) is { } item
                     && library.History.ResumePosition(s, item) > 0) is { } last
                 && library.Catalog.Resolve(last.Recording) is { } track)
                 actions.Restore(track, last);
-            recitersPage.ResetCatalog();
+        }
+        // Home, History and collections name what they hold from the catalog and the imports.
+        void ShowLists()
+        {
             homePage.ResetCatalog();
             historyPage.MarkDirty();
             collectionPage.MarkDirty();
-            if (router.Current != null) RenderPage();
-            else if (router.Destination == AppRouter.Home) homePage.Show(ActiveScrollAdjustment?.Value ?? 0);
-            else if (router.Destination == AppRouter.Reciters) recitersPage.Show(router.Page.Query, ActiveScrollAdjustment?.Value ?? 0);
+            if (router.Current != null) return;
+            if (router.Destination == AppRouter.Home) homePage.Show(ActiveScrollAdjustment?.Value ?? 0);
             else if (router.Destination == AppRouter.History) historyPage.Show(router.Page.Query, keepScroll: true);
             else if (router.IsCollection) collectionPage.Show(router.CollectionId, router.Page.Query, keepScroll: true);
+        }
+        library.Imports.Changed += () =>
+        {
+            var imports = library.Imports;
+            if (importsCountLabel != null) UpdateLabel(importsCountLabel, L.Number(imports.Recordings.Count));
+            RestoreLast();
+            // A job's stages change nothing the other lists show.
+            var shown = string.Join('|', imports.Recordings.Select(r => $"{r.Id}/{r.Title}/{r.Reciter}/{imports.Missing.Contains(r.Id)}"));
+            if (shown == importsShown) return;
+            importsShown = shown;
+            ShowLists();
+            queue.Render();
+        };
+        library.Catalog.Changed += () =>
+        {
+            RestoreLast();
+            recitersPage.ResetCatalog();
+            ShowLists();
+            if (router.Current != null) RenderPage();
+            else if (router.Destination == AppRouter.Reciters) recitersPage.Show(router.Page.Query, ActiveScrollAdjustment?.Value ?? 0);
             if (library.Catalog.Loaded) window.Announce(L.T("Reciter catalog loaded."), Gtk.AccessibleAnnouncementPriority.Medium);
             else if (library.Catalog.Failure is { } failure) window.Announce(L.F("Catalog unavailable. {0}", failure), Gtk.AccessibleAnnouncementPriority.Medium);
         };
@@ -349,6 +390,8 @@ internal sealed class MainWindow
             AppRouter.Home => homePage.Root.Vadjustment,
             AppRouter.Reciters => recitersPage.ScrollAdjustment,
             AppRouter.History => historyPage.Root.Vadjustment,
+            AppRouter.Downloads => downloadsPage.Root.Vadjustment,
+            AppRouter.Imports => importsPage.Root.Vadjustment,
             _ when router.IsCollection => collectionPage.Root.Vadjustment,
             _ => null,
         };
@@ -357,6 +400,8 @@ internal sealed class MainWindow
         AppRouter.Home => L.T("Home"),
         AppRouter.Reciters => L.T("Reciters"),
         AppRouter.History => L.T("History"),
+        AppRouter.Downloads => L.T("Downloads"),
+        AppRouter.Imports => L.T("Imports"),
         _ => library.UserLibrary.Collections.FirstOrDefault(c => c.Id == router.CollectionId)?.Title ?? L.T("Collection")
     };
 
@@ -514,6 +559,10 @@ internal sealed class MainWindow
         favoritesSidebarList.ActivateOnSingleClick = true;
         favoritesCountLabel = AddSidebarRow(favoritesSidebarList, AppRouter.Collection(library.UserLibrary.Favorites.Id), L.T("Favorites"), "starred-symbolic",
             library.UserLibrary.Favorites.Items.Length + library.UserLibrary.Favorites.Reciters.Length);
+        downloadsCountLabel = AddSidebarRow(favoritesSidebarList, AppRouter.Downloads, L.T("Downloads"), "folder-download-symbolic",
+            library.Downloads.SavedCount);
+        importsCountLabel = AddSidebarRow(favoritesSidebarList, AppRouter.Imports, L.T("Imports"), "folder-music-symbolic",
+            library.Imports.Recordings.Count);
         sidebar.Append(favoritesSidebarList);
         sidebarLists.Add(favoritesSidebarList);
 
@@ -621,6 +670,7 @@ internal sealed class MainWindow
         {
             AppRouter.Reciters => L.T("Search reciters…"),
             AppRouter.History => L.T("Search history…"),
+            AppRouter.Imports => L.T("Search imports…"),
             _ => L.T("Filter collection…")
         };
         search.Text_ = page.Query;
@@ -652,6 +702,16 @@ internal sealed class MainWindow
         {
             pageStack.VisibleChildName = "history";
             historyPage.Show(page.Query, keepScroll: false, page.Scroll);
+        }
+        else if (router.IsDownloads)
+        {
+            pageStack.VisibleChildName = "downloads";
+            downloadsPage.Show();
+        }
+        else if (router.Destination == AppRouter.Imports)
+        {
+            pageStack.VisibleChildName = "imports";
+            importsPage.Show(page.Query);
         }
         else
         {
@@ -941,6 +1001,8 @@ internal sealed class MainWindow
         playerBar.Dispose();
         historyPage.Dispose();
         collectionPage.Dispose();
+        downloadsPage.Dispose();
+        importsPage.Dispose();
         nowPlaying.Dispose();
         lifetime.Dispose();
     }

@@ -227,9 +227,23 @@ internal sealed class Catalog(QuranLibrary core) : IDisposable
         return tracks;
     }
 
+    /// <summary>The listener's imported recordings, which favorites, collections, history and the queue hold beside surahs.</summary>
+    public Imports? Imports { get; set; }
+
+    /// <summary>The import a held recording names, whether or not its file is there.</summary>
+    public ImportEntry? Import(Recording recording) => Imports?.Named(recording.Edition.Provider);
+
     public QueueItem? Resolve(Recording saved) =>
-        Edition(saved.Edition) is { } edition && edition.Available.Contains(saved.ChapterId)
+        saved.Edition.Provider.StartsWith("import:", StringComparison.Ordinal)
+            ? Import(saved) is { } import && Imports!.PlayableFile(import) != null ? QueueItem.Imported(import) : null
+        : Edition(saved.Edition) is { } edition && edition.Available.Contains(saved.ChapterId)
         && Reciter(edition.Reciter) is { } reciter && Chapter(saved.ChapterId) is { } chapter
+        ? new(edition, chapter, reciter) : null;
+
+    /// <summary>The surah a download names, when the catalog lists it.</summary>
+    public QueueItem? Item(TrackKey key) =>
+        Edition(new(key.Provider, key.EditionId)) is { } edition && edition.Available.Contains(key.ChapterId)
+        && Reciter(edition.Reciter) is { } reciter && Chapter(key.ChapterId) is { } chapter
         ? new(edition, chapter, reciter) : null;
 
     /// <summary>Releases the edition handles and snapshot. The shared core belongs to <see cref="Library"/>.</summary>

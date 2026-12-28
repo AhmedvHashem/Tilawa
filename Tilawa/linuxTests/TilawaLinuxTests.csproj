@@ -9,5 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\linuxApp\TilawaLinux.csproj" />
+    <Compile Include="../desktopSharedTests/*.cs" Link="Shared/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

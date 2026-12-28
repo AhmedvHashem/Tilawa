@@ -327,8 +327,19 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
 
     public bool HasSync(ReciterItem reciter) => _hasSyncByReciter.Contains((reciter.Provider, reciter.Id));
 
+    /// <summary>The listener's imported recordings, which favorites, collections, history and the queue hold beside surahs.</summary>
+    public Imports? Imports { get; set; }
+
+    /// <summary>The import a held recording names, whether or not its file is there.</summary>
+    public ImportEntry? Import(Recording recording) => recording.IsImport ? Imports?.Named(recording.Provider) : null;
+
+    /// <summary>What a held recording is called: a surah's name, or an import's own title as it is now.</summary>
+    public string Title(Recording recording) => recording.IsImport ? Import(recording)?.Title ?? recording.Style
+        : Chapter(recording.ChapterId)?.DisplayName ?? L.F("Surah {0}", recording.ChapterId);
+
     /// <summary>The catalog's current name for a saved recording's reciter, else the saved snapshot.</summary>
-    public string ReciterName(Recording recording) => Reciter(recording)?.DisplayName ?? recording.DisplayReciterName;
+    public string ReciterName(Recording recording) => recording.IsImport ? Import(recording)?.Reciter ?? ""
+        : Reciter(recording)?.DisplayName ?? recording.DisplayReciterName;
 
     /// <summary>The catalog's current riwayah for a saved recording, else the saved snapshot.</summary>
     public string RiwayahShortName(Recording recording) => Edition(recording)?.RiwayahShortName ?? recording.RiwayahShortName;
@@ -345,6 +356,8 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
     public bool MatchesKey(Recording recording, string queryKey, int? chapterId = null)
     {
         if (queryKey.Length == 0) return true;
+        if (Import(recording) is { } import)
+            return Text.SearchKey(import.Title).MatchesKey(queryKey) || Text.SearchKey(import.Reciter ?? "").MatchesKey(queryKey);
         if (chapterId is int id && id == recording.ChapterId) return true;
         var reciter = Reciter(recording);
         var chapter = Chapter(recording.ChapterId);
@@ -407,10 +420,21 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
     /// <summary>A saved recording, or null when it has left the catalog.</summary>
     public QueueItem? Item(Recording recording)
     {
+        if (recording.IsImport)
+            return Import(recording) is { } import && Imports!.PlayableFile(import) != null ? QueueItem.Imported(import) : null;
         var edition = Edition(recording);
         if (edition == null || !edition.AvailableSurahs.Contains(recording.ChapterId)) return null;
         var reciter = Reciter(edition);
         var chapter = Chapter(recording.ChapterId);
+        return reciter == null || chapter == null ? null : new QueueItem(reciter, edition, chapter);
+    }
+
+    /// <summary>The surah a download is keyed by, or null when the catalog doesn't list it.</summary>
+    public QueueItem? Item(TrackKey key)
+    {
+        if (!_editionsById.TryGetValue((key.Provider, key.EditionId), out var edition) || !edition.AvailableSurahs.Contains(key.ChapterId)) return null;
+        var reciter = Reciter(edition);
+        var chapter = Chapter(key.ChapterId);
         return reciter == null || chapter == null ? null : new QueueItem(reciter, edition, chapter);
     }
 

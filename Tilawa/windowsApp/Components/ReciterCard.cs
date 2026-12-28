@@ -37,7 +37,8 @@ public sealed partial class ReciterCard : Grid
     private readonly Catalog _catalog;
     private readonly UserLibrary _library;
 
-    public ReciterCard(Catalog catalog, UserLibrary library, AppRouter router, Action<EditionItem> play)
+    /// <param name="download">Opens what can be saved of a reciter, anchored to their card.</param>
+    public ReciterCard(Catalog catalog, UserLibrary library, AppRouter router, Action<EditionItem> play, Action<FrameworkElement, ReciterItem> download)
     {
         _catalog = catalog;
         _library = library;
@@ -108,7 +109,7 @@ public sealed partial class ReciterCard : Grid
             {
                 items.Add(new MenuFlyoutSeparator());
                 items.Add(V.Item(edition.AvailableSurahs.Count == 114 ? L.T("Play Complete Muṣḥaf") : L.T("Start"), () => play(edition)));
-                items.Add(V.Item(L.T("Download"), null)); // A placeholder until downloads exist.
+                items.Add(V.Item(L.T("Download…"), () => download(this, reciter)));
             }
         });
     }

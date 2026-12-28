@@ -38,6 +38,11 @@ public sealed partial class PlayerBar : UserControl, IDisposable
     private readonly RecordingActions _actions;
     private readonly AyahLens _lens;
     private readonly StackPanel _body;
+    private readonly Grid _stopBand = V.Columns(10, "auto", "*", "auto");
+    private readonly TextBlock _stopText = V.Secondary("", 11.5);
+    private readonly Button _stopSkip;
+    private readonly Button _stopPlaySaved;
+    private OfflineStop? _shownStop;
     private QueueItem? _shownItem;
     private bool? _shownFavorite;
     private string? _shownFavoriteTitle;
@@ -150,7 +155,19 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         controls.Padding = new Thickness(16, 0, 16, 7);
         _play.HorizontalAlignment = HorizontalAlignment.Left;
         controls.Add(_play.At(0), capsule.At(1), trailing.At(2));
-        _body = V.VStack(0, time, controls, _lens);
+        // Where the queue waits at a surah that isn't on this PC, in the āyah lens's place: what
+        // happened, and the three ways on. Nothing here changes the queue's order.
+        _stopSkip = V.Button(L.T("Skip"), null, now.Skip);
+        _stopPlaySaved = V.Button(L.T("Play Downloaded"), null, now.PlayDownloaded);
+        _stopText.TextTrimming = TextTrimming.CharacterEllipsis;
+        _stopText.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetLiveSetting(_stopText, AutomationLiveSetting.Assertive);
+        var stopIcon = V.Icon(Glyph.Warning, 13, "SecondaryIcon");
+        stopIcon.VerticalAlignment = VerticalAlignment.Center;
+        _stopBand.Add(stopIcon.At(0), _stopText.At(1), V.HStack(8, V.Button(L.T("Retry"), null, now.Retry), _stopSkip, _stopPlaySaved).At(2));
+        _stopBand.Padding = new Thickness(16, 6, 16, 8);
+        _stopBand.Visibility = Visibility.Collapsed;
+        _body = V.VStack(0, time, controls, _lens, _stopBand);
         Content = new Border { Style = V.Style("PlayerBarBorder"), Child = _body };
         this.Named(L.T("Player"));
         AutomationProperties.SetLandmarkType(this, AutomationLandmarkType.Custom);
@@ -258,7 +275,8 @@ public sealed partial class PlayerBar : UserControl, IDisposable
                     HorizontalAlignment = HorizontalAlignment.Center,
                     FlowDirection = L.IsArabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
                 };
-                if (L.IsArabic)
+                // An import has no calligraphy, so its title is in the byline in every language.
+                if (L.IsArabic && item.Import == null)
                 {
                     byline.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     byline.Add(_actions.ReciterName(item.Recording, 10.5).At(0));
@@ -277,7 +295,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
                         _actions.ReciterName(item.Recording, 10.5).At(2));
                 }
                 _byline = byline;
-                _title.Content = V.VStack(1, calligraphy, byline, _error);
+                _title.Content = item.Import == null ? V.VStack(1, calligraphy, byline, _error) : V.VStack(1, byline, _error);
             }
         }
         UpdateFavorite();
@@ -311,7 +329,26 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         _previous.IsEnabled = item != null;
         _next.IsEnabled = now.NextItem != null;
         _play.IsEnabled = now.CanPlay;
-        var error = now.ErrorMessage ?? (player.State == PlaybackState.Failed ? L.T("Couldn't play this surah") : null);
+        var stop = now.Stop;
+        if (stop != _shownStop)
+        {
+            _shownStop = stop;
+            _stopBand.Visibility = stop == null ? Visibility.Collapsed : Visibility.Visible;
+            if (stop != null)
+            {
+                _stopText.Inlines.Clear();
+                _stopText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = L.F("{0} isn’t downloaded", stop.Title), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+                _stopText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run
+                {
+                    Text = "  " + (stop.IsOffline ? L.T("You’re offline.") : L.T("Could not connect.")) + " "
+                        + L.F("{0} of {1} surahs in this queue are saved on this PC.", stop.Saved, stop.Total),
+                });
+                _stopPlaySaved.IsEnabled = stop.Saved > 0;
+                FrameworkElementAutomationPeer.FromElement(_stopText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            }
+        }
+        _stopSkip.IsEnabled = now.NextItem != null;
+        var error = stop != null ? null : now.ErrorMessage ?? (player.State == PlaybackState.Failed ? L.T("Couldn't play this surah") : null);
         _error.Text = error ?? "";
         _error.Visibility = error == null ? Visibility.Collapsed : Visibility.Visible;
         if (_byline != null) _byline.Visibility = error == null ? Visibility.Visible : Visibility.Collapsed;
@@ -332,7 +369,7 @@ public sealed partial class PlayerBar : UserControl, IDisposable
         _seek.Maximum = Math.Max(player.Duration, 1);
         _updating = false;
         _duration.Text = item == null || player.Duration <= 0 ? "" : Text.ClockTime(player.Duration);
-        _lens.Visibility = item != null && (now.HasTiming || now.IsTimingLoading) ? Visibility.Visible : Visibility.Collapsed;
+        _lens.Visibility = item != null && stop == null && (now.HasTiming || now.IsTimingLoading) ? Visibility.Visible : Visibility.Collapsed;
         _lens.Refresh();
         UpdateClock();
     }

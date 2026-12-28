@@ -12,6 +12,10 @@
 
   <ItemGroup>
     <Using Include="Tilawa.Core.Domain.Model" />
+    <!-- Downloads and imports: the code Windows and Linux share. It reads interface text through L. -->
+    <Compile Include="../desktopShared/**/*.cs" Link="Shared/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Using Include="Tilawa.Desktop" />
+    <Using Include="Tilawa.Linux.L" Alias="L" />
     <PackageReference Include="GirCore.Adw-1" Version="0.8.1" />
     <PackageReference Include="GirCore.GstPbutils-1.0" Version="0.8.1" />
     <PackageReference Include="Tilawa.Core" Version="0.2.0" />

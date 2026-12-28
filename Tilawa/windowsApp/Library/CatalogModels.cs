@@ -77,6 +77,16 @@ public sealed class ReciterItem
     /// <summary>The Arabic name beside the display name; none in the Arabic interface.</summary>
     public string? SecondaryName => null;
 
+    /// <summary>A reciter under the names a saved surah kept.</summary>
+    internal static ReciterItem From(RecordingNames names) => new()
+    {
+        Id = names.ReciterId,
+        Name = names.ReciterName,
+        ArabicName = names.ReciterArabicName ?? names.ReciterName,
+        Provider = names.Provider,
+        ArtworkName = names.ReciterArabicName ?? names.ReciterName,
+    };
+
     internal static ReciterItem From(Reciter reciter)
     {
         var name = reciter.Name;
@@ -119,6 +129,31 @@ public sealed class EditionItem
         IsFeatured = native.IsFeatured;
         Provider = native.Provider;
         Revision = native.Revision;
+
+        StyleKey = Text.SearchKey(Style);
+        ArabicStyleKey = Text.SearchKey(ArabicStyle);
+        RiwayahNameKey = Text.SearchKey(RiwayahName);
+        ArabicRiwayahKey = Text.SearchKey(ArabicRiwayah);
+        RiwayahDisplayKey = L.IsArabic ? ArabicRiwayahKey : RiwayahNameKey;
+    }
+
+    /// <summary>An edition under the names a saved surah kept: enough to list and play it without the catalog.</summary>
+    internal EditionItem(RecordingNames names, bool hasTiming)
+    {
+        Id = names.EditionId;
+        ReciterId = names.ReciterId;
+        RiwayahName = names.Riwayah;
+        ArabicRiwayah = names.ArabicRiwayah ?? names.Riwayah;
+        RiwayahDisplayName = L.IsArabic ? ArabicRiwayah : RiwayahName;
+        RiwayahShortName = Text.ShortRiwayah(RiwayahDisplayName);
+        Style = names.Style;
+        ArabicStyle = names.ArabicStyle ?? names.Style;
+        RecordingName = L.Digits(DisplayStyle);
+        ServerBaseUrl = "";
+        AvailableSurahs = new SurahBitSet(0, 0);
+        HasTiming = hasTiming;
+        Provider = names.Provider;
+        Revision = names.Revision ?? "";
 
         StyleKey = Text.SearchKey(Style);
         ArabicStyleKey = Text.SearchKey(ArabicStyle);

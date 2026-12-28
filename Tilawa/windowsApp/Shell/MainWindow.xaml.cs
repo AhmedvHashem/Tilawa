@@ -15,6 +15,7 @@ using Windows.System;
 using TilawaWindows.Components;
 using TilawaWindows.DesignSystem;
 using TilawaWindows.Features.Collections;
+using TilawaWindows.Features.Downloads;
 using TilawaWindows.Features.History;
 using TilawaWindows.Features.Home;
 using TilawaWindows.Features.Player;
@@ -38,6 +39,8 @@ public sealed partial class MainWindow : Window
     private readonly List<NavigationViewItem> _collectionNavItems = [];
     private readonly List<string> _collectionIds = [];
     private readonly NavigationViewItem _favoritesItem = new();
+    private readonly NavigationViewItem _downloadsItem = new();
+    private readonly NavigationViewItem _importsItem = new();
     private readonly Button _updateBannerButton = new();
     private readonly PlayerBar _playerBar;
     private readonly QueuePane _queuePane;
@@ -59,7 +62,8 @@ public sealed partial class MainWindow : Window
     public MainWindow(AppDependencies app)
     {
         _app = app;
-        _actions = new RecordingActions(app.Catalog, app.UserLibrary, app.NowPlaying, app.Router);
+        _actions = new RecordingActions(app.Catalog, app.UserLibrary, app.NowPlaying, app.Router, app.Downloads, app.Imports, app.History,
+            () => Content.XamlRoot);
         _queueToggle = new QueueToggle(app.Router, app.NowPlaying);
         InitializeComponent();
         if (L.IsArabic) Root.FlowDirection = FlowDirection.RightToLeft;
@@ -142,6 +146,10 @@ public sealed partial class MainWindow : Window
         _updateBannerButton.Click += (_, _) => _ = _app.Updates.ApplyUpdateAsync();
         UpdateBanner.ActionButton = _updateBannerButton;
         BuildNavigation();
+        // One spoken line per download change that matters.
+        _app.Announced += text => Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(Root)?.RaiseNotificationEvent(
+            Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationKind.ActionCompleted,
+            Microsoft.UI.Xaml.Automation.Peers.AutomationNotificationProcessing.MostRecent, text, "Downloads");
 
         var router = _app.Router;
         router.Changed += Sync;
@@ -361,8 +369,26 @@ public sealed partial class MainWindow : Window
         _favoritesItem.Tag = Destination.Collection(_app.UserLibrary.Favorites.Id);
         _favoritesItem.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         Nav.MenuItems.Add(_favoritesItem);
+        _downloadsItem.Icon = new FontIcon { Glyph = Glyph.Download };
+        _downloadsItem.Tag = Destination.Downloads;
+        _downloadsItem.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        Nav.MenuItems.Add(_downloadsItem);
+        _app.Downloads.Changed += LabelDownloads;
+        LabelDownloads();
+        _importsItem.Icon = new FontIcon { Glyph = Glyph.Music };
+        _importsItem.Tag = Destination.Imports;
+        _importsItem.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        Nav.MenuItems.Add(_importsItem);
+        _app.Imports.Changed += LabelImports;
+        LabelImports();
         BuildCollections();
     }
+
+    /// <summary>Downloads with the number of surahs saved on this PC.</summary>
+    private void LabelDownloads() => SetLabel(_downloadsItem, L.T("Downloads"), _app.Downloads.SavedCount);
+
+    /// <summary>Imports with the number of recordings kept on this PC.</summary>
+    private void LabelImports() => SetLabel(_importsItem, L.T("Imports"), _app.Imports.Recordings.Count);
 
     private static NavigationViewItem NavItem(string title, string glyph, Destination destination) => new()
     {
@@ -575,14 +601,17 @@ public sealed partial class MainWindow : Window
 
     private ReciterGrid CreateReciterGrid() => new(() => new ReciterCard(
         _app.Catalog, _app.UserLibrary, _app.Router,
-        edition => _app.NowPlaying.Play(_app.Catalog.Queue(edition))));
+        edition => _app.NowPlaying.Play(_app.Catalog.Queue(edition)),
+        (card, reciter) => DownloadControls.ShowReciterFlyout(card, reciter, _actions)));
 
     private PageView? RootPage(Destination destination) => destination.Kind switch
     {
         "home" => new HomePage(_actions, _app.History, CreateReciterGrid),
         "reciters" => new RecitersPage(_app.Catalog, _app.UserLibrary, CreateReciterGrid()),
         "history" => new HistoryPage(_actions, _app.History),
-        "settings" => new SettingsPage(_app.Preferences, _app.Updates, _app.SaveBeforeExit),
+        "downloads" => new DownloadsPage(_actions),
+        "imports" => new Features.Imports.ImportsPage(_actions),
+        "settings" => new SettingsPage(_app.Preferences, _app.Updates, _app.SaveBeforeExit, _app.Downloads, _app.Imports, _app.Router),
         "collection" when _app.UserLibrary.Collection(destination.CollectionId!) != null => new CollectionPage(destination.CollectionId!, _actions),
         _ => null,
     };

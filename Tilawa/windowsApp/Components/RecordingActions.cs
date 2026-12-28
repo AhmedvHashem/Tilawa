@@ -11,8 +11,12 @@ using TilawaWindows.Shell;
 namespace TilawaWindows.Components;
 
 /// <summary>What can be done with one recording, wherever it is listed: its menu and the links in its byline.</summary>
-public sealed record RecordingActions(Catalog Catalog, UserLibrary Library, NowPlaying NowPlaying, AppRouter Router)
+public sealed record RecordingActions(Catalog Catalog, UserLibrary Library, NowPlaying NowPlaying, AppRouter Router, Downloads Downloads,
+    Imports Imports, ListeningHistory History, Func<XamlRoot?> Root)
 {
+    /// <summary>Settings, where the storage limit and the network setting are.</summary>
+    public void OpenStorage() => Router.Destination = Destination.Settings;
+
     public void Menu(IList<MenuFlyoutItemBase> items, Recording recording, Action? play,
         string? collectionId = null, bool queueInsertion = true)
     {
@@ -27,9 +31,14 @@ public sealed record RecordingActions(Catalog Catalog, UserLibrary Library, NowP
             items.Add(V.Item(L.T("Add to Queue"), item == null ? null : () => NowPlaying.Enqueue(item)));
         }
         items.Add(new MenuFlyoutSeparator());
-        items.Add(V.Item(L.T("Go to Reciter"), reciter == null ? null : () => Router.OpenReciter(reciter)));
-        items.Add(V.Item(L.T("Go to Recording"), edition == null ? null : () => Router.OpenRecording(edition, recording.ChapterId)));
-        items.Add(new MenuFlyoutSeparator());
+        if (!recording.IsImport)
+        {
+            items.Add(V.Item(L.T("Go to Reciter"), reciter == null ? null : () => Router.OpenReciter(reciter)));
+            items.Add(V.Item(L.T("Go to Recording"), edition == null ? null : () => Router.OpenRecording(edition, recording.ChapterId)));
+            items.Add(new MenuFlyoutSeparator());
+            DownloadControls.AddTo(items, this, recording);
+            items.Add(new MenuFlyoutSeparator());
+        }
         items.Add(V.Item(Library.IsFavorite(recording) ? L.T("Remove from Favorites") : L.T("Add to Favorites"),
             () => Library.ToggleFavorite(recording)));
         var collections = new MenuFlyoutSubItem { Text = L.T("Add to Collection") };
@@ -46,13 +55,30 @@ public sealed record RecordingActions(Catalog Catalog, UserLibrary Library, NowP
             items.Add(new MenuFlyoutSeparator());
             items.Add(V.Item(L.T("Remove from Collection"), () => Library.Remove(recording, collectionId)));
         }
+        if (Catalog.Import(recording) is not { } import) return;
+        // An import's own names, its place and its end, wherever it is listed.
+        items.Add(new MenuFlyoutSeparator());
+        items.Add(V.Item(L.T("Edit Details…"), () => Features.Imports.ImportDialogs.Edit(this, import)));
+        items.Add(V.Item(L.T("Show in Imports"), () => Router.OpenRoot(Destination.Imports)));
+        // Its file is gone: bring it back from the same video, or let the entry go.
+        if (Imports.PlayableFile(import) == null)
+            items.Add(V.Item(L.T("Reimport"), () => Imports.Reimport(import), Imports.Job?.IsRunning != true));
+        items.Add(new MenuFlyoutSeparator());
+        items.Add(V.Item(L.T("Delete from Library…"), () => Features.Imports.ImportDialogs.ConfirmDelete(this, import)));
     }
+
+    /// <summary>Why a held recording can't play: it left the catalog, or an import's file is gone.</summary>
+    public static string Unavailable(Recording recording) => recording.IsImport ? L.T("Unavailable · file missing") : L.T("Unavailable");
+
+    /// <summary>The reciter's name when the catalog has no page for them; an import with none says what it is.</summary>
+    private string PlainReciter(Recording recording) =>
+        Catalog.ReciterName(recording) is { Length: > 0 } name ? name : recording.DisplayStyle;
 
     /// <summary>The reciter's name, linking to their page, with the Arabic name after it.</summary>
     public FrameworkElement ReciterName(Recording recording, double size = 11.5) =>
         Catalog.Reciter(recording) is { } reciter
             ? V.WithArabic(V.Link(reciter.DisplayName, () => Router.OpenReciter(reciter), size), reciter.SecondaryName, size + 1)
-            : V.Secondary(recording.DisplayReciterName, size);
+            : V.Secondary(PlainReciter(recording), size);
 
     /// <summary>
     /// "Reciter · Style", each linking to its page. In a narrow cell the reciter's name trims;
@@ -77,10 +103,10 @@ public sealed record RecordingActions(Catalog Catalog, UserLibrary Library, NowP
             }
             Place(part, trims);
         }
-        if (unavailable) Add(V.Secondary(L.T("Unavailable"), size));
-        Add(Catalog.Reciter(recording) is { } reciter
-            ? V.Link(reciter.DisplayName, () => Router.OpenReciter(reciter), size)
-            : V.Secondary(recording.DisplayReciterName, size), trims: true);
+        if (unavailable) Add(V.Secondary(Unavailable(recording), size));
+        // An import with no reciter has only its kind to show.
+        if (Catalog.Reciter(recording) is { } reciter) Add(V.Link(reciter.DisplayName, () => Router.OpenReciter(reciter), size), trims: true);
+        else if (Catalog.ReciterName(recording) is { Length: > 0 } name) Add(V.Secondary(name, size), trims: true);
         Add(Catalog.Edition(recording) is { } edition
             ? V.Link(edition.RecordingName, () => Router.OpenRecording(edition, recording.ChapterId), size)
             : V.Secondary(recording.DisplayStyle, size));

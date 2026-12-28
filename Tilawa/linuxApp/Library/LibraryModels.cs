@@ -8,6 +8,14 @@ internal sealed record Recording(
 {
     public (CatalogKey Edition, int Chapter) Key => (Edition, ChapterId);
 
+    /// <summary>The surah as the downloads engine names it.</summary>
+    public TrackKey DownloadKey => new(Edition.Provider, Edition.Id, ChapterId);
+    public RecordingNames Names => new(Edition.Provider, Edition.Id, ChapterId, Reciter.Id, ReciterName, Style, Riwayah, Revision,
+        ReciterArabicName, ArabicStyle, ArabicRiwayah);
+    public static Recording From(RecordingNames names) => new(
+        new(names.Provider, names.EditionId), names.ChapterId, new(names.Provider, names.ReciterId),
+        names.ReciterName, names.Style, names.Riwayah, names.Revision, names.ReciterArabicName, names.ArabicStyle, names.ArabicRiwayah);
+
     // Recordings saved before the Arabic interface have no Arabic snapshots and show in English.
     public string DisplayReciterName => L.IsArabic ? ReciterArabicName ?? ReciterName : ReciterName;
     public string DisplayStyle => L.IsArabic ? ArabicStyle ?? Style : Style;

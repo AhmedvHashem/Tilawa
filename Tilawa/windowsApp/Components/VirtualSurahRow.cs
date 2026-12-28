@@ -91,6 +91,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
     private readonly TextBlock _trailingText = V.Secondary("", 11.5);
     private readonly TextBlock _length = V.Secondary("");
     private readonly Button _more;
+    private readonly DownloadBadge _download = new();
 
     private ListViewItem? _container;
     private SurahRowModel? _model;
@@ -162,7 +163,10 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         ContextFlyout = flyout;
         _more = V.MoreButton(flyout, L.T("More actions"));
 
-        _cells = V.Columns(10, "auto", NumberPlayButton.Size, "*", "*", "auto", 52, "auto", 28);
+        _cells = V.Columns(10, "auto", NumberPlayButton.Size, "*", "*", "auto", 52, "auto", 28, 28);
+        PointerEntered += (_, _) => _download.RowHovered = true;
+        PointerExited += (_, _) => _download.RowHovered = false;
+        PointerCanceled += (_, _) => _download.RowHovered = false;
         _cells.SizeChanged += (_, _) => LayoutCollectionColumns();
         _cells.Padding = new Thickness(14, 6, 14, 6);
         _cells.ColumnDefinitions[2].Width = new GridLength(2, GridUnitType.Star);
@@ -176,7 +180,8 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
             _collectionMeta.At(4),
             _length.At(5),
             _trailingText.At(6),
-            _more.At(7),
+            _download.At(7),
+            _more.At(8),
         ];
         foreach (var cell in cells)
         {
@@ -202,7 +207,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         }
         else _cells.RowDefinitions.Clear();
         foreach (var cell in _cells.Children.OfType<FrameworkElement>())
-            if (Grid.GetColumn(cell) is 0 or 1 or 7) Grid.SetRowSpan(cell, compact ? 2 : 1);
+            if (Grid.GetColumn(cell) is 0 or 1 or 7 or 8) Grid.SetRowSpan(cell, compact ? 2 : 1);
         Grid.SetRow(_collectionMeta, compact ? 1 : 0);
         Grid.SetColumn(_collectionMeta, compact ? 2 : 4);
         Grid.SetColumnSpan(_collectionMeta, compact ? 5 : 1);
@@ -276,7 +281,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
             if (model.Play == null)
             {
                 _recordingEdition = null;
-                _recordingText.Text = L.T("Unavailable");
+                _recordingText.Text = RecordingActions.Unavailable(model.Recording);
                 _recordingHost.Content = _recordingText;
             }
             else if (_actions.Catalog.Edition(model.Recording) is { } edition)
@@ -316,7 +321,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
             else
             {
                 _detailReciter = null;
-                _detailReciterPlain.Text = model.Recording.DisplayReciterName;
+                _detailReciterPlain.Text = _actions.Catalog.ReciterName(model.Recording);
                 _detailHost.Content = _detailReciterPlain;
             }
         }
@@ -348,6 +353,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
 
         AutomationProperties.SetName(container, model.Arabic == null ? model.Title : $"{model.Title}, {model.Arabic}");
         AutomationProperties.SetName(_more, L.F("More actions for {0}", model.Title));
+        _download.Bind(model.Recording, model.Title, actions);
 
         Refresh();
 
@@ -374,6 +380,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
     public void Unbind()
     {
         CancelLength();
+        _download.Unbind();
         _container = null;
         _model = null;
         _detailReciter = null;
@@ -397,6 +404,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
     public void Refresh()
     {
         if (_model is not { } model) return;
+        _download.Refresh();
         var isCurrent = _actions.NowPlaying.IsCurrent(model.Recording);
         var canPause = isCurrent && _actions.NowPlaying.Player.IsActive;
         var isFavorite = _actions.Library.IsFavorite(model.Recording);

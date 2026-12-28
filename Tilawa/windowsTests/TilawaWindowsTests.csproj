@@ -14,5 +14,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\windowsApp\TilawaWindows.csproj" />
+    <Compile Include="..\desktopSharedTests\*.cs" Link="Shared\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

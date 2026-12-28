@@ -21,6 +21,7 @@ internal sealed class ReciterSurahRow
     private readonly SecondaryNameView secondaryName;
     private readonly Gtk.Label ayatLabel;
     private readonly Gtk.MenuButton menu;
+    private readonly DownloadBadge download;
 
     public Gtk.Box Root { get; }
     public Gtk.Label DurationLabel { get; }
@@ -80,6 +81,9 @@ internal sealed class ReciterSurahRow
         DurationLabel.Ellipsize = Pango.EllipsizeMode.None;
         line.Append(DurationLabel);
 
+        download = new DownloadBadge(actions);
+        line.Append(download.Widget);
+
         menu = MenuButton(Root, "view-more-symbolic", "", (model, item) =>
         {
             if (rowState.Track is not { } track || !rowState.App.TryGetTarget(out var app)) return;
@@ -121,6 +125,7 @@ internal sealed class ReciterSurahRow
         menu.TooltipText = L.F("Actions for {0}", name);
         AccessibleName(menu, menu.TooltipText);
         UpdateLabel(DurationLabel, app.Lengths.Time(track));
+        download.Bind(track.Recording, name);
 
         RefreshFavorite();
         RefreshPlayback();
@@ -129,6 +134,7 @@ internal sealed class ReciterSurahRow
     public void Unbind()
     {
         state.Track = null;
+        download.Unbind();
         state.Queue = [];
         state.QueueIndex = 0;
     }

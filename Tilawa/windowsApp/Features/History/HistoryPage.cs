@@ -169,7 +169,7 @@ public sealed partial class HistoryPage : PageView
                 var recording = session.Recording;
                 var chapter = catalog.Chapter(recording.ChapterId);
                 var isAvailable = catalog.Item(recording) != null;
-                var title = chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId);
+                var title = catalog.Title(recording);
                 var riwayah = isAvailable ? catalog.RiwayahShortName(recording) : "";
                 Action? play = isAvailable ? () => _actions.NowPlaying.Resume(_actions.Catalog, session) : null;
                 nextModels.Add(new HistoryRowModel(

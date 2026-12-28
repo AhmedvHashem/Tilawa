@@ -9,6 +9,7 @@ internal sealed class SurahLengths : IDisposable
     private readonly record struct Key(CatalogKey Edition, int Chapter, string Revision);
 
     private readonly NowPlaying nowPlaying;
+    private readonly Downloads downloads;
     private readonly CancellationTokenSource lifetime = new();
     private readonly Dictionary<Key, long> known = [];
     private readonly Dictionary<string, Key> pendingByUri = [];
@@ -18,24 +19,31 @@ internal sealed class SurahLengths : IDisposable
     /// <summary>A length became known, or a read ended and another can start.</summary>
     public event Action? Changed;
 
-    public SurahLengths(NowPlaying nowPlaying)
+    public SurahLengths(NowPlaying nowPlaying, Downloads downloads)
     {
         this.nowPlaying = nowPlaying;
+        this.downloads = downloads;
         nowPlaying.ClockChanged += Measure;
     }
 
     public bool Busy => pendingByUri.Count >= 2;
 
     /// <summary>The length as text, or empty while it is unknown.</summary>
-    public string Time(QueueItem item) => known.TryGetValue(KeyOf(item), out var length) && length > 0 ? Text.Time(length) : "";
+    public string Time(QueueItem item) => item.Import is { } import ? Text.Time(import.DurationMs)
+        : known.TryGetValue(KeyOf(item), out var length) && length > 0 ? Text.Time(length) : "";
 
     /// <summary>Starts reading the length unless it is known, already being read, or failed recently. Returns whether it started.</summary>
     public bool Probe(QueueItem item)
     {
         var key = KeyOf(item);
+        // An import's length was measured when it came in.
+        if (item.Import != null) return false;
         if (Busy || known.ContainsKey(key) || pending.Contains(key) || lifetime.IsCancellationRequested) return false;
         if (failedUntil.TryGetValue(key, out var retryAt) && Environment.TickCount64 < retryAt) return false;
-        var uri = item.Edition.Core.AudioUrl(item.Chapter.Id);
+        // A saved copy is read from its file, with no connection. One opened from Downloads has nothing else to read.
+        var saved = item.PlaysSavedCopy || downloads.IsSaved(item.Recording.DownloadKey) ? downloads.SavedFile(item.Recording.DownloadKey) : null;
+        if (saved == null && item.PlaysSavedCopy) return false;
+        var uri = saved ?? item.Edition.Core.AudioUrl(item.Chapter.Id);
         if (pendingByUri.ContainsKey(uri)) return false;
         pendingByUri[uri] = key;
         pending.Add(key);

@@ -132,11 +132,6 @@ public static class V
         return button;
     }
 
-    /// <summary>A placeholder until downloads exist: an icon button shaped like the favorite star, always disabled.</summary>
-    public static Button DownloadButton() =>
-        new Button { Style = Style("StarButton"), Width = 32, Height = 32, Content = Icon(Glyph.Download, 13), IsEnabled = false }
-            .Tip(L.T("Download"));
-
     /// <summary>A 4px capability tag: Verse Sync in the accent, Full Audio neutral.</summary>
     public static Border Tag(string text, bool accent = true, UIElement? icon = null)
     {

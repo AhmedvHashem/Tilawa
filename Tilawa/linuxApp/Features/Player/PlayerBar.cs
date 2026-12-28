@@ -32,6 +32,7 @@ internal sealed class PlayerBar : IDisposable
     private Gtk.Widget? playerByline;
     private string announcedStatus = "";
     private Guid? playerIdentity;
+    private QueueItem? playerItem;
     private bool updatingSeek;
     private double displayedSeek = -1;
     private int? previousChapterId;
@@ -47,6 +48,11 @@ internal sealed class PlayerBar : IDisposable
     private Gtk.Button previousAyah = null!;
     private Gtk.Button nextAyah = null!;
     private bool draggingSeek;
+    // The queue stopped at a surah that isn't saved: what happened, then Retry, Skip and Play Downloaded.
+    private readonly Gtk.Box stopBand = Horizontal(10);
+    private readonly Gtk.Label stopText = Label("", wrap: true);
+    private Gtk.Button stopSkip = null!;
+    private Gtk.Button stopPlaySaved = null!;
     private Guid? seekIdentity;
 
     public Gtk.Box Root { get; } = Vertical(0);
@@ -263,6 +269,29 @@ internal sealed class PlayerBar : IDisposable
         Root.Append(time);
         Root.Append(controls);
         Root.Append(lensContainer);
+
+        var stopIcon = Gtk.Image.NewFromIconName("network-offline-symbolic");
+        stopIcon.AddCssClass("warning");
+        stopText.Hexpand = true;
+        stopText.Xalign = 0;
+        stopSkip = Gtk.Button.NewWithLabel(L.T("Skip"));
+        stopSkip.OnClicked += (_, _) => nowPlaying.Skip();
+        stopPlaySaved = Gtk.Button.NewWithLabel(L.T("Play Downloaded"));
+        stopPlaySaved.OnClicked += (_, _) => nowPlaying.PlayDownloaded();
+        var stopRetry = Gtk.Button.NewWithLabel(L.T("Retry"));
+        stopRetry.OnClicked += (_, _) => nowPlaying.Play();
+        stopBand.Append(stopIcon);
+        stopBand.Append(stopText);
+        foreach (var button in new[] { stopRetry, stopSkip, stopPlaySaved })
+        {
+            button.Valign = Gtk.Align.Center;
+            stopBand.Append(button);
+        }
+        stopBand.MarginStart = stopBand.MarginEnd = 16;
+        stopBand.MarginTop = 2;
+        stopBand.MarginBottom = 8;
+        stopBand.Visible = false;
+        Root.Append(stopBand);
         playbackChanged = () => { if (weakSelf.TryGetTarget(out var self)) self.Refresh(); };
         clockChanged = () => { if (weakSelf.TryGetTarget(out var self)) self.UpdateClock(); };
         libraryChanged = () => { if (weakSelf.TryGetTarget(out var self)) self.RefreshFavorite(); };
@@ -318,11 +347,14 @@ internal sealed class PlayerBar : IDisposable
     private void Refresh()
     {
         var entry = nowPlaying.Current;
-        playerCurrentLink.Visible = entry != null;
-        if (playerIdentity != entry?.Id || playerNames.GetFirstChild() == null)
+        // An import has no calligraphy: its title is in the byline.
+        playerCurrentLink.Visible = entry != null && entry.Item.Import == null;
+        // An import renamed while it plays is the same entry under new names.
+        if (playerIdentity != entry?.Id || playerItem != entry?.Item || playerNames.GetFirstChild() == null)
         {
-            draggingSeek = false;
+            if (playerIdentity != entry?.Id) draggingSeek = false;
             playerIdentity = entry?.Id;
+            playerItem = entry?.Item;
             for (var child = playerNames.GetFirstChild(); child != null; child = playerNames.GetFirstChild()) playerNames.Remove(child);
             var recording = entry?.Item.Recording;
 
@@ -343,7 +375,7 @@ internal sealed class PlayerBar : IDisposable
                 byline.AddCssClass("caption");
                 byline.AddCssClass("dimmed");
                 byline.Halign = Gtk.Align.Center;
-                if (!L.IsArabic)
+                if (!L.IsArabic || entry.Item.Import != null)
                 {
                     byline.Append(app.EditionLink(recording, surah));
                     byline.Append(Label("·"));
@@ -356,7 +388,19 @@ internal sealed class PlayerBar : IDisposable
         }
 
         var failed = nowPlaying.Player.State == PlaybackState.Failed;
-        var error = failed ? nowPlaying.Player.Error ?? L.T("Playback failed") : null;
+        var stop = failed ? nowPlaying.Stopped : null;
+        stopBand.Visible = stop != null;
+        var stopMessage = stop == null ? null
+            : L.F("{0} isn’t downloaded", stop.Title) + " · " + (stop.IsOffline ? L.T("You’re offline.") : L.T("Could not connect.")) + " "
+                + L.F("{0} of {1} surahs in this queue are saved on this computer.", stop.Saved, stop.Total);
+        if (stop != null)
+        {
+            UpdateLabel(stopText, stopMessage!);
+            stopSkip.Sensitive = nowPlaying.CanNextSurah;
+            stopPlaySaved.Visible = stop.Saved > 0;
+        }
+        // The band says what happened, so the pager keeps the byline.
+        var error = failed && stop == null ? nowPlaying.Player.Error ?? L.T("Playback failed") : null;
         playerError.Label_ = error ?? "";
         playerError.TooltipText = error;
         playerError.Visible = error != null;
@@ -365,7 +409,7 @@ internal sealed class PlayerBar : IDisposable
         {
             PlaybackState.Interrupted => L.T("Playback interrupted"),
             PlaybackState.Ended => L.T("Playback ended"),
-            PlaybackState.Failed => error!,
+            PlaybackState.Failed => error ?? stopMessage!,
             _ => ""
         };
         if (announcement != announcedStatus)
@@ -374,7 +418,7 @@ internal sealed class PlayerBar : IDisposable
             if (failed) announce(announcement, Gtk.AccessibleAnnouncementPriority.High);
             else if (announcement.Length > 0) announce(announcement, Gtk.AccessibleAnnouncementPriority.Medium);
         }
-        playerRetry.Visible = failed && nowPlaying.Player.Retryable;
+        playerRetry.Visible = failed && stop == null && nowPlaying.Player.Retryable;
         // Loading shows a spinner inside Play, as on macOS and Windows.
         var loading = nowPlaying.Player.State is PlaybackState.Preparing or PlaybackState.Buffering;
         if (loading)

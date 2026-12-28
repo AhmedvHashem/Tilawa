@@ -86,6 +86,13 @@ public abstract partial class PageView : UserControl, IDisposable
     protected void WatchHistory(ListeningHistory history, Action handler) =>
         Watch(h => history.Changed += h, h => history.Changed -= h, handler);
 
+    /// <summary>A surah was saved or removed, or a transfer changed state or moved on.</summary>
+    protected void WatchDownloads(Downloads downloads, Action handler)
+    {
+        Watch(h => downloads.Changed += h, h => downloads.Changed -= h, handler);
+        Watch(h => downloads.ProgressChanged += h, h => downloads.ProgressChanged -= h, handler);
+    }
+
     // Saved pages stay usable when the catalog is offline.
     protected InfoBar LibraryCatalogNotice(Catalog catalog)
     {

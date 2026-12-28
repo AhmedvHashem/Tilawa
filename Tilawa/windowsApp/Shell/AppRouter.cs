@@ -13,6 +13,8 @@ public sealed record Destination(string Kind, string? CollectionId = null)
     public static readonly Destination Reciters = new("reciters");
     public static readonly Destination History = new("history");
     public static readonly Destination Settings = new("settings");
+    public static readonly Destination Downloads = new("downloads");
+    public static readonly Destination Imports = new("imports");
     public static Destination Collection(string id) => new("collection", id);
 }
 
@@ -111,6 +113,12 @@ public sealed class AppRouter(Catalog catalog)
 
     public void OpenRecording(EditionItem edition, int? chapterId = null)
     {
+        // An import's place is the Imports page.
+        if (edition.Provider.StartsWith(LibraryModels.ImportProvider, StringComparison.Ordinal))
+        {
+            OpenRoot(Destination.Imports);
+            return;
+        }
         if (catalog.Reciter(edition) is not { } reciter) return;
         var target = _destination == Destination.Settings ? Destination.Home : _destination;
         _recordingLink = new RecordingLink(target, edition, chapterId);

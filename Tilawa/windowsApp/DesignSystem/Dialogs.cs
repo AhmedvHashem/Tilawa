@@ -45,7 +45,7 @@ public static class Dialogs
         return await Show(dialog) == ContentDialogResult.Primary ? box.Text.Trim() : null;
     }
 
-    private static ContentDialog Dialog(XamlRoot root, string title, string primary) => new()
+    internal static ContentDialog Dialog(XamlRoot root, string title, string primary) => new()
     {
         XamlRoot = root,
         Title = title,
@@ -56,7 +56,7 @@ public static class Dialogs
         Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"],
     };
 
-    private static async Task<ContentDialogResult> Show(ContentDialog dialog)
+    internal static async Task<ContentDialogResult> Show(ContentDialog dialog)
     {
         // Only one dialog can be open in a window.
         if (_isOpen) return ContentDialogResult.None;

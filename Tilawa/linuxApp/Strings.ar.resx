@@ -5,6 +5,7 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="A live or upcoming video can't be imported. Try again once it has ended, or use another link." xml:space="preserve"><value>لا يمكن استيراد بث مباشر أو فيديو لم يبدأ بعد. حاول مجددًا بعد انتهائه، أو استخدم رابطًا آخر.</value></data>
   <data name="A new version of Tilawa is available." xml:space="preserve"><value>يتوفر إصدار جديد من تلاوة.</value></data>
   <data name="Accent Color" xml:space="preserve"><value>لون التمييز</value></data>
   <data name="Actions for {0}" xml:space="preserve"><value>إجراءات {0}</value></data>
@@ -17,6 +18,9 @@
   <data name="All Reciters" xml:space="preserve"><value>كل القرّاء</value></data>
   <data name="All recordings" xml:space="preserve"><value>كل التسجيلات</value></data>
   <data name="All riwayat" xml:space="preserve"><value>كل الروايات</value></data>
+  <data name="Allow Once" xml:space="preserve"><value>السماح هذه المرة</value></data>
+  <data name="Already in Imports. Same video, so nothing is copied." xml:space="preserve"><value>موجود في المستوردات. الفيديو نفسه، فلن يُنسخ شيء.</value></data>
+  <data name="Also add to" xml:space="preserve"><value>إضافة أيضًا إلى</value></data>
   <data name="Appearance" xml:space="preserve"><value>المظهر</value></data>
   <data name="Ayah {0}" xml:space="preserve"><value>الآية {0}</value></data>
   <data name="Back" xml:space="preserve"><value>رجوع</value></data>
@@ -24,9 +28,13 @@
   <data name="Browse Reciters" xml:space="preserve"><value>تصفّح القرّاء</value></data>
   <data name="Buffering…" xml:space="preserve"><value>جارٍ التحميل…</value></data>
   <data name="Cancel" xml:space="preserve"><value>إلغاء</value></data>
+  <data name="Cancel All Transfers" xml:space="preserve"><value>إلغاء كل عمليات التنزيل</value></data>
+  <data name="Cancel Download" xml:space="preserve"><value>إلغاء التنزيل</value></data>
+  <data name="Cancel Downloads" xml:space="preserve"><value>إلغاء التنزيلات</value></data>
   <data name="Catalog Unavailable" xml:space="preserve"><value>الفهرس غير متاح</value></data>
   <data name="Catalog unavailable. {0}" xml:space="preserve"><value>الفهرس غير متاح. {0}</value></data>
   <data name="Check available disk space and try again." xml:space="preserve"><value>تحقق من المساحة المتاحة على القرص وحاول مرة أخرى.</value></data>
+  <data name="Checking audio…" xml:space="preserve"><value>جارٍ فحص الصوت…</value></data>
   <data name="Choose a reciter to start listening" xml:space="preserve"><value>اختر قارئًا لتبدأ الاستماع</value></data>
   <data name="Choose Add to Collection from a surah’s actions menu." xml:space="preserve"><value>اختر «إضافة إلى مجموعة» من قائمة إجراءات السورة.</value></data>
   <data name="Clear" xml:space="preserve"><value>مسح</value></data>
@@ -39,6 +47,8 @@
   <data name="Collection Name" xml:space="preserve"><value>اسم المجموعة</value></data>
   <data name="Collection Unavailable" xml:space="preserve"><value>المجموعة غير متاحة</value></data>
   <data name="Connecting to MP3Quran…" xml:space="preserve"><value>جارٍ الاتصال بـ MP3Quran…</value></data>
+  <data name="Continue" xml:space="preserve"><value>متابعة</value></data>
+  <data name="Could not connect." xml:space="preserve"><value>تعذّر الاتصال.</value></data>
   <data name="Could not connect. Please try again." xml:space="preserve"><value>تعذّر الاتصال. يُرجى المحاولة مرة أخرى.</value></data>
   <data name="Crash reports and anonymous launch counts, with your distribution and version. Never what you listen to or search for." xml:space="preserve"><value>تقارير الأعطال وأعداد التشغيل المجهولة، مع اسم توزيعتك وإصدارها. ولا تتضمن أبدًا ما تستمع إليه أو تبحث عنه.</value></data>
   <data name="Create" xml:space="preserve"><value>إنشاء</value></data>
@@ -46,17 +56,49 @@
   <data name="Dark" xml:space="preserve"><value>داكن</value></data>
   <data name="Default" xml:space="preserve"><value>الافتراضي</value></data>
   <data name="Delete" xml:space="preserve"><value>حذف</value></data>
+  <data name="Delete from Library…" xml:space="preserve"><value>حذف من المكتبة…</value></data>
+  <data name="Delete Recording" xml:space="preserve"><value>حذف التسجيل</value></data>
+  <data name="Delete “{0}” from your library?" xml:space="preserve"><value>حذف «{0}» من مكتبتك؟</value></data>
   <data name="Delete “{0}”?" xml:space="preserve"><value>حذف «{0}»؟</value></data>
   <data name="Delete…" xml:space="preserve"><value>حذف…</value></data>
   <data name="Dim Other Ayat" xml:space="preserve"><value>تعتيم الآيات الأخرى</value></data>
   <data name="Dismiss" xml:space="preserve"><value>إغلاق</value></data>
   <data name="Don’t Share" xml:space="preserve"><value>عدم المشاركة</value></data>
   <data name="Download" xml:space="preserve"><value>تنزيل</value></data>
+  <data name="Download All ({0})" xml:space="preserve"><value>تنزيل الكل ({0})</value></data>
+  <data name="Download failed" xml:space="preserve"><value>تعذّر التنزيل</value></data>
+  <data name="Download New Version" xml:space="preserve"><value>تنزيل النسخة الجديدة</value></data>
+  <data name="Download of {0} failed" xml:space="preserve"><value>تعذّر تنزيل {0}</value></data>
+  <data name="Download on metered networks" xml:space="preserve"><value>التنزيل على الشبكات محدودة البيانات</value></data>
+  <data name="Download Remaining ({0})" xml:space="preserve"><value>تنزيل المتبقي ({0})</value></data>
+  <data name="Download this collection" xml:space="preserve"><value>تنزيل هذه المجموعة</value></data>
+  <data name="Download this recording" xml:space="preserve"><value>تنزيل هذا التسجيل</value></data>
+  <data name="Downloaded" xml:space="preserve"><value>تم التنزيل</value></data>
+  <data name="Downloading" xml:space="preserve"><value>جارٍ التنزيل</value></data>
+  <data name="Downloading {0}" xml:space="preserve"><value>جارٍ تنزيل {0}</value></data>
+  <data name="Downloading {0} surahs|few" xml:space="preserve"><value>جارٍ تنزيل {0} سور</value></data>
+  <data name="Downloading {0} surahs|many" xml:space="preserve"><value>جارٍ تنزيل {0} سورة</value></data>
+  <data name="Downloading {0} surahs|one" xml:space="preserve"><value>جارٍ تنزيل سورة واحدة</value></data>
+  <data name="Downloading {0} surahs|other" xml:space="preserve"><value>جارٍ تنزيل {0} سورة</value></data>
+  <data name="Downloading {0} surahs|two" xml:space="preserve"><value>جارٍ تنزيل سورتين</value></data>
+  <data name="Downloading {0} surahs|zero" xml:space="preserve"><value>جارٍ تنزيل {0} سورة</value></data>
+  <data name="Downloading · {0} of {1}" xml:space="preserve"><value>جارٍ التنزيل · {0} من {1}</value></data>
+  <data name="Downloads" xml:space="preserve"><value>التنزيلات</value></data>
+  <data name="Downloads finished" xml:space="preserve"><value>اكتملت التنزيلات</value></data>
+  <data name="Downloads paused" xml:space="preserve"><value>التنزيلات متوقفة مؤقتًا</value></data>
+  <data name="Downloads stop at the limit, and saved audio is never removed for you." xml:space="preserve"><value>يتوقف التنزيل عند بلوغ الحد، ولا يُزال الصوت المحفوظ تلقائيًا أبدًا.</value></data>
+  <data name="Download…" xml:space="preserve"><value>تنزيل…</value></data>
   <data name="Drag to reorder" xml:space="preserve"><value>اسحب لإعادة الترتيب</value></data>
+  <data name="Earlier version" xml:space="preserve"><value>نسخة سابقة</value></data>
+  <data name="Edit Details" xml:space="preserve"><value>تعديل التفاصيل</value></data>
+  <data name="Edit Details…" xml:space="preserve"><value>تعديل التفاصيل…</value></data>
   <data name="Enter" xml:space="preserve"><value>Enter</value></data>
   <data name="Favorites" xml:space="preserve"><value>المفضلة</value></data>
   <data name="Featured Reciters" xml:space="preserve"><value>قرّاء مميزون</value></data>
   <data name="Filter collection…" xml:space="preserve"><value>تصفية المجموعة…</value></data>
+  <data name="First import only. They are kept apart from your recordings and can be removed in Settings." xml:space="preserve"><value>للاستيراد الأول فقط. تُحفظ بمعزل عن تسجيلاتك ويمكن إزالتها من الإعدادات.</value></data>
+  <data name="Free on this computer" xml:space="preserve"><value>المتاح على هذا الحاسوب</value></data>
+  <data name="Free on this PC" xml:space="preserve"><value>المتاح على هذا الحاسوب</value></data>
   <data name="Full Audio" xml:space="preserve"><value>تلاوة كاملة</value></data>
   <data name="General" xml:space="preserve"><value>عام</value></data>
   <data name="Go to Reciter" xml:space="preserve"><value>الانتقال إلى القارئ</value></data>
@@ -67,20 +109,37 @@
   <data name="Hide Reader" xml:space="preserve"><value>إخفاء النص</value></data>
   <data name="History" xml:space="preserve"><value>السجل</value></data>
   <data name="Home" xml:space="preserve"><value>الرئيسية</value></data>
+  <data name="Import from YouTube" xml:space="preserve"><value>استيراد من YouTube</value></data>
+  <data name="Import from YouTube…" xml:space="preserve"><value>استيراد من YouTube…</value></data>
+  <data name="Import M4A" xml:space="preserve"><value>استيراد M4A</value></data>
+  <data name="Import tools" xml:space="preserve"><value>أدوات الاستيراد</value></data>
+  <data name="Imported recording" xml:space="preserve"><value>تسجيل مستورد</value></data>
+  <data name="Importing" xml:space="preserve"><value>جارٍ الاستيراد</value></data>
+  <data name="Imports" xml:space="preserve"><value>المستوردات</value></data>
+  <data name="In Progress" xml:space="preserve"><value>قيد التنزيل</value></data>
+  <data name="Install &amp; Import" xml:space="preserve"><value>تثبيت واستيراد</value></data>
+  <data name="Install import tools?" xml:space="preserve"><value>تثبيت أدوات الاستيراد؟</value></data>
+  <data name="Installing tools · {0}" xml:space="preserve"><value>جارٍ تثبيت الأدوات · {0}</value></data>
   <data name="Installing update…" xml:space="preserve"><value>جارٍ تثبيت التحديث…</value></data>
   <data name="Installing update… {0}%" xml:space="preserve"><value>جارٍ تثبيت التحديث… {0}٪</value></data>
+  <data name="Interrupted. Tilawa quit during this import; its details are kept." xml:space="preserve"><value>توقف الاستيراد. أُغلق تلاوة أثناءه، وتفاصيله محفوظة.</value></data>
+  <data name="kept until you delete them" xml:space="preserve"><value>تبقى حتى تحذفها</value></data>
   <data name="Keyboard Shortcuts" xml:space="preserve"><value>اختصارات لوحة المفاتيح</value></data>
+  <data name="Known after download" xml:space="preserve"><value>يُعرف بعد التنزيل</value></data>
   <data name="Language" xml:space="preserve"><value>اللغة</value></data>
   <data name="Larger Text" xml:space="preserve"><value>تكبير النص</value></data>
   <data name="Last 7 Days" xml:space="preserve"><value>آخر ٧ أيام</value></data>
   <data name="Library" xml:space="preserve"><value>المكتبة</value></data>
   <data name="Library could not be updated" xml:space="preserve"><value>تعذّر تحديث المكتبة</value></data>
   <data name="Light" xml:space="preserve"><value>فاتح</value></data>
+  <data name="Link" xml:space="preserve"><value>الرابط</value></data>
   <data name="Listened" xml:space="preserve"><value>استمعت إليها</value></data>
   <data name="Listening history and saved resume positions will be removed." xml:space="preserve"><value>سيُحذف سجل الاستماع ومواضع المتابعة المحفوظة.</value></data>
   <data name="Listening Now" xml:space="preserve"><value>تستمع الآن</value></data>
   <data name="Loading Catalog" xml:space="preserve"><value>جارٍ تحميل الفهرس</value></data>
   <data name="Main Menu" xml:space="preserve"><value>القائمة الرئيسية</value></data>
+  <data name="Manage" xml:space="preserve"><value>إدارة</value></data>
+  <data name="Manage…" xml:space="preserve"><value>إدارة…</value></data>
   <data name="More" xml:space="preserve"><value>المزيد</value></data>
   <data name="More actions" xml:space="preserve"><value>إجراءات أخرى</value></data>
   <data name="More recordings" xml:space="preserve"><value>تسجيلات أخرى</value></data>
@@ -91,7 +150,11 @@
   <data name="New Collection…" xml:space="preserve"><value>مجموعة جديدة…</value></data>
   <data name="Next Surah" xml:space="preserve"><value>السورة التالية</value></data>
   <data name="Next Āyah" xml:space="preserve"><value>الآية التالية</value></data>
+  <data name="No downloads yet" xml:space="preserve"><value>لا تنزيلات بعد</value></data>
   <data name="No Favorites Yet" xml:space="preserve"><value>لا مفضلة بعد</value></data>
+  <data name="No imports match" xml:space="preserve"><value>لا مستوردات مطابقة</value></data>
+  <data name="No imports yet" xml:space="preserve"><value>لا مستوردات بعد</value></data>
+  <data name="No limit" xml:space="preserve"><value>بلا حد</value></data>
   <data name="No Listening History" xml:space="preserve"><value>لا سجل استماع</value></data>
   <data name="No Matching Recitations" xml:space="preserve"><value>لا تلاوات مطابقة</value></data>
   <data name="No Matching Reciters" xml:space="preserve"><value>لا قرّاء مطابقون</value></data>
@@ -102,17 +165,35 @@
   <data name="No surah selected" xml:space="preserve"><value>لم تُختر سورة</value></data>
   <data name="No Text for This Recording" xml:space="preserve"><value>لا يوجد نص لهذه التلاوة</value></data>
   <data name="No upcoming surahs." xml:space="preserve"><value>لا سور تالية.</value></data>
+  <data name="None" xml:space="preserve"><value>لا شيء</value></data>
+  <data name="Not enough space" xml:space="preserve"><value>المساحة غير كافية</value></data>
+  <data name="Not enough space on this computer to finish the import. Nothing saved was removed." xml:space="preserve"><value>لا توجد مساحة كافية على هذا الحاسوب لإتمام الاستيراد. لم يُزَل أي شيء محفوظ.</value></data>
+  <data name="Not enough space on this computer to install the import tools." xml:space="preserve"><value>لا توجد مساحة كافية على هذا الحاسوب لتثبيت أدوات الاستيراد.</value></data>
+  <data name="Not enough space on this PC to finish the import. Nothing saved was removed." xml:space="preserve"><value>لا توجد مساحة كافية على هذا الحاسوب لإتمام الاستيراد. لم يُزَل أي شيء محفوظ.</value></data>
+  <data name="Not enough space on this PC to install the import tools." xml:space="preserve"><value>لا توجد مساحة كافية على هذا الحاسوب لتثبيت أدوات الاستيراد.</value></data>
+  <data name="Not enough space to download" xml:space="preserve"><value>لا توجد مساحة كافية للتنزيل</value></data>
+  <data name="Not Imported" xml:space="preserve"><value>لم يُستورد</value></data>
+  <data name="Not installed. The first import installs them." xml:space="preserve"><value>غير مثبّتة. تُثبَّت عند أول استيراد.</value></data>
   <data name="Nothing Is Playing" xml:space="preserve"><value>لا توجد تلاوة</value></data>
   <data name="Offline" xml:space="preserve"><value>غير متصل</value></data>
   <data name="Offline · The catalog could not be reached" xml:space="preserve"><value>غير متصل · تعذّر الوصول إلى الفهرس</value></data>
+  <data name="On a metered connection, downloads wait unless you allow them." xml:space="preserve"><value>على اتصال محدود البيانات، ينتظر التنزيل حتى تسمح به.</value></data>
+  <data name="Only import recordings you have permission to download." xml:space="preserve"><value>لا تستورد إلا التسجيلات المصرَّح لك بتنزيلها.</value></data>
   <data name="Open Reciter" xml:space="preserve"><value>فتح القارئ</value></data>
+  <data name="Optional" xml:space="preserve"><value>اختياري</value></data>
+  <data name="Paste a YouTube link to keep its audio on this computer, with a title and reciter of your own." xml:space="preserve"><value>الصق رابط YouTube لحفظ صوته على هذا الحاسوب، بعنوان وقارئ تختارهما.</value></data>
+  <data name="Paste a YouTube link to keep its audio on this PC, with a title and reciter of your own." xml:space="preserve"><value>الصق رابط YouTube لحفظ صوته على هذا الحاسوب، بعنوان وقارئ تختارهما.</value></data>
   <data name="Pause" xml:space="preserve"><value>إيقاف مؤقت</value></data>
+  <data name="Pause All" xml:space="preserve"><value>إيقاف الكل مؤقتًا</value></data>
+  <data name="Pause Download" xml:space="preserve"><value>إيقاف التنزيل مؤقتًا</value></data>
   <data name="Pause {0}" xml:space="preserve"><value>إيقاف {0} مؤقتًا</value></data>
+  <data name="Paused" xml:space="preserve"><value>متوقف مؤقتًا</value></data>
   <data name="Play" xml:space="preserve"><value>تشغيل</value></data>
   <data name="Play a surah or add one from its menu." xml:space="preserve"><value>شغّل سورة أو أضفها من قائمتها.</value></data>
   <data name="Play a surah to read along." xml:space="preserve"><value>شغّل سورة لتقرأ مع التلاوة.</value></data>
   <data name="Play All" xml:space="preserve"><value>تشغيل الكل</value></data>
   <data name="Play Complete Muṣḥaf" xml:space="preserve"><value>تشغيل المصحف كاملًا</value></data>
+  <data name="Play Downloaded" xml:space="preserve"><value>تشغيل المنزَّل</value></data>
   <data name="Play Next" xml:space="preserve"><value>تشغيل التالي</value></data>
   <data name="Play or Pause" xml:space="preserve"><value>تشغيل أو إيقاف مؤقت</value></data>
   <data name="Play {0}" xml:space="preserve"><value>تشغيل {0}</value></data>
@@ -129,75 +210,136 @@
   <data name="Privacy" xml:space="preserve"><value>الخصوصية</value></data>
   <data name="Queue" xml:space="preserve"><value>قائمة التشغيل</value></data>
   <data name="Queue actions" xml:space="preserve"><value>إجراءات قائمة التشغيل</value></data>
+  <data name="Queued" xml:space="preserve"><value>في الانتظار</value></data>
   <data name="Quit" xml:space="preserve"><value>إنهاء</value></data>
   <data name="Recently Listened" xml:space="preserve"><value>استمعت إليها مؤخرًا</value></data>
   <data name="Recently Played" xml:space="preserve"><value>تم تشغيلها مؤخرًا</value></data>
   <data name="Recitations" xml:space="preserve"><value>التلاوات</value></data>
+  <data name="Reciter" xml:space="preserve"><value>القارئ</value></data>
   <data name="Reciter catalog loaded." xml:space="preserve"><value>حُمّل فهرس القرّاء.</value></data>
   <data name="Reciters" xml:space="preserve"><value>القرّاء</value></data>
   <data name="Reciters with ayah timing on at least one recording" xml:space="preserve"><value>القرّاء الذين يتوفر توقيت الآيات لتسجيل واحد لهم على الأقل</value></data>
+  <data name="Recording" xml:space="preserve"><value>التسجيل</value></data>
   <data name="Recording Unavailable" xml:space="preserve"><value>التسجيل غير متاح</value></data>
   <data name="Recordings" xml:space="preserve"><value>التسجيلات</value></data>
+  <data name="Reimport" xml:space="preserve"><value>إعادة الاستيراد</value></data>
+  <data name="Remove" xml:space="preserve"><value>إزالة</value></data>
+  <data name="Remove All Downloads…" xml:space="preserve"><value>إزالة كل التنزيلات…</value></data>
+  <data name="Remove Download" xml:space="preserve"><value>إزالة التنزيل</value></data>
+  <data name="Remove Download · {0}" xml:space="preserve"><value>إزالة التنزيل · {0}</value></data>
+  <data name="Remove Downloads" xml:space="preserve"><value>إزالة التنزيلات</value></data>
+  <data name="Remove Downloads…" xml:space="preserve"><value>إزالة التنزيلات…</value></data>
   <data name="Remove from Collection" xml:space="preserve"><value>إزالة من المجموعة</value></data>
   <data name="Remove from Favorites" xml:space="preserve"><value>إزالة من المفضلة</value></data>
   <data name="Remove from Favorites · {0}" xml:space="preserve"><value>إزالة من المفضلة · {0}</value></data>
   <data name="Remove from History" xml:space="preserve"><value>إزالة من السجل</value></data>
   <data name="Remove from Queue" xml:space="preserve"><value>إزالة من قائمة التشغيل</value></data>
+  <data name="Remove {0} downloads?|few" xml:space="preserve"><value>إزالة {0} تنزيلات؟</value></data>
+  <data name="Remove {0} downloads?|many" xml:space="preserve"><value>إزالة {0} تنزيلًا؟</value></data>
+  <data name="Remove {0} downloads?|one" xml:space="preserve"><value>إزالة تنزيل واحد؟</value></data>
+  <data name="Remove {0} downloads?|other" xml:space="preserve"><value>إزالة {0} تنزيل؟</value></data>
+  <data name="Remove {0} downloads?|two" xml:space="preserve"><value>إزالة تنزيلين؟</value></data>
+  <data name="Remove {0} downloads?|zero" xml:space="preserve"><value>إزالة {0} تنزيل؟</value></data>
   <data name="Remove {0} from History" xml:space="preserve"><value>إزالة {0} من السجل</value></data>
+  <data name="Remove…" xml:space="preserve"><value>إزالة…</value></data>
   <data name="Rename" xml:space="preserve"><value>إعادة التسمية</value></data>
   <data name="Rename Collection" xml:space="preserve"><value>إعادة تسمية المجموعة</value></data>
   <data name="Rename…" xml:space="preserve"><value>إعادة التسمية…</value></data>
   <data name="Repeat Surah" xml:space="preserve"><value>تكرار السورة</value></data>
   <data name="Report a Mistake" xml:space="preserve"><value>الإبلاغ عن خطأ</value></data>
   <data name="Restart" xml:space="preserve"><value>إعادة التشغيل</value></data>
+  <data name="Resume" xml:space="preserve"><value>متابعة</value></data>
+  <data name="Resume All" xml:space="preserve"><value>استئناف الكل</value></data>
+  <data name="Resume Download" xml:space="preserve"><value>استئناف التنزيل</value></data>
   <data name="Retry" xml:space="preserve"><value>إعادة المحاولة</value></data>
+  <data name="Retry Failed" xml:space="preserve"><value>إعادة محاولة ما تعذّر</value></data>
   <data name="Return to Recitation" xml:space="preserve"><value>العودة إلى التلاوة</value></data>
   <data name="Riwayah" xml:space="preserve"><value>الرواية</value></data>
+  <data name="Save" xml:space="preserve"><value>حفظ</value></data>
+  <data name="Save the original M4A audio to Imports on this computer, for offline listening." xml:space="preserve"><value>احفظ صوت M4A الأصلي في المستوردات على هذا الحاسوب، للاستماع دون اتصال.</value></data>
+  <data name="Save the original M4A audio to Imports on this PC, for offline listening." xml:space="preserve"><value>احفظ صوت M4A الأصلي في المستوردات على هذا الحاسوب، للاستماع دون اتصال.</value></data>
+  <data name="Saved" xml:space="preserve"><value>المحفوظة</value></data>
   <data name="Search" xml:space="preserve"><value>بحث</value></data>
   <data name="Search history…" xml:space="preserve"><value>البحث في السجل…</value></data>
+  <data name="Search imports…" xml:space="preserve"><value>البحث في المستوردات…</value></data>
   <data name="Search reciters…" xml:space="preserve"><value>البحث عن قارئ…</value></data>
   <data name="Search surahs…" xml:space="preserve"><value>البحث عن سورة…</value></data>
   <data name="See All" xml:space="preserve"><value>عرض الكل</value></data>
   <data name="Share" xml:space="preserve"><value>مشاركة</value></data>
   <data name="Share Crash Reports" xml:space="preserve"><value>مشاركة تقارير الأعطال</value></data>
   <data name="Share Crash Reports?" xml:space="preserve"><value>مشاركة تقارير الأعطال؟</value></data>
+  <data name="Show" xml:space="preserve"><value>إظهار</value></data>
   <data name="Show Favorites" xml:space="preserve"><value>عرض المفضلة</value></data>
   <data name="Show History" xml:space="preserve"><value>عرض السجل</value></data>
+  <data name="Show in Imports" xml:space="preserve"><value>إظهار في المستوردات</value></data>
   <data name="Show Library" xml:space="preserve"><value>إظهار المكتبة</value></data>
   <data name="Show Queue" xml:space="preserve"><value>إظهار قائمة التشغيل</value></data>
   <data name="Show Reader" xml:space="preserve"><value>إظهار النص</value></data>
+  <data name="Show Recording" xml:space="preserve"><value>إظهار التسجيل</value></data>
+  <data name="Sizes appear as files arrive" xml:space="preserve"><value>تظهر الأحجام مع وصول الملفات</value></data>
+  <data name="Skip" xml:space="preserve"><value>تخطي</value></data>
   <data name="Smaller Text" xml:space="preserve"><value>تصغير النص</value></data>
   <data name="Space" xml:space="preserve"><value>مسافة</value></data>
   <data name="Start" xml:space="preserve"><value>ابدأ</value></data>
+  <data name="Storage" xml:space="preserve"><value>التخزين</value></data>
+  <data name="Storage limit" xml:space="preserve"><value>حد التخزين</value></data>
+  <data name="Storage Settings…" xml:space="preserve"><value>إعدادات التخزين…</value></data>
   <data name="Style" xml:space="preserve"><value>الأسلوب</value></data>
   <data name="Surah {0}" xml:space="preserve"><value>السورة {0}</value></data>
   <data name="Surahs" xml:space="preserve"><value>السور</value></data>
+  <data name="Surahs you download are kept on this computer and play without a connection." xml:space="preserve"><value>السور التي تنزّلها تُحفظ على هذا الحاسوب وتُشغَّل دون اتصال.</value></data>
   <data name="Surahs you listen to and resume positions appear here." xml:space="preserve"><value>تظهر هنا السور التي استمعت إليها ومواضع المتابعة.</value></data>
   <data name="System" xml:space="preserve"><value>النظام</value></data>
   <data name="Text and font by the King Fahd Glorious Quran Printing Complex (Uthmanic Hafs 2.0, 2023)." xml:space="preserve"><value>النص والخط من مجمع الملك فهد لطباعة المصحف الشريف (حفص بالرسم العثماني، الإصدار ٢٫٠، ٢٠٢٣).</value></data>
   <data name="Text Size" xml:space="preserve"><value>حجم النص</value></data>
+  <data name="That isn't a link to a YouTube video. Paste one that opens a single video." xml:space="preserve"><value>هذا ليس رابطًا لفيديو على YouTube. الصق رابطًا يفتح فيديو واحدًا.</value></data>
+  <data name="That link is a playlist. Paste the link to one video in it." xml:space="preserve"><value>هذا الرابط لقائمة تشغيل. الصق رابط فيديو واحد منها.</value></data>
   <data name="The audio output was interrupted. Choose an output and try again." xml:space="preserve"><value>انقطع مخرج الصوت. اختر مخرجًا وحاول مرة أخرى.</value></data>
+  <data name="The connection was lost." xml:space="preserve"><value>انقطع الاتصال.</value></data>
+  <data name="The download didn't finish. Try again." xml:space="preserve"><value>لم يكتمل التنزيل. أعد المحاولة.</value></data>
   <data name="The GStreamer playback plugin is unavailable." xml:space="preserve"><value>إضافة التشغيل في GStreamer غير متاحة.</value></data>
+  <data name="The import didn't finish. Try again." xml:space="preserve"><value>لم يكتمل الاستيراد. حاول مرة أخرى.</value></data>
+  <data name="The import tools couldn't be installed. Check your connection and try again." xml:space="preserve"><value>تعذّر تثبيت أدوات الاستيراد. تحقق من اتصالك وحاول مرة أخرى.</value></data>
+  <data name="The import tools couldn't be verified. Try again to install them." xml:space="preserve"><value>تعذّر التحقق من أدوات الاستيراد. حاول مجددًا لتثبيتها.</value></data>
   <data name="The reciter catalog could not be loaded. Check your connection and try again." xml:space="preserve"><value>تعذّر تحميل فهرس القرّاء. تحقق من اتصالك وحاول مرة أخرى.</value></data>
+  <data name="The recording is in Imports. Its collection was deleted, so it wasn't added to one." xml:space="preserve"><value>التسجيل في المستوردات. حُذفت مجموعته، فلم يُضف إلى أي مجموعة.</value></data>
   <data name="The text follows Hafs recordings only." xml:space="preserve"><value>النص متاح لتلاوات رواية حفص فقط.</value></data>
   <data name="There are no reciters in the catalog yet." xml:space="preserve"><value>لا قرّاء في الفهرس بعد.</value></data>
   <data name="This collection has been removed." xml:space="preserve"><value>حُذفت هذه المجموعة.</value></data>
   <data name="This Collection Is Empty" xml:space="preserve"><value>هذه المجموعة فارغة</value></data>
+  <data name="This computer couldn't play the audio it received, so nothing was kept. Try another video." xml:space="preserve"><value>تعذّر على هذا الحاسوب تشغيل الصوت المستلَم، فلم يُحفظ شيء. جرّب فيديو آخر.</value></data>
+  <data name="This deletes its audio file and frees {0} on this computer. It can't be undone." xml:space="preserve"><value>يحذف هذا ملفه الصوتي ويوفّر {0} على هذا الحاسوب. لا يمكن التراجع عنه.</value></data>
+  <data name="This deletes its audio file and frees {0} on this computer. It is also removed from {1}. It can't be undone." xml:space="preserve"><value>يحذف هذا ملفه الصوتي ويوفّر {0} على هذا الحاسوب. ويُزال أيضًا من {1}. لا يمكن التراجع عنه.</value></data>
+  <data name="This deletes its audio file and frees {0} on this PC. It can't be undone." xml:space="preserve"><value>يحذف هذا ملفه الصوتي ويوفّر {0} على هذا الحاسوب. لا يمكن التراجع عنه.</value></data>
+  <data name="This deletes its audio file and frees {0} on this PC. It is also removed from {1}. It can't be undone." xml:space="preserve"><value>يحذف هذا ملفه الصوتي ويوفّر {0} على هذا الحاسوب. ويُزال أيضًا من {1}. لا يمكن التراجع عنه.</value></data>
+  <data name="This frees {0} on this computer. The surahs stay in your collections and history, and play over the network." xml:space="preserve"><value>يوفّر هذا {0} على هذا الحاسوب. تبقى السور في مجموعاتك وسجلّك، وتُشغَّل عبر الشبكة.</value></data>
+  <data name="This frees {0} on this PC. The surahs stay in your collections and history, and play over the network." xml:space="preserve"><value>يوفّر هذا {0} على هذا الحاسوب. تبقى السور في مجموعاتك وسجلّك، وتُشغَّل عبر الشبكة.</value></data>
+  <data name="This import’s file is missing." xml:space="preserve"><value>ملف هذا التسجيل المستورد مفقود.</value></data>
+  <data name="This PC couldn't play the audio it received, so nothing was kept. Try another video." xml:space="preserve"><value>تعذّر على هذا الحاسوب تشغيل الصوت المستلَم، فلم يُحفظ شيء. جرّب فيديو آخر.</value></data>
   <data name="This reciter is no longer in the catalog." xml:space="preserve"><value>لم يعد هذا القارئ في الفهرس.</value></data>
+  <data name="This recording" xml:space="preserve"><value>هذا التسجيل</value></data>
   <data name="This recording has no available surahs." xml:space="preserve"><value>لا توجد سور متاحة في هذا التسجيل.</value></data>
   <data name="This recording is no longer available." xml:space="preserve"><value>لم يعد هذا التسجيل متاحًا.</value></data>
   <data name="This removes the collection from your library." xml:space="preserve"><value>يحذف هذا المجموعة من مكتبتك.</value></data>
+  <data name="This surah can't be downloaded right now." xml:space="preserve"><value>لا يمكن تنزيل هذه السورة الآن.</value></data>
   <data name="This surah could not be loaded." xml:space="preserve"><value>تعذّر تحميل هذه السورة.</value></data>
   <data name="This surah could not be opened." xml:space="preserve"><value>تعذّر فتح هذه السورة.</value></data>
   <data name="This surah could not be opened. Check your connection and try again." xml:space="preserve"><value>تعذّر فتح هذه السورة. تحقق من اتصالك وحاول مرة أخرى.</value></data>
   <data name="This surah is unavailable in the selected recording." xml:space="preserve"><value>هذه السورة غير متاحة في التسجيل المحدد.</value></data>
+  <data name="This video has no compatible M4A audio. Try another video." xml:space="preserve"><value>لا يتضمن هذا الفيديو صوت M4A متوافقًا. جرّب فيديو آخر.</value></data>
+  <data name="This video is unavailable. Try another link." xml:space="preserve"><value>هذا الفيديو غير متاح. جرّب رابطًا آخر.</value></data>
+  <data name="This video needs a sign-in, so it can't be imported. Try another link." xml:space="preserve"><value>يتطلب هذا الفيديو تسجيل الدخول، فلا يمكن استيراده. جرّب رابطًا آخر.</value></data>
   <data name="Tilawa can send crash reports and anonymous launch counts, with your Linux distribution and version, so problems get fixed. They never include what you listen to or search for. You can change this in Preferences." xml:space="preserve"><value>يمكن لتطبيق تلاوة إرسال تقارير الأعطال وأعداد التشغيل المجهولة، مع اسم توزيعة Linux وإصدارها، لإصلاح المشكلات. ولا تتضمن أبدًا ما تستمع إليه أو تبحث عنه. يمكنك تغيير ذلك في التفضيلات.</value></data>
   <data name="Tilawa changes language when it opens again." xml:space="preserve"><value>تتغير لغة تلاوة عند فتح التطبيق مرة أخرى.</value></data>
   <data name="Tilawa {0} is available." xml:space="preserve"><value>يتوفر الإصدار {0} من تلاوة.</value></data>
+  <data name="Title" xml:space="preserve"><value>العنوان</value></data>
   <data name="Today" xml:space="preserve"><value>اليوم</value></data>
+  <data name="Try Again" xml:space="preserve"><value>إعادة المحاولة</value></data>
   <data name="Try another name or clear the filters." xml:space="preserve"><value>جرّب اسمًا آخر أو امسح عوامل التصفية.</value></data>
   <data name="Try another search." xml:space="preserve"><value>جرّب بحثًا آخر.</value></data>
   <data name="Unavailable" xml:space="preserve"><value>غير متاح</value></data>
+  <data name="Unavailable · file missing" xml:space="preserve"><value>غير متاح · الملف مفقود</value></data>
+  <data name="Unfinished downloads" xml:space="preserve"><value>تنزيلات غير مكتملة</value></data>
   <data name="Up Next" xml:space="preserve"><value>التالية</value></data>
   <data name="Update" xml:space="preserve"><value>تحديث</value></data>
   <data name="Update couldn’t be installed. Try updating in your Software app." xml:space="preserve"><value>تعذّر تثبيت التحديث. جرّب التحديث من تطبيق البرمجيات.</value></data>
@@ -205,13 +347,32 @@
   <data name="Update ready. Restart Tilawa to use the new version." xml:space="preserve"><value>التحديث جاهز. أعد تشغيل تلاوة لاستخدام الإصدار الجديد.</value></data>
   <data name="Update requires new permissions. Update Tilawa in your Software app." xml:space="preserve"><value>يتطلب التحديث أذونات جديدة. حدّث تلاوة من تطبيق البرمجيات.</value></data>
   <data name="Updated {0}" xml:space="preserve"><value>حُدّثت {0}</value></data>
+  <data name="Verifying" xml:space="preserve"><value>جارٍ التحقق</value></data>
   <data name="Verse Sync" xml:space="preserve"><value>مزامنة الآيات</value></data>
+  <data name="Video title" xml:space="preserve"><value>عنوان الفيديو</value></data>
   <data name="Volume" xml:space="preserve"><value>مستوى الصوت</value></data>
+  <data name="Waiting for a connection" xml:space="preserve"><value>في انتظار الاتصال</value></data>
+  <data name="Waiting for an unmetered network" xml:space="preserve"><value>في انتظار شبكة غير محدودة البيانات</value></data>
   <data name="Waiting for catalog" xml:space="preserve"><value>بانتظار الفهرس</value></data>
   <data name="Yesterday" xml:space="preserve"><value>أمس</value></data>
+  <data name="You're offline. Connect to download surahs, then they play without a connection." xml:space="preserve"><value>أنت غير متصل. اتصل لتنزيل السور، ثم تُشغَّل دون اتصال.</value></data>
+  <data name="Your link is not sent until you choose Install &amp; Import." xml:space="preserve"><value>لا يُرسل رابطك حتى تختار «تثبيت واستيراد».</value></data>
+  <data name="YouTube video" xml:space="preserve"><value>فيديو YouTube</value></data>
+  <data name="You’re offline." xml:space="preserve"><value>أنت غير متصل.</value></data>
   <data name="{0:N0} of {1:N0}" xml:space="preserve"><value>{0:N0} من {1:N0}</value></data>
+  <data name="{0} downloaded" xml:space="preserve"><value>تم تنزيل {0}</value></data>
+  <data name="{0} free" xml:space="preserve"><value>المتاح {0}</value></data>
+  <data name="{0} free on this computer" xml:space="preserve"><value>المتاح على هذا الحاسوب {0}</value></data>
+  <data name="{0} GB" xml:space="preserve"><value>{0} غ.ب</value></data>
+  <data name="{0} imported" xml:space="preserve"><value>تم استيراد {0}</value></data>
+  <data name="{0} in progress" xml:space="preserve"><value>{0} قيد التنزيل</value></data>
+  <data name="{0} isn’t downloaded" xml:space="preserve"><value>{0} غير منزَّلة</value></data>
+  <data name="{0} KB" xml:space="preserve"><value>{0} ك.ب</value></data>
+  <data name="{0} MB" xml:space="preserve"><value>{0} م.ب</value></data>
   <data name="{0} of 114 surahs" xml:space="preserve"><value>{0} من ١١٤ سورة</value></data>
   <data name="{0} of {1}" xml:space="preserve"><value>{0} من {1}</value></data>
+  <data name="{0} of {1} surahs in this queue are saved on this computer." xml:space="preserve"><value>المحفوظ على هذا الحاسوب من سور هذه القائمة: {0} من {1}.</value></data>
+  <data name="{0} on this computer" xml:space="preserve"><value>{0} على هذا الحاسوب</value></data>
   <data name="{0} recitations|few" xml:space="preserve"><value>{0} تلاوات</value></data>
   <data name="{0} recitations|many" xml:space="preserve"><value>{0} تلاوة</value></data>
   <data name="{0} recitations|one" xml:space="preserve"><value>تلاوة واحدة</value></data>
@@ -224,25 +385,37 @@
   <data name="{0} reciters|other" xml:space="preserve"><value>{0} قارئ</value></data>
   <data name="{0} reciters|two" xml:space="preserve"><value>قارئان</value></data>
   <data name="{0} reciters|zero" xml:space="preserve"><value>{0} قارئ</value></data>
+  <data name="{0} recordings|few" xml:space="preserve"><value>{0} تسجيلات</value></data>
+  <data name="{0} recordings|many" xml:space="preserve"><value>{0} تسجيلًا</value></data>
+  <data name="{0} recordings|one" xml:space="preserve"><value>تسجيل واحد</value></data>
+  <data name="{0} recordings|other" xml:space="preserve"><value>{0} تسجيل</value></data>
+  <data name="{0} recordings|two" xml:space="preserve"><value>تسجيلان</value></data>
+  <data name="{0} recordings|zero" xml:space="preserve"><value>{0} تسجيل</value></data>
+  <data name="{0} saved" xml:space="preserve"><value>{0} محفوظة</value></data>
   <data name="{0} sessions|few" xml:space="preserve"><value>{0} جلسات</value></data>
   <data name="{0} sessions|many" xml:space="preserve"><value>{0} جلسة</value></data>
   <data name="{0} sessions|one" xml:space="preserve"><value>جلسة واحدة</value></data>
   <data name="{0} sessions|other" xml:space="preserve"><value>{0} جلسة</value></data>
   <data name="{0} sessions|two" xml:space="preserve"><value>جلستان</value></data>
   <data name="{0} sessions|zero" xml:space="preserve"><value>{0} جلسة</value></data>
+  <data name="{0} stopped" xml:space="preserve"><value>{0} متوقفة</value></data>
   <data name="{0} surahs|few" xml:space="preserve"><value>{0} سور</value></data>
   <data name="{0} surahs|many" xml:space="preserve"><value>{0} سورة</value></data>
   <data name="{0} surahs|one" xml:space="preserve"><value>سورة واحدة</value></data>
   <data name="{0} surahs|other" xml:space="preserve"><value>{0} سورة</value></data>
   <data name="{0} surahs|two" xml:space="preserve"><value>سورتان</value></data>
   <data name="{0} surahs|zero" xml:space="preserve"><value>{0} سورة</value></data>
+  <data name="{0} unavailable" xml:space="preserve"><value>{0} غير متاحة</value></data>
+  <data name="{0} used by Tilawa" xml:space="preserve"><value>يستخدم تلاوة {0}</value></data>
   <data name="{0} āyāt|few" xml:space="preserve"><value>{0} آيات</value></data>
   <data name="{0} āyāt|many" xml:space="preserve"><value>{0} آية</value></data>
   <data name="{0} āyāt|one" xml:space="preserve"><value>آية واحدة</value></data>
   <data name="{0} āyāt|other" xml:space="preserve"><value>{0} آية</value></data>
   <data name="{0} āyāt|two" xml:space="preserve"><value>آيتان</value></data>
   <data name="{0} āyāt|zero" xml:space="preserve"><value>{0} آية</value></data>
+  <data name="{0}%" xml:space="preserve"><value>{0}٪</value></data>
   <data name="{0}, listened" xml:space="preserve"><value>{0}، استمعت إليها</value></data>
+  <data name="{0}. Removing them keeps every recording playable." xml:space="preserve"><value>{0}. تبقى كل التسجيلات قابلة للتشغيل بعد إزالتها.</value></data>
   <data name="Āyah" xml:space="preserve"><value>الآية</value></data>
   <data name="Āyah {0} of {1}" xml:space="preserve"><value>الآية {0} من {1}</value></data>
 </root>

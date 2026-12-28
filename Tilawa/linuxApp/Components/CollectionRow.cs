@@ -36,6 +36,7 @@ internal sealed class CollectionRow
     private readonly Gtk.Label ayatLabel;
     private readonly Gtk.Label addedLabel;
     private readonly Gtk.MenuButton menu;
+    private readonly DownloadBadge download;
 
     public Gtk.Box Root { get; }
     public Gtk.Label DurationLabel { get; }
@@ -129,6 +130,9 @@ internal sealed class CollectionRow
         addedLabel.Valign = Gtk.Align.Center;
         columns.Added?.AddWidget(addedLabel);
         line.Append(addedLabel);
+
+        download = new DownloadBadge(actions);
+        line.Append(download.Widget);
 
         menu = MenuButton(Root, "view-more-symbolic", "", (model, add) =>
         {
@@ -227,10 +231,10 @@ internal sealed class CollectionRow
         var name = app.ChapterName(recording);
         var metadata = item.AddedText ?? "";
         var description = metadata.Length == 0 ? name : $"{name}, {metadata}";
-        AccessibleName(Root, item.Track == null ? $"{description}, {app.AvailabilityLabel}" : description);
+        AccessibleName(Root, item.Track == null ? $"{description}, {app.Availability(recording)}" : description);
 
         playButton.Sensitive = item.Track != null;
-        SetTileText(numberTile, L.Number(recording.ChapterId));
+        SetTileText(numberTile, RecordingActions.TileText(recording.ChapterId));
 
         var editionAction = app.Catalog.Edition(recording.Edition) != null
             ? () =>
@@ -253,11 +257,11 @@ internal sealed class CollectionRow
                     a.OpenReciter(current.Item.Recording.Reciter);
             }
         : (Action?)null;
-        reciterLink.Bind(reciterInfo?.DisplayName ?? recording.DisplayReciterName, reciterAction);
+        reciterLink.Bind(app.ReciterName(recording), reciterAction);
         UpdateLabel(riwayahLabel, app.Catalog.RiwayahShortName(recording));
 
         var hasPlayable = item.Track != null;
-        recordingLink.Bind(hasPlayable ? app.RecordingName(recording) : app.AvailabilityLabel,
+        recordingLink.Bind(hasPlayable ? app.RecordingName(recording) : app.Availability(recording),
             hasPlayable ? editionAction : null);
 
         UpdateLabel(ayatLabel, chapter != null ? L.N(chapter.Ayahs, "{0} āyah", "{0} āyāt") : "");
@@ -269,6 +273,7 @@ internal sealed class CollectionRow
 
         menu.TooltipText = L.F("Actions for {0}", name);
         AccessibleName(menu, menu.TooltipText);
+        download.Bind(recording, name);
 
         RefreshFavorite();
         RefreshPlayback();
@@ -278,6 +283,7 @@ internal sealed class CollectionRow
     {
         boundItem = null;
         state.Item = null;
+        download.Unbind();
     }
 
     public void RefreshFavorite()

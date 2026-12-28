@@ -34,11 +34,57 @@ public sealed partial class SettingsPage : PageView
     private readonly Button? _updateAction;
 
     private readonly AppUpdater _updates;
+    private static readonly long[] Limits = [0, 1, 5, 10, 25, 50, 100];
 
     /// <summary><paramref name="saveBeforeExit"/> runs before Restart Now relaunches Tilawa in its new language.</summary>
-    public SettingsPage(Preferences preferences, AppUpdater updates, Action saveBeforeExit)
+    public SettingsPage(Preferences preferences, AppUpdater updates, Action saveBeforeExit, Tilawa.Desktop.Downloads downloads,
+        Tilawa.Desktop.Imports imports, AppRouter router)
     {
         _updates = updates;
+
+        // Storage: what Tilawa keeps on this PC. Nothing saved is ever removed to make room.
+        var limit = new ComboBox
+        {
+            MinWidth = 200,
+            ItemsSource = Limits.Select(gb => gb == 0 ? L.T("No limit") : DownloadText.Bytes(gb * 1_000_000_000)).ToList(),
+        };
+        limit.SelectedIndex = Math.Max(0, Array.IndexOf(Limits, preferences.DownloadLimitBytes / 1_000_000_000));
+        limit.SelectionChanged += (_, _) =>
+        {
+            if (limit.SelectedIndex >= 0) preferences.DownloadLimitBytes = Limits[limit.SelectedIndex] * 1_000_000_000;
+        };
+        AutomationProperties.SetName(limit, L.T("Storage limit"));
+        var metered = new ToggleSwitch { IsOn = preferences.DownloadsOnMetered };
+        metered.Toggled += (_, _) => preferences.DownloadsOnMetered = metered.IsOn;
+        AutomationProperties.SetName(metered, L.T("Download on metered networks"));
+        var usage = SettingRow("\uEDA2", "", "", new Border(), out var usageDetail, out var usageTitle);
+        var manage = SettingRow("\uE896", L.T("Downloads"), "", V.Button(L.T("Manage…"), null, () => router.OpenRoot(Destination.Downloads)), out var manageDetail);
+        var imported = SettingRow(Glyph.Music, L.T("Imports"), "", V.Button(L.T("Show"), null, () => router.OpenRoot(Destination.Imports)), out var importedDetail);
+        // Counted apart from the recordings, and removing them keeps every recording playable.
+        var removeTools = V.Button(L.T("Remove"), null, imports.RemoveTools);
+        var tools = SettingRow("\uE90F", L.T("Import tools"), "", removeTools, out var toolsDetail);
+        void ShowStorage()
+        {
+            var unfinished = downloads.PartialBytes;
+            usageTitle.Text = L.F("{0} used by Tilawa", DownloadText.Bytes(downloads.SavedBytes + imports.TotalBytes + imports.ToolsBytes + unfinished));
+            var parts = new List<string>
+            {
+                $"{L.T("Downloads")} {DownloadText.Bytes(downloads.SavedBytes)}",
+                $"{L.T("Imports")} {DownloadText.Bytes(imports.TotalBytes)}",
+                $"{L.T("Import tools")} {DownloadText.Bytes(imports.ToolsBytes)}",
+                $"{L.T("Unfinished downloads")} {DownloadText.Bytes(unfinished)}",
+            };
+            importedDetail.Text = $"{ImportText.Count(imports)} · {DownloadText.Bytes(imports.TotalBytes)}";
+            toolsDetail.Text = ImportText.Tools(imports);
+            removeTools.IsEnabled = imports.ToolsInstalled && imports.Job?.IsRunning != true;
+            if (downloads.FreeBytes is { } free) parts.Add(L.F("{0} free on this PC", DownloadText.Bytes(free)));
+            usageDetail.Text = string.Join(" · ", parts);
+            manageDetail.Text = L.N(downloads.SavedCount, "{0} surah", "{0} surahs") + " · " + DownloadText.Bytes(downloads.SavedBytes);
+        }
+        Watch(h => downloads.Changed += h, h => downloads.Changed -= h, ShowStorage);
+        Watch(h => imports.Changed += h, h => imports.Changed -= h, ShowStorage);
+        ShowStorage();
+
         var theme = new ComboBox { MinWidth = 200, ItemsSource = new[] { L.T("System"), L.T("Light"), L.T("Dark") } };
         theme.SelectedIndex = (int)preferences.Appearance;
         theme.SelectionChanged += (_, _) =>
@@ -131,6 +177,13 @@ public sealed partial class SettingsPage : PageView
             Spaced(V.Section(L.T("Language")), 16),
             SettingRow("\uF2B7", L.T("Language"), L.T("System follows your Windows display language."), language),
             restart,
+            Spaced(V.Section(L.T("Storage")), 16),
+            usage,
+            SettingRow("\uE74E", L.T("Storage limit"), L.T("Downloads stop at the limit, and saved audio is never removed for you."), limit),
+            SettingRow("\uE701", L.T("Download on metered networks"), L.T("On a metered connection, downloads wait unless you allow them."), metered),
+            manage,
+            imported,
+            tools,
             updatesHeading,
             autoUpdates,
             checkUpdates,
@@ -196,7 +249,10 @@ public sealed partial class SettingsPage : PageView
     private static UIElement SettingRow(string glyph, string title, string description, FrameworkElement control) =>
         SettingRow(glyph, title, description, control, out _);
 
-    private static UIElement SettingRow(string glyph, string title, string description, FrameworkElement control, out TextBlock descriptionBlock)
+    private static UIElement SettingRow(string glyph, string title, string description, FrameworkElement control, out TextBlock descriptionBlock) =>
+        SettingRow(glyph, title, description, control, out descriptionBlock, out _);
+
+    private static UIElement SettingRow(string glyph, string title, string description, FrameworkElement control, out TextBlock descriptionBlock, out TextBlock titleBlock)
     {
         var grid = V.Columns(16, "auto", "*", "auto");
         grid.Padding = new Thickness(16, 12, 16, 12);
@@ -204,7 +260,8 @@ public sealed partial class SettingsPage : PageView
         var icon = V.Icon(glyph, 18);
         icon.VerticalAlignment = VerticalAlignment.Center;
         descriptionBlock = V.Secondary(description);
-        var text = V.VStack(2, V.Text(title, 14), descriptionBlock);
+        titleBlock = V.Text(title, 14);
+        var text = V.VStack(2, titleBlock, descriptionBlock);
         text.VerticalAlignment = VerticalAlignment.Center;
         control.VerticalAlignment = VerticalAlignment.Center;
         grid.Add(icon.At(0), text.At(1), control.At(2));

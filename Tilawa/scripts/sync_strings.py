@@ -57,6 +57,8 @@ def collect(app: Path) -> tuple[dict[str, str], list[str]]:
     strings: dict[str, str] = {}
     problems: list[str] = []
     sources = [p for p in app.rglob("*.cs") if not {"bin", "obj", "build"} & set(p.relative_to(app).parts)]
+    # Both apps compile the code they share, so its text belongs to each.
+    sources += (ROOT / "desktopShared").rglob("*.cs")
     for source in sorted(sources):
         if source.name == "L.cs":  # its doc comments show example calls
             continue

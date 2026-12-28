@@ -48,6 +48,7 @@ public sealed partial class CollectionPage : PageView
     private CancellationTokenSource _visibleCts = new();
     private bool _dirty = true;
     private bool _playbackDirty;
+    private DownloadButton? _download;
 
     public CollectionPage(string id, RecordingActions actions)
     {
@@ -109,6 +110,12 @@ public sealed partial class CollectionPage : PageView
         });
         WatchPlayback(actions.NowPlaying, () =>
         {
+            if (IsPageVisible) RefreshRealized();
+            else _playbackDirty = true;
+        });
+        WatchDownloads(actions.Downloads, () =>
+        {
+            _download?.Refresh();
             if (IsPageVisible) RefreshRealized();
             else _playbackDirty = true;
         });
@@ -242,7 +249,7 @@ public sealed partial class CollectionPage : PageView
             Action? play = item == null ? null : () => PlayFrom(recording);
             _allModels.Add(new SurahRowModel(
                 recording,
-                chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId),
+                catalog.Title(recording),
                 chapter?.SecondaryName,
                 item?.AudioUrl,
                 play,
@@ -376,7 +383,12 @@ public sealed partial class CollectionPage : PageView
 
         var playAll = V.Button(L.T("Play All"), Glyph.Play, () => _actions.NowPlaying.Play(playable), accent: true);
         playAll.IsEnabled = playable.Count > 0;
-        var actions = V.HStack(8, playAll, V.DownloadButton());
+        // Only what the catalog lists can be saved: an import is a file already.
+        var surahs = playable.Where(i => !i.Recording.IsImport).ToList();
+        var unavailable = collection.Items.Count(i => !i.Recording.IsImport && _actions.Catalog.Item(i.Recording) == null);
+        _download = surahs.Count == 0 ? null
+            : new DownloadButton(_actions, L.T("Download this collection"), () => collection.Title, () => surahs, () => unavailable);
+        var actions = V.HStack(8, playAll, _download);
         if (!collection.IsFavorites)
         {
             var more = V.MoreButton(V.Menu(items =>

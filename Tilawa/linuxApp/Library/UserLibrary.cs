@@ -94,6 +94,9 @@ internal sealed class UserLibrary
         if (changed) RefreshCollections();
     }
 
+    /// <summary>Reads the collections again after the core changed them itself, as when it drops a deleted import.</summary>
+    public void Reload() => RefreshCollections();
+
     private void RefreshCollections()
     {
         ReadCollections();
