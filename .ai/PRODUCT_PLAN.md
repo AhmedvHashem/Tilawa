@@ -253,7 +253,8 @@ Built on all five platforms on 2026-12-28, on the `feat/offline-downloads` branc
 - [x] List saved and running surahs under Downloads, with totals, a storage limit and removal.
 - [ ] Run downloads on a physical Android phone, including Doze and a transfer waiting for Wi-Fi.
 - [ ] Confirm downloads in the installed release of every platform.
-- [ ] Measure a 114-surah batch and a large library against the [design's targets](../design/offline-downloads.md#delivery-and-acceptance).
+- [x] Measure a 114-surah batch and a large library on the desktops against the [design's targets](../design/offline-downloads.md#delivery-and-acceptance).
+- [ ] Measure launch and a 114-surah batch on an Android phone and an iPhone.
 
 ### YouTube to M4A import, desktop only
 
