@@ -240,7 +240,7 @@ internal sealed class HistoryRow
     public void RefreshFavorite()
     {
         if (state.Item is not { } item || !state.App.TryGetTarget(out var app)) return;
-        UpdateFavoriteButton(favorite, app.UserLibrary.IsFavorite(item.Session.Recording));
+        UpdateFavoriteButton(favorite, app.UserLibrary.IsFavorite(item.Session.Recording), app.ChapterName(item.Session.Recording));
     }
 
     public void RefreshPlayback()

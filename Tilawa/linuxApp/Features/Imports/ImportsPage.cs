@@ -15,17 +15,20 @@ internal sealed class ImportsPage : IDisposable
     private readonly Action changed;
     private readonly Action progressChanged;
     private readonly Action playbackChanged;
+    private readonly Action clearSearch;
     private Adw.ActionRow? jobRow;
     private Gtk.ProgressBar? jobBar;
     private readonly Dictionary<string, Gtk.Button> transports = [];
+    private readonly Dictionary<string, (Gtk.Button Star, Recording Recording, string Title)> stars = [];
     private string query = "";
     private bool dirty = true;
 
     public Gtk.ScrolledWindow Root { get; }
 
-    public ImportsPage(RecordingActions app)
+    public ImportsPage(RecordingActions app, Action clearSearch)
     {
         this.app = app;
+        this.clearSearch = clearSearch;
         imports = app.Imports;
         var clamp = Adw.Clamp.New();
         clamp.MaximumSize = 900;
@@ -67,12 +70,37 @@ internal sealed class ImportsPage : IDisposable
             if (imports.Recording(id) is { } import) SetTransport(button, id == current, import.Title);
     }
 
+    public void RefreshFavorites()
+    {
+        foreach (var (star, recording, title) in stars.Values) UpdateFavoriteButton(star, app.UserLibrary.IsFavorite(recording), title);
+    }
+
     private void Rebuild()
+    {
+        // Asked to show one recording: the window clears a search that may hide it, which shows the page again.
+        if (imports.Revealing != null && query.Length > 0)
+        {
+            clearSearch();
+            return;
+        }
+        KeepingFocus(app.Window, Root, Build);
+        if (imports.Revealing is not { } id || !imports.IsLoaded || !Root.GetMapped()) return;
+        imports.Revealed();
+        // Focus brings the row into view once it has its place.
+        GLib.Functions.IdleAdd(200, () =>
+        {
+            if (stars.TryGetValue(id, out var row)) row.Star.GrabFocus();
+            return false;
+        });
+    }
+
+    private void Build()
     {
         dirty = false;
         jobRow = null;
         jobBar = null;
         transports.Clear();
+        stars.Clear();
         RemoveAll(body);
         if (!imports.IsLoaded) return;
         if (imports.Recordings.Count == 0 && imports.Job == null)
@@ -158,6 +186,7 @@ internal sealed class ImportsPage : IDisposable
         }
         else
         {
+            row.AddCssClass("tilawa-explains");
             var warning = Gtk.Image.NewFromIconName("dialog-warning-symbolic");
             warning.AddCssClass("warning");
             row.AddPrefix(warning);
@@ -203,12 +232,19 @@ internal sealed class ImportsPage : IDisposable
         play.Sensitive = !missing;
         transports[import.Id] = play;
         row.AddPrefix(play);
+        var star = Icon("non-starred-symbolic", "", () => app.ChangeLibrary(() => app.UserLibrary.ToggleFavorite(recording)));
+        star.Valign = Gtk.Align.Center;
+        UpdateFavoriteButton(star, app.UserLibrary.IsFavorite(recording), import.Title);
+        stars[import.Id] = (star, recording, import.Title);
+        // Prefixes stack towards the start, so the star leads as it does in every other list.
+        row.AddPrefix(star);
+        Identify(row, import.Id);
 
         var length = Label(Text.Time(import.DurationMs), "dimmed");
         length.Valign = Gtk.Align.Center;
         length.SetDirection(Gtk.TextDirection.Ltr);
         row.AddSuffix(length);
-        var size = Label(DownloadText.Bytes(import.ByteCount), "dimmed");
+        var size = Label(missing ? "" : DownloadText.Bytes(import.ByteCount), "dimmed");
         size.Valign = Gtk.Align.Center;
         size.WidthChars = 8;
         size.Xalign = 1;
@@ -302,6 +338,7 @@ internal static class ImportDialogs
         show.Halign = Gtk.Align.Start;
         show.Visible = false;
         form.Append(show);
+        if (ImportText.Replaces(imports) is { } replaces) form.Append(Label(replaces, "caption", wrap: true));
         var permission = Label(L.T("Only import recordings you have permission to download."), "caption", wrap: true);
         permission.AddCssClass("dimmed");
         form.Append(permission);
@@ -332,7 +369,7 @@ internal static class ImportDialogs
         show.OnClicked += (_, _) =>
         {
             if (weakDialog.TryGetTarget(out var target)) target.Close();
-            app.OpenDestination(AppRouter.Imports);
+            if (Imports.Link((link.Text_ ?? "").Trim()).VideoId is { } id && imports.Existing(id) is { } existing) app.ShowImport(existing);
         };
         Validate(draft.Link);
 
@@ -344,7 +381,8 @@ internal static class ImportDialogs
             if (Imports.Link(typed.Link) is not { Kind: ImportLinkKind.Video, VideoId: { } id }) return;
             var request = new ImportRequest { VideoId = id, Title = typed.Title, Reciter = typed.Reciter, CollectionId = typed.CollectionId };
             if (imports.ToolsInstalled) Start(app, request);
-            else ConfirmTools(app, request, typed);
+            // Back keeps what was typed.
+            else ConfirmTools(app, () => Start(app, request), L.T("Back"), () => Ask(app, typed));
         };
         dialog.Present(app.Window);
         link.GrabFocus();
@@ -359,8 +397,15 @@ internal static class ImportDialogs
         return row;
     }
 
+    /// <summary>Brings a missing file back, asking about the tools first when they are gone.</summary>
+    public static void Reimport(RecordingActions app, ImportEntry import)
+    {
+        if (app.Imports.ToolsInstalled) app.Imports.Reimport(import);
+        else ConfirmTools(app, () => app.Imports.Reimport(import), L.T("Cancel"));
+    }
+
     /// <summary>The first import only: what the tools download, asked before the link goes anywhere.</summary>
-    private static void ConfirmTools(RecordingActions app, ImportRequest request, Draft typed)
+    private static void ConfirmTools(RecordingActions app, Action install, string close, Action? closed = null)
     {
         var dialog = Adw.AlertDialog.New(L.T("Install import tools?"),
             L.T("First import only. They are kept apart from your recordings and can be removed in Settings."));
@@ -375,16 +420,15 @@ internal static class ImportDialogs
         note.AddCssClass("dimmed");
         box.Append(note);
         dialog.ExtraChild = box;
-        dialog.AddResponse("back", L.T("Back"));
+        dialog.AddResponse("back", close);
         dialog.AddResponse("install", L.T("Install & Import"));
         dialog.SetResponseAppearance("install", Adw.ResponseAppearance.Suggested);
         dialog.DefaultResponse = "install";
         dialog.CloseResponse = "back";
         dialog.OnResponse += (_, args) =>
         {
-            if (args.Response == "install") Start(app, request);
-            // Back keeps what was typed.
-            else Ask(app, typed);
+            if (args.Response == "install") install();
+            else closed?.Invoke();
         };
         dialog.Present(app.Window);
     }
@@ -429,7 +473,7 @@ internal static class ImportDialogs
         var references = app.UserLibrary.Collections.Where(c => c.Items.Any(i => i.Recording.Key == key)).Select(c => c.Title).ToList();
         if (app.History.Sessions.Any(s => s.Recording.Key == key)) references.Add(L.T("History"));
         if (app.NowPlaying.Holds(import)) references.Add(L.T("Queue"));
-        var dialog = Adw.AlertDialog.New(ImportText.DeleteQuestion(import), ImportText.DeleteMessage(import, references));
+        var dialog = Adw.AlertDialog.New(ImportText.DeleteQuestion(import), ImportText.DeleteMessage(app.Imports, import, references));
         dialog.AddResponse("cancel", L.T("Cancel"));
         dialog.AddResponse("confirm", L.T("Delete Recording"));
         dialog.SetResponseAppearance("confirm", Adw.ResponseAppearance.Destructive);

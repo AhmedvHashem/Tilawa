@@ -85,6 +85,7 @@ import com.hashem.tilawa.designsystem.OrnamentTile
 import com.hashem.tilawa.designsystem.RelativeTimeFormatter
 import com.hashem.tilawa.designsystem.TilawaIcons
 import com.hashem.tilawa.designsystem.displayName
+import com.hashem.tilawa.designsystem.displayRecording
 import com.hashem.tilawa.designsystem.displayStyle
 import com.hashem.tilawa.designsystem.formatNumber
 import com.hashem.tilawa.designsystem.isArabicUi
@@ -594,6 +595,7 @@ fun CollectionScreen(
                                     title = title,
                                     arabicSecondaryTitle = chapter?.secondaryName(isArabic),
                                     subtitle = subtitle,
+                                    moreSubject = "$title, $reciterName, ${rec.displayRecording(isArabic)}",
                                     isCurrent = currentRecording?.sameTrack(rec) == true,
                                     dragModifier = reorder.dragModifier(key),
                                     isAvailable = isAvailable,

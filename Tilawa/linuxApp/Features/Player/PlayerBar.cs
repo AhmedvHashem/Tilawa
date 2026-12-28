@@ -462,12 +462,7 @@ internal sealed class PlayerBar : IDisposable
         else playerRepeat.RemoveCssClass("accent");
         playerFavorite.Visible = hasItem;
         if (entry == null) return;
-        var isFavorite = app.UserLibrary.IsFavorite(entry.Item.Recording);
-        UpdateFavoriteButton(playerFavorite, isFavorite);
-        var name = entry.Item.Chapter.DisplayName;
-        AccessibleName(playerFavorite, isFavorite
-            ? L.F("Remove from Favorites · {0}", name)
-            : L.F("Add to Favorites · {0}", name));
+        UpdateFavoriteButton(playerFavorite, app.UserLibrary.IsFavorite(entry.Item.Recording), entry.Item.Chapter.DisplayName);
     }
 
     private void UpdateClock()

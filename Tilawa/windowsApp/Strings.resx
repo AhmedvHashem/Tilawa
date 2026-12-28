@@ -131,6 +131,8 @@
   <data name="Installed package" xml:space="preserve"><value>Installed package</value></data>
   <data name="Installing tools · {0}" xml:space="preserve"><value>Installing tools · {0}</value></data>
   <data name="Interrupted. Tilawa quit during this import; its details are kept." xml:space="preserve"><value>Interrupted. Tilawa quit during this import; its details are kept.</value></data>
+  <data name="Its audio file is missing, so this frees no space. It can't be undone." xml:space="preserve"><value>Its audio file is missing, so this frees no space. It can't be undone.</value></data>
+  <data name="Its audio file is missing, so this frees no space. It is also removed from {0}. It can't be undone." xml:space="preserve"><value>Its audio file is missing, so this frees no space. It is also removed from {0}. It can't be undone.</value></data>
   <data name="Just now" xml:space="preserve"><value>Just now</value></data>
   <data name="kept until you delete them" xml:space="preserve"><value>kept until you delete them</value></data>
   <data name="Known after download" xml:space="preserve"><value>Known after download</value></data>
@@ -315,6 +317,7 @@
   <data name="This PC couldn't play the audio it received, so nothing was kept. Try another video." xml:space="preserve"><value>This PC couldn't play the audio it received, so nothing was kept. Try another video.</value></data>
   <data name="This recording" xml:space="preserve"><value>This recording</value></data>
   <data name="This recording is no longer available." xml:space="preserve"><value>This recording is no longer available.</value></data>
+  <data name="This replaces the import that didn't finish." xml:space="preserve"><value>This replaces the import that didn't finish.</value></data>
   <data name="This surah can't be downloaded right now." xml:space="preserve"><value>This surah can't be downloaded right now.</value></data>
   <data name="This surah can't be played right now." xml:space="preserve"><value>This surah can't be played right now.</value></data>
   <data name="This surah is unavailable in the selected recording." xml:space="preserve"><value>This surah is unavailable in the selected recording.</value></data>
@@ -411,4 +414,5 @@
   <data name="{0}. Removing them keeps every recording playable." xml:space="preserve"><value>{0}. Removing them keeps every recording playable.</value></data>
   <data name="{0}. Shows riwayat and recording styles" xml:space="preserve"><value>{0}. Shows riwayat and recording styles</value></data>
   <data name="Āyah" xml:space="preserve"><value>Āyah</value></data>
+  <data name="“{0}” couldn't be deleted. Try again." xml:space="preserve"><value>“{0}” couldn't be deleted. Try again.</value></data>
 </root>

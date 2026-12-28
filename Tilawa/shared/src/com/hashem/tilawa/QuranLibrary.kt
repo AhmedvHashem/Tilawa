@@ -157,6 +157,7 @@ class QuranLibrary {
     /** Enumerate persisted records before any catalog request, including interrupted transfers. */
     fun downloads(): List<DownloadRecord> = downloadStore.all()
 
+    /** False when the record couldn't be stored: what was saved before still stands, and its file must stay. */
     fun completeDownload(
         chapterId: Int,
         track: PlaybackTrack,
@@ -164,12 +165,12 @@ class QuranLibrary {
         checksumSha256: String,
         byteCount: Long,
         recording: SurahRecording,
-    ) {
+    ): Boolean {
         require(track.chapterId == chapterId) { "The downloaded chapter does not match the playback track" }
         require(localPath.isNotBlank()) { "A downloaded file path is required" }
         require(checksumSha256.matches(Regex("[0-9a-fA-F]{64}"))) { "A SHA-256 checksum is required" }
         require(byteCount > 0) { "A downloaded file must not be empty" }
-        downloadStore.set(
+        return downloadStore.set(
             DownloadRecord(
                 editionId = track.identity.editionId,
                 chapterId = chapterId,
@@ -195,7 +196,8 @@ class QuranLibrary {
 
     fun imports(): List<ImportedRecording> = libraryStore.imports()
 
-    fun addImport(recording: ImportedRecording) = libraryStore.addImport(recording)
+    /** False when the entry couldn't be stored. An entry that is already there keeps its names. */
+    fun addImport(recording: ImportedRecording): Boolean = libraryStore.addImport(recording)
 
     fun updateImport(id: String, title: String, reciter: String?): Boolean = libraryStore.updateImport(id, title, reciter)
 

@@ -143,7 +143,7 @@ internal sealed class ReciterSurahRow
     public void RefreshFavorite()
     {
         if (state.Track is not { } track || !state.App.TryGetTarget(out var app)) return;
-        UpdateFavoriteButton(favorite, app.UserLibrary.IsFavorite(track.Recording));
+        UpdateFavoriteButton(favorite, app.UserLibrary.IsFavorite(track.Recording), track.Chapter.DisplayName);
     }
 
     public void RefreshPlayback()

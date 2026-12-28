@@ -12,10 +12,14 @@ import kotlin.test.assertTrue
 /** Stands in for a file on disk: what one store writes, the next store reads. */
 private class FakeDocument(private var text: String? = null) : Document {
     var writes = 0
+    /** Stands in for a full disk. */
+    var refuses = false
     override fun read(): String? = text
-    override fun write(text: String) {
+    override fun write(text: String): Boolean {
+        if (refuses) return false
         writes++
         this.text = text
+        return true
     }
     override fun delete() {
         text = null
@@ -56,6 +60,30 @@ class DownloadStoreTest {
         reopened.set(saved(1, 'b', startMs = 90))
         assertEquals(90, reopened.timing(reopened.record(101, 1))?.single()?.startMs)
         assertEquals(1, timings.values.count { it.read() != null })
+    }
+
+    @Test
+    fun `a record the disk refuses leaves the earlier version and its timing`() {
+        val document = FakeDocument()
+        val store = DocumentDownloadStore(document)
+        assertTrue(store.set(saved(1, 'a', startMs = 70)))
+
+        fun assertEarlierStands() {
+            for (reader in listOf(store, DocumentDownloadStore(document))) {
+                val record = reader.record(101, 1)
+                assertEquals("a".repeat(64), record.checksumSha256)
+                assertEquals(70, reader.timing(record)?.single()?.startMs)
+            }
+        }
+        document.refuses = true
+        assertFalse(store.set(saved(1, 'b', startMs = 90)))
+        assertEarlierStands()
+        assertEquals(1, timings.values.count { it.read() != null }, "The refused version's timing goes too")
+
+        document.refuses = false
+        timings.values.forEach { it.refuses = true }
+        assertFalse(store.set(saved(1, 'b', startMs = 90)))
+        assertEarlierStands()
     }
 
     @Test

@@ -147,7 +147,17 @@ After the UI audit, on all five platforms:
 
 - **A download stopped by space** offers the Storage settings instead of Try Again. Raising the limit restarts it.
 - **A reciter's card menu** has Download, with a recording picker when there are several recordings.
-- **Row buttons are spoken with their surah and reciter**, for example “Resume, Al-Baqarah, Saad Al-Ghamdi”.
+- **Row buttons are spoken with their surah, reciter and recording** wherever a list can hold one surah twice, for example “Resume, Al-Baqarah, Saad Al-Ghamdi, Ḥafṣ · Murattal”.
+- **Keyboard focus stays in its row** on Windows and Linux when a transfer changes the list.
+- **Android's notification** counts the surahs that are moving, and its Cancel stops only those. Paused and failed ones stay.
+- **Earlier versions** are a group of their own, so Play and Remove act on one version.
+- **Sheets and dialogs scroll** at large text sizes.
 - **Limits are decimal gigabytes.** On macOS and iOS a saved limit that is not one of the choices stays visible in the picker.
 - **Failures** use the app's own wording, never the system's error text.
 - **On an iPad**, Downloads is in the sidebar under Library, with a count.
+
+After the third code review, on every platform the point applies to:
+
+- **A surah is saved once its record is written.** If the disk refuses the record, the new file goes, an earlier copy stays, and Retry fetches it again.
+- **A running download stops when the network becomes metered**, unless that surah was allowed once. It keeps what has arrived. On iOS the system holds the transfer, and only turning the setting off starts it again.
+- **A part never continues under another version.** It is dropped and the transfer starts again.

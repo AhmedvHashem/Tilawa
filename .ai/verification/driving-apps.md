@@ -46,7 +46,7 @@ SSH runs in Session 0, so UI Automation (PowerShell `UIAutomationClient`) must r
 
 ## Accessibility actions skip focus
 
-AT-SPI `do_action` and UIA `Invoke` press a button without focusing it, and GTK 4 refuses AT-SPI `grab_focus`. Bugs that follow a real click, such as GTK re-anchoring a list on the clicked row, need real input:
+AT-SPI `do_action` presses a button without focusing it, and GTK 4 refuses AT-SPI `grab_focus`. UIA `Invoke` does focus a WinUI button (seen 2026-12-28), so it moves the focus a check set beforehand. Bugs that follow a real click, such as GTK re-anchoring a list on the clicked row, need real input:
 
 - **Linux:** Mutter RemoteDesktop pointer clicks, with the window origin from `capture_window_and_origin(find_origin=True)` added to AT-SPI window coordinates.
 - **Windows:** call `SetProcessDPIAware`, then `SetCursorPos`, a few relative `mouse_event` moves (without them the click is lost), and then down and up.

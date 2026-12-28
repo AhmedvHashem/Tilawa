@@ -335,7 +335,7 @@ private struct DetailRoot: View {
                 DownloadsView().persistentDestination(isActive: destination == .downloads)
             }
             if visited.contains(.imports) || destination == .imports {
-                ImportsView(query: searchStore.query(for: .imports))
+                ImportsView(query: searchStore.query(for: .imports), clearSearch: { searchStore.clear(.imports) })
                     .persistentDestination(isActive: destination == .imports)
             }
             if case .collection(let id) = destination {

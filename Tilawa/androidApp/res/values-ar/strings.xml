@@ -283,6 +283,7 @@
     <string name="download_sheet_collection">تنزيل المجموعة</string>
     <string name="download_stat_available">متاحة</string>
     <string name="download_stat_saved">محفوظة</string>
+    <string name="download_stat_in_progress">قيد التنزيل</string>
     <string name="download_stat_to_get">للتنزيل</string>
     <string name="download_wifi_only_note">عبر Wi-Fi فقط. على بيانات الجوال ينتظر التنزيل حتى تسمح به مرة.</string>
     <string name="download_any_network_note">يستخدم Wi-Fi أو بيانات الجوال.</string>
@@ -329,6 +330,7 @@
     <string name="downloads_storage_settings">إعدادات التخزين</string>
     <string name="downloads_empty_title">لا تنزيلات بعد</string>
     <string name="downloads_empty_message">السور التي تنزّلها تُحفظ على هذا الجهاز وتُشغَّل دون اتصال.</string>
+    <string name="downloads_empty_offline">أنت غير متصل. اتصل لتنزيل السور، ثم تُشغَّل دون اتصال.</string>
     <string name="downloads_browse">تصفّح القرّاء</string>
     <string name="downloads_earlier_version">نسخة سابقة</string>
     <string name="settings_storage">التخزين</string>

@@ -132,14 +132,20 @@ internal class LibraryStore(
     /**
      * Keeps a finished import. Before the first one, history and collections are copied aside: a build
      * from before imports reads an import's reference as a surah that has left the catalog.
+     *
+     * One that comes back keeps the names its entry has now. False when the entry couldn't be stored.
      */
-    fun addImport(recording: ImportedRecording) {
+    fun addImport(recording: ImportedRecording): Boolean {
         if (importsDocument.read() == null) {
             sessionsDocument.read()?.let { backup("sessions$BEFORE_IMPORTS").write(it) }
             collectionsDocument.read()?.let { backup("collections$BEFORE_IMPORTS").write(it) }
         }
-        imports = listOf(recording) + imports.filterNot { it.id == recording.id }
-        importsDocument.write(json.encodeToString(imports))
+        val current = imports.firstOrNull { it.id == recording.id }
+        val kept = if (current == null) recording else recording.copy(title = current.title, reciter = current.reciter)
+        val updated = listOf(kept) + imports.filterNot { it.id == recording.id }
+        if (!importsDocument.write(json.encodeToString(updated))) return false
+        imports = updated
+        return true
     }
 
     /** Renames an import. A blank title keeps the old one; a blank reciter clears it. */
@@ -155,12 +161,13 @@ internal class LibraryStore(
         return true
     }
 
-    /** Forgets an import and every place that holds it: its session, collections and the saved queue. */
+    /**
+     * Forgets an import and every place that holds it: its session, collections and the saved queue.
+     * The entry goes last, so a quit in between leaves it listed to delete again.
+     */
     fun removeImport(id: String): Boolean {
         if (imports.none { it.id == id }) return false
         val provider = IMPORT_PROVIDER + id
-        imports = imports.filterNot { it.id == id }
-        importsDocument.write(json.encodeToString(imports))
         if (sessions.any { it.recording.provider == provider }) {
             sessions = sessions.filterNot { it.recording.provider == provider }
             sessionsDocument.write(json.encodeToString(sessions))
@@ -177,6 +184,8 @@ internal class LibraryStore(
                 saveQueue(kept, (saved.index - before).coerceIn(0, maxOf(kept.size - 1, 0)))
             }
         }
+        imports = imports.filterNot { it.id == id }
+        importsDocument.write(json.encodeToString(imports))
         return true
     }
 

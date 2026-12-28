@@ -1,6 +1,7 @@
 package com.hashem.tilawa.data.remote
 
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
@@ -68,8 +69,10 @@ internal class Mp3QuranApi(
             coerceInputValues = true
         }
 
-        fun defaultClient() = HttpClient {
-            expectSuccess = true
+        // No expectSuccess: it reads an error's body as text, which can hang as above. The status is checked instead.
+        fun defaultClient() = HttpClient { configure() }
+
+        fun HttpClientConfig<*>.configure() {
             install(HttpTimeout) {
                 requestTimeoutMillis = REQUEST_TIMEOUT_MS
                 connectTimeoutMillis = REQUEST_TIMEOUT_MS

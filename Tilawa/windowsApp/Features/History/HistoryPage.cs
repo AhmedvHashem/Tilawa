@@ -65,7 +65,13 @@ public sealed partial class HistoryPage : PageView
 
         WatchHistory(history, OnDataChanged);
         WatchPlayback(actions.NowPlaying, OnDataChanged);
-        WatchCatalog(actions.Catalog, () => { _listSignature = ""; OnDataChanged(); });
+        void NamesChanged()
+        {
+            _listSignature = "";
+            OnDataChanged();
+        }
+        WatchCatalog(actions.Catalog, NamesChanged);
+        WatchImports(actions.Imports, NamesChanged);
         WatchLibrary(actions.Library, () =>
         {
             if (IsPageVisible) RefreshRealized();

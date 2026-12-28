@@ -159,13 +159,16 @@ class Mp3QuranApiTest {
         assertEquals(name, createApi("/reciters" to """{ "reciters": [ { "id": 1, "name": "$name" } ] }""").reciters().single().name)
     }
 
+    /** With the app's own client settings, and a body that would hang if anything read it as text. */
     @Test
-    fun `rejects unsuccessful HTTP status`() = runTest {
+    fun `rejects unsuccessful HTTP status without reading its page`() = runTest {
         val api = Mp3QuranApi(
-            HttpClient(MockEngine { respond("{}", status = HttpStatusCode.ServiceUnavailable) })
+            HttpClient(MockEngine { respond("\uFDFD".repeat(30_000), status = HttpStatusCode.ServiceUnavailable) }) {
+                with(Mp3QuranApi) { configure() }
+            }
         )
 
-        assertFailsWith<IllegalStateException> { api.reciters() }
+        assertEquals("MP3Quran returned HTTP 503", assertFailsWith<IllegalStateException> { api.reciters() }.message)
     }
 
     @Test
@@ -176,9 +179,10 @@ class Mp3QuranApiTest {
         val saved = { name: String ->
             object : Document {
                 override fun read(): String? = kept[name]
-                override fun write(text: String) {
+                override fun write(text: String): Boolean {
                     writes++
                     kept[name] = text
+                    return true
                 }
                 override fun delete() = Unit
             }

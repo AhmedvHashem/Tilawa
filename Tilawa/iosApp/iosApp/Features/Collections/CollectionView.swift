@@ -263,6 +263,7 @@ struct CollectionView: View {
             isDimmed: isUnavailable,
             isAvailable: !isUnavailable,
             audioURL: item?.audioURL,
+            namesRecording: true,
             showsReorderHandle: isReordering && query.isEmpty && displayedItems.count > 1,
             play: play
         ) {

@@ -133,12 +133,12 @@ struct DownloadsView: View {
         let item = catalog.item(for: key)
         // The chapters come with the app, so a surah has its name with no connection.
         let name = catalog.chapter(key.chapterId)?.displayName ?? String(localized: "Surah \(key.chapterId)")
-        let subject = item.map { "\(name), \($0.reciter.displayName)" } ?? name
+        let subject = item.map { "\(name), \($0.recording.spokenRecording)" } ?? name
         return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name).font(.system(size: 13, weight: .medium))
                 if let item {
-                    Text(verbatim: "\(item.reciter.displayName) · \(item.edition.recordingName)")
+                    Text(verbatim: "\(item.reciter.displayName) · \(item.edition.riwayahShortName) · \(item.edition.recordingName)")
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.labelSecondary)
                 }
@@ -176,7 +176,10 @@ struct DownloadsView: View {
 
     private func savedList(_ recording: Recording) -> some View {
         let items = recording.items
-        let subject = "\(items[0].reciter.displayName), \(items[0].edition.recordingName)"
+        let subject = [
+            items[0].reciter.displayName, "\(items[0].edition.riwayahShortName) · \(items[0].edition.recordingName)",
+            recording.isEarlier ? String(localized: "Earlier version") : nil,
+        ].compactMap { $0 }.joined(separator: ", ")
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {

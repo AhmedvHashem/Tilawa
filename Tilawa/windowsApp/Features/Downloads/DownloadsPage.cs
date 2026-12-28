@@ -104,7 +104,9 @@ public sealed partial class DownloadsPage : PageView
             .ToList();
     }
 
-    private void Rebuild()
+    private void Rebuild() => KeepingFocus(Build);
+
+    private void Build()
     {
         _dirty = false;
         var transfers = _downloads.Transfers.ToList();
@@ -170,6 +172,10 @@ public sealed partial class DownloadsPage : PageView
     private string SurahName(TrackKey key) =>
         _actions.Catalog.Chapter(key.ChapterId)?.DisplayName ?? L.F("Surah {0}", key.ChapterId);
 
+    /// <summary>The surah and its recording. Every row has the same buttons, so each says aloud what it acts on.</summary>
+    private string Subject(TrackKey key) =>
+        _downloads.Request(key)?.Names is { } names ? $"{SurahName(key)}, {_actions.Subject(Recording.From(names))}" : SurahName(key);
+
     /// <summary>A failure raises an InfoBar with Retry.</summary>
     private InfoBar Failure(TrackKey key, DownloadState state) => new()
     {
@@ -178,7 +184,7 @@ public sealed partial class DownloadsPage : PageView
         IsClosable = false,
         Title = L.F("{0} couldn't be downloaded", SurahName(key)),
         Message = state.Message ?? "",
-        ActionButton = V.Button(L.T("Retry"), null, () => _downloads.Resume([key])).Named($"{L.T("Retry")}, {SurahName(key)}"),
+        ActionButton = V.Button(L.T("Retry"), null, () => _downloads.Resume([key])).Named($"{L.T("Retry")}, {Subject(key)}"),
     };
 
     private StackPanel TransferList(List<(TrackKey Key, DownloadState State)> transfers)
@@ -204,8 +210,7 @@ public sealed partial class DownloadsPage : PageView
     {
         var name = SurahName(key);
         var names = _downloads.Request(key)?.Names;
-        // Every row has the same buttons, so each says aloud what it acts on.
-        var subject = names == null ? name : $"{name}, {_actions.Catalog.ReciterName(Recording.From(names))}";
+        var subject = Subject(key);
         var cells = V.Columns(12, "*", 150, "auto", "auto", 28);
         cells.Padding = new Thickness(14, 8, 14, 8);
         cells.MinHeight = 48;
@@ -214,7 +219,7 @@ public sealed partial class DownloadsPage : PageView
         if (names != null)
         {
             var recording = Recording.From(names);
-            title.Children.Add(V.Secondary($"{_actions.Catalog.ReciterName(recording)} · {_actions.Catalog.Edition(recording)?.RecordingName ?? recording.DisplayStyle}", 11));
+            title.Children.Add(V.Secondary($"{_actions.Catalog.ReciterName(recording)} · {_actions.Catalog.RiwayahShortName(recording)} · {_actions.Catalog.Edition(recording)?.RecordingName ?? recording.DisplayStyle}", 11));
         }
         title.VerticalAlignment = VerticalAlignment.Center;
 
@@ -237,7 +242,7 @@ public sealed partial class DownloadsPage : PageView
         {
             DownloadPhase.Failed => V.Button(L.T("Retry"), null, () => _downloads.Resume([key])).Named($"{L.T("Retry")}, {subject}"),
             // Trying again changes nothing until there is room.
-            DownloadPhase.Blocked => V.Button(L.T("Storage Settings…"), null, _actions.OpenStorage),
+            DownloadPhase.Blocked => V.Button(L.T("Storage Settings…"), null, _actions.OpenStorage).Named($"{L.T("Storage Settings…")}, {subject}"),
             DownloadPhase.Paused => V.Button(L.T("Resume"), null, () => _downloads.Resume([key])).Named($"{L.T("Resume")}, {subject}"),
             DownloadPhase.WaitingForNetwork when !_downloads.IsOffline =>
                 V.Button(L.T("Allow Once"), null, () => _downloads.AllowOnce([key])).Named($"{L.T("Allow Once")}, {subject}"),
@@ -279,7 +284,8 @@ public sealed partial class DownloadsPage : PageView
         text.VerticalAlignment = VerticalAlignment.Center;
 
         var buttons = V.HStack(8);
-        var subject = $"{first.Reciter.DisplayName}, {first.Edition.RecordingName}";
+        var subject = $"{first.Reciter.DisplayName}, {first.Edition.RiwayahShortName} · {first.Edition.RecordingName}";
+        if (group.IsEarlier) subject += $", {L.T("Earlier version")}";
         if (group.IsEarlier)
         {
             // Asked for, never automatic: the saved copy goes only once the new one is in.
@@ -301,7 +307,7 @@ public sealed partial class DownloadsPage : PageView
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(0),
         };
-        AutomationProperties.SetName(expander, $"{first.Reciter.DisplayName}, {detail.Text}");
+        AutomationProperties.SetName(expander, $"{first.Reciter.DisplayName}, {detail.Text}" + (group.IsEarlier ? $", {L.T("Earlier version")}" : ""));
         void Fill()
         {
             if (expander.Content != null) return;

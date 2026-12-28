@@ -269,7 +269,7 @@ final class Downloads: NSObject, ObservableObject {
         for key in keys {
             guard let transfer = attempts.removeValue(forKey: key) else { continue }
             detach(transfer)
-            if let part = transfer.attempt.part.flatMap(Self.fileURL) { try? FileManager.default.removeItem(at: part) }
+            discard(transfer)
             order.removeAll { $0 == key }
             transfers[key] = nil
             progress.bytes[key] = nil
@@ -327,8 +327,15 @@ final class Downloads: NSObject, ObservableObject {
 
     /// Starts what is in line, two at a time, and saves the line.
     private func pump() {
-        var running = transfers.values.filter { $0 == .downloading || $0 == .verifying }.count
         let metered = isMetered && !UserDefaults.standard.bool(forKey: Self.meteredKey)
+        if metered {
+            // The network or the setting changed under these. They keep what has arrived.
+            for (key, transfer) in attempts where transfers[key] == .downloading && !transfer.allowsMetered {
+                detach(transfer)
+                transfers[key] = .waitingForNetwork
+            }
+        }
+        var running = transfers.values.filter { $0 == .downloading || $0 == .verifying }.count
         let now = Date()
         for key in order {
             guard let transfer = attempts[key], let item = transfer.item,
@@ -371,8 +378,9 @@ final class Downloads: NSObject, ObservableObject {
                   let path = Self.relativePath(for: item) else {
                 return fail(key, result.failure?.localizedMessage ?? String(localized: "This surah can't be downloaded right now."))
             }
-            let partPath = transfer.attempt.part
-                ?? (path as NSString).deletingPathExtension + ".\(transfer.attempt.id).part"
+            let partPath = (path as NSString).deletingPathExtension + ".\(transfer.attempt.id).part"
+            // Each version has a folder of its own, and a part is only ever continued as the version it began.
+            if transfer.attempt.part != partPath { discard(transfer) }
             guard let part = Self.fileURL(partPath) else { return fail(key, String(localized: "This surah can't be downloaded right now.")) }
             transfer.attempt.part = partPath
             transfer.track = track
@@ -493,7 +501,7 @@ final class Downloads: NSObject, ObservableObject {
         transfer.handle = nil
         transfer.task = nil
         publish(key, transfer)
-        guard let error else { return verify(key, transfer) }
+        guard error != nil else { return verify(key, transfer) }
         // A dropped connection keeps its part and tries again a few times before it asks.
         // The system's own words for a dropped connection are no use to a listener.
         let busy = transfer.busy
@@ -525,14 +533,10 @@ final class Downloads: NSObject, ObservableObject {
             guard attempts[key] === transfer, transfers[key] == .verifying else { return }
             guard let checked else {
                 // Not whole, playable audio: nothing of it is worth continuing.
-                try? FileManager.default.removeItem(at: part)
-                transfer.received = 0
-                transfer.attempt.etag = nil
+                discard(transfer)
                 return fail(key, String(localized: "The download didn't finish. Try again."))
             }
             do {
-                // The catalog may have moved on since the part began, and each version has its own folder.
-                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? FileManager.default.removeItem(at: file)
                 try FileManager.default.moveItem(at: part, to: file)
             } catch {
@@ -540,14 +544,15 @@ final class Downloads: NSObject, ObservableObject {
             }
             let recording = item.recording, replaced = saved[key]
             LibraryWriteQueue.async { [library] in
-                library.completeDownload(
+                let isRecorded = library.completeDownload(
                     chapterId: key.chapterId, track: track, localPath: path,
                     checksumSha256: checked.sha256, byteCount: checked.bytes, recording: recording
                 )
-                // An earlier version goes only once the new one is on record.
-                if let replaced, replaced.path != path, let old = Self.fileURL(replaced.path) {
-                    try? FileManager.default.removeItem(at: old)
+                // An earlier version goes only once the new one is on record. Without a record the new one goes.
+                if replaced?.path != path, let stale = isRecorded ? replaced.flatMap({ Self.fileURL($0.path) }) : file {
+                    try? FileManager.default.removeItem(at: stale)
                 }
+                if !isRecorded { Task { @MainActor in self.unrecorded(key, item, path: path, replaced: replaced) } }
             }
             saved[key] = SavedSurah(
                 recording: recording, bytes: checked.bytes, path: path,
@@ -568,6 +573,19 @@ final class Downloads: NSObject, ObservableObject {
         }
     }
 
+    /// The disk refused the record, so the surah isn't saved: what was there before still is, and
+    /// Retry fetches the new one again.
+    private func unrecorded(_ key: TrackKey, _ item: QueueItem, path: String, replaced: SavedSurah?) {
+        guard saved[key]?.path == path, attempts[key] == nil else { return }
+        saved[key] = replaced
+        if let replaced, replaced.path != path { earlier.insert(key) }
+        let transfer = Transfer(Attempt(provider: key.provider, editionId: key.editionId, chapterId: key.chapterId))
+        transfer.item = item
+        attempts[key] = transfer
+        order.append(key)
+        fail(key, String(localized: "The download didn't finish. Try again."))
+    }
+
     /// Lets go of a transfer's request and file handle. Its part stays for whoever decides next.
     private func detach(_ transfer: Transfer) {
         transfer.resolving?.cancel()
@@ -581,13 +599,19 @@ final class Downloads: NSObject, ObservableObject {
         transfer.handle = nil
     }
 
+    /// Drops what a transfer has gathered, so its next try starts from nothing.
+    private func discard(_ transfer: Transfer) {
+        if let part = transfer.attempt.part.flatMap(Self.fileURL) { try? FileManager.default.removeItem(at: part) }
+        transfer.attempt.part = nil
+        transfer.attempt.etag = nil
+        transfer.attempt.expected = nil
+        transfer.received = 0
+    }
+
     /// Starts a transfer again from nothing: its part can't be continued.
     private func restart(_ key: TrackKey, _ transfer: Transfer) {
         detach(transfer)
-        if let part = transfer.attempt.part.flatMap(Self.fileURL) { try? FileManager.default.removeItem(at: part) }
-        transfer.received = 0
-        transfer.attempt.etag = nil
-        transfer.attempt.expected = nil
+        discard(transfer)
         transfers[key] = .queued
         DispatchQueue.main.async { self.pump() }
     }

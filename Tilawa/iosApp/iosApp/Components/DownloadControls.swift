@@ -199,8 +199,11 @@ struct DownloadButton<Label: View>: View {
         label(DownloadBatch(items, in: downloads).isComplete) { isShown = true }
             .disabled(items.isEmpty)
             .sheet(isPresented: $isShown) {
-                DownloadSummary(title: title, detail: detail, items: items, unavailable: unavailable)
-                    .presentationDetents([.medium])
+                // Scrolls, and opens taller, for text sizes that outgrow half the screen.
+                ScrollView { DownloadSummary(title: title, detail: detail, items: items, unavailable: unavailable) }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .background(Theme.background)
+                    .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
     }
@@ -216,16 +219,27 @@ struct ReciterDownloadSheet: View {
 
     var body: some View {
         let editions = catalog.editions(of: reciter).filter { $0.availableSurahCount > 0 }
-        VStack(spacing: 0) {
-            Text(verbatim: reciter.displayName).font(.headline).padding(.top, 28)
+        ScrollView { VStack(spacing: 0) {
+            Text(verbatim: reciter.displayName).font(.headline).multilineTextAlignment(.center).padding(.top, 28)
             if let edition = editions.first(where: { $0.id == editionId }) ?? editions.first {
                 if editions.count > 1 {
-                    Picker("Recording", selection: Binding(get: { edition.id }, set: { editionId = $0 })) {
-                        ForEach(editions, id: \.id) { edition in
-                            Text(verbatim: "\(edition.riwayah.displayName) · \(edition.recordingName)").tag(edition.id)
+                    // A menu with a face of its own: the picker's clips at large text sizes.
+                    Menu {
+                        Picker("Recording", selection: Binding(get: { edition.id }, set: { editionId = $0 })) {
+                            ForEach(editions, id: \.id) { edition in
+                                Text(verbatim: "\(edition.riwayah.displayName) · \(edition.recordingName)").tag(edition.id)
+                            }
                         }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(verbatim: "\(edition.riwayah.displayName) · \(edition.recordingName)")
+                            Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                        }
+                        .padding(.vertical, 10)
                     }
-                    .pickerStyle(.menu)
+                    .accessibilityLabel("Recording")
+                    .accessibilityValue(Text(verbatim: "\(edition.riwayah.displayName) · \(edition.recordingName)"))
+                    .padding(.horizontal, 20)
                 }
                 DownloadSummary(
                     title: "Download this recording",
@@ -233,7 +247,8 @@ struct ReciterDownloadSheet: View {
                     items: catalog.queue(edition), unavailable: 0
                 )
             }
-        }
+        } }
+        .scrollBounceBehavior(.basedOnSize)
         .background(Theme.background)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -295,12 +310,10 @@ private struct DownloadSummary: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.labelSecondary)
                 .multilineTextAlignment(.center)
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 24)
-        .padding(.top, 28)
+        .padding(.vertical, 28)
         .frame(maxWidth: .infinity)
-        .background(Theme.background)
         .confirmsDownloadRemoval($removing)
     }
 

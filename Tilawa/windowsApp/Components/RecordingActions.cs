@@ -17,6 +17,17 @@ public sealed record RecordingActions(Catalog Catalog, UserLibrary Library, NowP
     /// <summary>Settings, where the storage limit and the network setting are.</summary>
     public void OpenStorage() => Router.Destination = Destination.Settings;
 
+    /// <summary>"Reciter, riwayah · style": what tells a surah's row from the same surah in another recording, said aloud.</summary>
+    public string Subject(Recording recording) =>
+        $"{Catalog.ReciterName(recording)}, {Catalog.RiwayahShortName(recording)} · {Catalog.Edition(recording)?.RecordingName ?? recording.DisplayStyle}";
+
+    /// <summary>An import's own place, with its row in view.</summary>
+    public void ShowImport(ImportEntry import)
+    {
+        Imports.Reveal(import);
+        Router.OpenRoot(Destination.Imports);
+    }
+
     /// <summary>What a row's length is read from: a saved surah's own file, with no connection.</summary>
     public string? LengthUrl(Recording recording, string? url, bool playsSavedCopy = false) =>
         (playsSavedCopy || Downloads.IsSaved(recording.Key)) && Downloads.SavedFile(recording.Key) is { } file ? new Uri(file).AbsoluteUri : url;
@@ -64,10 +75,10 @@ public sealed record RecordingActions(Catalog Catalog, UserLibrary Library, NowP
         // An import's own names, its place and its end, wherever it is listed.
         items.Add(new MenuFlyoutSeparator());
         items.Add(V.Item(L.T("Edit Details…"), () => Features.Imports.ImportDialogs.Edit(this, import)));
-        items.Add(V.Item(L.T("Show in Imports"), () => Router.OpenRoot(Destination.Imports)));
+        items.Add(V.Item(L.T("Show in Imports"), () => ShowImport(import)));
         // Its file is gone: bring it back from the same video, or let the entry go.
         if (Imports.PlayableFile(import) == null)
-            items.Add(V.Item(L.T("Reimport"), () => Imports.Reimport(import), Imports.Job?.IsRunning != true));
+            items.Add(V.Item(L.T("Reimport"), () => Features.Imports.ImportDialogs.Reimport(this, import), Imports.CanReimport(import)));
         items.Add(new MenuFlyoutSeparator());
         items.Add(V.Item(L.T("Delete from Library…"), () => Features.Imports.ImportDialogs.ConfirmDelete(this, import)));
     }

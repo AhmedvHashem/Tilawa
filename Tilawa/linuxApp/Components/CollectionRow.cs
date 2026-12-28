@@ -272,8 +272,10 @@ internal sealed class CollectionRow
         if (item.AddedText != null) UpdateLabel(addedLabel, item.AddedText);
 
         menu.TooltipText = L.F("Actions for {0}", name);
-        AccessibleName(menu, menu.TooltipText);
-        download.Bind(recording, name);
+        // A collection can hold one surah from several recordings.
+        var subject = RecordingActions.IsImport(recording) ? name : $"{name}, {app.Subject(recording)}";
+        AccessibleName(menu, L.F("Actions for {0}", subject));
+        download.Bind(recording, subject);
 
         RefreshFavorite();
         RefreshPlayback();
@@ -289,7 +291,7 @@ internal sealed class CollectionRow
     public void RefreshFavorite()
     {
         if (state.Item is not { } item || !state.App.TryGetTarget(out var app)) return;
-        UpdateFavoriteButton(favorite, app.UserLibrary.IsFavorite(item.Item.Recording));
+        UpdateFavoriteButton(favorite, app.UserLibrary.IsFavorite(item.Item.Recording), app.ChapterName(item.Item.Recording));
     }
 
     public void RefreshPlayback()

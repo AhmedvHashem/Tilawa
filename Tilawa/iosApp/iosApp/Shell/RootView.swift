@@ -283,36 +283,22 @@ private struct SidebarList: View {
                 .tag(AppRouter.SidebarDestination.history)
 
             Section {
-                HStack {
-                    Label("Favorites", systemImage: "star.fill")
-                    Spacer(minLength: 8)
-                    Text(favoritesCount.localizedString)
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(Theme.labelSecondary)
-                }
+                // A badge takes the selected row's own color; a secondary label is unreadable on it.
+                Label("Favorites", systemImage: "star.fill")
+                    .badge(Text(verbatim: favoritesCount.localizedString))
                 .tag(AppRouter.SidebarDestination.collection(favorites.id))
 
-                HStack {
-                    Label("Downloads", systemImage: "arrow.down.circle")
-                    Spacer(minLength: 8)
-                    Text(downloads.saved.count.localizedString)
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(Theme.labelSecondary)
-                }
+                Label("Downloads", systemImage: "arrow.down.circle")
+                    .badge(Text(verbatim: downloads.saved.count.localizedString))
                 .tag(AppRouter.SidebarDestination.downloads)
 
                 ForEach(userCollections, id: \.id) { collection in
-                    HStack {
-                        Label {
-                            Text(verbatim: collection.name)
-                        } icon: {
-                            Image(systemName: "rectangle.stack")
-                        }
-                        Spacer(minLength: 8)
-                        Text(collection.items.count.localizedString)
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(Theme.labelSecondary)
+                    Label {
+                        Text(verbatim: collection.name)
+                    } icon: {
+                        Image(systemName: "rectangle.stack")
                     }
+                    .badge(Text(verbatim: collection.items.count.localizedString))
                     .tag(AppRouter.SidebarDestination.collection(collection.id))
                     .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .contextMenu {

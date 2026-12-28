@@ -135,6 +135,8 @@
   <data name="Installed package" xml:space="preserve"><value>الحزمة المثبّتة</value></data>
   <data name="Installing tools · {0}" xml:space="preserve"><value>جارٍ تثبيت الأدوات · {0}</value></data>
   <data name="Interrupted. Tilawa quit during this import; its details are kept." xml:space="preserve"><value>توقف الاستيراد. أُغلق تلاوة أثناءه، وتفاصيله محفوظة.</value></data>
+  <data name="Its audio file is missing, so this frees no space. It can't be undone." xml:space="preserve"><value>ملفه الصوتي مفقود، لذا لن يوفّر هذا أي مساحة. لا يمكن التراجع عنه.</value></data>
+  <data name="Its audio file is missing, so this frees no space. It is also removed from {0}. It can't be undone." xml:space="preserve"><value>ملفه الصوتي مفقود، لذا لن يوفّر هذا أي مساحة. ويُزال أيضًا من {0}. لا يمكن التراجع عنه.</value></data>
   <data name="Just now" xml:space="preserve"><value>الآن</value></data>
   <data name="kept until you delete them" xml:space="preserve"><value>تبقى حتى تحذفها</value></data>
   <data name="Known after download" xml:space="preserve"><value>يُعرف بعد التنزيل</value></data>
@@ -323,6 +325,7 @@
   <data name="This PC couldn't play the audio it received, so nothing was kept. Try another video." xml:space="preserve"><value>تعذّر على هذا الحاسوب تشغيل الصوت المستلَم، فلم يُحفظ شيء. جرّب فيديو آخر.</value></data>
   <data name="This recording" xml:space="preserve"><value>هذا التسجيل</value></data>
   <data name="This recording is no longer available." xml:space="preserve"><value>لم يعد هذا التسجيل متاحًا.</value></data>
+  <data name="This replaces the import that didn't finish." xml:space="preserve"><value>يحل هذا محل الاستيراد الذي لم يكتمل.</value></data>
   <data name="This surah can't be downloaded right now." xml:space="preserve"><value>لا يمكن تنزيل هذه السورة الآن.</value></data>
   <data name="This surah can't be played right now." xml:space="preserve"><value>لا يمكن تشغيل هذه السورة الآن.</value></data>
   <data name="This surah is unavailable in the selected recording." xml:space="preserve"><value>هذه السورة غير متاحة في التسجيل المحدد.</value></data>
@@ -471,4 +474,5 @@
   <data name="{0}. Removing them keeps every recording playable." xml:space="preserve"><value>{0}. تبقى كل التسجيلات قابلة للتشغيل بعد إزالتها.</value></data>
   <data name="{0}. Shows riwayat and recording styles" xml:space="preserve"><value>{0}. يعرض الروايات وأساليب التلاوة</value></data>
   <data name="Āyah" xml:space="preserve"><value>الآية</value></data>
+  <data name="“{0}” couldn't be deleted. Try again." xml:space="preserve"><value>تعذّر حذف «{0}». حاول مرة أخرى.</value></data>
 </root>

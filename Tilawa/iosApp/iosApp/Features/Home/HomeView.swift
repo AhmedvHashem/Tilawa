@@ -133,6 +133,7 @@ struct HomeView: View {
                     isAvailable: !isUnavailable,
                     trailingText: HistoryTimeFormatting.timeLabel(for: Date(milliseconds: session.lastPlayedAtMs), now: now),
                     showsMoreButton: true,
+                    namesRecording: true,
                     play: resume
                 ) {
                     RecordingActions(
@@ -176,6 +177,7 @@ struct HomeView: View {
                             isDimmed: isUnavailable,
                             isAvailable: !isUnavailable,
                             audioURL: item?.audioURL,
+                            namesRecording: true,
                             play: play
                         ) {
                             RecordingActions(

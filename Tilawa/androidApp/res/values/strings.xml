@@ -259,6 +259,7 @@
     <string name="download_sheet_collection">Download collection</string>
     <string name="download_stat_available">available</string>
     <string name="download_stat_saved">saved</string>
+    <string name="download_stat_in_progress">in progress</string>
     <string name="download_stat_to_get">to get</string>
     <string name="download_wifi_only_note">Wi-Fi only. On mobile data this waits until you allow it once.</string>
     <string name="download_any_network_note">Uses Wi-Fi or mobile data.</string>
@@ -293,6 +294,7 @@
     <string name="downloads_storage_settings">Storage settings</string>
     <string name="downloads_empty_title">No downloads yet</string>
     <string name="downloads_empty_message">Surahs you download are kept on this device and play without a connection.</string>
+    <string name="downloads_empty_offline">You’re offline. Connect to download surahs, then they play without a connection.</string>
     <string name="downloads_browse">Browse reciters</string>
     <string name="downloads_earlier_version">Earlier version</string>
     <string name="settings_storage">Storage</string>

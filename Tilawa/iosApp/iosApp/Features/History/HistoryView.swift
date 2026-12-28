@@ -78,6 +78,7 @@ struct HistoryView: View {
                                         trailingText: isUnavailable
                                             ? String(localized: "Unavailable")
                                             : HistoryTimeFormatting.timeLabel(for: Date(milliseconds: session.lastPlayedAtMs)),
+                                        namesRecording: true,
                                         play: resume
                                     ) {
                                         RecordingActions(

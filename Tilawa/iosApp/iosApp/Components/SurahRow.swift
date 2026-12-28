@@ -16,6 +16,8 @@ struct SurahRow<Actions: View>: View {
     var progressLabel: String? = nil
     var trailingText: String? = nil
     var showsMoreButton: Bool = true
+    /// The list holds several recordings, so the menu says aloud which one it acts on.
+    var namesRecording: Bool = false
     var showsReorderHandle = false
     let play: () -> Void
     @ViewBuilder let actions: () -> Actions
@@ -145,7 +147,7 @@ struct SurahRow<Actions: View>: View {
                                 .frame(minWidth: 44, minHeight: 44)
                                 .contentShape(Rectangle())
                         }
-                        .accessibilityLabel("More actions for \(title)")
+                        .accessibilityLabel("More actions for \(namesRecording ? "\(title), \(recording.spokenRecording)" : title)")
                     }
                 }
             }

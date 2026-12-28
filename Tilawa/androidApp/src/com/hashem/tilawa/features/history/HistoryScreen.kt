@@ -69,6 +69,7 @@ import com.hashem.tilawa.designsystem.LocalMiniPlayerInset
 import com.hashem.tilawa.designsystem.RelativeTimeFormatter
 import com.hashem.tilawa.designsystem.TilawaIcons
 import com.hashem.tilawa.designsystem.displayName
+import com.hashem.tilawa.designsystem.displayRecording
 import com.hashem.tilawa.designsystem.displayStyle
 import com.hashem.tilawa.designsystem.formatClockTime
 import com.hashem.tilawa.designsystem.formatNumber
@@ -431,6 +432,7 @@ fun HistoryScreen(
                                                 title = title,
                                                 arabicSecondaryTitle = chapter?.secondaryName(isArabic),
                                                 subtitle = subtitle,
+                                                moreSubject = "$title, $reciterName, ${rec.displayRecording(isArabic)}",
                                                 isAvailable = isAvailable,
                                                 isFavorite = isFav,
                                                 isCurrent = nowPlayingState.current?.recording?.sameTrack(rec) == true,

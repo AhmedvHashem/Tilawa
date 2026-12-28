@@ -213,10 +213,12 @@ internal sealed class SettingsDialog : IDisposable
             manage.Subtitle = L.N(downloads.SavedCount, "{0} surah", "{0} surahs") + " · " + DownloadText.Bytes(downloads.SavedBytes);
         }
         downloads.Changed += ShowStorage;
+        downloads.ProgressChanged += ShowStorage;
         imports.Changed += ShowStorage;
         dialog.OnClosed += (_, _) =>
         {
             downloads.Changed -= ShowStorage;
+            downloads.ProgressChanged -= ShowStorage;
             imports.Changed -= ShowStorage;
         };
         ShowStorage();

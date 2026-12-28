@@ -373,6 +373,7 @@ fun TilawaRoot(
                         userLibrary = userLibrary,
                         onDismiss = { activeActionRequest = null },
                         onNewCollection = { recording -> router.showNewCollection(addingRecording = recording) },
+                        onOpenStorage = router::openSettings,
                     )
 
                     routerState.namingDialog?.let { naming ->

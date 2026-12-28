@@ -4,8 +4,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using TilawaWindows.Components;
 using TilawaWindows.DesignSystem;
 using TilawaWindows.Library;
@@ -28,6 +28,7 @@ public sealed partial class ImportsPage : PageView
     private readonly StackPanel _body = new() { Spacing = 24 };
     private readonly ScrollViewer _scroller;
     private readonly Dictionary<string, Button> _transports = [];
+    private readonly Dictionary<string, Grid> _rows = [];
     private TextBlock? _jobStatus;
     private ProgressBar? _jobBar;
     private bool _dirty = true;
@@ -40,6 +41,7 @@ public sealed partial class ImportsPage : PageView
         Watch(h => _imports.Changed += h, h => _imports.Changed -= h, OnChanged);
         Watch(h => _imports.ProgressChanged += h, h => _imports.ProgressChanged -= h, UpdateProgress);
         WatchPlayback(actions.NowPlaying, RefreshPlayback);
+        WatchLibrary(actions.Library, OnChanged);
         Rebuild();
     }
 
@@ -63,10 +65,28 @@ public sealed partial class ImportsPage : PageView
 
     private void Rebuild()
     {
+        // Asked to show one recording: a search that may hide it goes, which rebuilds the page.
+        if (_imports.Revealing != null && Query.Length > 0)
+        {
+            ResetQuery();
+            return;
+        }
+        KeepingFocus(Build);
+        if (_imports.Revealing is not { } id || !_imports.IsLoaded || !IsPageVisible) return;
+        _imports.Revealed();
+        if (!_rows.TryGetValue(id, out var row)) return;
+        UpdateLayout();
+        row.StartBringIntoView();
+        if (FocusManager.FindFirstFocusableElement(row) is Control first) first.Focus(FocusState.Keyboard);
+    }
+
+    private void Build()
+    {
         _dirty = false;
         _jobStatus = null;
         _jobBar = null;
         _transports.Clear();
+        _rows.Clear();
         if (!_imports.IsLoaded)
         {
             Content = null;
@@ -144,7 +164,6 @@ public sealed partial class ImportsPage : PageView
             cells.Add(V.Button(L.T("Retry"), null, _imports.Retry).At(2), V.Button(L.T("Dismiss"), null, _imports.Cancel).At(3));
         }
         _jobStatus = status;
-        AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         return V.VStack(10, V.Section(job.IsRunning ? L.T("Importing") : L.T("Not Imported")), V.Card(cells));
     }
 
@@ -191,27 +210,34 @@ public sealed partial class ImportsPage : PageView
             nowPlaying.Play(items, start, session?.ResumePositionMs(item.Edition.Revision) ?? 0);
         }
 
-        var cells = V.Columns(12, 32, "*", "auto", 64, 28);
+        var cells = V.Columns(12, 22, 32, "*", "auto", 64, 28);
         cells.Padding = new Thickness(14, 8, 14, 8);
         cells.MinHeight = 48;
         var play = V.IconButton(Glyph.Play, L.F("Play {0}", import.Title), Play);
         play.IsEnabled = !missing;
         _transports[import.Id] = play;
+        var isFavorite = _actions.Library.IsFavorite(recording);
+        var star = V.IconButton(isFavorite ? Glyph.Star : Glyph.StarOutline,
+            isFavorite ? L.F("Remove {0} from Favorites", import.Title) : L.F("Add {0} to Favorites", import.Title),
+            () => _actions.Library.ToggleFavorite(recording));
+        star.Width = 22;
+        ((FontIcon)star.Content).Style = V.Style(isFavorite ? "AccentIcon" : "TertiaryIcon");
         var name = V.Text(import.Title, 13);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         var title = V.VStack(2, name, V.Secondary(missing ? L.T("Unavailable · file missing") : item.Reciter.DisplayName, 11));
         title.VerticalAlignment = VerticalAlignment.Center;
         var length = V.Secondary(Text.ClockTime(import.DurationMs / 1000.0), 11.5);
         length.VerticalAlignment = VerticalAlignment.Center;
-        var size = V.Secondary(DownloadText.Bytes(import.ByteCount), 11.5);
+        var size = V.Secondary(missing ? "" : DownloadText.Bytes(import.ByteCount), 11.5);
         size.VerticalAlignment = VerticalAlignment.Center;
         size.HorizontalAlignment = HorizontalAlignment.Right;
         MenuFlyout Menu() => V.Menu(items => _actions.Menu(items, recording, missing ? null : Play));
         var more = V.MoreButton(Menu(), L.F("More actions for {0}", import.Title));
-        cells.Add(play.At(0), title.At(1), length.At(2), size.At(3), more.At(4));
+        cells.Add(star.At(0), play.At(1), title.At(2), length.At(3), size.At(4), more.At(5));
 
         var row = new Grid { Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), ContextFlyout = Menu() };
         row.Children.Add(cells);
+        _rows[import.Id] = row;
         if (!missing)
             row.DoubleTapped += (_, args) =>
             {
@@ -248,7 +274,7 @@ public static class ImportDialogs
         {
             if (await Details(root, actions, draft) is not { } typed) return;
             if (Tilawa.Desktop.Imports.Link(typed.Link) is not { Kind: ImportLinkKind.Video, VideoId: { } id }) return;
-            if (imports.ToolsInstalled || await ConfirmTools(root, actions))
+            if (imports.ToolsInstalled || await ConfirmTools(root, actions, L.T("Back")))
             {
                 imports.Start(new ImportRequest { VideoId = id, Title = typed.Title, Reciter = typed.Reciter, CollectionId = typed.CollectionId });
                 actions.Router.OpenRoot(Destination.Imports);
@@ -264,7 +290,8 @@ public static class ImportDialogs
     {
         var imports = actions.Imports;
         // A link reads left to right in every language.
-        var link = new TextBox { Header = L.T("Link"), PlaceholderText = "https://youtu.be/…", Text = draft.Link, FlowDirection = FlowDirection.LeftToRight };
+        var link = new TextBox { PlaceholderText = "https://youtu.be/…", Text = draft.Link, FlowDirection = FlowDirection.LeftToRight };
+        AutomationProperties.SetName(link, L.T("Link"));
         var title = new TextBox { Header = L.T("Title"), PlaceholderText = L.T("Video title"), Text = draft.Title };
         var reciter = new TextBox { Header = L.T("Reciter"), PlaceholderText = L.T("Optional"), Text = draft.Reciter };
         var collections = actions.Library.Collections;
@@ -279,7 +306,8 @@ public static class ImportDialogs
 
         var dialog = Dialogs.Dialog(root, L.T("Import from YouTube"), imports.ToolsInstalled ? L.T("Import M4A") : L.T("Continue"));
         dialog.DefaultButton = ContentDialogButton.Primary;
-        dialog.Content = Form(Note(ImportText.Intro), link, title, reciter, also, note, show,
+        dialog.Content = Form(Note(ImportText.Intro), V.VStack(8, new TextBlock { Text = L.T("Link") }, link), title, reciter, also, note, show,
+            ImportText.Replaces(imports) is { } replaces ? Note(replaces) : null,
             Note(L.T("Only import recordings you have permission to download.")));
         void Validate()
         {
@@ -298,7 +326,7 @@ public static class ImportDialogs
         show.Click += (_, _) =>
         {
             dialog.Hide();
-            actions.Router.OpenRoot(Destination.Imports);
+            if (Tilawa.Desktop.Imports.Link(link.Text.Trim()).VideoId is { } id && imports.Existing(id) is { } existing) actions.ShowImport(existing);
         };
         link.Loaded += (_, _) => link.Focus(FocusState.Programmatic);
         Validate();
@@ -314,11 +342,18 @@ public static class ImportDialogs
         return row;
     }
 
+    /// <summary>Brings a missing file back, asking about the tools first when they are gone.</summary>
+    public static async void Reimport(RecordingActions actions, ImportEntry import)
+    {
+        if (actions.Imports.ToolsInstalled || (actions.Root() is { } root && await ConfirmTools(root, actions, L.T("Cancel"))))
+            actions.Imports.Reimport(import);
+    }
+
     /// <summary>The first import only: what the tools download, asked before the link goes anywhere.</summary>
-    private static async Task<bool> ConfirmTools(XamlRoot root, RecordingActions actions)
+    private static async Task<bool> ConfirmTools(XamlRoot root, RecordingActions actions, string close)
     {
         var dialog = Dialogs.Dialog(root, L.T("Install import tools?"), L.T("Install & Import"));
-        dialog.CloseButtonText = L.T("Back");
+        dialog.CloseButtonText = close;
         dialog.DefaultButton = ContentDialogButton.Primary;
         dialog.Content = Form(
             Note(L.T("First import only. They are kept apart from your recordings and can be removed in Settings.")),
@@ -351,7 +386,7 @@ public static class ImportDialogs
             .Select(c => c.Title).ToList();
         if (actions.History.Sessions.Any(s => s.Recording.SameTrack(recording))) references.Add(L.T("History"));
         if (actions.NowPlaying.Holds(import)) references.Add(L.T("Queue"));
-        if (await Dialogs.Confirm(actions.Root(), ImportText.DeleteQuestion(import), ImportText.DeleteMessage(import, references), L.T("Delete Recording")))
+        if (await Dialogs.Confirm(actions.Root(), ImportText.DeleteQuestion(import), ImportText.DeleteMessage(actions.Imports, import, references), L.T("Delete Recording")))
             actions.Imports.Delete(import);
     }
 }

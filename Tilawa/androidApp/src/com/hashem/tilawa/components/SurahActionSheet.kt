@@ -75,6 +75,7 @@ fun SurahActionSheetsHost(
     userLibrary: UserLibrary,
     onDismiss: () -> Unit,
     onNewCollection: (SurahRecording) -> Unit,
+    onOpenStorage: () -> Unit,
 ) {
     if (request == null) return
     var showAddToCollection by remember(request) { mutableStateOf(false) }
@@ -164,7 +165,7 @@ fun SurahActionSheetsHost(
                 )
                 LocalDownloads.current?.let { downloads ->
                     val downloadsState by downloads.state.collectAsStateWithLifecycle()
-                    for (action in downloadActions(downloads, downloadsState, request.recording, catalog.item(request.recording))) {
+                    for (action in downloadActions(downloads, downloadsState, request.recording, catalog.item(request.recording), onOpenStorage)) {
                         ActionSheetItem(
                             icon = action.icon,
                             label = action.label,

@@ -18,10 +18,14 @@ import kotlin.test.assertTrue
 
 private class MemoryDocument(private var text: String? = null) : Document {
     var writes = 0
+    /** Stands in for a full disk. */
+    var refuses = false
     override fun read(): String? = text
-    override fun write(text: String) {
+    override fun write(text: String): Boolean {
+        if (refuses) return false
         writes++
         this.text = text
+        return true
     }
     override fun delete() {
         text = null
@@ -83,11 +87,11 @@ class LibraryStoreTest {
     private val queue = MemoryDocument()
     private val imports = MemoryDocument()
     private val backups = mutableMapOf<String, MemoryDocument>()
+    private fun imported(id: String) = ImportedRecording(id, "video-$id", "$id.m4a", "Night $id", null, 60_000, 9, "a".repeat(64), 1)
     private fun store() = LibraryStore(sessions, collections, queue, imports) { backups.getOrPut(it) { MemoryDocument() } }
 
     @Test
     fun `an import is kept once and renamed in place then forgotten everywhere it was held`() {
-        fun imported(id: String) = ImportedRecording(id, "video-$id", "$id.m4a", "Night $id", null, 60_000, 9, "a".repeat(64), 1)
         store().addToCollection(FAVORITES_ID, recording(1), nowMs = 1)
         val before = collections.read()
 
@@ -310,5 +314,39 @@ class LibraryStoreTest {
         val sessionWrites = sessions.writes
         store.clearHistory()
         assertEquals(sessionWrites, sessions.writes)
+    }
+
+    @Test
+    fun `an import that comes back keeps the names its entry has now`() {
+        val store = store()
+        assertTrue(store.addImport(imported("a")))
+        store.updateImport("a", "Tarawih", "Reciter")
+        assertTrue(store.addImport(imported("a").copy(byteCount = 10)))
+        assertEquals(Triple("Tarawih", "Reciter", 10L), store().imports().single().let { Triple(it.title, it.reciter, it.byteCount) })
+    }
+
+    @Test
+    fun `an import the disk refuses isn't listed`() {
+        val store = store()
+        imports.refuses = true
+        assertFalse(store.addImport(imported("a")))
+        assertTrue(store.imports().isEmpty())
+    }
+
+    @Test
+    fun `an import whose removal is cut short is still there to remove`() {
+        val store = store()
+        store.addImport(imported("a"))
+        store.recordSession(imported("a").recording, 5_000, 60_000, null, playedAtMs = 1)
+        // Its entry is written last, so a quit before that is an entry that never went.
+        imports.refuses = true
+        store.removeImport("a")
+
+        val reopened = store()
+        assertTrue(reopened.sessions().isEmpty())
+        assertEquals(listOf("a"), reopened.imports().map { it.id })
+        imports.refuses = false
+        assertTrue(reopened.removeImport("a"))
+        assertTrue(store().imports().isEmpty())
     }
 }

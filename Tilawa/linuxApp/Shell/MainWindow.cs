@@ -85,7 +85,7 @@ internal sealed class MainWindow
         lengths = new SurahLengths(nowPlaying, library.Downloads);
         actions = new RecordingActions(library.Catalog, library.UserLibrary, library.History, nowPlaying, lengths, key => OpenReciter(key),
             (key, chapter) => OpenEdition(key, chapter), recording => NameCollection(adding: recording), ChangeLibrary, ScheduleDurationProbe,
-            library.Downloads, library.Imports, () => settings!.Present(), Switch, window);
+            library.Downloads, library.Imports, () => settings!.Present(), Switch, Retry, window);
         Action<Gtk.Widget, ReciterInfo> downloadReciter = (anchor, reciter) => DownloadControls.ShowReciterPopover(anchor, reciter, actions);
         var cardActions = new ReciterCardActions(library.Catalog, library.UserLibrary, nowPlaying, library.Catalog.PreferredEdition,
             (key, edition) => OpenReciter(key, edition), ChangeLibrary, downloadReciter);
@@ -95,7 +95,11 @@ internal sealed class MainWindow
         historyPage = new HistoryPage(actions, () => Switch(AppRouter.Reciters), Retry);
         collectionPage = new CollectionPage(actions, Retry);
         downloadsPage = new DownloadsPage(actions);
-        importsPage = new ImportsPage(actions);
+        importsPage = new ImportsPage(actions, () =>
+        {
+            router.Page.Query = search.Text_ = "";
+            importsPage!.Show("");
+        });
         queue = new QueuePane(actions, () => PanelOpen("queue"));
         reader = new ReaderPane(nowPlaying, ChangeLibrary);
         playerBar = new PlayerBar(actions, window.Announce);
@@ -347,6 +351,7 @@ internal sealed class MainWindow
                 homePage.RefreshFavorites();
                 historyPage.RefreshFavorites();
                 downloadsPage.RefreshFavorites();
+                importsPage.RefreshFavorites();
                 if (router.IsCollection && router.Current == null) collectionPage.RefreshContents();
             }
         };

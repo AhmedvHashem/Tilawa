@@ -72,7 +72,10 @@ final class AppDependencies {
         let catalog = Catalog(library: library)
         let player = PlaybackController()
         let nowPlaying = NowPlaying(library: library, player: player, history: history)
-        nowPlaying.isSaved = { $0.playsSavedCopy || downloads.isSaved(TrackKey($0.recording)) }
+        nowPlaying.isSaved = {
+            let key = TrackKey($0.recording)
+            return $0.playsSavedCopy ? downloads.saved[key] != nil : downloads.isSaved(key)
+        }
         nowPlaying.isOffline = { downloads.isOffline }
 
         self.library = library

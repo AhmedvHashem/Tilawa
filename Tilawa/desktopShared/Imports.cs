@@ -138,16 +138,12 @@ public sealed class Imports
                 if (File.Exists(JobFile)) left = JsonSerializer.Deserialize(File.ReadAllText(JobFile), ImportJson.Default.ImportRequest);
             }
             catch (Exception) { }
-            if (left?.Id is { } id)
+            // A file already moved into place stays: its entry may be what can't be read, and Retry writes over it.
+            if (left?.Id is { } id && recordings.Any(r => r.Id == id) && !missing.Contains(id))
             {
-                if (recordings.Any(r => r.Id == id) && !missing.Contains(id))
-                {
-                    // It finished; only its job document was left.
-                    TryDelete(JobFile);
-                    left = null;
-                }
-                // Moved into place, but the quit came before its entry.
-                else if (left.Replacing == null && FileName(id + ".m4a") is { } name) TryDelete(Path.Combine(Folder, name));
+                // It finished; only its job document was left.
+                TryDelete(JobFile);
+                left = null;
             }
             var tools = InstalledToolsBytes();
             Post(() =>
@@ -178,7 +174,8 @@ public sealed class Imports
     public bool ToolsInstalled => ToolsBytes > 0;
     /// <summary>Something the last import could not do, such as joining a collection deleted meanwhile.</summary>
     public string? Notice { get; private set; }
-    public long TotalBytes => _recordings.Sum(r => r.ByteCount);
+    /// <summary>What the recordings take on disk. A missing file takes nothing.</summary>
+    public long TotalBytes => _recordings.Where(r => !_missing.Contains(r.Id)).Sum(r => r.ByteCount);
     /// <summary>What installing the tools downloads, for the dialog that asks first.</summary>
     public static long ToolsDownloadBytes => Tools.Sum(t => t.Bytes);
 
@@ -190,6 +187,18 @@ public sealed class Imports
     public ImportEntry? Existing(string videoId) => _recordings.FirstOrDefault(r => r.SourceVideoId == videoId);
     /// <summary>The recording's file when it is there to play.</summary>
     public string? PlayableFile(ImportEntry recording) => _missing.Contains(recording.Id) ? null : FilePath(recording);
+
+    /// <summary>The recording the Imports page should bring into view, until it has.</summary>
+    public string? Revealing { get; private set; }
+
+    /// <summary>Asks the Imports page to show one recording, whatever it was searching for.</summary>
+    public void Reveal(ImportEntry recording)
+    {
+        Revealing = recording.Id;
+        Changed?.Invoke();
+    }
+
+    public void Revealed() => Revealing = null;
 
     public void DismissNotice()
     {
@@ -302,17 +311,23 @@ public sealed class Imports
 
     private void SetJob(ImportJob? job)
     {
+        var isNewStage = job != null && job.Stage != Job?.Stage;
         Job = job;
+        // Each stage and the failure are said once; the bytes that count up within a stage are not.
+        if (isNewStage) _host.Announce(ImportText.Status(job!));
         Changed?.Invoke();
     }
 
     private void Progress(ImportJob job)
     {
         if (Job?.IsRunning != true) return;
-        var stageChanged = Job.Stage != job.Stage;
+        if (Job.Stage != job.Stage)
+        {
+            SetJob(job);
+            return;
+        }
         Job = job;
-        if (stageChanged) Changed?.Invoke();
-        else ProgressChanged?.Invoke();
+        ProgressChanged?.Invoke();
     }
 
     private async Task Run(ImportRequest request, CancellationToken cancel)
@@ -348,7 +363,7 @@ public sealed class Imports
         var unplayable = new ImportFailure(OperatingSystem.IsWindows()
             ? L.T("This PC couldn't play the audio it received, so nothing was kept. Try another video.")
             : L.T("This computer couldn't play the audio it received, so nothing was kept. Try another video."));
-        var checkedAudio = await Task.Run(() => CheckAudio(audio), cancel) ?? throw unplayable;
+        var checkedAudio = await Task.Run(() => CheckAudio(audio, cancel), cancel) ?? throw unplayable;
         var durationMs = await _host.Probe(audio) ?? throw unplayable;
         cancel.ThrowIfCancellationRequested();
 
@@ -365,12 +380,20 @@ public sealed class Imports
         var file = FilePath(imported) ?? throw new ImportFailure(L.T("The import didn't finish. Try again."));
         Directory.CreateDirectory(Folder);
         File.Move(audio, file, overwrite: true);
+        var isRecorded = false;
         _recordings = await OnCore(library =>
         {
             using var native = imported.ToCore();
-            library.AddImport(native);
+            isRecorded = library.AddImport(native);
             return Read(library);
         });
+        if (!isRecorded)
+        {
+            TryDelete(file);
+            throw new ImportFailure(L.T("The import didn't finish. Try again."));
+        }
+        // An entry that was already there kept its names.
+        imported = Recording(id) ?? imported;
         _missing.Remove(id);
         // Other bytes: the saved place no longer points at the same moment.
         if (previous != null && previous.Checksum != imported.Checksum) _host.BytesReplaced(imported);
@@ -401,19 +424,33 @@ public sealed class Imports
         // An import that would bring this recording back stops with it.
         if (Job?.Request.Replacing == recording.Id) Cancel();
         _host.Deleting(recording);
+        var isDeleted = false;
         _recordings = await OnCore(library =>
         {
             // Marked first: Windows refuses to delete a file the player hasn't let go of yet, and the
             // next launch finishes that.
-            try { if (FilePath(recording) is { } file && File.Exists(file)) File.WriteAllText(file + DeletedMark, ""); } catch (Exception) { }
+            var file = FilePath(recording);
+            try { if (File.Exists(file)) File.WriteAllText(file + DeletedMark, ""); } catch (Exception) { }
             FinishDeletions(Folder);
-            library.RemoveImport(recording.Id);
+            // The entry is the only way back to a file that could be neither deleted nor marked.
+            isDeleted = !File.Exists(file) || File.Exists(file + DeletedMark);
+            if (isDeleted) library.RemoveImport(recording.Id);
             return Read(library);
         });
+        if (!isDeleted)
+        {
+            Notice = L.F("“{0}” couldn't be deleted. Try again.", recording.Title);
+            _host.Announce(Notice);
+            Changed?.Invoke();
+            return;
+        }
         _missing.Remove(recording.Id);
         _host.Deleted(recording);
         Changed?.Invoke();
     }
+
+    /// <summary>Whether the one job is free for this recording: another that stopped keeps its details until it is dismissed.</summary>
+    public bool CanReimport(ImportEntry recording) => Job == null || (!Job.IsRunning && Job.Request.Replacing == recording.Id);
 
     /// <summary>Brings a missing file back from the same video, under the entry's own names.</summary>
     public void Reimport(ImportEntry recording) => Start(new ImportRequest
@@ -664,7 +701,7 @@ public sealed class Imports
     /// MPEG-4 file with one AAC-LC track, mono or stereo at 44.1 or 48 kHz. The name is no evidence,
     /// so the file is read. Whether this computer plays it is the host's probe to answer.
     /// </summary>
-    internal static (string Sha256, long Bytes)? CheckAudio(string file)
+    internal static (string Sha256, long Bytes)? CheckAudio(string file, CancellationToken cancel = default)
     {
         try
         {
@@ -702,9 +739,10 @@ public sealed class Imports
             stream.ReadExactly(moov);
             if (!IsPlainAac(moov)) return null;
             stream.Position = 0;
-            return (Convert.ToHexStringLower(SHA256.HashData(stream)), length);
+            // A long file takes a while to read, and a cancelled import doesn't wait for it.
+            return (Convert.ToHexStringLower(SHA256.HashDataAsync(stream, cancel).AsTask().GetAwaiter().GetResult()), length);
         }
-        catch (Exception) { return null; }
+        catch (Exception) when (!cancel.IsCancellationRequested) { return null; }
     }
 
     private static uint ReadUInt32(ReadOnlySpan<byte> bytes, int at) =>
@@ -847,6 +885,10 @@ public static class ImportText
         _ => null,
     };
 
+    /// <summary>Said before an import that would take the place of one that stopped.</summary>
+    public static string? Replaces(Imports imports) =>
+        imports.Job is { IsRunning: false } ? L.T("This replaces the import that didn't finish.") : null;
+
     public static string Count(Imports imports) => L.N(imports.Recordings.Count, "{0} recording", "{0} recordings");
 
     /// <summary>The page's line under its title.</summary>
@@ -878,10 +920,14 @@ public static class ImportText
     public static string DeleteQuestion(ImportEntry recording) => L.F("Delete “{0}” from your library?", recording.Title);
 
     /// <summary>What deleting frees and where else the recording goes from.</summary>
-    public static string DeleteMessage(ImportEntry recording, IReadOnlyList<string> references)
+    public static string DeleteMessage(Imports imports, ImportEntry recording, IReadOnlyList<string> references)
     {
         var freed = DownloadText.Bytes(recording.ByteCount);
         var places = string.Join(L.IsArabic ? "، " : ", ", references);
+        if (imports.Missing.Contains(recording.Id))
+            return references.Count == 0
+                ? L.T("Its audio file is missing, so this frees no space. It can't be undone.")
+                : L.F("Its audio file is missing, so this frees no space. It is also removed from {0}. It can't be undone.", places);
         if (references.Count == 0)
             return OperatingSystem.IsWindows()
                 ? L.F("This deletes its audio file and frees {0} on this PC. It can't be undone.", freed)

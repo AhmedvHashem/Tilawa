@@ -353,8 +353,10 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         }
 
         AutomationProperties.SetName(container, model.Arabic == null ? model.Title : $"{model.Title}, {model.Arabic}");
-        AutomationProperties.SetName(_more, L.F("More actions for {0}", model.Title));
-        _download.Bind(model.Recording, model.Title, actions);
+        // A list of several recordings can hold one surah twice.
+        var subject = model.ShowReciter && !model.Recording.IsImport ? $"{model.Title}, {actions.Subject(model.Recording)}" : model.Title;
+        AutomationProperties.SetName(_more, L.F("More actions for {0}", subject));
+        _download.Bind(model.Recording, subject, actions);
 
         Refresh();
 

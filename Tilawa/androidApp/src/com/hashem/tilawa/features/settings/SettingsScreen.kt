@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -355,7 +357,7 @@ fun SettingsScreen(
             onDismissRequest = { showLimitDialog = false },
             title = { Text(stringResource(R.string.settings_storage_limit)) },
             text = {
-                Column(modifier = Modifier.selectableGroup()) {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
                     Text(
                         text = stringResource(R.string.settings_storage_limit_summary),
                         style = MaterialTheme.typography.bodySmall,

@@ -24,7 +24,8 @@ internal interface DownloadStore {
     fun record(editionId: Int, chapterId: Int, provider: String = DEFAULT_PROVIDER): DownloadRecord
     /** The timing a record was saved with. */
     fun timing(record: DownloadRecord): List<VerseTiming>?
-    fun set(record: DownloadRecord)
+    /** False when the record couldn't be stored. What was saved before then still stands. */
+    fun set(record: DownloadRecord): Boolean
     fun remove(records: List<DownloadRecord>)
 }
 
@@ -38,8 +39,9 @@ internal class InMemoryDownloadStore : DownloadStore {
 
     override fun timing(record: DownloadRecord): List<VerseTiming>? = record.timing
 
-    override fun set(record: DownloadRecord) {
+    override fun set(record: DownloadRecord): Boolean {
         records[record.key] = record
+        return true
     }
 
     override fun remove(records: List<DownloadRecord>) {
@@ -77,13 +79,19 @@ internal class DocumentDownloadStore(
         ?: record.timingName?.let { timings(it).read() }
             ?.let { runCatching { json.decodeFromString<List<VerseTiming>>(it) }.getOrNull() }
 
-    override fun set(record: DownloadRecord) {
-        val replaced = records[record.key]?.timingName
+    override fun set(record: DownloadRecord): Boolean {
+        val before = records
+        val replaced = before[record.key]?.timingName
         val name = record.timingName
-        if (name != null) record.timing?.let { timings(name).write(json.encodeToString(it)) }
-        records = records + (record.key to if (name != null) record.copy(timing = null) else record)
-        persist()
+        if (name != null) record.timing?.let { if (!timings(name).write(json.encodeToString(it))) return false }
+        records = before + (record.key to if (name != null) record.copy(timing = null) else record)
+        if (!persist()) {
+            records = before
+            if (name != null && name != replaced) timings(name).delete()
+            return false
+        }
         if (replaced != null && replaced != name) timings(replaced).delete()
+        return true
     }
 
     override fun remove(records: List<DownloadRecord>) {
@@ -98,9 +106,7 @@ internal class DocumentDownloadStore(
     private val DownloadRecord.timingName: String?
         get() = checksumSha256?.takeIf { hasTiming }?.let { "$provider-$editionId-$chapterId-$it.json" }
 
-    private fun persist() {
-        document.write(json.encodeToString(records.values.toList()))
-    }
+    private fun persist(): Boolean = document.write(json.encodeToString(records.values.toList()))
 }
 
 internal fun emptyRecord(editionId: Int, chapterId: Int, provider: String = DEFAULT_PROVIDER) = DownloadRecord(

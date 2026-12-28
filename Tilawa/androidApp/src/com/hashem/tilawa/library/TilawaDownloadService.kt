@@ -9,6 +9,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadService
+import androidx.media3.exoplayer.scheduler.Requirements
 import androidx.media3.exoplayer.scheduler.Scheduler
 import com.hashem.tilawa.MainActivity
 import com.hashem.tilawa.R
@@ -35,7 +36,7 @@ class TilawaDownloadService : DownloadService(
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_PAUSE -> downloads.pause(downloads.transferKeys())
-            ACTION_CANCEL -> downloads.cancel(downloads.transferKeys())
+            ACTION_CANCEL -> downloads.cancel(downloadManager.currentDownloads.moving().mapNotNull { DownloadPaths.key(it.request.id) })
         }
         return super.onStartCommand(intent, flags, startId)
     }
@@ -44,12 +45,12 @@ class TilawaDownloadService : DownloadService(
         val running = downloads.filter { it.state == Download.STATE_DOWNLOADING }
         val sized = running.filter { it.contentLength > 0 }
         val percent = if (sized.isEmpty()) 0 else (sized.sumOf { it.bytesDownloaded } * 100 / sized.sumOf { it.contentLength }).toInt()
-        // Paused and blocked transfers are listed too, but nothing is happening to them.
-        val active = downloads.count { it.state != Download.STATE_STOPPED && it.state != Download.STATE_REMOVING }
-        val title = if (notMetRequirements != 0) {
-            getString(R.string.download_waiting_wifi)
-        } else {
-            resources.getQuantityString(R.plurals.download_notification_title, active, active)
+        val moving = downloads.moving().size
+        val title = when {
+            // Without any network, not only without Wi-Fi.
+            notMetRequirements and Requirements.NETWORK != 0 -> getString(R.string.download_state_waiting_connection)
+            notMetRequirements != 0 -> getString(R.string.download_waiting_wifi)
+            else -> resources.getQuantityString(R.plurals.download_notification_title, moving, moving)
         }
         val open = PendingIntent.getActivity(
             this,
@@ -68,6 +69,10 @@ class TilawaDownloadService : DownloadService(
             .addAction(0, getString(R.string.action_cancel), command(ACTION_CANCEL, 2))
             .build()
     }
+
+    /** What the title counts and Cancel discards. Paused and blocked transfers are listed too, but nothing is happening to them. */
+    private fun List<Download>.moving(): List<Download> =
+        filter { it.state != Download.STATE_STOPPED && it.state != Download.STATE_REMOVING }
 
     private fun command(action: String, code: Int): PendingIntent = PendingIntent.getService(
         this,

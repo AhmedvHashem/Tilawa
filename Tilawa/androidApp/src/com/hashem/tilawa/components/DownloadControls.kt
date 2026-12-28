@@ -141,7 +141,13 @@ data class DownloadAction(val label: String, val icon: ImageVector, val isDestru
 
 /** What can be done about one surah's download right now. [item] is null once the catalog drops it. */
 @Composable
-fun downloadActions(downloads: Downloads, state: DownloadsState, recording: SurahRecording, item: QueueItem?): List<DownloadAction> {
+fun downloadActions(
+    downloads: Downloads,
+    state: DownloadsState,
+    recording: SurahRecording,
+    item: QueueItem?,
+    onOpenStorage: () -> Unit,
+): List<DownloadAction> {
     val key = listOf(recording.downloadKey)
     val transfer = state.transfers.firstOrNull { it.key == recording.downloadKey }?.state
     val actions = mutableListOf<DownloadAction>()
@@ -158,11 +164,16 @@ fun downloadActions(downloads: Downloads, state: DownloadsState, recording: Sura
             actions += DownloadAction(stringResource(R.string.download_resume_action), TilawaIcons.Download) { downloads.resume(key) }
             actions += cancel
         }
-        DownloadPhase.FAILED, DownloadPhase.BLOCKED -> {
+        // Trying again changes nothing until there is room.
+        DownloadPhase.BLOCKED -> {
+            actions += DownloadAction(stringResource(R.string.downloads_storage_settings), TilawaIcons.Download, run = onOpenStorage)
+            actions += cancel
+        }
+        DownloadPhase.FAILED -> {
             actions += DownloadAction(stringResource(R.string.action_try_again), TilawaIcons.Download) { downloads.resume(key) }
             actions += cancel
         }
-        DownloadPhase.VERIFYING -> Unit
+        DownloadPhase.VERIFYING -> actions += cancel
         // The version listed now, which a saved row's own recording may be behind.
         else -> if (item != null && !state.isSaved(item.recording)) {
             val label = if (state.saved.containsKey(recording.downloadKey)) R.string.download_new_version else R.string.download_action
@@ -230,6 +241,7 @@ private fun DownloadSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
@@ -251,7 +263,8 @@ private fun DownloadSheet(
             ) {
                 Stat(formatNumber(items.size, isArabic), stringResource(R.string.download_stat_available))
                 Stat(formatNumber(saved.size, isArabic), stringResource(R.string.download_stat_saved))
-                Stat(formatNumber(items.size - saved.size, isArabic), stringResource(R.string.download_stat_to_get))
+                if (moving.isNotEmpty()) Stat(formatNumber(moving.size, isArabic), stringResource(R.string.download_stat_in_progress))
+                Stat(formatNumber(waiting.size, isArabic), stringResource(R.string.download_stat_to_get))
             }
             Text(
                 text = stringResource(if (onMobileData) R.string.download_any_network_note else R.string.download_wifi_only_note),

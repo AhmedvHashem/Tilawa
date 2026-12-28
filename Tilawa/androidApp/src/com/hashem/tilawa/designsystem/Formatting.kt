@@ -127,6 +127,9 @@ fun SurahRecording.displayStyle(isArabic: Boolean): String =
 fun SurahRecording.riwayahShortName(isArabic: Boolean): String =
     shortRiwayahName(if (isArabic) arabicRiwayah?.takeIf { it.isNotBlank() } ?: riwayah else riwayah)
 
+/** Which recording this is among a reciter's: two riwayat can share a style. */
+fun SurahRecording.displayRecording(isArabic: Boolean): String = "${riwayahShortName(isArabic)} · ${displayStyle(isArabic)}"
+
 fun shortRiwayahName(name: String): String {
     var result = name
     for (separator in listOf(" ʿan ", " A'n ", " عن ")) {

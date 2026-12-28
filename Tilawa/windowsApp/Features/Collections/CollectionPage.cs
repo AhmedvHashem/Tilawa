@@ -100,14 +100,16 @@ public sealed partial class CollectionPage : PageView
 
         Content = _list;
         WatchLibrary(actions.Library, OnDataChanged);
-        WatchCatalog(actions.Catalog, () =>
+        void NamesChanged()
         {
             _renderedCollection = null;
             _allModels.Clear();
             _reciterTileCache.Clear();
             _shownReciterKeys.Clear();
             OnDataChanged();
-        });
+        }
+        WatchCatalog(actions.Catalog, NamesChanged);
+        WatchImports(actions.Imports, NamesChanged);
         WatchPlayback(actions.NowPlaying, () =>
         {
             if (IsPageVisible) RefreshRealized();

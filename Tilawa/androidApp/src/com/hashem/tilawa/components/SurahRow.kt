@@ -116,6 +116,8 @@ fun SurahRow(
     reorderHandle: (@Composable RowScope.() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     onMoreClick: (() -> Unit)? = null,
+    /** What the more button acts on, said aloud. */
+    moreSubject: String = title,
     modifier: Modifier = Modifier,
 ) {
     val isArabic = isArabicUi()
@@ -234,7 +236,7 @@ fun SurahRow(
                 IconButton(onClick = onMoreClick) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "${stringResource(R.string.action_more)}, $title",
+                        contentDescription = "${stringResource(R.string.action_more)}, $moreSubject",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

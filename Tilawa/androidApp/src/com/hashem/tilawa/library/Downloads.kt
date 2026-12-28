@@ -411,10 +411,12 @@ class Downloads(
     private fun blocked(): List<TrackKey> =
         _state.value.transfers.filter { it.state.phase == DownloadPhase.BLOCKED }.map { it.key }
 
-    /** A surah's transfers by saved name, apart from the copy it already has. */
+    /** A surah's transfers by saved name, apart from the copy it already has and one the player is still reading. */
     private fun transferIds(keys: Collection<TrackKey>): List<String> {
         val wanted = keys.toSet()
-        return known.keys.filter { id -> DownloadPaths.key(id) in wanted && saved[DownloadPaths.key(id)]?.path != id }
+        return known.keys.filter { id ->
+            DownloadPaths.key(id) in wanted && saved[DownloadPaths.key(id)]?.path != id && id !in heldByPlayer
+        }
     }
 
     private fun removeContent(path: String) {
@@ -476,15 +478,30 @@ class Downloads(
                     ?.let { enqueue(it, track.trackUrl, recording.copy(revision = track.identity.revision)) }
             } else {
                 val (checked, track) = passed
-                writes.enqueue { library.completeDownload(key.chapterId, track, id, checked.first, checked.second, recording) }
                 val previous = saved[key]
+                writes.enqueue {
+                    val isRecorded = library.completeDownload(key.chapterId, track, id, checked.first, checked.second, recording)
+                    scope.launch { recorded(key, id, previous, isRecorded) }
+                }
                 saved = saved + (key to SavedSurah(recording, checked.second, id, track.identity.revision, track.timing != null))
-                // The earlier version goes only now that the new one is safe.
-                if (previous != null && previous.path != id) removeContent(previous.path)
             }
             publish()
         }
         publish()
+    }
+
+    /**
+     * The earlier version goes only once the new one is on record. When the disk refused the record,
+     * what was there before still stands, and Retry checks the new bytes again.
+     */
+    private fun recorded(key: TrackKey, id: String, previous: SavedSurah?, isRecorded: Boolean) {
+        if (isRecorded) {
+            if (previous != null && previous.path != id) removeContent(previous.path)
+        } else if (saved[key]?.path == id) {
+            saved = if (previous != null) saved + (key to previous) else saved - key
+            failedChecks[id] = false
+            publish()
+        }
     }
 
     /** The cached audio's SHA-256 and size when it is whole MPEG audio; null for anything else. */

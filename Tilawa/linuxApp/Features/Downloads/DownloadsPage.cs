@@ -100,7 +100,9 @@ internal sealed class DownloadsPage : IDisposable
             .ToList();
     }
 
-    private void Rebuild()
+    private void Rebuild() => KeepingFocus(app.Window, Root, Build);
+
+    private void Build()
     {
         dirty = false;
         var transfers = downloads.Transfers.ToList();
@@ -118,7 +120,7 @@ internal sealed class DownloadsPage : IDisposable
         {
             // Saved surahs are named by the bundled chapter list, which a first launch loads with the catalog.
             body.Append(downloads.SavedCount > 0
-                ? CatalogStatus(app.Catalog.Failure, () => { })
+                ? CatalogStatus(app.Catalog.Failure, app.LoadCatalog)
                 : Status("folder-download-symbolic", L.T("No downloads yet"),
                     downloads.IsOffline
                         ? L.T("You're offline. Connect to download surahs, then they play without a connection.")
@@ -205,10 +207,10 @@ internal sealed class DownloadsPage : IDisposable
         var name = SurahName(key);
         var names = downloads.Request(key)?.Names;
         var recording = names == null ? null : Recording.From(names);
-        var reciter = recording == null ? null : app.Catalog.Reciter(recording.Reciter)?.DisplayName ?? recording.DisplayReciterName;
         // Every row has the same buttons, so each says aloud what it acts on.
-        var subject = reciter == null ? name : $"{name}, {reciter}";
-        var row = Row(name, recording == null ? null : $"{reciter} · {app.RecordingName(recording)}");
+        var subject = recording == null ? name : $"{name}, {app.Subject(recording)}";
+        var row = Row(name, recording == null ? null : $"{app.ReciterName(recording)} · {app.Catalog.RiwayahShortName(recording)} · {app.RecordingName(recording)}");
+        Identify(row, key.ToString());
         var icon = Gtk.Image.NewFromIconName(DownloadControls.IconName(state.Phase));
         icon.AddCssClass(state.Phase is DownloadPhase.Failed or DownloadPhase.Blocked ? "warning" : "dimmed");
         row.AddPrefix(icon);
@@ -280,7 +282,9 @@ internal sealed class DownloadsPage : IDisposable
         var row = Adw.ExpanderRow.New();
         row.UseMarkup = false;
         row.Title = first.Reciter.DisplayName;
-        var subject = $"{first.Reciter.DisplayName}, {first.Edition.RecordingName}";
+        Identify(row, group.Id);
+        var subject = $"{first.Reciter.DisplayName}, {Text.ShortRiwayah(first.Edition.DisplayRiwayah)} · {first.Edition.RecordingName}";
+        if (group.IsEarlier) subject += $", {L.T("Earlier version")}";
         var detail = $"{Text.ShortRiwayah(first.Edition.DisplayRiwayah)} · {first.Edition.RecordingName} · "
             + $"{L.N(items.Length, "{0} surah", "{0} surahs")} · {DownloadText.Bytes(group.Bytes)}";
         row.Subtitle = group.IsEarlier ? $"{L.T("Earlier version")} · {detail}" : detail;
@@ -311,6 +315,7 @@ internal sealed class DownloadsPage : IDisposable
                 surah.Root.RemoveCssClass("tilawa-boxed-row");
                 surah.Bind(items[i], items, i, isFirst: false, isLast: false,
                     downloads.Saved.TryGetValue(items[i].Recording.DownloadKey, out var copy) ? DownloadText.Bytes(copy.Bytes) : null);
+                Identify(surah.Root, items[i].Recording.DownloadKey.ToString());
                 surahRows.Add(surah);
                 row.AddRow(surah.Root);
             }

@@ -93,6 +93,11 @@ public sealed partial class HomePage : PageView
             _gate.Update();
             OnDataChanged();
         });
+        WatchImports(actions.Imports, () =>
+        {
+            _recentSignature = _favoritesSignature = "";
+            OnDataChanged();
+        });
         WatchHistory(history, OnDataChanged);
         WatchPlayback(actions.NowPlaying, OnDataChanged);
         WatchLibrary(actions.Library, OnDataChanged);

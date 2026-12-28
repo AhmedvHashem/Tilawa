@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "“%@” couldn't be deleted. Try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر حذف «%@». حاول مرة أخرى."
+          }
+        }
+      }
+    },
     "%@ · %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4613,6 +4623,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "فيديو YouTube"
+          }
+        }
+      }
+    },
+    "Its audio file is missing, so this frees no space. It can't be undone." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملفه الصوتي مفقود، لذا لن يوفّر هذا أي مساحة. لا يمكن التراجع عنه."
+          }
+        }
+      }
+    },
+    "Its audio file is missing, so this frees no space. It is also removed from %@. It can't be undone." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ملفه الصوتي مفقود، لذا لن يوفّر هذا أي مساحة. ويُزال أيضًا من %@. لا يمكن التراجع عنه."
+          }
+        }
+      }
+    },
+    "This replaces the import that didn't finish." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحل هذا محل الاستيراد الذي لم يكتمل."
           }
         }
       }

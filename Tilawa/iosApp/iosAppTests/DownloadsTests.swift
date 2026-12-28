@@ -28,6 +28,15 @@ final class DownloadsTests: XCTestCase {
         XCTAssertNil(Downloads.playbackURL("../../etc/hosts"))
     }
 
+    /// The system holds a task to the terms of its request, whatever Settings says afterwards.
+    func testATaskIsAskedForAgainWhenItsTermsNoLongerFit() {
+        XCTAssertTrue(Downloads.mustAskAgain(metered: true, allowed: false, isHeld: false), "Turning mobile data off stops it")
+        XCTAssertTrue(Downloads.mustAskAgain(metered: false, allowed: true, isHeld: true), "Allowing it frees one that waits")
+        XCTAssertFalse(Downloads.mustAskAgain(metered: false, allowed: true, isHeld: false), "One running on Wi-Fi keeps its bytes")
+        XCTAssertFalse(Downloads.mustAskAgain(metered: false, allowed: false, isHeld: true))
+        XCTAssertFalse(Downloads.mustAskAgain(metered: true, allowed: true, isHeld: true))
+    }
+
     /// A background task outlives the app, and its description is all that says which surah it carries.
     func testATaskNamesItsSurah() {
         let key = TrackKey(provider: "import:6f1c", editionId: 53, chapterId: 114)

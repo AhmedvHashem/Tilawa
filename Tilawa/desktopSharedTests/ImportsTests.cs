@@ -59,6 +59,11 @@ internal static class ImportsTests
             assert(Check(Audio(handler: "vide")) == null, "A video track is refused");
             assert(Check(Audio(tracks: 2)) == null, "A second track is refused");
             assert(Check(Encoding.ASCII.GetBytes("<html>Sign in</html>")) == null, "A page served as audio is refused");
+            Check(plain);
+            var isCancelled = false;
+            try { Imports.CheckAudio(Path.Combine(root, "audio.m4a"), new CancellationToken(true)); }
+            catch (OperationCanceledException) { isCancelled = true; }
+            assert(isCancelled, "A cancelled check stops, and isn't mistaken for bad audio");
 
             // Launch deletes what the listener deleted, and never a recording no entry names.
             foreach (var name in new[] { "gone.m4a", "gone.m4a.deleted", "kept.m4a" }) File.WriteAllText(Path.Combine(root, name), "");

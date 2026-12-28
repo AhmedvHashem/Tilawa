@@ -187,7 +187,9 @@ final class Downloads: NSObject, ObservableObject {
         let kept = (try? Data(contentsOf: Self.attemptsFile)).flatMap { try? JSONDecoder().decode([Attempt].self, from: $0) } ?? []
         for attempt in kept {
             let key = TrackKey(provider: attempt.provider, editionId: attempt.editionId, chapterId: attempt.chapterId)
-            attempts[key] = Transfer(attempt)
+            let transfer = Transfer(attempt)
+            transfer.received = attempt.staged.flatMap(Self.fileURL).map(Self.size) ?? 0
+            attempts[key] = transfer
             order.append(key)
             transfers[key] = attempt.paused ? .paused : attempt.blocked ? .blocked : attempt.failure.map(DownloadState.failed) ?? .queued
         }
@@ -283,15 +285,7 @@ final class Downloads: NSObject, ObservableObject {
 
     /// Lets waiting transfers use mobile data this once.
     func allowOnce(_ keys: [TrackKey]) {
-        for key in keys {
-            guard let transfer = attempts[key] else { continue }
-            transfer.allowsMetered = true
-            // A transfer the system holds was asked for under the old terms, so it is asked for again.
-            if transfer.task != nil {
-                detach(transfer)
-                transfers[key] = .queued
-            }
-        }
+        keys.forEach { attempts[$0]?.allowsMetered = true }
         pump()
     }
 
@@ -365,6 +359,8 @@ final class Downloads: NSObject, ObservableObject {
                 continue
             }
             transfer.task = task
+            // With mobile data off, a task free to use it was allowed to once.
+            transfer.allowsMetered = transfer.attempt.metered && !Self.defaults.bool(forKey: Self.meteredKey)
             transfer.received = task.countOfBytesReceived
             if transfers[key] != .waitingForNetwork { transfers[key] = .downloading }
         }
@@ -379,13 +375,23 @@ final class Downloads: NSObject, ObservableObject {
     /// Starts what is in line, two at a time, and saves the line.
     private func pump() {
         guard adopted else { return }
+        let usesMetered = Self.defaults.bool(forKey: Self.meteredKey)
+        for (key, transfer) in attempts where transfer.task != nil && Self.mustAskAgain(
+            metered: transfer.attempt.metered, allowed: usesMetered || transfer.allowsMetered,
+            isHeld: transfers[key] == .waitingForNetwork && isMetered && !isOffline
+        ) {
+            detach(transfer)
+            discard(transfer)
+            transfers[key] = .queued
+        }
         var running = attempts.values.filter { $0.task != nil }.count + transfers.values.filter { $0 == .verifying }.count
-        let metered = isMetered && !Self.defaults.bool(forKey: Self.meteredKey)
+        let metered = isMetered && !usesMetered
         let now = Date()
         for key in order {
             guard let transfer = attempts[key], let item = transfer.item, transfer.task == nil,
                   transfers[key] == .queued || transfers[key] == .waitingForNetwork else { continue }
-            if isOffline || (metered && !transfer.allowsMetered) {
+            // A file that has arrived needs only its check, which takes no connection.
+            if transfer.attempt.staged == nil, isOffline || (metered && !transfer.allowsMetered) {
                 transfers[key] = .waitingForNetwork
                 continue
             }
@@ -399,6 +405,12 @@ final class Downloads: NSObject, ObservableObject {
             start(transfer, key, item)
         }
         persist()
+    }
+
+    /// Whether a task has to be asked for again. The system holds it to the terms of its request, so
+    /// turning mobile data off stops one that may use it, and allowing it frees one held for want of it.
+    nonisolated static func mustAskAgain(metered: Bool, allowed: Bool, isHeld: Bool) -> Bool {
+        metered ? !allowed : allowed && isHeld
     }
 
     /// Whether `more` bytes fit under the limit and on the device, beside what running transfers still expect.
@@ -556,14 +568,15 @@ final class Downloads: NSObject, ObservableObject {
             }
             let recording = item.recording, replaced = saved[key]
             LibraryWriteQueue.async { [library] in
-                library.completeDownload(
+                let isRecorded = library.completeDownload(
                     chapterId: key.chapterId, track: track, localPath: path,
                     checksumSha256: checked.sha256, byteCount: checked.bytes, recording: recording
                 )
-                // An earlier version goes only once the new one is on record.
-                if let replaced, replaced.path != path, let old = Self.fileURL(replaced.path) {
-                    try? FileManager.default.removeItem(at: old)
+                // An earlier version goes only once the new one is on record. Without a record the new one goes.
+                if replaced?.path != path, let stale = isRecorded ? replaced.flatMap({ Self.fileURL($0.path) }) : file {
+                    try? FileManager.default.removeItem(at: stale)
                 }
+                if !isRecorded { Task { @MainActor in self.unrecorded(key, item, path: path, replaced: replaced) } }
             }
             saved[key] = SavedSurah(
                 recording: recording, bytes: checked.bytes, path: path,
@@ -582,6 +595,19 @@ final class Downloads: NSObject, ObservableObject {
             }
             pump()
         }
+    }
+
+    /// The disk refused the record, so the surah isn't saved: what was there before still is, and
+    /// Retry fetches the new one again.
+    private func unrecorded(_ key: TrackKey, _ item: QueueItem, path: String, replaced: SavedSurah?) {
+        guard saved[key]?.path == path, attempts[key] == nil else { return }
+        saved[key] = replaced
+        if let replaced, replaced.path != path { earlier.insert(key) }
+        let transfer = Transfer(Attempt(provider: key.provider, editionId: key.editionId, chapterId: key.chapterId))
+        transfer.item = item
+        attempts[key] = transfer
+        order.append(key)
+        fail(key, String(localized: "The download didn't finish. Try again."))
     }
 
     /// Lets go of a transfer's task. With `keeping`, what has arrived is kept to carry on from.

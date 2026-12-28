@@ -57,7 +57,7 @@ import com.hashem.tilawa.designsystem.CapabilityTag
 import com.hashem.tilawa.designsystem.LocalMiniPlayerInset
 import com.hashem.tilawa.designsystem.TilawaIcons
 import com.hashem.tilawa.designsystem.displayName
-import com.hashem.tilawa.designsystem.displayStyle
+import com.hashem.tilawa.designsystem.displayRecording
 import com.hashem.tilawa.designsystem.formatNumber
 import com.hashem.tilawa.designsystem.isArabicUi
 import com.hashem.tilawa.designsystem.secondaryName
@@ -91,12 +91,17 @@ fun DownloadsScreen(
     var showMenu by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<List<TrackKey>?>(null) }
 
-    // One group per recording, its surahs in order.
-    val groups = remember(state.saved) {
+    // One group per recording, its surahs in order. Copies of a version the catalog has since
+    // replaced are a group of their own. Read with the catalog's state, so it splits once loaded.
+    val groups = remember(state.saved, catalogState.isLoaded) {
         state.saved.values.filter { it.recording != null }
-            .groupBy { it.recording!!.provider to it.recording.editionId }
-            .values.map { copies -> copies.sortedBy { it.recording!!.chapterId } }
-            .sortedBy { it.first().recording!!.reciterName }
+            .groupBy { copy ->
+                val listed = if (catalogState.isLoaded) catalog.edition(copy.recording!!)?.revision else null
+                val isEarlier = listed != null && copy.revision != null && copy.revision != listed
+                Triple(copy.recording!!.provider, copy.recording.editionId, isEarlier)
+            }
+            .map { (id, copies) -> id to copies.sortedBy { it.recording!!.chapterId } }
+            .sortedBy { (_, copies) -> copies.first().recording!!.reciterName }
     }
     val stopped = state.transfers.filter { !it.state.isActive }
 
@@ -177,7 +182,7 @@ fun DownloadsScreen(
             StateMessage(
                 icon = TilawaIcons.Download,
                 title = stringResource(R.string.downloads_empty_title),
-                message = stringResource(R.string.downloads_empty_message),
+                message = stringResource(if (state.isOffline) R.string.downloads_empty_offline else R.string.downloads_empty_message),
                 actionLabel = stringResource(R.string.downloads_browse),
                 onAction = onBrowse,
                 modifier = Modifier.padding(innerPadding),
@@ -221,24 +226,21 @@ fun DownloadsScreen(
             if (groups.isNotEmpty()) {
                 item(key = "saved") { SectionHeader(stringResource(R.string.downloads_saved)) {} }
             }
-            for (group in groups) {
+            for ((id, group) in groups) {
                 val first = group.first().recording!!
-                // Read with the catalog's state so the tag appears once the catalog has loaded.
-                val listed = if (catalogState.isLoaded) catalog.edition(first) else null
-                val earlier = listed != null && group.any { it.revision != null && it.revision != listed.revision }
+                // As they were saved, so what plays and what History keeps name the same version.
                 val items = group.mapNotNull { copy ->
-                    catalog.item(copy.recording!!)?.copy(playsSavedCopy = true)
-                        ?: catalog.chapter(copy.recording.chapterId)
-                            ?.let { QueueItem.saved(copy.recording, it, copy.revision.orEmpty(), copy.hasTiming) }
+                    catalog.chapter(copy.recording!!.chapterId)
+                        ?.let { QueueItem.saved(copy.recording, it, copy.revision.orEmpty(), copy.hasTiming) }
                 }
-                item(key = "group-${first.provider}-${first.editionId}") {
+                item(key = "group-$id") {
                     GroupHeader(
                         name = catalog.reciterName(first, isArabic),
-                        style = first.displayStyle(isArabic),
-                        detail = "${first.displayStyle(isArabic)} · " +
+                        recording = first.displayRecording(isArabic),
+                        detail = "${first.displayRecording(isArabic)} · " +
                             pluralStringResource(R.plurals.surah_count, group.size, formatNumber(group.size, isArabic)) +
                             " · ${formatBytes(group.sumOf { it.bytes })}",
-                        earlier = earlier,
+                        earlier = id.third,
                         canPlay = items.isNotEmpty(),
                         onPlay = { nowPlaying.play(items, title = catalog.reciterName(first, isArabic)) },
                         onRemove = { removing = group.map { it.recording!!.downloadKey } },
@@ -286,13 +288,15 @@ private fun SectionHeader(title: String, trailing: @Composable () -> Unit) {
 @Composable
 private fun GroupHeader(
     name: String,
-    style: String,
+    recording: String,
     detail: String,
     earlier: Boolean,
     canPlay: Boolean,
     onPlay: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val tag = stringResource(R.string.downloads_earlier_version)
+    val subject = listOfNotNull(name, recording, tag.takeIf { earlier }).joinToString()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -302,15 +306,15 @@ private fun GroupHeader(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (earlier) CapabilityTag(text = stringResource(R.string.downloads_earlier_version), isAccent = false)
+                if (earlier) CapabilityTag(text = tag, isAccent = false)
             }
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = onPlay, enabled = canPlay) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = "${stringResource(R.string.library_play_all)}, $name, $style")
+            Icon(Icons.Rounded.PlayArrow, contentDescription = "${stringResource(R.string.library_play_all)}, $subject")
         }
         IconButton(onClick = onRemove) {
-            Icon(Icons.Rounded.Delete, contentDescription = "${stringResource(R.string.download_remove_batch)}, $name, $style")
+            Icon(Icons.Rounded.Delete, contentDescription = "${stringResource(R.string.download_remove_batch)}, $subject")
         }
     }
 }
@@ -320,16 +324,18 @@ private fun SavedRow(copy: SavedSurah, catalog: Catalog, isCurrent: Boolean, onP
     val isArabic = isArabicUi()
     val recording = copy.recording!!
     val chapter = catalog.chapter(recording.chapterId)
+    val name = chapter?.displayName(isArabic)
+        ?: stringResource(R.string.surah_fallback_name, formatNumber(recording.chapterId, isArabic))
     SurahRow(
         chapterId = recording.chapterId,
-        title = chapter?.displayName(isArabic)
-            ?: stringResource(R.string.surah_fallback_name, formatNumber(recording.chapterId, isArabic)),
+        title = name,
         arabicSecondaryTitle = chapter?.secondaryName(isArabic),
         subtitle = formatBytes(copy.bytes),
         isCurrent = isCurrent,
         isAvailable = onPlay != null,
         onClick = onPlay,
         onMoreClick = onMore,
+        moreSubject = "$name, ${catalog.reciterName(recording, isArabic)}, ${recording.displayRecording(isArabic)}",
     )
 }
 
@@ -350,7 +356,7 @@ private fun TransferRow(
         ?: stringResource(R.string.surah_fallback_name, formatNumber(transfer.key.chapterId, isArabic))
     val reciter = recording?.let { catalog.reciterName(it, isArabic) }
     // Every row has the same buttons, so each says aloud what it acts on.
-    val subject = listOfNotNull(name, reciter).joinToString()
+    val subject = listOfNotNull(name, reciter, recording?.displayRecording(isArabic)).joinToString()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

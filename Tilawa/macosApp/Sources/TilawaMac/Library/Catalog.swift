@@ -441,6 +441,8 @@ extension SurahRecording {
     var displayReciterName: String { Interface.isArabic ? reciterArabicName ?? reciterName : reciterName }
     var displayStyle: String { Interface.isArabic ? arabicStyle ?? style : style }
     var riwayahShortName: String { shortRiwayah(Interface.isArabic ? arabicRiwayah ?? riwayah : riwayah) }
+    /// "Reciter, riwayah · style": what tells a surah's row from the same surah in another recording, said aloud.
+    var spokenRecording: String { "\(displayReciterName), \(riwayahShortName) · \(displayStyle)" }
 }
 
 /// `Ḥafṣ` from `Ḥafṣ ʿan ʿĀṣim` and `حفص` from `حفص عن عاصم`; also reads names

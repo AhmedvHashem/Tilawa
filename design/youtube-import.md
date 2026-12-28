@@ -94,6 +94,17 @@ One engine in `Tilawa/desktopShared/Imports.cs` serves both apps. It follows the
 - **Files.** `imports/<uuid>.m4a`, `import-tools/`, `import-job.json` and `imports/.staging` under the app's data folder. The helper's home and temporary folders stay inside staging, which is cleared on launch.
 - **Flatpak.** The helper runs inside the sandbox from the app's own data folder with the existing network permission. No new permission is needed.
 
+## After the review and UI audit (28 December 2026)
+
+On all three desktops:
+
+- **One import at a time.** An import that stopped keeps its details until it is retried or dismissed. Starting another one says “This replaces the import that didn't finish.” Reimport waits until a different stopped import is dismissed.
+- **A missing file takes no space.** It is left out of the totals and shows no size, and deleting it says that no space is freed.
+- **Show in Imports and Show Recording** clear a search, scroll to the recording and select it on the Mac, or focus it on Windows and Linux.
+- **Each stage and a failure are announced once** to screen readers.
+- **Reimport asks about the tools** when they were removed.
+- **A file that can't be deleted keeps its entry**, with a message, so the recording is never left behind out of reach.
+
 ## Android and iOS
 
 Not planned. The owner limited import to desktop on 28 December 2026. The helper is a desktop process. iOS cannot start one or install executable code, and Android cannot run a downloaded binary. An on-device extractor would mean bundling an interpreter or a GPL library, and neither store accepts a YouTube downloader. The mobile import frames in the explorations are historical.

@@ -61,6 +61,8 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
     var body: some View {
         let title = chapter?.displayName ?? String(localized: "Surah \(recording.chapterId)")
         let spoken = chapter?.spokenName ?? title
+        // A list of several recordings can hold one surah twice.
+        let subject = linksToRecording && recording.importId == nil ? "\(title), \(recording.spokenRecording)" : title
         HStack(spacing: spacing) {
             // Grip, favorite, surah number / hover play-pause, then the columns.
             if showsDragHandle {
@@ -82,6 +84,8 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
                 isCurrent ? playback.togglePlay() : play()
             }
             .disabled(!isAvailable)
+            // Only what can't be used dims. The reason it can't, and the menu that can help, stay readable.
+            .opacity(isAvailable ? 1 : 0.5)
             titleColumn(title)
             detail
             if showsAyat, let chapter {
@@ -97,14 +101,13 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
                     .frame(width: SurahColumns.time, alignment: .trailing)
             }
             trailing
-            if showsDownload { DownloadBadge(recording: recording, name: title) }
+            if showsDownload { DownloadBadge(recording: recording, name: subject) }
             control
         }
         .padding(.horizontal, horizontalPadding)
         .frame(height: height)
         .environment(\.isRowHovered, isHovered)
         .background(rowBackground, in: RoundedRectangle(cornerRadius: cornerRadius))
-        .opacity(isAvailable ? 1 : 0.5)
         .surahRowClicks(select: select, play: isAvailable ? play : nil)
         // Observe the hold without taking ownership of double-clicks or drag reordering.
         .simultaneousGesture(
@@ -133,7 +136,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
                 secondaryColor: isDimmed ? Theme.labelTertiary : Theme.labelSecondary
             )
             .font(.system(size: 13, weight: titleWeight))
-            .foregroundStyle(isCurrent ? accent : (isDimmed ? Theme.labelSecondary : .primary))
+            .foregroundStyle(isCurrent ? accent : (isDimmed || !isAvailable ? Theme.labelSecondary : .primary))
             subtitle
         }
         if let titleWidth {

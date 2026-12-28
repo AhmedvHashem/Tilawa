@@ -82,6 +82,7 @@ public sealed partial class SettingsPage : PageView
             manageDetail.Text = L.N(downloads.SavedCount, "{0} surah", "{0} surahs") + " · " + DownloadText.Bytes(downloads.SavedBytes);
         }
         Watch(h => downloads.Changed += h, h => downloads.Changed -= h, ShowStorage);
+        Watch(h => downloads.ProgressChanged += h, h => downloads.ProgressChanged -= h, () => { if (IsPageVisible) ShowStorage(); });
         Watch(h => imports.Changed += h, h => imports.Changed -= h, ShowStorage);
         ShowStorage();
 

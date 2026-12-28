@@ -324,7 +324,7 @@ public sealed class Downloads
         {
             if (!_attempts.Remove(key, out var transfer)) continue;
             Detach(transfer);
-            DeletePart(transfer);
+            Discard(transfer);
             _order.Remove(key);
             _transfers.Remove(key);
         }
@@ -392,9 +392,19 @@ public sealed class Downloads
     private void Pump()
     {
         if (_library == null) return;
-        var running = _transfers.Values.Count(s => s.Phase is DownloadPhase.Downloading or DownloadPhase.Verifying);
         var (offline, isMetered) = _host.Network();
         var metered = isMetered && !_host.AllowsMetered();
+        if (metered)
+        {
+            // The network or the setting changed under these. They keep what has arrived.
+            foreach (var (key, transfer) in _attempts)
+            {
+                if (_transfers[key].Phase != DownloadPhase.Downloading || transfer.AllowsMetered) continue;
+                Detach(transfer);
+                _transfers[key] = new(DownloadPhase.WaitingForNetwork);
+            }
+        }
+        var running = _transfers.Values.Count(s => s.Phase is DownloadPhase.Downloading or DownloadPhase.Verifying);
         var now = DateTime.UtcNow;
         foreach (var key in _order.ToList())
         {
@@ -456,15 +466,16 @@ public sealed class Downloads
                 Fail(key, unavailable);
                 return;
             }
-            var partPath = transfer.Attempt.Part ??= $"{path[..^4]}.{transfer.Attempt.Id}.part";
+            var partPath = $"{path[..^4]}.{transfer.Attempt.Id}.part";
+            // Each version has a folder of its own, and a part is only ever continued as the version it began.
+            if (transfer.Attempt.Part != partPath) Discard(transfer);
+            transfer.Attempt.Part = partPath;
             if (FilePath(partPath) is not { } part || FilePath(path) is not { } file)
             {
                 Fail(key, unavailable);
                 return;
             }
             Directory.CreateDirectory(Path.GetDirectoryName(part)!);
-            // A part begun under an earlier version sits in that version's folder.
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
 
             using var message = new HttpRequestMessage(HttpMethod.Get, url);
             message.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));
@@ -570,9 +581,7 @@ public sealed class Downloads
             if (checkedFile is not { } whole)
             {
                 // Not whole, playable audio: nothing of it is worth continuing.
-                DeletePart(transfer);
-                Interlocked.Exchange(ref transfer.Received, 0);
-                transfer.Attempt.Etag = null;
+                Discard(transfer);
                 Fail(key, incomplete);
                 return;
             }
@@ -589,12 +598,14 @@ public sealed class Downloads
             track = null;
             _host.Write(library =>
             {
+                bool isRecorded;
                 using (saving)
                 using (var recording = names.ToCore())
-                    library.CompleteDownload(key.ChapterId, saving, path, whole.Sha256, whole.Bytes, recording);
-                // An earlier version goes only once the new one is on record.
-                if (replaced != null && replaced.Path != path && FilePath(replaced.Path) is { } old)
+                    isRecorded = library.CompleteDownload(key.ChapterId, saving, path, whole.Sha256, whole.Bytes, recording);
+                // An earlier version goes only once the new one is on record. Without a record the new one goes.
+                if (replaced?.Path != path && (isRecorded ? replaced?.Path : path) is { } stale && FilePath(stale) is { } old)
                     try { File.Delete(old); } catch (Exception) { }
+                if (!isRecorded) Post(() => Unrecorded(key, request, path, replaced));
             });
             _saved[key] = new SavedSurah(names, whole.Bytes, path, revision, timing != null);
             _earlier.Remove(key);
@@ -644,6 +655,22 @@ public sealed class Downloads
         }
     }
 
+    /// <summary>
+    /// The disk refused the record, so the surah isn't saved: what was there before still is, and
+    /// Retry fetches the new one again.
+    /// </summary>
+    private void Unrecorded(TrackKey key, DownloadRequest request, string path, SavedSurah? replaced)
+    {
+        if (_saved.GetValueOrDefault(key)?.Path != path || _attempts.ContainsKey(key)) return;
+        if (replaced == null) _saved.Remove(key);
+        else _saved[key] = replaced;
+        if (replaced != null && replaced.Path != path) _earlier.Add(key);
+        _attempts[key] = new Transfer(new Attempt { Provider = key.Provider, EditionId = key.EditionId, ChapterId = key.ChapterId }) { Request = request };
+        _order.Add(key);
+        _transfers[key] = new(DownloadPhase.Verifying);
+        Fail(key, L.T("The download didn't finish. Try again."));
+    }
+
     /// <summary>Lets go of a transfer's request. Its part stays for whoever decides next.</summary>
     private static void Detach(Transfer transfer)
     {
@@ -651,19 +678,21 @@ public sealed class Downloads
         transfer.Cancel = null;
     }
 
-    private void DeletePart(Transfer transfer)
+    /// <summary>Drops what a transfer has gathered, so its next try starts from nothing.</summary>
+    private void Discard(Transfer transfer)
     {
         try { if (transfer.Attempt.Part is { } part && FilePath(part) is { } file) File.Delete(file); } catch (Exception) { }
+        transfer.Attempt.Part = null;
+        transfer.Attempt.Etag = null;
+        transfer.Attempt.Expected = null;
+        Interlocked.Exchange(ref transfer.Received, 0);
     }
 
     /// <summary>Starts a transfer again from nothing: its part can't be continued.</summary>
     private void Restart(TrackKey key, Transfer transfer)
     {
         Detach(transfer);
-        DeletePart(transfer);
-        Interlocked.Exchange(ref transfer.Received, 0);
-        transfer.Attempt.Etag = null;
-        transfer.Attempt.Expected = null;
+        Discard(transfer);
         _transfers[key] = new(DownloadPhase.Queued);
         Post(Pump);
     }

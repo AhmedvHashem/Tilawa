@@ -6,6 +6,7 @@ import SwiftUI
 /// surah number, calligraphy, timing or āyah lens.
 struct ImportsView: View {
     let query: String
+    let clearSearch: () -> Void
 
     @EnvironmentObject private var imports: Imports
     @EnvironmentObject private var catalog: Catalog
@@ -27,7 +28,7 @@ struct ImportsView: View {
                     action: { imports.isAsking = true }
                 )
             } else {
-                ScrollView {
+                ScrollViewReader { scroll in ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
                         HStack(alignment: .firstTextBaseline) {
                             SectionHeading(
@@ -68,6 +69,15 @@ struct ImportsView: View {
                     .padding(.bottom, 32)
                 }
                 .pauseHoverDuringMotion()
+                .task(id: imports.revealing) {
+                    guard let id = imports.revealing else { return }
+                    // Shown once: a search that may hide the row goes, and the row is selected in view.
+                    clearSearch()
+                    selection = id
+                    try? await Task.sleep(for: .milliseconds(100))
+                    scroll.scrollTo(id, anchor: .center)
+                    imports.revealing = nil
+                } }
             }
         }
         .onAppear { currentRecording = playback.currentRecordingValue }
@@ -104,7 +114,7 @@ struct ImportsView: View {
             trailing: {
                 Text(verbatim: (Double(recording.durationMs) / 1000).clockTime)
                     .frame(width: SurahColumns.time, alignment: .trailing)
-                Text(verbatim: recording.byteCount.formatted(.byteCount(style: .file, spellsOutZero: false)))
+                Text(verbatim: isMissing ? "" : recording.byteCount.formatted(.byteCount(style: .file, spellsOutZero: false)))
                     .frame(width: 64, alignment: .trailing)
             },
             control: {
@@ -132,7 +142,7 @@ private struct ImportJobCard: View {
                     Text(verbatim: job.request.title.isEmpty ? String(localized: "YouTube video") : job.request.title)
                         .font(.system(size: 13, weight: .medium))
                         .lineLimit(1)
-                    Text(verbatim: status)
+                    Text(verbatim: job.status)
                         .font(.system(size: 11.5).monospacedDigit())
                         .foregroundStyle(Theme.labelSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -152,19 +162,6 @@ private struct ImportJobCard: View {
         }
     }
 
-    private var status: String {
-        switch job.stage {
-        case .installingTools(let fraction):
-            String(localized: "Installing tools · \(fraction.formatted(.percent.precision(.fractionLength(0))))")
-        case .downloading(let received, let total) where total > 0:
-            String(localized: "Downloading · \(received.formatted(.byteCount(style: .file, spellsOutZero: false))) of \(total.formatted(.byteCount(style: .file, spellsOutZero: false)))")
-        case .downloading: String(localized: "Downloading")
-        case .checking: String(localized: "Checking audio…")
-        case .failed(let message): message
-        case .interrupted: String(localized: "Interrupted. Tilawa quit during this import; its details are kept.")
-        }
-    }
-
     private var fraction: Double? {
         switch job.stage {
         case .installingTools(let fraction): fraction
@@ -176,6 +173,9 @@ private struct ImportJobCard: View {
 
 /// Paste a link, name the recording, then (the first time) agree to the tools it needs.
 struct ImportSheet: View {
+    /// The missing recording this brings back. It has its names already, so only the tools are asked about.
+    var reimporting: ImportedRecording?
+
     @EnvironmentObject private var imports: Imports
     @EnvironmentObject private var userLibrary: UserLibrary
     @Environment(\.navigator) private var navigator
@@ -191,7 +191,7 @@ struct ImportSheet: View {
 
     var body: some View {
         Group {
-            if let confirming { toolsStep(confirming) } else { details }
+            if let video = reimporting?.sourceVideoId ?? confirming { toolsStep(video) } else { details }
         }
         .padding(20)
         .frame(width: 440)
@@ -228,6 +228,7 @@ struct ImportSheet: View {
                     Label("Already in Imports. Same video, so nothing is copied.", systemImage: "checkmark.circle")
                     Spacer()
                     Button("Show Recording") {
+                        imports.revealing = duplicate?.id
                         navigator.show(.imports)
                         dismiss()
                     }
@@ -237,6 +238,11 @@ struct ImportSheet: View {
                 Label { Text(verbatim: problem) } icon: { Image(systemName: "exclamationmark.circle") }
                     .font(.system(size: 12))
                     .foregroundStyle(.orange)
+            }
+            if imports.job?.isRunning == false {
+                Text("This replaces the import that didn't finish.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.labelSecondary)
             }
             Text("Only import recordings you have permission to download.")
                 .font(.system(size: 11))
@@ -271,8 +277,12 @@ struct ImportSheet: View {
                 .foregroundStyle(Theme.labelSecondary)
             HStack {
                 Spacer()
-                // Back keeps what was typed.
-                Button("Back") { confirming = nil }.keyboardShortcut(.cancelAction)
+                if reimporting != nil {
+                    Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                } else {
+                    // Back keeps what was typed.
+                    Button("Back") { confirming = nil }.keyboardShortcut(.cancelAction)
+                }
                 Button("Install & Import") { start(videoId) }.keyboardShortcut(.defaultAction)
             }
         }
@@ -297,7 +307,11 @@ struct ImportSheet: View {
     }
 
     private func start(_ videoId: String) {
-        imports.start(ImportRequest(videoId: videoId, title: title, reciter: reciter, collectionId: collectionId))
+        if let reimporting {
+            imports.reimport(reimporting)
+        } else {
+            imports.start(ImportRequest(videoId: videoId, title: title, reciter: reciter, collectionId: collectionId))
+        }
         navigator.show(.imports)
         dismiss()
     }
@@ -376,10 +390,16 @@ struct ImportActions: View {
         }
         Divider()
         Button("Edit Details…") { imports.editing = imported }.disabled(imported == nil)
-        Button("Show in Imports") { navigator.show(.imports) }
+        Button("Show in Imports") {
+            imports.revealing = imported?.id
+            navigator.show(.imports)
+        }
         if let imported, item == nil {
             // Its file is gone: bring it back from the same video, or let the entry go.
-            Button("Reimport") { imports.reimport(imported) }.disabled(imports.job?.isRunning == true)
+            Button("Reimport") {
+                if imports.toolsInstalled { imports.reimport(imported) } else { imports.reimporting = imported }
+            }
+            .disabled(!imports.canReimport(imported))
         }
         Divider()
         Button("Delete from Library…", role: .destructive) { imports.deleting = imported }.disabled(imported == nil)
@@ -398,6 +418,9 @@ private struct ImportPresentation: ViewModifier {
         let deleting = imports.deleting
         content
             .sheet(isPresented: $imports.isAsking) { ImportSheet() }
+            .sheet(isPresented: Binding(get: { imports.reimporting != nil }, set: { if !$0 { imports.reimporting = nil } })) {
+                if let reimporting = imports.reimporting { ImportSheet(reimporting: reimporting) }
+            }
             .sheet(isPresented: Binding(get: { imports.editing != nil }, set: { if !$0 { imports.editing = nil } })) {
                 if let editing = imports.editing { ImportDetailsSheet(recording: editing) }
             }
@@ -410,9 +433,13 @@ private struct ImportPresentation: ViewModifier {
             } message: { recording in
                 let references = imports.references(to: recording)
                 let freed = recording.byteCount.formatted(.byteCount(style: .file, spellsOutZero: false))
-                Text(references.isEmpty
+                if imports.missing.contains(recording.id) {
+                    Text(references.isEmpty
+                        ? String(localized: "Its audio file is missing, so this frees no space. It can't be undone.")
+                        : String(localized: "Its audio file is missing, so this frees no space. It is also removed from \(references.formatted(.list(type: .and))). It can't be undone."))
+                } else { Text(references.isEmpty
                     ? String(localized: "This deletes its audio file and frees \(freed) on this Mac. It can't be undone.")
-                    : String(localized: "This deletes its audio file and frees \(freed) on this Mac. It is also removed from \(references.formatted(.list(type: .and))). It can't be undone."))
+                    : String(localized: "This deletes its audio file and frees \(freed) on this Mac. It is also removed from \(references.formatted(.list(type: .and))). It can't be undone.")) }
             }
     }
 }

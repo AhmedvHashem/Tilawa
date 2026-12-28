@@ -21,7 +21,8 @@ internal sealed record RecordingActions(
     Imports Imports,
     Action OpenStorage,
     Action<string> OpenDestination,
-    Gtk.Widget Window)
+    Action LoadCatalog,
+    Gtk.Window Window)
 {
     public string AvailabilityLabel => Catalog.Loaded ? L.T("Unavailable") : Catalog.Loading ? L.T("Waiting for catalog") : L.T("Offline");
 
@@ -44,6 +45,17 @@ internal sealed record RecordingActions(
     public string ReciterName(Recording recording) => IsImport(recording) ? Catalog.Import(recording)?.Reciter ?? ""
         : Catalog.Reciter(recording.Reciter)?.DisplayName ?? recording.DisplayReciterName;
 
+    /// <summary>"Reciter, riwayah · style": what tells a surah's row from the same surah in another recording, said aloud.</summary>
+    public string Subject(Recording recording) =>
+        $"{ReciterName(recording)}, {Catalog.RiwayahShortName(recording)} · {RecordingName(recording)}";
+
+    /// <summary>An import's own place, with its row in view.</summary>
+    public void ShowImport(ImportEntry import)
+    {
+        Imports.Reveal(import);
+        OpenDestination(AppRouter.Imports);
+    }
+
     public bool Matches(Recording recording, string query)
     {
         if (query.Length == 0) return true;
@@ -63,7 +75,7 @@ internal sealed record RecordingActions(
         : Label(ReciterName(recording) is { Length: > 0 } name ? name : RecordingName(recording), "dimmed");
 
     public Gtk.Widget EditionLink(Recording recording, string label) =>
-        IsImport(recording) ? Link(label, () => OpenDestination(AppRouter.Imports))
+        IsImport(recording) ? Link(label, () => { if (Catalog.Import(recording) is { } import) ShowImport(import); else OpenDestination(AppRouter.Imports); })
         : Catalog.Edition(recording.Edition) != null ? Link(label, () => OpenRecording(recording.Edition, recording.ChapterId))
         : Label(label, "heading");
 
@@ -130,12 +142,12 @@ internal sealed record RecordingActions(
     {
         var section = Gio.Menu.New();
         add(section, L.T("Edit Details…"), () => ImportDialogs.Edit(this, import));
-        add(section, L.T("Show in Imports"), () => OpenDestination(AppRouter.Imports));
+        add(section, L.T("Show in Imports"), () => ShowImport(import));
         // Its file is gone: bring it back from the same video, or let the entry go.
         if (Imports.PlayableFile(import) == null)
         {
-            if (Imports.Job?.IsRunning == true) section.Append(L.T("Reimport"), null);
-            else add(section, L.T("Reimport"), () => Imports.Reimport(import));
+            if (!Imports.CanReimport(import)) section.Append(L.T("Reimport"), null);
+            else add(section, L.T("Reimport"), () => ImportDialogs.Reimport(this, import));
         }
         model.AppendSection(null, section);
         var removal = Gio.Menu.New();

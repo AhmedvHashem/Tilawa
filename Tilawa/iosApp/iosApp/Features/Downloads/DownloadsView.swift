@@ -122,12 +122,12 @@ struct DownloadsView: View {
         let item = catalog.item(for: key)
         // The chapters come with the app, so a surah has its name with no connection.
         let name = catalog.chapter(key.chapterId)?.displayName ?? String(localized: "Surah \(key.chapterId)").localizedDigits
-        let subject = item.map { "\(name), \($0.reciter.displayName)" } ?? name
+        let subject = item.map { "\(name), \($0.recording.spokenRecording)" } ?? name
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name)
                 if let item {
-                    Text(verbatim: "\(item.reciter.displayName) · \(item.edition.recordingName)")
+                    Text(verbatim: "\(item.reciter.displayName) · \(item.edition.riwayahShortName) · \(item.edition.recordingName)")
                         .font(.footnote)
                         .foregroundStyle(Theme.labelSecondary)
                 }
@@ -168,6 +168,8 @@ struct DownloadsView: View {
 
     private func savedSection(_ recording: Recording) -> some View {
         let items = recording.items
+        let subject = [items[0].recording.spokenRecording, recording.isEarlier ? String(localized: "Earlier version") : nil]
+            .compactMap { $0 }.joined(separator: ", ")
         return Section {
             ForEach(items.indices, id: \.self) { index in
                 let item = items[index], key = TrackKey(item.recording)
@@ -178,6 +180,7 @@ struct DownloadsView: View {
                     subtitle: (downloads.saved[key]?.bytes ?? 0).byteCount,
                     isCurrent: currentRecording.map { $0.sameTrack(other: item.recording) } ?? false,
                     audioURL: item.audioURL,
+                    namesRecording: true,
                     play: play
                 ) {
                     RecordingActions(recording: item.recording, item: item, play: play)
@@ -212,7 +215,7 @@ struct DownloadsView: View {
                 } label: {
                     Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 32).contentShape(Rectangle())
                 }
-                .accessibilityLabel("More actions for \("\(items[0].reciter.displayName), \(items[0].edition.recordingName)")")
+                .accessibilityLabel("More actions for \(subject)")
             }
             .textCase(nil)
         }
