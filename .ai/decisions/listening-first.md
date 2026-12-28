@@ -1,6 +1,6 @@
 # Listening first
 
-The 2026-11-23 scope change removed downloads, the reader and reader bookmarks from v1. On 2026-12-04 the owner permanently excluded word-level timing. The [roadmap](../ROADMAP.md) keeps P5 and P9 available for later work.
+The 2026-11-23 scope change removed downloads, the reader and reader bookmarks from v1. On 2026-12-04 the owner permanently excluded word-level timing. The owner brought the reader (P5) back on 2026-12-25, and downloads (P9) with desktop YouTube import on 2026-12-28.
 
 Choosing a specific performance and returning to it are central to Tilawa. Keep the player available across the library. Use one continuous stream per surah so the app introduces no gaps between āyāt. Timing can arrive later or fail without delaying playback.
 

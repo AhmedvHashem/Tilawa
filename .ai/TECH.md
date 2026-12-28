@@ -28,7 +28,7 @@ The governing boundary is:
 
 - Build the audio player and its surrounding listening functionality first: fast playback startup decoupled from timing fetches, native playback engines, the persistent player bar, lifecycle, system media controls, queue and continuous surah navigation.
 - Build history and collections on the durable library store with provider- and revision-namespaced identities. Verify cross-process persistence on all five targets.
-- Defer downloads and ayah bookmarks (product scope change, 2026-11-23). The [read-along reader](research/quran-text-reader.md) is built, with verse-level sync only. The shared download store and bundled text stay: the text validates timing and supplies ayah counts.
+- [Offline downloads](../design/offline-downloads.md) are built on all five platforms and [YouTube import](../design/youtube-import.md) on the three desktops (2026-12-28). The [read-along reader](research/quran-text-reader.md) is built, with verse-level sync only. Defer ayah bookmarks. The bundled text also validates timing and supplies ayah counts.
 - Defer fixed-page Mushaf rendering, translations and tafsir. Word-level timing is permanently discarded (2026-12-04).
 
 ### Supported targets
@@ -84,7 +84,7 @@ The KMP shared module owns logic that must behave identically everywhere:
 - The reciter filter's choices: `allEditions()` returns the chips as `EditionsResult.filterRiwayat` and `filterStyles`, and the rest, for each group's More menu, as `moreRiwayat` and `moreStyles`.
 - Playback-track and queue policy, including Play All order. The native app owns the audio engine.
 - Pure position-to-ayah resolution using the native player's reported position. [PlaybackPolicy](../Tilawa/shared/src/com/hashem/tilawa/domain/policy/PlaybackPolicy.kt) also decides the Previous-surah window, next and previous āyah seek targets, and when a session is worth saving. `QuranLibrary` answers āyah questions from timing it already cached, so no timing list crosses the bridge on each clock tick.
-- Retained download metadata and reconciliation policy for P9. No v1 transfer workflow.
+- Download records with their reconciliation policy, and the imports document. Each native host owns its transfers and files.
 - Listening session identity, latest position, duration, derived ayah, ordering and safe resume. Use one eligibility and seek rule. Exclude zero, invalid duration, observed completion, the final two seconds and known revision mismatches. Keep legacy documents readable. A historical maximum never determines resume.
 - Collections: identity, the pinned Favorites rule, manual order, item validity and the reciters Favorites keeps.
 - Ayah bookmarks (later): edition, surah, ayah and media position identity.
@@ -134,7 +134,7 @@ Compiler plugins and interop generators must be version-pinned. Upgrade their co
 | Navigation | Current official Navigation Compose APIs and adaptive navigation components |
 | State/lifecycle | Android lifecycle APIs, ViewModel and lifecycle-aware Flow collection |
 | Media | AndroidX Media3 ExoPlayer with a `MediaSessionService` |
-| Downloads (later) | Media3 `DownloadService` for media; WorkManager only for appropriate deferrable work |
+| Downloads | Media3 `DownloadManager` in a `dataSync` foreground `DownloadService`. No scheduler, so a transfer waiting for Wi-Fi carries on only while the process lives or at the next launch |
 | Images | Platform-supported loading; Coil only when remote-image caching is actually needed |
 | Distribution | Android App Bundle through Google Play-compatible tooling |
 
@@ -153,7 +153,7 @@ Primary references: [Jetpack Compose](https://developer.android.com/develop/ui/c
 | State/lifecycle | Swift Observation and structured concurrency around the exported API |
 | Media | AVFoundation `AVPlayer`; `AVQueuePlayer` only when a real multi-track queue requires it |
 | System playback | `AVAudioSession`, Now Playing information and remote commands |
-| Downloads (later) | Background `URLSession`, with app-owned file validation and metadata |
+| Downloads | Background `URLSession`, with app-owned file validation and metadata |
 | Distribution | Signed App Store archive |
 
 The [local Kotlin Toolchain plugins](../Tilawa/toolchain/README.md) run `embedSwiftExportForXcode` on iOS and `exportSwiftPackage` on macOS. Release builds optimize the native bridge. Both apps consume the Shared module. The core has no Swift package dependencies.
@@ -171,7 +171,8 @@ Primary references: [Swift Export](https://kotlinlang.org/docs/native-swift-expo
 | State/lifecycle | Swift Observation and structured concurrency around the exported API |
 | Media | AVFoundation `AVPlayer` owned at application level |
 | System playback | Now Playing, remote commands, media keys and interruption handling |
-| Downloads (later) | Deferred with the product feature; background `URLSession` and atomic replacement when it returns |
+| Downloads | `URLSession` with resumable ranges, app-owned validation and atomic replacement |
+| YouTube import | Pinned `yt-dlp` and QuickJS-NG, installed on first use and verified by SHA-256 before every run |
 | Materials | Liquid Glass on macOS 26+: system sidebar, toolbar, search and segmented controls, a full-width glass player bar floating over the content, glass (`.glass`, `.glassProminent`) action buttons, and reciter filters as glass chips (`FilterChips`). Content cards stay opaque. The bar lives in its own `NSHostingView`, added to the window's frame view above the content view (`FloatingPlayerBar`). `NavigationSplitView`'s columns are AppKit views stacked over anything SwiftUI floats on top of them, so a SwiftUI overlay or `safeAreaInset` let clicks through to rows beneath and was covered by pushed pages. Scroll views get the bar's height as bottom `contentMargins` so every page ends above it. Below macOS 26 the same views fall back to flat fills through `DesignSystem/Glass.swift` and `PillButton` |
 | SDK stamp | `Package.swift` links with `-platform_version macos 15.0 26.0`. SwiftPM's default `swiftbuild` backend otherwise stamps the deployment target (15.0) as the SDK version, and AppKit then runs the app in pre-26 compatibility mode with no Liquid Glass chrome. Check with `otool -l .build/debug/TilawaMac \| grep -A5 LC_BUILD_VERSION` |
 | Lists | Card lists of surah rows, without column headers. One `SurahRow` serves the reciter page, Favorites, collections, History and the queue |
@@ -193,7 +194,7 @@ Primary references: [macOS design guidance](https://developer.apple.com/design/h
 | State/lifecycle | .NET async/cancellation and WinUI binding patterns |
 | Media | `Windows.Media.Playback.MediaPlayer` and `MediaPlaybackList` when a queue is required |
 | System playback | System Media Transport Controls |
-| Downloads (later) | Windows Background Transfer when work must survive suspension; `HttpClient` otherwise |
+| Downloads and import | `HttpClient` engine shared with Linux in `Tilawa/desktopShared`, with the same pinned import tools for Windows |
 | Distribution | Velopack x64 `Setup.exe` installer (in-app delta auto-updates) and Microsoft Store x64 MSIX |
 
 The generated NuGet package is the C# entry point to the shared core. Kotlin suspend functions, Flow/state and disposable Kotlin objects must be consumed through the generator's supported mappings and .NET lifecycle patterns. Generated bindings are checked into or retained as a build artifact for review, and `Interop.cs` is diffed on every generator upgrade.
@@ -212,7 +213,7 @@ Primary references: [kotlin-native-nuget](https://github.com/xxfast/kotlin-nativ
 | State/lifecycle | .NET async/cancellation coordinated with the GLib main context |
 | Media | GStreamer through Gir.Core |
 | System playback | MPRIS over D-Bus/Gio |
-| Downloads (later) | .NET `HttpClient`, resumable requests where supported and atomic file replacement |
+| Downloads and import | `HttpClient` engine shared with Windows in `Tilawa/desktopShared`, with the same pinned import tools for Linux |
 | Distribution | x64 `.deb` (APT repo) and `.rpm` (DNF repo) packages; Flatpak retained for future Flathub submission |
 
 The Linux C# host has two independent dependency paths:
@@ -265,7 +266,7 @@ Examples:
 |---|---|---|
 | Play a surah | Recording identity, URL/local reference, queue policy and timing data | Decoder, player, audio focus, media session and actual playback state |
 | Highlight an ayah | Pure mapping from media position to a validated timing segment | Position observation, rendering, scrolling and animation |
-| Download a surah (later) | Download identity, requested state and metadata rules | Background transfer, file destination, permissions and OS scheduling |
+| Download a surah | Download identity, requested state and metadata rules | Background transfer, file destination, permissions and OS scheduling |
 | Navigate reciter → edition → surahs | Available entities and selection state | Navigation container, transitions, restoration and window/device adaptation |
 | Open the reader | The text for a verified recording and the ayah whose recitation started last | The panel in the queue's slot, scrolling, fading and the guarantee that audio is untouched |
 | Resume a surah | Eligibility and safe position for the current recording revision | Observe position and end events, seek and restore the screen |
@@ -283,7 +284,8 @@ A document is read once into memory, changed there and rewritten whole. Writes g
 
 | Document | Holds |
 |---|---|
-| `downloads.json` | Download records (no v1 writer since downloads were deferred) |
+| `downloads.json` | Download records: identity, revision, file, bytes and checksum |
+| `imports.json` | Imported recordings on desktop: names, source video ID, file, length and checksum (`LibraryStore`) |
 | `sessions.json` | Latest media position, duration, derived ayah, timestamp and historical `heardFraction` for compatibility (`LibraryStore`) |
 | `collections.json` | Favorites first, then user collections with their manual order and items (`LibraryStore`) |
 | `queue.json` | The play queue and the surah it is on, which a relaunch restores; cleared with history (`LibraryStore`) |
@@ -294,7 +296,7 @@ This fits the data. The whole library is a few thousand small records on one dev
 
 See the [T2 storage decision and evidence](verification/parity.md#t2). Future Quran text search would index the bundled text separately.
 
-For future offline playback, store enough durable metadata to reopen downloaded audio after restart. Resolve verified local files before requiring the network. Write downloads to a temporary file, validate completion, then atomically replace the final file. Reconcile missing, partial and corrupt files at startup.
+Native hosts keep unfinished work beside the audio, not in the shared store: `transfers.json` for downloads and `import-job.json` for the one running import. Resolve verified local files before requiring the network. Write to a temporary file, validate completion, then atomically replace the final file. Reconcile missing, partial and corrupt files at startup.
 
 Content packages must record source, edition, riwayah/layout compatibility, revision, checksum, license and notices. Apply the [timing compatibility rules](decisions/timing-compatibility.md). Edition discovery and per-surah validation are distinct. Immutable audio binding remains open.
 

@@ -1,10 +1,10 @@
 # P9 · Offline listening on all five platforms
 
-Proposal · 14 December 2026 · [Roadmap](../.ai/ROADMAP.md#p9-offline-listening) · [Architecture](../.ai/TECH.md) · [Existing macOS concept](macOS/Downloads.dc.html)
+Proposal of 14 December 2026, built on all five platforms by 28 December · [Roadmap](../.ai/ROADMAP.md#p9-offline-listening) · [Architecture](../.ai/TECH.md) · [Existing macOS concept](macOS/Downloads.dc.html)
 
 **Download one continuous surah from the exact recording the listener chose.** Keep the original audio once per recording revision and surah. Let every library surface use it. Make a whole recording or collection a batch of those same requests. A listener should be able to close Tilawa, turn off networking, reopen Downloads and play, seek and resume without loading the catalog.
 
-Keep P9 after P11/T8 under the current roadmap. The mobile catalog prototypes need working players and session restoration first. This proposal covers deliberate, private downloads on this device. Public export, imports, automatic caching of streams, sync, a reader and timing downloads are separate decisions.
+The owner took P9 ahead of P11 and T8. This design covers deliberate, private downloads on this device. Public export, imports, automatic caching of streams, sync, a reader and timing downloads are separate decisions.
 
 ## Naming and identity
 
@@ -120,3 +120,21 @@ Treat mobile background scheduling as best effort. Never promise a transfer will
 | Simulate changed ETag, ignored range, HTML response, truncation, corruption and disk full | No corrupt item becomes playable. Retry or Manage storage restores progress. |
 | Large library and 114-surah batch | Measure startup, first audio, memory, network requests and manifest writes against streaming baseline. No full-library launch hash, per-progress disk writes or eager 114 size probes. Reconcile totals with actual stored audio bytes. |
 | Accessibility and privacy | Verify English and Arabic, keyboard, screen readers, large text, contrast and player clearance. Inspect diagnostics for recording data. |
+
+## macOS as built (27 December 2026)
+
+Decisions made while building the Mac version. The other four apps should follow them unless their platform says otherwise.
+
+- **One saved copy per provider, edition and surah.** The revision stays in the record and the path. A copy of an earlier revision keeps playing from Downloads under “Earlier version”. Download New Version writes into the new revision's folder and deletes the old file only after the new one passes its checks.
+- **Transfers.** Two at a time, written to `.part` files with their attempts in `transfers.json`. A part continues only with a strong ETag, `Range` and `If-Range`, and only on a matching 206. A dropped connection retries after 1, 4 and 16 seconds, then shows “Download failed · The connection was lost.” Space is reserved against the limit and free space less a 200 MB margin.
+- **Network wording on the Mac.** A Mac has no mobile data, so the setting reads “Download on metered networks” and covers Personal Hotspot and Low Data Mode. Waiting rows read “Waiting for an unmetered network” with Allow Once, or “Waiting for a connection”.
+- **A queue that reaches an unsaved surah offline stops there.** The band takes the lens's place in the player bar and offers Retry, Skip and Play Downloaded, which keeps the saved surahs in their order. Nothing advances by itself.
+- **Imports are not downloads.** A collection's download button counts only catalog surahs and hides when there are none.
+
+## The other four apps as built (28 December 2026)
+
+Windows, Linux, Android and iOS follow the Mac decisions above. Differences:
+
+- **Windows and Linux** share the transfer engine in `Tilawa/desktopShared/Downloads.cs`. Their wording says “this PC” and “this computer”, and the network setting reads “Download on metered networks”.
+- **Android and iOS** say “Download on mobile data” and “Waiting for Wi-Fi”, with Allow Once. Android shows transfers in a notification. iOS keeps a transfer running across backgrounding.
+- **Play Downloaded** continues from the first saved surah after the one that stopped, on every platform.

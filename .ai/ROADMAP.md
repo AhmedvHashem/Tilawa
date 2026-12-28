@@ -1,6 +1,6 @@
 # Tilawa roadmap
 
-Updated 2026-12-25. Tilawa helps people find a particular recitation, listen without interruption and return to the right place. [Product](PRODUCT.md) defines v1. The [product](PRODUCT_PLAN.md) and [technical](TECH_PLAN.md) plans track delivery.
+Updated 2026-12-28. Tilawa helps people find a particular recitation, listen without interruption and return to the right place. [Product](PRODUCT.md) defines v1. The [product](PRODUCT_PLAN.md) and [technical](TECH_PLAN.md) plans track delivery.
 
 ## Committed for v1
 
@@ -20,13 +20,15 @@ Repeat Surah shipped early on 2026-12-19 as a session-only player toggle. Try **
 
 ### P9 offline listening
 
-Move this ahead of extra playback controls if listener feedback shows unreliable connectivity routinely interrupts listening. Start with individual surahs, then recordings and collections. Put Downloads in the library and storage limits in Settings. The disabled Download buttons on the reciter page and collections, and in the reciter card menu, become its entry points. Prove local playback after restart, interrupted transfer recovery, file identity and checksums, and reconciliation of reported usage against bytes on disk.
+The owner scheduled this ahead of P11 and T8, and it is built on all five platforms on the `feat/offline-downloads` branch (2026-12-28). Surahs, recordings and collections download from the reciter page, collections and the reciter card menu. Downloads sits in the library, and the storage limit in Settings. The [plan](PRODUCT_PLAN.md#p9--offline-downloads-and-storage) lists the open checks, chiefly a physical Android phone and the installed packages.
 
 ### YouTube to M4A import
 
-Follow P9 file downloads with **Library → Imports**. Paste one YouTube link and save the original AAC-LC audio in an M4A file for offline listening without re-encoding. If the video has no compatible audio stream, explain why it cannot be imported. Reuse P9’s file validation, storage accounting and offline playback. Keep personal imports until the listener explicitly deletes them.
+**Desktop only, decided by the owner on 2026-12-28.** Android and iOS will not get it. The importer runs a pinned desktop helper, which iOS cannot start and Android cannot run as a downloaded binary. An on-device extractor would bundle an interpreter or a GPL library, and neither store accepts a YouTube downloader. Mobile keeps catalog downloads.
 
-Support Favorites, collections, the queue and History with resume. Verify decoding, seeking and offline resume on all five platforms. Assess optional installation of the import tools to keep the initial app small. See the [design proposal](../design/youtube-import.md).
+Built on macOS, Windows and Linux as **Library → Imports** on the same branch. Paste one YouTube link and save the original AAC-LC audio in an M4A file for offline listening without re-encoding. If the video has no compatible audio stream, explain why it cannot be imported. It reuses P9’s file validation, storage accounting and offline playback. Keep personal imports until the listener explicitly deletes them.
+
+Imports work in Favorites, collections, the queue and History with resume. The tools install on the first import, which keeps the app small. Before distribution, verify authorization per channel: YouTube’s terms restrict downloading. See the [design and as-built notes](../design/youtube-import.md) and the [open checks](PRODUCT_PLAN.md#youtube-to-m4a-import-desktop-only).
 
 ### P5 focused listening and reading
 

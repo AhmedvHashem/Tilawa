@@ -1,6 +1,6 @@
 # Version 1 product implementation plan
 
-Use the [product specification](PRODUCT.md) for current scope and the [technical plan](TECH_PLAN.md) for T0–T8 dependencies. See the [platform baseline](README.md#platform-status) before starting work. P5 and P9 retain their IDs for historical references.
+Use the [product specification](PRODUCT.md) for current scope and the [technical plan](TECH_PLAN.md) for T0–T8 dependencies. See the [platform baseline](README.md#platform-status) before starting work. P5 and P9 keep their IDs, and both were built ahead of P11.
 
 ## Delivery policy
 
@@ -23,16 +23,17 @@ P0 Lock v1 content and interaction contract
             └── P4 Continuous playback and the persistent player bar
                 ├── P6 Library search and filtering
                 ├── P7 Recently played and resume
-                └── P8 Collections and favorites
+                ├── P8 Collections and favorites
+                └── P9 Offline downloads, then YouTube import on desktop
 P10 Accessibility and failure recovery across every increment
 P11 Five-platform release parity after all in-scope increments
 ```
 
-P9 (downloads) is deferred to Later features since 2026-11-23, and P5 (reader) was deferred with it until the owner scheduled it on 2026-12-25. Their numbers are kept so references stay stable. P6 to P8 use the T2 store. Desktop interop smoke tests now exercise cross-process persistence. Hosted CI evidence and mobile verification remain open.
+P5 (reader) and P9 (downloads) were deferred on 2026-11-23. The owner scheduled P5 on 2026-12-25 and P9 on 2026-12-28, both ahead of P11. P6 to P8 use the T2 store. Desktop interop smoke tests now exercise cross-process persistence. Hosted CI evidence and mobile verification remain open.
 
 ## P0 — Lock the v1 product contract
 
-The redesign reopened P0 on 2026-09-22. Reader, download and bookmark decisions here are historical and remain deferred. The interaction contract covers the library screens, persistent player bar and General settings.
+The redesign reopened P0 on 2026-09-22. Bookmark decisions here are historical and remain deferred. The interaction contract covers the library screens, persistent player bar and General settings.
 
 Outcome: implementation teams share one product contract.
 
@@ -244,17 +245,27 @@ Technical dependency: T2, then the relevant platform phase.
 
 ## P9 — Offline downloads and storage
 
-Deferred until after P11 and T8. Verify download reconciliation and byte accounting under [P9](ROADMAP.md#p9-offline-listening).
+Built on all five platforms on 2026-12-28, on the `feat/offline-downloads` branch, ahead of P11 and T8 by the owner's decision. The [design](../design/offline-downloads.md) holds the behaviour and the as-built notes. The [parity log](verification/parity.md) holds the evidence.
 
-### After P9 — YouTube to M4A import
+- [x] Save a surah, a recording or a collection from the exact edition chosen, with pause, resume, cancel and retry.
+- [x] Check each file's size and checksum before it counts as saved, and resume an interrupted transfer after a relaunch.
+- [x] Play saved surahs from their files, and stop a queue at the first unsaved surah offline with Play Downloaded.
+- [x] List saved and running surahs under Downloads, with totals, a storage limit and removal.
+- [ ] Run downloads on a physical Android phone, including Doze and a transfer waiting for Wi-Fi.
+- [ ] Confirm downloads in the installed release of every platform.
+- [ ] Measure a 114-surah batch and a large library against the [design's targets](../design/offline-downloads.md#delivery-and-acceptance).
 
-Start [YouTube import](ROADMAP.md#youtube-to-m4a-import) once P9 file downloads work offline after restart. Follow the [design proposal](../design/youtube-import.md) for platform checks and recovery behavior.
+### YouTube to M4A import, desktop only
 
-- [ ] Save one video’s original AAC-LC audio as a local M4A file without transcoding. Offer an editable title, optional reciter and optional collection. Show progress, cancellation and retry without interrupting playback.
-- [ ] Validate the container, codec, duration, decoding and seeking before saving. Handle incompatible streams and missing decoders without leaving partial files or broken library entries.
-- [ ] Test offline playback, seeking and resume after relaunch on clean installs across all five platforms. Verify Linux package dependencies and Windows N behavior.
-- [ ] Verify duplicate detection, Favorites and mixed queues. Removing a collection entry or the import tools must leave the M4A file playable.
-- [ ] Measure tool and recording storage separately and verify authorization and packaging for each distribution channel.
+The owner limited this to macOS, Windows and Linux on 2026-12-28. See the [roadmap](ROADMAP.md#youtube-to-m4a-import) for the reason and the [design](../design/youtube-import.md) for the behaviour.
+
+- [x] Save one video’s original AAC-LC audio as a local M4A file without transcoding, with an editable title, optional reciter and optional collection, and with progress, cancellation and retry.
+- [x] Validate the container, codec, duration, decoding and seeking before saving, and leave no partial file or broken library entry on failure.
+- [x] Verify duplicate detection, Favorites, History and the queue. Removing the import tools leaves the M4A file playable.
+- [x] Measure tool and recording storage separately.
+- [ ] Test on clean installs: Linux package dependencies, a full import inside the Flatpak app and Windows N.
+- [ ] Test a long recording, a full disk during an import, and media keys and MPRIS with an import.
+- [ ] Verify authorization and packaging for each distribution channel.
 
 ## P10 — Accessibility and failure recovery
 
