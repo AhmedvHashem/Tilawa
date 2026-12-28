@@ -1,9 +1,13 @@
 package com.hashem.tilawa.shell
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -74,7 +78,9 @@ import com.hashem.tilawa.app.AppDependencies
 import com.hashem.tilawa.library.newestUnfinished
 import com.hashem.tilawa.components.StateMessage
 import com.hashem.tilawa.components.SurahActionRequest
+import com.hashem.tilawa.components.LocalDownloads
 import com.hashem.tilawa.components.SurahActionSheetsHost
+import com.hashem.tilawa.features.downloads.DownloadsScreen
 import com.hashem.tilawa.designsystem.LocalMiniPlayerInset
 import com.hashem.tilawa.designsystem.ObsidianGlowBackdrop
 import com.hashem.tilawa.designsystem.TilawaDarkStageTheme
@@ -112,16 +118,26 @@ fun TilawaRoot(
     router: AppRouter,
     modifier: Modifier = Modifier,
 ) {
-    TilawaRoot(
-        catalog = dependencies.catalog,
-        history = dependencies.history,
-        userLibrary = dependencies.userLibrary,
-        nowPlaying = dependencies.nowPlaying,
-        surahLengths = dependencies.surahLengths,
-        preferences = dependencies.preferences,
-        router = router,
-        modifier = modifier,
-    )
+    // Progress, Pause and Cancel live in a notification, which Android 13 and later hide until
+    // the listener agrees. Asked when a first transfer starts, and the system stops asking after
+    // two refusals.
+    val askToNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val downloading = dependencies.downloads.state.collectAsStateWithLifecycle().value.transfers.isNotEmpty()
+    LaunchedEffect(downloading) {
+        if (downloading && Build.VERSION.SDK_INT >= 33) askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    CompositionLocalProvider(LocalDownloads provides dependencies.downloads) {
+        TilawaRoot(
+            catalog = dependencies.catalog,
+            history = dependencies.history,
+            userLibrary = dependencies.userLibrary,
+            nowPlaying = dependencies.nowPlaying,
+            surahLengths = dependencies.surahLengths,
+            preferences = dependencies.preferences,
+            router = router,
+            modifier = modifier,
+        )
+    }
 }
 
 @Composable
@@ -518,6 +534,7 @@ private fun ActiveDestinationContent(
                 onOpenCollection = { router.openCollection(it, replaceLibrary = true) },
                 onNewCollection = { router.showNewCollection() },
                 onOpenSettings = router::openSettings,
+                onOpenDownloads = router::openDownloads,
                 modifier = Modifier.weight(0.36f),
             )
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -605,6 +622,7 @@ private fun ActiveDestinationContent(
                     onOpenCollection = router::openCollection,
                     onNewCollection = { router.showNewCollection() },
                     onOpenSettings = router::openSettings,
+                    onOpenDownloads = router::openDownloads,
                 )
             }
         }
@@ -669,6 +687,16 @@ private fun ActiveDestinationContent(
             preferences = preferences,
             onBack = { router.popBack() },
             onAccentChanged = nowPlaying::refreshPresentation,
+            onOpenDownloads = router::openDownloads,
+        )
+
+        is AppRoute.Downloads -> DownloadsScreen(
+            catalog = catalog,
+            nowPlaying = nowPlaying,
+            onBack = { router.popBack() },
+            onOpenSettings = router::openSettings,
+            onBrowse = { router.openRecitersCatalog() },
+            onOpenActions = onOpenActions,
         )
     }
 }

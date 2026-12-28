@@ -3,6 +3,7 @@ package com.hashem.tilawa.app
 import android.content.Context
 import com.hashem.tilawa.api.QuranLibrary
 import com.hashem.tilawa.library.Catalog
+import com.hashem.tilawa.library.Downloads
 import com.hashem.tilawa.library.LibraryWriteExecutor
 import com.hashem.tilawa.library.ListeningHistory
 import com.hashem.tilawa.library.SingleThreadLibraryWriteExecutor
@@ -32,6 +33,7 @@ class AppDependencies(context: Context) {
     val history: ListeningHistory = ListeningHistory(library, writeExecutor)
     val userLibrary: UserLibrary = UserLibrary(library, writeExecutor, appScope = applicationScope)
     val surahLengths: SurahLengths = SurahLengths()
+    val downloads: Downloads = Downloads(appContext, library, writeExecutor, preferences, applicationScope)
     val playbackController: PlaybackController = PlaybackController(appContext, applicationScope)
     val nowPlaying: NowPlaying = NowPlaying.create(
         context = appContext,

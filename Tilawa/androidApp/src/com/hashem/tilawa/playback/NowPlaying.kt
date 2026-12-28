@@ -23,6 +23,7 @@ import com.hashem.tilawa.domain.model.SurahRecording
 import com.hashem.tilawa.domain.model.SurahResult
 import com.hashem.tilawa.domain.model.VerseTiming
 import com.hashem.tilawa.library.Catalog
+import com.hashem.tilawa.library.DownloadPaths
 import com.hashem.tilawa.library.HistoryMutation
 import com.hashem.tilawa.library.LibraryWriteExecutor
 import com.hashem.tilawa.library.ListeningHistory
@@ -74,6 +75,8 @@ data class NowPlayingState(
     val pendingAutoplay: Boolean = false,
     val hideFromContinue: Boolean = false,
     val errorMessage: String? = null,
+    /** Whether [errorMessage] came from the network, which a saved surah would not have needed. */
+    val errorIsNetwork: Boolean = false,
     /** The name the queue was started under, such as a collection's title. */
     val queueTitle: String? = null,
 ) {
@@ -134,6 +137,7 @@ class NowPlaying(
     private val elapsedRealtimeMs: () -> Long = SystemClock::elapsedRealtime,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val readerSource: ReaderSource = { null },
+    private val savedSource: suspend (chapterId: Int, editionId: Int) -> PlaybackTrack? = { _, _ -> null },
 ) {
     companion object {
         fun create(
@@ -179,6 +183,7 @@ class NowPlaying(
                 },
                 scope = scope,
                 readerSource = library::readerText,
+                savedSource = { chapterId, editionId -> library.savedSurah(chapterId, editionId) },
             )
         }
         private fun isArabicAppLocale(appContext: Context): Boolean {
@@ -271,6 +276,7 @@ class NowPlaying(
                                 isLoading = false,
                                 pendingAutoplay = false,
                                 errorMessage = playerState.message,
+                                errorIsNetwork = playerState.errorCode?.startsWith("ERROR_CODE_IO_") == true,
                             )
                         }
                     }
@@ -383,6 +389,19 @@ class NowPlaying(
         val index = _state.value.index ?: return
         val resumeAt = lastKnownPositionMs.takeIf { it > 0L } ?: pendingPositionMs
         open(newIndex = index, items = null, positionMs = resumeAt, autoplay = true)
+    }
+
+    /** Carries on with the surahs of this queue that are saved, from the first one after the current. */
+    fun playSaved(isSaved: (SurahRecording) -> Boolean) {
+        val current = _state.value
+        val index = current.index ?: return
+        val kept = current.queue.withIndex().filter { isSaved(it.value.item.recording) }
+        if (kept.isEmpty()) return
+        play(
+            items = kept.map { it.value.item },
+            startingAt = kept.indexOfFirst { it.index > index }.coerceAtLeast(0),
+            title = current.queueTitle,
+        )
     }
 
     fun enqueue(item: QueueItem, next: Boolean = false) {
@@ -672,7 +691,11 @@ class NowPlaying(
         var handedOffArtwork = false
         try {
             val (result, reader) = withContext(workDispatcher) {
-                val result = streamSource(item.chapter.id, item.edition.id)
+                val result = if (item.playsSavedCopy) {
+                    SurahResult(savedSource(item.chapter.id, item.edition.id), null)
+                } else {
+                    streamSource(item.chapter.id, item.edition.id)
+                }
                 result to result.track?.let(readerSource)
             }
             if (generation != loadGeneration) return
@@ -685,6 +708,7 @@ class NowPlaying(
                     pendingAutoplay = false,
                     showsLens = false,
                     errorMessage = failureFormatter(result.failure),
+                    errorIsNetwork = result.failure?.code == QuranErrorCode.NETWORK,
                 )
                 engine.notifyQueueCommandsChanged()
                 return
@@ -708,7 +732,7 @@ class NowPlaying(
             val metadata = metadataFormatter(item).copy(artworkPng = readyArtwork)
             engineLoadedForCurrentTrack = true
             engine.load(
-                url = track.trackUrl,
+                url = DownloadPaths.playbackUrl(track.trackUrl),
                 metadata = metadata,
                 startAtMs = pendingPositionMs,
                 autoplay = autoplay,
@@ -727,7 +751,8 @@ class NowPlaying(
                 }
             }
 
-            if (initialSpans.isEmpty() && item.edition.hasTiming) {
+            // A saved copy keeps the timing it was saved with; the catalog's may be for a later version.
+            if (initialSpans.isEmpty() && item.edition.hasTiming && !item.playsSavedCopy) {
                 val fetched = try {
                     withContext(workDispatcher) {
                         timingSource(item.chapter.id, item.edition.id)
@@ -767,6 +792,7 @@ class NowPlaying(
                 errorMessage = failureFormatter(
                     QuranFailure(QuranErrorCode.NETWORK, true, "Load failed")
                 ),
+                errorIsNetwork = true,
             )
             engine.notifyQueueCommandsChanged()
         } finally {

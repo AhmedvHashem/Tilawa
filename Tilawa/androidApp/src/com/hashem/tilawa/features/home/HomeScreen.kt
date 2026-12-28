@@ -209,6 +209,7 @@ fun HomeScreen(
 
                             SurahRow(
                                 chapterId = rec.chapterId,
+                                downloadRecording = rec,
                                 title = title,
                                 arabicSecondaryTitle = chapter?.secondaryName(isArabic),
                                 subtitle = "${catalog.reciterName(rec, isArabic)} · ${rec.displayStyle(isArabic)}",
@@ -268,6 +269,7 @@ fun HomeScreen(
 
                                 SurahRow(
                                     chapterId = rec.chapterId,
+                                    downloadRecording = rec,
                                     title = title,
                                     arabicSecondaryTitle = chapter?.secondaryName(isArabic),
                                     subtitle = "${catalog.reciterName(rec, isArabic)} · ${rec.displayStyle(isArabic)}",

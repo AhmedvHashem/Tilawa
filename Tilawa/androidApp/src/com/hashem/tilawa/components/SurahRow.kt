@@ -50,6 +50,7 @@ import com.hashem.tilawa.designsystem.PlayingBars
 import com.hashem.tilawa.designsystem.formatClockTime
 import com.hashem.tilawa.designsystem.formatNumber
 import com.hashem.tilawa.designsystem.isArabicUi
+import com.hashem.tilawa.domain.model.SurahRecording
 import com.hashem.tilawa.playback.SurahLengths
 
 @Composable
@@ -108,6 +109,8 @@ fun SurahRow(
     trailingBadge: String? = null,
     audioUrl: String? = null,
     surahLengths: SurahLengths? = null,
+    /** Shows this recording's download state before the more button. */
+    downloadRecording: SurahRecording? = null,
     dragModifier: Modifier? = null,
     reorderHandle: (@Composable RowScope.() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
@@ -219,6 +222,9 @@ fun SurahRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
+            }
+            if (downloadRecording != null) {
+                DownloadBadge(recording = downloadRecording)
             }
             if (reorderHandle != null) {
                 reorderHandle()

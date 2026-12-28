@@ -22,6 +22,7 @@ sealed interface AppRoute {
     data object History : AppRoute
     data class Collection(val collectionId: String) : AppRoute
     data object Settings : AppRoute
+    data object Downloads : AppRoute
 }
 
 data class CollectionNamingState(
@@ -130,6 +131,10 @@ class AppRouter {
 
     fun openCollection(collectionId: String, replaceLibrary: Boolean = false) {
         push(AppRoute.Collection(collectionId), replaceLibraryRoot = replaceLibrary)
+    }
+
+    fun openDownloads() {
+        push(AppRoute.Downloads)
     }
 
     fun openSettings() {

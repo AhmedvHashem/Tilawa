@@ -11,6 +11,8 @@ data class QueueItem(
     val reciter: Reciter,
     val edition: RecitationEdition,
     val chapter: Chapter,
+    /** Plays the copy kept on this device whichever version the catalog lists now: a Downloads row. */
+    val playsSavedCopy: Boolean = false,
 ) {
     val recording: SurahRecording
         get() = edition.recording(

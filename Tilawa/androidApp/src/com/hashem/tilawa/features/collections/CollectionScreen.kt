@@ -73,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hashem.tilawa.R
+import com.hashem.tilawa.components.DownloadButton
 import com.hashem.tilawa.components.OfflineCatalogBanner
 import com.hashem.tilawa.components.StateMessage
 import com.hashem.tilawa.components.StatusBarProtection
@@ -220,8 +221,17 @@ fun CollectionScreen(
                                     contentDescription = stringResource(R.string.library_filter_placeholder),
                                 )
                             }
-                            IconButton(onClick = {}, enabled = false) {
-                                Icon(TilawaIcons.Download, contentDescription = stringResource(R.string.reciter_download))
+                            // Only surahs the catalog still lists can be saved.
+                            val listed = remember(collection, catalogState.isLoaded) {
+                                collection.items.mapNotNull { catalog.item(it.recording) }
+                            }
+                            if (collection.items.isNotEmpty()) {
+                                DownloadButton(
+                                    title = stringResource(R.string.download_sheet_collection),
+                                    detail = collection.displayTitle(context),
+                                    items = listed,
+                                    unavailable = collection.items.size - listed.size,
+                                )
                             }
                             if (!collection.isFavorites) {
                                 Box {
@@ -595,6 +605,7 @@ fun CollectionScreen(
                                     },
                                     audioUrl = queueItem?.audioUrl,
                                     surahLengths = surahLengths,
+                                    downloadRecording = rec,
                                     reorderHandle = if (editing) {
                                         {
                                             reorder.Handle(key) { step ->
