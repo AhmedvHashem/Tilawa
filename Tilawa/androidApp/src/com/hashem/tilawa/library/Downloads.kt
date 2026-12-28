@@ -203,9 +203,7 @@ class Downloads(
             // A short surah can finish between two polls, so a full store turns a transfer away as
             // it starts. ponytail: its size is unknown until bytes arrive, so one surah can still
             // land past the limit; a HEAD before starting if that ever matters.
-            if (download.state == Download.STATE_DOWNLOADING && !hasRoom(listOf(download))) {
-                downloadManager.setStopReason(download.request.id, STOP_BLOCKED)
-            }
+            if (download.state == Download.STATE_DOWNLOADING && !hasRoom(listOf(download))) block(download)
             publish()
         }
 
@@ -273,7 +271,7 @@ class Downloads(
             if (it.stopReason == STOP_REMOVED) removeContent(it.request.id) else verify(it)
         }
         if (!allowedOnce) releaseWaiting()
-        if (known.values.any { !it.isTerminalState }) keepAlive()
+        appOpened()
         publish()
     }
 
@@ -291,6 +289,7 @@ class Downloads(
             if (saved[key]?.path == path) continue
             if (heldByPlayer.remove(path)) {
                 // Removed while it plays and wanted again: its bytes never left.
+                manager.setStopReason(path, Download.STOP_REASON_NONE)
                 known[path]?.let(::verify)
                 continue
             }
@@ -301,7 +300,8 @@ class Downloads(
                 if (existing.state == Download.STATE_STOPPED) manager.setStopReason(path, startReason)
                 continue
             }
-            failedChecks.remove(path)
+            // Wrong bytes go first, or the transfer would find them in the cache and end with them again.
+            if (failedChecks.remove(path) == true) manager.removeDownload(path)
             enqueue(path, item.audioUrl, recording)
         }
         keepAlive()
@@ -364,8 +364,20 @@ class Downloads(
         manager.requirements = Requirements(Requirements.NETWORK)
     }
 
-    /** What joins the line while mobile data is allowed for others waits for them. */
-    private val startReason: Int get() = if (allowedOnce) STOP_WAITING else Download.STOP_REASON_NONE
+    /** What joins the line while mobile data is allowed for others waits for them, and a full store turns it away. */
+    private val startReason: Int
+        get() = when {
+            !hasRoom(emptyList()) -> STOP_BLOCKED
+            allowedOnce -> STOP_WAITING
+            else -> Download.STOP_REASON_NONE
+        }
+
+    /** Stops a transfer that doesn't fit, and the line behind it: each would start in its place and leave a part. */
+    private fun block(download: Download) {
+        for ((id, other) in known) {
+            if (id == download.request.id || other.state == Download.STATE_QUEUED) manager.setStopReason(id, STOP_BLOCKED)
+        }
+    }
 
     private fun releaseWaiting() {
         for ((id, download) in known) if (download.stopReason == STOP_WAITING) manager.setStopReason(id, Download.STOP_REASON_NONE)
@@ -414,6 +426,11 @@ class Downloads(
         }
         if (known.containsKey(path)) manager.removeDownload(path)
         else scope.launch(Dispatchers.IO) { try { cache.removeResource(path) } catch (_: Exception) {} }
+    }
+
+    /** Tilawa came to the front. A launch in the background, such as for a headset button, couldn't start the service. */
+    fun appOpened() {
+        if (known.values.any { !it.isTerminalState }) keepAlive()
     }
 
     // ponytail: the service holds the process only while Tilawa was opened by the listener. A
@@ -538,7 +555,7 @@ class Downloads(
             for (download in current) known[download.request.id] = download
             val running = current.filter { it.state == Download.STATE_DOWNLOADING }
             // The newest transfer gives way first, and nothing saved is ever removed to make room.
-            if (running.isNotEmpty() && !hasRoom(running)) manager.setStopReason(running.last().request.id, STOP_BLOCKED)
+            if (running.isNotEmpty() && !hasRoom(running)) block(running.last())
             publish()
             if (running.isEmpty()) return
         }

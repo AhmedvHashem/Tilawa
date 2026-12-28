@@ -12,7 +12,7 @@
 
 ## Verification
 
-- For Android and iOS, always check for connected physical devices first and run the latest build on them. Do not start an emulator or simulator when a physical device for that platform is connected.
+- For Android and iOS, always check for connected physical devices first and run the latest build on them. Do not start an emulator or simulator when a physical device for that platform is connected and usable. If the device is locked or unreachable, use an emulator or simulator and keep going instead of waiting.
 - On the development Mac, use [`apksim` for Android app UI checks](.ai/memory/android-ui-simulator.md) when no physical Android device is connected. Reserve the emulator for tests beyond the app UI.
 - Use the [setup runners](setup/SETUP.md#2-daily-iteration-workflow). Run `python3 setup/workspace.py build all` for all desktops or omit `all` for just the two remotes. Use `python` on Windows. The runner flushes only this worktree's target sessions.
 - The runners rebuild the native bridges when `Tilawa/shared` changed since their last core build; pass the core flag to force it.

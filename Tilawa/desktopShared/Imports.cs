@@ -263,8 +263,9 @@ public sealed class Imports
             await Run(request, cancel.Token);
             DismissJob();
         }
-        catch (OperationCanceledException)
+        catch (Exception error) when (error is OperationCanceledException || cancel.IsCancellationRequested)
         {
+            // Whatever step it was in, a cancelled import ends as one.
             DismissJob();
         }
         catch (Exception error)

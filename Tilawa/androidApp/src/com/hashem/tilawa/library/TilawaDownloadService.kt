@@ -44,10 +44,12 @@ class TilawaDownloadService : DownloadService(
         val running = downloads.filter { it.state == Download.STATE_DOWNLOADING }
         val sized = running.filter { it.contentLength > 0 }
         val percent = if (sized.isEmpty()) 0 else (sized.sumOf { it.bytesDownloaded } * 100 / sized.sumOf { it.contentLength }).toInt()
+        // Paused and blocked transfers are listed too, but nothing is happening to them.
+        val active = downloads.count { it.state != Download.STATE_STOPPED && it.state != Download.STATE_REMOVING }
         val title = if (notMetRequirements != 0) {
             getString(R.string.download_waiting_wifi)
         } else {
-            resources.getQuantityString(R.plurals.download_notification_title, downloads.size, downloads.size)
+            resources.getQuantityString(R.plurals.download_notification_title, active, active)
         }
         val open = PendingIntent.getActivity(
             this,

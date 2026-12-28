@@ -131,7 +131,9 @@ struct DownloadsView: View {
 
     private func transferRow(_ key: TrackKey, _ state: DownloadState) -> some View {
         let item = catalog.item(for: key)
-        let name = item?.chapter.displayName ?? String(localized: "Surah \(key.chapterId)")
+        // The chapters come with the app, so a surah has its name with no connection.
+        let name = catalog.chapter(key.chapterId)?.displayName ?? String(localized: "Surah \(key.chapterId)")
+        let subject = item.map { "\(name), \($0.reciter.displayName)" } ?? name
         return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: name).font(.system(size: 13, weight: .medium))
@@ -153,15 +155,18 @@ struct DownloadsView: View {
             .foregroundStyle(Theme.labelSecondary)
             .lineLimit(1)
             switch state {
-            case .failed, .blocked: Button("Retry") { downloads.resume([key]) }
-            case .paused: Button("Resume") { downloads.resume([key]) }
-            case .waitingForNetwork where !downloads.isOffline: Button("Allow Once") { downloads.allowOnce([key]) }
+            case .failed: Button("Retry") { downloads.resume([key]) }.accessibilityLabel(named("Retry", subject))
+            // Trying again changes nothing until there is room.
+            case .blocked: Button("Storage Settings…") { openSettings.storage() }
+            case .paused: Button("Resume") { downloads.resume([key]) }.accessibilityLabel(named("Resume", subject))
+            case .waitingForNetwork where !downloads.isOffline:
+                Button("Allow Once") { downloads.allowOnce([key]) }.accessibilityLabel(named("Allow Once", subject))
             default: EmptyView()
             }
             if let item {
-                DownloadBadge(recording: item.recording, name: name)
+                DownloadBadge(recording: item.recording, name: subject)
             } else {
-                Button("Cancel") { downloads.cancel([key]) }
+                Button("Cancel") { downloads.cancel([key]) }.accessibilityLabel(named("Cancel", subject))
             }
         }
         .padding(.horizontal, 12)
@@ -171,6 +176,7 @@ struct DownloadsView: View {
 
     private func savedList(_ recording: Recording) -> some View {
         let items = recording.items
+        let subject = "\(items[0].reciter.displayName), \(items[0].edition.recordingName)"
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -188,9 +194,10 @@ struct DownloadsView: View {
                 if recording.isEarlier {
                     // Asked for, never automatic: the saved copy goes only once the new one is in.
                     Button("Download New Version") { downloads.download(recording.keys.compactMap(catalog.item(for:))) }
+                        .accessibilityLabel(named("Download New Version", subject))
                 }
-                Button("Play") { playback.play(items) }
-                Button("Remove…") { removing = recording.keys }
+                Button("Play") { playback.play(items) }.accessibilityLabel(named("Play", subject))
+                Button("Remove…") { removing = recording.keys }.accessibilityLabel(named("Remove…", subject))
             }
             LazyVStack(spacing: 0) {
                 ForEach(items.indices, id: \.self) { index in

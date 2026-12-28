@@ -4774,6 +4774,26 @@
           }
         }
       }
+    },
+    "Manage Downloads": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إدارة التنزيلات"
+          }
+        }
+      }
+    },
+    "Download…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تنزيل…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

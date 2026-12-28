@@ -65,7 +65,6 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
                 try
                 {
                     if (_disposed) return;
-                    if (result.Chapters != null) Chapters = result.Chapters;
                     if (result.Failure != null)
                     {
                         Failure = result.Failure;
@@ -132,7 +131,6 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
         public EditionsResult? Snapshot;
         public void Dispose() => Snapshot?.Dispose();
 
-        public List<ChapterItem>? Chapters;
         public List<ReciterItem>? Reciters;
         public List<EditionItem>? Editions;
         public Dictionary<(string, int), List<EditionItem>>? EditionsByReciter;
@@ -158,15 +156,21 @@ public sealed class Catalog(Func<CancellationToken, Task<QuranLibrary>> getLibra
         var recitersTask = library.RecitersAsync(token);
         var editionsTask = library.AllEditionsAsync(token);
 
-        List<ChapterItem>? loadedChapters = null;
         if (chaptersTask != null)
         {
+            List<ChapterItem> chapters;
             var chapterHandles = await chaptersTask.ConfigureAwait(false);
-            try { loadedChapters = chapterHandles.Select(ChapterItem.From).ToList(); }
+            try { chapters = chapterHandles.Select(ChapterItem.From).ToList(); }
             finally { foreach (var chapter in chapterHandles) chapter.Dispose(); }
+            // They come with the app, so saved surahs have names and play while a dead network is still being tried.
+            dispatcher.Enqueue(() =>
+            {
+                if (_disposed) return;
+                Chapters = chapters;
+                Changed?.Invoke();
+            });
         }
 
-        result.Chapters = loadedChapters;
         using var reciters = await recitersTask.ConfigureAwait(false);
         using var reciterFailure = reciters.Failure;
         var reciterHandles = reciters.Reciters;

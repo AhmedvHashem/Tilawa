@@ -20,6 +20,7 @@ struct HistoryView: View {
         var currentRecording: SurahRecording?
         var query = ""
         var catalogLoaded = false
+        var importsRevision = 0
         var minuteBucket: Int64 = 0
         var entries: [HistoryListEntry] = []
         var filteredCount = 0
@@ -116,6 +117,7 @@ struct HistoryView: View {
             && snapshot.currentRecording == currentRecording
             && snapshot.query == query
             && snapshot.catalogLoaded == catalog.isLoaded
+            && snapshot.importsRevision == catalog.importsRevision
             && snapshot.minuteBucket == minuteBucket
         {
             return snapshot
@@ -134,6 +136,7 @@ struct HistoryView: View {
         snapshot.currentRecording = currentRecording
         snapshot.query = query
         snapshot.catalogLoaded = catalog.isLoaded
+        snapshot.importsRevision = catalog.importsRevision
         snapshot.minuteBucket = minuteBucket
         snapshot.filteredCount = filtered.count
         snapshot.entries = buildEntries(filtered, isCurrentRecording: isCurrentRecording)

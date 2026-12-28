@@ -605,7 +605,7 @@ fun CollectionScreen(
                                     },
                                     audioUrl = queueItem?.audioUrl,
                                     surahLengths = surahLengths,
-                                    downloadRecording = rec,
+                                    downloadRecording = queueItem?.recording ?: rec,
                                     reorderHandle = if (editing) {
                                         {
                                             reorder.Handle(key) { step ->

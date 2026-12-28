@@ -33,6 +33,11 @@ extension DownloadState {
     }
 }
 
+/// What a button in a list says aloud: its title, which repeats down the list, and what it acts on.
+func named(_ title: String.LocalizationValue, _ subject: String) -> Text {
+    Text(verbatim: "\(String(localized: title)), \(subject)")
+}
+
 /// A surah row's download status: an arrow while the pointer is over the row,
 /// then the state's glyph, which opens what can be done about it.
 struct DownloadBadge: View {
@@ -119,6 +124,8 @@ struct TransferBytes: View {
             Text(bytes.expected > 0
                 ? String(localized: "\(received) of \(bytes.expected.formatted(.byteCount(style: .file, spellsOutZero: false)))")
                 : received)
+        } else {
+            Text("Downloading")
         }
     }
 }

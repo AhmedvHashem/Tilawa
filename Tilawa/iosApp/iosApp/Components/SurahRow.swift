@@ -33,7 +33,7 @@ struct SurahRow<Actions: View>: View {
         // A saved surah's length is read from its file, with no connection.
         let key = TrackKey(recording), audioURL = downloads.isSaved(key) ? downloads.savedFile(key) : audioURL
         let time = duration?.url == audioURL ? duration?.text : nil
-        let accessibilityDetail = [subtitle, time, progressLabel].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        let accessibilityDetail = [subtitle, time, progressLabel, downloads.state(key)?.label(offline: downloads.isOffline)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
 
         HStack(spacing: 8) {
             Button {

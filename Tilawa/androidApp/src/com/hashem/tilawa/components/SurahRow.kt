@@ -234,7 +234,7 @@ fun SurahRow(
                 IconButton(onClick = onMoreClick) {
                     Icon(
                         imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = stringResource(R.string.action_more),
+                        contentDescription = "${stringResource(R.string.action_more)}, $title",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

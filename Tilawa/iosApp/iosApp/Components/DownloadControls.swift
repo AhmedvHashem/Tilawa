@@ -37,8 +37,13 @@ extension Int64 {
     var byteCount: String { formatted(.byteCount(style: .file, spellsOutZero: false)).localizedDigits }
 }
 
+/// What a button in a list says aloud: its title, which repeats down the list, and what it acts on.
+func named(_ title: String.LocalizationValue, _ subject: String) -> Text {
+    Text(verbatim: "\(String(localized: title)), \(subject)")
+}
+
 /// A surah row's download status: nothing until the surah is asked for, then the state's glyph.
-/// What can be done about it is in the row's menu.
+/// The row says it aloud, and what can be done about it is in the row's menu.
 struct DownloadBadge: View {
     let recording: SurahRecording
 
@@ -58,8 +63,7 @@ struct DownloadBadge: View {
             }
             .font(.subheadline)
             .frame(width: 22, height: 22)
-            .accessibilityElement()
-            .accessibilityLabel(Text(verbatim: state.label(offline: downloads.isOffline)))
+            .accessibilityHidden(true)
         }
     }
 }
@@ -100,14 +104,13 @@ struct TransferBytes: View {
 
 /// What can be done about one surah's download, in the row's menu.
 struct DownloadActions: View {
-    let recording: SurahRecording
+    let key: TrackKey
 
     @EnvironmentObject private var downloads: Downloads
     @EnvironmentObject private var catalog: Catalog
     @Environment(\.navigator) private var navigator
 
     var body: some View {
-        let key = TrackKey(recording)
         switch downloads.state(key) {
         case .saved:
             EmptyView()
@@ -128,11 +131,11 @@ struct DownloadActions: View {
             Button { downloads.resume([key]) } label: { Label("Try Again", systemImage: "arrow.clockwise") }
             cancel(key)
         case .blocked:
-            Button { navigator.openSettings() } label: { Label("Storage Settings…", systemImage: "internaldrive") }
+            Button { navigator.openSettings(storage: true) } label: { Label("Storage Settings…", systemImage: "internaldrive") }
             Button { downloads.resume([key]) } label: { Label("Try Again", systemImage: "arrow.clockwise") }
             cancel(key)
         case nil:
-            let item = catalog.item(for: recording)
+            let item = catalog.item(for: key)
             Button {
                 if let item { downloads.download([item]) }
             } label: {
@@ -200,6 +203,40 @@ struct DownloadButton<Label: View>: View {
                     .presentationDetents([.medium])
                     .presentationDragIndicator(.visible)
             }
+    }
+}
+
+/// From a reciter's card: which recording to save, then the same summary their page shows.
+/// A reciter with one recording goes straight to it, and no recording is ever fetched unasked.
+struct ReciterDownloadSheet: View {
+    let reciter: Reciter
+
+    @EnvironmentObject private var catalog: Catalog
+    @State private var editionId: Int32?
+
+    var body: some View {
+        let editions = catalog.editions(of: reciter).filter { $0.availableSurahCount > 0 }
+        VStack(spacing: 0) {
+            Text(verbatim: reciter.displayName).font(.headline).padding(.top, 28)
+            if let edition = editions.first(where: { $0.id == editionId }) ?? editions.first {
+                if editions.count > 1 {
+                    Picker("Recording", selection: Binding(get: { edition.id }, set: { editionId = $0 })) {
+                        ForEach(editions, id: \.id) { edition in
+                            Text(verbatim: "\(edition.riwayah.displayName) · \(edition.recordingName)").tag(edition.id)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                }
+                DownloadSummary(
+                    title: "Download this recording",
+                    detail: "\(edition.riwayah.displayName) · \(edition.recordingName)",
+                    items: catalog.queue(edition), unavailable: 0
+                )
+            }
+        }
+        .background(Theme.background)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }
 

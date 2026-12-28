@@ -56,7 +56,7 @@ struct DownloadsView: View {
                         .disabled(failed.isEmpty)
                     Button { downloads.cancel(Array(transfers.keys)) } label: { Label("Cancel All Transfers", systemImage: "xmark") }
                         .disabled(transfers.isEmpty)
-                    Button { navigator.openSettings() } label: { Label("Storage Settings…", systemImage: "internaldrive") }
+                    Button { navigator.openSettings(storage: true) } label: { Label("Storage Settings…", systemImage: "internaldrive") }
                     Divider()
                     Button(role: .destructive) { removing = Array(downloads.saved.keys) } label: {
                         Label("Remove All Downloads…", systemImage: "trash")
@@ -120,9 +120,12 @@ struct DownloadsView: View {
 
     private func transferRow(_ key: TrackKey, _ state: DownloadState) -> some View {
         let item = catalog.item(for: key)
+        // The chapters come with the app, so a surah has its name with no connection.
+        let name = catalog.chapter(key.chapterId)?.displayName ?? String(localized: "Surah \(key.chapterId)").localizedDigits
+        let subject = item.map { "\(name), \($0.reciter.displayName)" } ?? name
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: item?.chapter.displayName ?? String(localized: "Surah \(key.chapterId)").localizedDigits)
+                Text(verbatim: name)
                 if let item {
                     Text(verbatim: "\(item.reciter.displayName) · \(item.edition.recordingName)")
                         .font(.footnote)
@@ -141,15 +144,20 @@ struct DownloadsView: View {
             Spacer(minLength: 8)
             Group {
                 switch state {
-                case .failed, .blocked: Button("Retry") { downloads.resume([key]) }
-                case .paused: Button("Resume") { downloads.resume([key]) }
-                case .waitingForNetwork where !downloads.isOffline: Button("Allow Once") { downloads.allowOnce([key]) }
+                case .failed: Button("Retry") { downloads.resume([key]) }.accessibilityLabel(named("Retry", subject))
+                // Trying again changes nothing until there is room.
+                case .blocked: Button("Storage") { navigator.openSettings(storage: true) }.accessibilityLabel("Storage Settings…")
+                case .paused: Button("Resume") { downloads.resume([key]) }.accessibilityLabel(named("Resume", subject))
+                case .waitingForNetwork where !downloads.isOffline:
+                    Button("Allow Once") { downloads.allowOnce([key]) }.accessibilityLabel(named("Allow Once", subject))
                 case .downloading: ProgressRing(key: key, progress: downloads.progress)
                 default: EmptyView()
                 }
             }
             .buttonStyle(.borderless)
         }
+        .contentShape(Rectangle())
+        .contextMenu { DownloadActions(key: key) }
         .swipeActions(edge: .trailing) {
             Button(role: .destructive) { downloads.cancel([key]) } label: { Label("Cancel", systemImage: "xmark") }
             if state.isActive {
@@ -204,7 +212,7 @@ struct DownloadsView: View {
                 } label: {
                     Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 32).contentShape(Rectangle())
                 }
-                .accessibilityLabel("More actions for \(items[0].reciter.displayName)")
+                .accessibilityLabel("More actions for \("\(items[0].reciter.displayName), \(items[0].edition.recordingName)")")
             }
             .textCase(nil)
         }
@@ -216,12 +224,14 @@ struct StorageSettings: View {
     @EnvironmentObject private var downloads: Downloads
     @AppStorage(Downloads.limitKey) private var limit = 0
     @AppStorage(Downloads.meteredKey) private var usesMobileData = false
+    @Environment(\.navigator) private var navigator
 
-    private static let limits = [0, 1, 5, 10, 25, 50, 100]
+    private static let limits = [0, 1, 5, 10, 25, 50, 100].map { $0 * 1_000_000_000 }
+    static let anchor = "storage"
 
     var body: some View {
         Section {
-            LabeledContent("Downloads", value: downloads.savedBytes.byteCount)
+            LabeledContent("Downloads", value: downloads.savedBytes.byteCount).id(Self.anchor)
             if downloads.partialBytes > 0 {
                 LabeledContent("Unfinished downloads", value: downloads.partialBytes.byteCount)
             }
@@ -229,12 +239,13 @@ struct StorageSettings: View {
                 LabeledContent("Free on this device", value: free.byteCount)
             }
             Picker("Storage limit", selection: $limit) {
-                ForEach(Self.limits, id: \.self) { gigabytes in
-                    Text(verbatim: gigabytes == 0 ? String(localized: "No limit") : (Int64(gigabytes) << 30).byteCount)
-                        .tag(gigabytes << 30)
+                // A saved limit that is not a choice stays visible.
+                ForEach(Set(Self.limits + [limit]).sorted(), id: \.self) { bytes in
+                    Text(verbatim: bytes == 0 ? String(localized: "No limit") : Int64(bytes).byteCount).tag(bytes)
                 }
             }
             Toggle("Download on mobile data", isOn: $usesMobileData)
+            Button("Manage Downloads") { navigator.openDownloads() }
         } header: {
             Text("Storage")
         } footer: {

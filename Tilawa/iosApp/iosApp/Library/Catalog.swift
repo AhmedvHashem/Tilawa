@@ -79,7 +79,8 @@ final class Catalog: ObservableObject {
             async let recitersResult = loadReciters()
             async let editionsResult = loadEditions()
 
-            let (resolvedChapters, reciters, editions) = try await (loadedChapters, recitersResult, editionsResult)
+            // Bundled with the app, so saved surahs are named and listed while the network is still slow or gone.
+            let resolvedChapters = try await loadedChapters
             guard !Task.isCancelled, loadGeneration == generation else { return }
             if chapters.isEmpty { chapters = resolvedChapters }
             if chapterSearchKeys.isEmpty {
@@ -94,6 +95,8 @@ final class Catalog: ObservableObject {
                 }
                 chapterSearchKeys = chKeys
             }
+            let (reciters, editions) = try await (recitersResult, editionsResult)
+            guard !Task.isCancelled, loadGeneration == generation else { return }
             if let failure = reciters.failure { return fail(failure) }
             if let failure = editions.failure { return fail(failure) }
 

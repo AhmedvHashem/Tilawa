@@ -209,7 +209,7 @@ fun HomeScreen(
 
                             SurahRow(
                                 chapterId = rec.chapterId,
-                                downloadRecording = rec,
+                                downloadRecording = item?.recording ?: rec,
                                 title = title,
                                 arabicSecondaryTitle = chapter?.secondaryName(isArabic),
                                 subtitle = "${catalog.reciterName(rec, isArabic)} · ${rec.displayStyle(isArabic)}",
@@ -269,7 +269,7 @@ fun HomeScreen(
 
                                 SurahRow(
                                     chapterId = rec.chapterId,
-                                    downloadRecording = rec,
+                                    downloadRecording = item?.recording ?: rec,
                                     title = title,
                                     arabicSecondaryTitle = chapter?.secondaryName(isArabic),
                                     subtitle = "${catalog.reciterName(rec, isArabic)} · ${rec.displayStyle(isArabic)}",
@@ -434,6 +434,7 @@ private fun FeaturedReciterCard(
     val preferred = catalog.preferredEdition(reciter)
     ReciterCard(
         reciter = reciter,
+        catalog = catalog,
         stylesSummary = catalog.styles(reciter, isArabic),
         hasSync = catalog.hasSync(reciter),
         isFavorite = isFavorite,

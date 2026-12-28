@@ -49,9 +49,16 @@ final class Catalog: ObservableObject {
     /// The listener's imported recordings, which favorites, collections, history and the queue hold
     /// beside the catalog's own.
     weak var imports: Imports? {
-        // A rename or a deletion redraws every row that names the import.
-        didSet { importsChanged = imports?.$recordings.dropFirst().sink { [weak self] _ in self?.objectWillChange.send() } }
+        // A rename, a deletion or a lost file redraws every row that names the import.
+        didSet {
+            importsChanged = imports.map { imports in
+                imports.$recordings.dropFirst().map { _ in }.merge(with: imports.$missing.dropFirst().map { _ in })
+                    .sink { [weak self] in self?.importsRevision += 1 }
+            }
+        }
     }
+    /// Counts the changes to imports, for a view that keeps what it worked out from them.
+    @Published private(set) var importsRevision = 0
     private var importsChanged: AnyCancellable?
 
     private static let styleOrder = ["Murattal", "Mujawwad", "Muʿallim", "مرتل", "مجود", "معلم"]
@@ -70,7 +77,8 @@ final class Catalog: ObservableObject {
             async let recitersResult = library.reciters()
             async let editionsResult = library.allEditions()
 
-            let (resolvedChapters, reciters, editions) = try await (loadedChapters, recitersResult, editionsResult)
+            // Bundled with the app, so saved surahs are named and listed while the network is still slow or gone.
+            let resolvedChapters = try await loadedChapters
             if chapters.isEmpty { chapters = resolvedChapters }
             if chapterSearchKeys.isEmpty {
                 var chKeys: [Int32: (name: String, translated: String, arabic: String)] = [:]
@@ -84,6 +92,7 @@ final class Catalog: ObservableObject {
                 }
                 chapterSearchKeys = chKeys
             }
+            let (reciters, editions) = try await (recitersResult, editionsResult)
             if let failure = reciters.failure { return fail(failure) }
             if let failure = editions.failure { return fail(failure) }
 

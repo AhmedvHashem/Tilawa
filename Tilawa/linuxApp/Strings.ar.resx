@@ -226,7 +226,6 @@
   <data name="Remove" xml:space="preserve"><value>إزالة</value></data>
   <data name="Remove All Downloads…" xml:space="preserve"><value>إزالة كل التنزيلات…</value></data>
   <data name="Remove Download" xml:space="preserve"><value>إزالة التنزيل</value></data>
-  <data name="Remove Download · {0}" xml:space="preserve"><value>إزالة التنزيل · {0}</value></data>
   <data name="Remove Downloads" xml:space="preserve"><value>إزالة التنزيلات</value></data>
   <data name="Remove Downloads…" xml:space="preserve"><value>إزالة التنزيلات…</value></data>
   <data name="Remove from Collection" xml:space="preserve"><value>إزالة من المجموعة</value></data>

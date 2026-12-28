@@ -178,7 +178,7 @@ public sealed partial class DownloadsPage : PageView
         IsClosable = false,
         Title = L.F("{0} couldn't be downloaded", SurahName(key)),
         Message = state.Message ?? "",
-        ActionButton = V.Button(L.T("Retry"), null, () => _downloads.Resume([key])),
+        ActionButton = V.Button(L.T("Retry"), null, () => _downloads.Resume([key])).Named($"{L.T("Retry")}, {SurahName(key)}"),
     };
 
     private StackPanel TransferList(List<(TrackKey Key, DownloadState State)> transfers)
@@ -204,6 +204,8 @@ public sealed partial class DownloadsPage : PageView
     {
         var name = SurahName(key);
         var names = _downloads.Request(key)?.Names;
+        // Every row has the same buttons, so each says aloud what it acts on.
+        var subject = names == null ? name : $"{name}, {_actions.Catalog.ReciterName(Recording.From(names))}";
         var cells = V.Columns(12, "*", 150, "auto", "auto", 28);
         cells.Padding = new Thickness(14, 8, 14, 8);
         cells.MinHeight = 48;
@@ -233,15 +235,18 @@ public sealed partial class DownloadsPage : PageView
 
         Button? action = state.Phase switch
         {
-            DownloadPhase.Failed or DownloadPhase.Blocked => V.Button(L.T("Retry"), null, () => _downloads.Resume([key])),
-            DownloadPhase.Paused => V.Button(L.T("Resume"), null, () => _downloads.Resume([key])),
-            DownloadPhase.WaitingForNetwork when !_downloads.IsOffline => V.Button(L.T("Allow Once"), null, () => _downloads.AllowOnce([key])),
+            DownloadPhase.Failed => V.Button(L.T("Retry"), null, () => _downloads.Resume([key])).Named($"{L.T("Retry")}, {subject}"),
+            // Trying again changes nothing until there is room.
+            DownloadPhase.Blocked => V.Button(L.T("Storage Settings…"), null, _actions.OpenStorage),
+            DownloadPhase.Paused => V.Button(L.T("Resume"), null, () => _downloads.Resume([key])).Named($"{L.T("Resume")}, {subject}"),
+            DownloadPhase.WaitingForNetwork when !_downloads.IsOffline =>
+                V.Button(L.T("Allow Once"), null, () => _downloads.AllowOnce([key])).Named($"{L.T("Allow Once")}, {subject}"),
             _ => null,
         };
         var more = V.MoreButton(V.Menu(items =>
         {
             foreach (var line in _downloads.Actions(key, _downloads.Request(key), _actions.OpenStorage)) items.Add(V.Item(line.Title, line.Run));
-        }), L.F("More actions for {0}", name));
+        }), L.F("More actions for {0}", subject));
 
         var row = new Grid();
         cells.Add(title.At(0), bar.At(1), status.At(2), more.At(4));
@@ -274,14 +279,16 @@ public sealed partial class DownloadsPage : PageView
         text.VerticalAlignment = VerticalAlignment.Center;
 
         var buttons = V.HStack(8);
+        var subject = $"{first.Reciter.DisplayName}, {first.Edition.RecordingName}";
         if (group.IsEarlier)
         {
             // Asked for, never automatic: the saved copy goes only once the new one is in.
             buttons.Children.Add(V.Button(L.T("Download New Version"), null, () =>
-                _downloads.Download(group.Keys.Select(k => _actions.Catalog.Item(k)?.Request).OfType<DownloadRequest>())));
+                _downloads.Download(group.Keys.Select(k => _actions.Catalog.Item(k)?.Request).OfType<DownloadRequest>()))
+                .Named($"{L.T("Download New Version")}, {subject}"));
         }
-        buttons.Children.Add(V.Button(L.T("Play"), Glyph.Play, () => _actions.NowPlaying.Play(items)));
-        buttons.Children.Add(V.Button(L.T("Remove…"), null, () => DownloadControls.ConfirmRemoval(XamlRoot, _downloads, group.Keys)));
+        buttons.Children.Add(V.Button(L.T("Play"), Glyph.Play, () => _actions.NowPlaying.Play(items)).Named($"{L.T("Play")}, {subject}"));
+        buttons.Children.Add(V.Button(L.T("Remove…"), null, () => DownloadControls.ConfirmRemoval(XamlRoot, _downloads, group.Keys)).Named($"{L.T("Remove…")}, {subject}"));
 
         var header = V.Columns(12, "*", "auto");
         header.Padding = new Thickness(0, 10, 0, 10);

@@ -51,6 +51,8 @@ final class AppRouter: ObservableObject {
     @Published var recordingLink: RecordingLink?
     @Published var showsNowPlaying = false
     @Published var showsSettings = false
+    /// Settings opens at its Storage section, for a download that ran out of room.
+    var settingsShowsStorage = false
     @Published var naming: Naming?
 
     var isCompact = true
@@ -85,6 +87,15 @@ final class AppRouter: ObservableObject {
             push(.history)
         } else {
             sidebarSelection = .history
+        }
+    }
+
+    func openDownloads() {
+        dismissModals()
+        if isCompact {
+            push(.downloads)
+        } else {
+            sidebarSelection = .downloads
         }
     }
 
@@ -195,7 +206,12 @@ struct Navigator {
         router?.showsNowPlaying = true
     }
 
-    @MainActor func openSettings() {
+    @MainActor func openDownloads() {
+        router?.openDownloads()
+    }
+
+    @MainActor func openSettings(storage: Bool = false) {
+        router?.settingsShowsStorage = storage
         router?.showsSettings = true
     }
 

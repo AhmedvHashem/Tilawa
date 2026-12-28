@@ -36,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -211,6 +213,7 @@ fun DownloadsScreen(
                         isOffline = state.isOffline,
                         onAllowOnce = { downloads.allowOnce(listOf(transfer.key)) },
                         onResume = { downloads.resume(listOf(transfer.key)) },
+                        onOpenSettings = onOpenSettings,
                         onMore = { transfer.recording?.let { onOpenActions(SurahActionRequest(recording = it, showsQueueInsertion = false)) } },
                     )
                 }
@@ -231,6 +234,7 @@ fun DownloadsScreen(
                 item(key = "group-${first.provider}-${first.editionId}") {
                     GroupHeader(
                         name = catalog.reciterName(first, isArabic),
+                        style = first.displayStyle(isArabic),
                         detail = "${first.displayStyle(isArabic)} · " +
                             pluralStringResource(R.plurals.surah_count, group.size, formatNumber(group.size, isArabic)) +
                             " · ${formatBytes(group.sumOf { it.bytes })}",
@@ -282,6 +286,7 @@ private fun SectionHeader(title: String, trailing: @Composable () -> Unit) {
 @Composable
 private fun GroupHeader(
     name: String,
+    style: String,
     detail: String,
     earlier: Boolean,
     canPlay: Boolean,
@@ -302,10 +307,10 @@ private fun GroupHeader(
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconButton(onClick = onPlay, enabled = canPlay) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = stringResource(R.string.library_play_all))
+            Icon(Icons.Rounded.PlayArrow, contentDescription = "${stringResource(R.string.library_play_all)}, $name, $style")
         }
         IconButton(onClick = onRemove) {
-            Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.download_remove_batch))
+            Icon(Icons.Rounded.Delete, contentDescription = "${stringResource(R.string.download_remove_batch)}, $name, $style")
         }
     }
 }
@@ -335,11 +340,17 @@ private fun TransferRow(
     isOffline: Boolean,
     onAllowOnce: () -> Unit,
     onResume: () -> Unit,
+    onOpenSettings: () -> Unit,
     onMore: () -> Unit,
 ) {
     val isArabic = isArabicUi()
     val chapter = catalog.chapter(transfer.key.chapterId)
     val recording: SurahRecording? = transfer.recording
+    val name = chapter?.displayName(isArabic)
+        ?: stringResource(R.string.surah_fallback_name, formatNumber(transfer.key.chapterId, isArabic))
+    val reciter = recording?.let { catalog.reciterName(it, isArabic) }
+    // Every row has the same buttons, so each says aloud what it acts on.
+    val subject = listOfNotNull(name, reciter).joinToString()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -351,8 +362,7 @@ private fun TransferRow(
         SurahNumberTile(chapterId = transfer.key.chapterId, isCurrent = false, isArabic = isArabic)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = chapter?.displayName(isArabic)
-                    ?: stringResource(R.string.surah_fallback_name, formatNumber(transfer.key.chapterId, isArabic)),
+                text = name,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -360,8 +370,7 @@ private fun TransferRow(
             )
             Text(
                 // The state leads: beside a button there is room for little more, and it says what to do.
-                text = listOfNotNull(downloadLabel(transfer.state, isOffline), recording?.let { catalog.reciterName(it, isArabic) })
-                    .joinToString(" · "),
+                text = listOfNotNull(downloadLabel(transfer.state, isOffline), reciter).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (transfer.state.phase == DownloadPhase.FAILED || transfer.state.phase == DownloadPhase.BLOCKED) {
                     MaterialTheme.colorScheme.error
@@ -377,15 +386,23 @@ private fun TransferRow(
         }
         when (transfer.state.phase) {
             DownloadPhase.WAITING_FOR_NETWORK -> if (!isOffline) {
-                TextButton(onClick = onAllowOnce) { Text(stringResource(R.string.download_allow_once)) }
+                RowButton(stringResource(R.string.download_allow_once), subject, onAllowOnce)
             }
-            DownloadPhase.PAUSED -> TextButton(onClick = onResume) { Text(stringResource(R.string.download_resume)) }
-            DownloadPhase.FAILED, DownloadPhase.BLOCKED ->
-                TextButton(onClick = onResume) { Text(stringResource(R.string.action_try_again)) }
+            DownloadPhase.PAUSED -> RowButton(stringResource(R.string.download_resume), subject, onResume)
+            DownloadPhase.FAILED -> RowButton(stringResource(R.string.action_try_again), subject, onResume)
+            // Trying again changes nothing until there is room.
+            DownloadPhase.BLOCKED -> RowButton(stringResource(R.string.settings_storage), subject, onOpenSettings)
             else -> Unit
         }
         IconButton(onClick = onMore, enabled = recording != null) {
-            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))
+            Icon(Icons.Rounded.MoreVert, contentDescription = "${stringResource(R.string.action_more)}, $subject")
         }
+    }
+}
+
+@Composable
+private fun RowButton(label: String, subject: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Text(label, modifier = Modifier.clearAndSetSemantics { contentDescription = "$label, $subject" })
     }
 }

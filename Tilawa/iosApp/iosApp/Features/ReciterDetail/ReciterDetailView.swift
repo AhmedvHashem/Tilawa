@@ -189,7 +189,6 @@ struct ReciterDetailView: View {
                             action: open
                         )
                     }
-                    .opacity(0.45)
                 }
             }
             .padding(.top, 14)

@@ -63,8 +63,9 @@ struct RootView: View {
         .task {
             await dependencies.catalog.load()
         }
-        .sheet(isPresented: $router.showsSettings) {
-            SettingsView()
+        .sheet(isPresented: $router.showsSettings, onDismiss: { router.settingsShowsStorage = false }) {
+            SettingsView(showsStorage: router.settingsShowsStorage)
+                .environment(\.navigator, Navigator(router))
                 .environmentObject(dependencies.downloads)
                 .preferredColorScheme(appearance.preferredColorScheme)
                 .tint(accent.color)
@@ -265,6 +266,7 @@ private struct SidebarList: View {
     let onDidDeleteCollection: (String) -> Void
     let onSettings: () -> Void
 
+    @EnvironmentObject private var downloads: Downloads
     @State private var deletingCollection: RecitationCollection?
 
     var body: some View {
@@ -279,8 +281,6 @@ private struct SidebarList: View {
                 .tag(AppRouter.SidebarDestination.reciters)
             Label("History", systemImage: "clock")
                 .tag(AppRouter.SidebarDestination.history)
-            Label("Downloads", systemImage: "arrow.down.circle")
-                .tag(AppRouter.SidebarDestination.downloads)
 
             Section {
                 HStack {
@@ -291,6 +291,15 @@ private struct SidebarList: View {
                         .foregroundStyle(Theme.labelSecondary)
                 }
                 .tag(AppRouter.SidebarDestination.collection(favorites.id))
+
+                HStack {
+                    Label("Downloads", systemImage: "arrow.down.circle")
+                    Spacer(minLength: 8)
+                    Text(downloads.saved.count.localizedString)
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(Theme.labelSecondary)
+                }
+                .tag(AppRouter.SidebarDestination.downloads)
 
                 ForEach(userCollections, id: \.id) { collection in
                     HStack {

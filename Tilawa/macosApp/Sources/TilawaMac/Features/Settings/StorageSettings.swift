@@ -12,7 +12,7 @@ struct StorageSettings: View {
     @AppStorage(Downloads.meteredKey) private var usesMetered = false
     @Environment(\.openWindow) private var openWindow
 
-    private static let limits = [0, 1, 5, 10, 25, 50, 100].map { $0 << 30 }
+    private static let limits = [0, 1, 5, 10, 25, 50, 100].map { $0 * 1_000_000_000 }
 
     var body: some View {
         let unfinished = downloads.partialBytes
@@ -32,7 +32,8 @@ struct StorageSettings: View {
 
             Section {
                 Picker("Storage limit", selection: $limit) {
-                    ForEach(Self.limits, id: \.self) { bytes in
+                    // A saved limit that is not a choice stays visible.
+                    ForEach(Set(Self.limits + [limit]).sorted(), id: \.self) { bytes in
                         Text(bytes == 0 ? String(localized: "No limit") : Int64(bytes).formatted(.byteCount(style: .file, spellsOutZero: false))).tag(bytes)
                     }
                 }

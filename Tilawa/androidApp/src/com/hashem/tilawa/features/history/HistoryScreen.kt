@@ -427,7 +427,7 @@ fun HistoryScreen(
                                         ) {
                                             SurahRow(
                                                 chapterId = rec.chapterId,
-                                                downloadRecording = rec,
+                                                downloadRecording = item?.recording ?: rec,
                                                 title = title,
                                                 arabicSecondaryTitle = chapter?.secondaryName(isArabic),
                                                 subtitle = subtitle,

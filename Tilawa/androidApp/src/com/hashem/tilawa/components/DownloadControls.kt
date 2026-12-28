@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Warning
@@ -24,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -39,6 +44,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -47,9 +53,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hashem.tilawa.R
 import com.hashem.tilawa.designsystem.TilawaIcons
+import com.hashem.tilawa.designsystem.availableSurahCount
+import com.hashem.tilawa.designsystem.displayName
 import com.hashem.tilawa.designsystem.formatNumber
 import com.hashem.tilawa.designsystem.isArabicUi
+import com.hashem.tilawa.designsystem.recordingName
+import com.hashem.tilawa.domain.model.Reciter
 import com.hashem.tilawa.domain.model.SurahRecording
+import com.hashem.tilawa.library.Catalog
 import com.hashem.tilawa.library.DownloadPhase
 import com.hashem.tilawa.library.DownloadState
 import com.hashem.tilawa.library.Downloads
@@ -152,7 +163,8 @@ fun downloadActions(downloads: Downloads, state: DownloadsState, recording: Sura
             actions += cancel
         }
         DownloadPhase.VERIFYING -> Unit
-        else -> if (item != null && !state.isSaved(recording)) {
+        // The version listed now, which a saved row's own recording may be behind.
+        else -> if (item != null && !state.isSaved(item.recording)) {
             val label = if (state.saved.containsKey(recording.downloadKey)) R.string.download_new_version else R.string.download_action
             actions += DownloadAction(stringResource(label), TilawaIcons.Download) { downloads.download(listOf(item)) }
         }
@@ -203,6 +215,7 @@ private fun DownloadSheet(
     detail: String?,
     items: List<QueueItem>,
     unavailable: Int,
+    picker: @Composable () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val isArabic = isArabicUi()
@@ -229,6 +242,7 @@ private fun DownloadSheet(
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
+            picker()
             Row(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 modifier = Modifier
@@ -299,6 +313,57 @@ private fun DownloadSheet(
         }
     }
     removing?.let { keys -> RemoveDownloadsDialog(downloads, state, keys) { removing = null } }
+}
+
+/**
+ * From a reciter's card: which recording to save, then the same sheet their page shows. A reciter
+ * with one recording goes straight to it, and no recording is ever fetched unasked.
+ */
+@Composable
+fun ReciterDownloadSheet(reciter: Reciter, catalog: Catalog, onDismiss: () -> Unit) {
+    val downloads = LocalDownloads.current ?: return
+    val state by downloads.state.collectAsStateWithLifecycle()
+    val isArabic = isArabicUi()
+    val editions = remember(reciter) { catalog.editions(reciter).filter { it.availableSurahCount > 0 } }
+    var chosen by remember { mutableStateOf(editions.firstOrNull()) }
+    val edition = chosen ?: return
+    DownloadSheet(
+        downloads = downloads,
+        state = state,
+        title = stringResource(R.string.download_sheet_recording),
+        detail = "${reciter.displayName(isArabic)} · ${edition.riwayah.displayName(isArabic)} · ${edition.recordingName(isArabic)}",
+        items = remember(edition) { catalog.queue(edition) },
+        unavailable = 0,
+        picker = {
+            if (editions.size > 1) {
+                Column(
+                    modifier = Modifier
+                        .padding(top = 12.dp)
+                        .heightIn(max = 220.dp)
+                        .verticalScroll(rememberScrollState())
+                        .selectableGroup(),
+                ) {
+                    for (option in editions) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .selectable(selected = option == edition, role = Role.RadioButton) { chosen = option },
+                        ) {
+                            RadioButton(selected = option == edition, onClick = null)
+                            Text(
+                                "${option.riwayah.displayName(isArabic)} · ${option.recordingName(isArabic)}",
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable

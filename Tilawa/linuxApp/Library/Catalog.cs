@@ -49,24 +49,23 @@ internal sealed class Catalog(QuranLibrary core) : IDisposable
         if (retrying) Changed?.Invoke();
         try
         {
-            var needChapters = Chapters.Length == 0;
-            var chaptersTask = needChapters ? core.ChaptersAsync(token) : Task.FromResult<IReadOnlyList<Chapter>>([]);
             var recitersTask = core.RecitersAsync(token);
             var editionsTask = core.AllEditionsAsync(token);
-            await Task.WhenAll(chaptersTask, recitersTask, editionsTask);
-
-            var rawChapters = await chaptersTask;
-            using var recitersResult = await recitersTask;
-            var editionsResult = pendingSnapshot = await editionsTask;
-
-            if (needChapters)
+            if (Chapters.Length == 0)
             {
+                var rawChapters = await core.ChaptersAsync(token);
                 var loadedChapters = await Task.Run(
                     () => CoreValues.Copy(rawChapters, c => new ChapterInfo(c.Id, c.Name, c.TranslatedName, c.ArabicName, c.VersesCount)),
                     token);
                 Chapters = loadedChapters;
                 chapterById = loadedChapters.ToDictionary(c => c.Id);
+                // They come with the app, so saved surahs have names and play while a dead network is still being tried.
+                Changed?.Invoke();
             }
+            await Task.WhenAll(recitersTask, editionsTask);
+
+            using var recitersResult = await recitersTask;
+            var editionsResult = pendingSnapshot = await editionsTask;
 
             using var reciterFailure = recitersResult.Failure;
             if (reciterFailure != null)

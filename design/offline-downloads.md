@@ -142,3 +142,12 @@ Windows, Linux, Android and iOS follow the Mac decisions above. Differences:
 - **Lengths.** A saved surah's row reads its length from the saved file, with no connection.
 - **Play Downloaded** continues from the first saved surah after the one that stopped, or from the first saved surah when none follows, on every platform.
 - **Android** defers removing a copy that is playing until the player moves on.
+
+After the UI audit, on all five platforms:
+
+- **A download stopped by space** offers the Storage settings instead of Try Again. Raising the limit restarts it.
+- **A reciter's card menu** has Download, with a recording picker when there are several recordings.
+- **Row buttons are spoken with their surah and reciter**, for example “Resume, Al-Baqarah, Saad Al-Ghamdi”.
+- **Limits are decimal gigabytes.** On macOS and iOS a saved limit that is not one of the choices stays visible in the picker.
+- **Failures** use the app's own wording, never the system's error text.
+- **On an iPad**, Downloads is in the sidebar under Library, with a count.

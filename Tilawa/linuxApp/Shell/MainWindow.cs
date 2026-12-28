@@ -346,6 +346,7 @@ internal sealed class MainWindow
                 RenderHomeListening();
                 homePage.RefreshFavorites();
                 historyPage.RefreshFavorites();
+                downloadsPage.RefreshFavorites();
                 if (router.IsCollection && router.Current == null) collectionPage.RefreshContents();
             }
         };
@@ -739,6 +740,7 @@ internal sealed class MainWindow
         SyncPanels();
         historyPage.RefreshPlayback();
         collectionPage.RefreshPlayback();
+        downloadsPage.RefreshPlayback();
         RenderHomeListening();
     }
 
@@ -963,6 +965,10 @@ internal sealed class MainWindow
         else if (router.IsCollection && router.Current == null)
         {
             if (!ProbeVisible(collectionPage.ProbeTargets(), collectionPage.Root)) return;
+        }
+        else if (router.IsDownloads && router.Current == null)
+        {
+            if (!ProbeVisible(downloadsPage.ProbeTargets(), downloadsPage.Root)) return;
         }
         if (PanelOpen("queue") && queue.Viewport is { } viewport) ProbeVisible(queue.ProbeTargets(), viewport);
     }

@@ -463,6 +463,8 @@ public sealed class Downloads
                 return;
             }
             Directory.CreateDirectory(Path.GetDirectoryName(part)!);
+            // A part begun under an earlier version sits in that version's folder.
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
 
             using var message = new HttpRequestMessage(HttpMethod.Get, url);
             message.Headers.AcceptEncoding.Add(new StringWithQualityHeaderValue("identity"));

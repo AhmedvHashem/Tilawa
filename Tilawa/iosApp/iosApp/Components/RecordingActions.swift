@@ -121,7 +121,7 @@ struct RecordingActions: View {
         }
 
         Divider()
-        DownloadActions(recording: recording)
+        DownloadActions(key: TrackKey(recording))
 
         if let collectionId, collectionId != userLibrary.favorites.id {
             Divider()

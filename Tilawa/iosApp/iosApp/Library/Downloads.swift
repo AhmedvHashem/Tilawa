@@ -552,7 +552,7 @@ final class Downloads: NSObject, ObservableObject {
                 try? FileManager.default.removeItem(at: file)
                 try FileManager.default.moveItem(at: part, to: file)
             } catch {
-                return fail(key, error.localizedDescription)
+                return fail(key, String(localized: "The download didn't finish. Try again."))
             }
             let recording = item.recording, replaced = saved[key]
             LibraryWriteQueue.async { [library] in

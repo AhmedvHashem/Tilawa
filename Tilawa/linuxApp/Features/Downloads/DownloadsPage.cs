@@ -21,6 +21,7 @@ internal sealed class DownloadsPage : IDisposable
     private readonly Gtk.Box body = Vertical(24);
     private readonly Dictionary<TrackKey, (Gtk.ProgressBar Bar, Gtk.Label Status)> progress = [];
     private readonly HashSet<string> expanded = [];
+    private readonly List<ReciterSurahRow> surahRows = [];
     private readonly Action changed;
     private readonly Action progressChanged;
     private readonly Action catalogChanged;
@@ -57,6 +58,19 @@ internal sealed class DownloadsPage : IDisposable
         if (dirty) Rebuild();
         UpdateProgress();
     }
+
+    public void RefreshFavorites()
+    {
+        foreach (var row in surahRows) row.RefreshFavorite();
+    }
+
+    public void RefreshPlayback()
+    {
+        foreach (var row in surahRows) row.RefreshPlayback();
+    }
+
+    public IEnumerable<(Gtk.Widget Row, Gtk.Label Label, QueueItem Track)> ProbeTargets() =>
+        surahRows.Select(row => ((Gtk.Widget)row.Root, row.DurationLabel, row.Track!));
 
     private void Changed()
     {
@@ -98,6 +112,7 @@ internal sealed class DownloadsPage : IDisposable
         signature = next.ToString();
 
         progress.Clear();
+        surahRows.Clear();
         RemoveAll(body);
         if (transfers.Count == 0 && groups.Count == 0)
         {
@@ -129,6 +144,7 @@ internal sealed class DownloadsPage : IDisposable
             body.Append(saved);
         }
         UpdateProgress();
+        app.ProbeDurations();
     }
 
     private Gtk.Widget Heading()
@@ -189,8 +205,10 @@ internal sealed class DownloadsPage : IDisposable
         var name = SurahName(key);
         var names = downloads.Request(key)?.Names;
         var recording = names == null ? null : Recording.From(names);
-        var row = Row(name, recording == null ? null
-            : $"{app.Catalog.Reciter(recording.Reciter)?.DisplayName ?? recording.DisplayReciterName} · {app.RecordingName(recording)}");
+        var reciter = recording == null ? null : app.Catalog.Reciter(recording.Reciter)?.DisplayName ?? recording.DisplayReciterName;
+        // Every row has the same buttons, so each says aloud what it acts on.
+        var subject = reciter == null ? name : $"{name}, {reciter}";
+        var row = Row(name, recording == null ? null : $"{reciter} · {app.RecordingName(recording)}");
         var icon = Gtk.Image.NewFromIconName(DownloadControls.IconName(state.Phase));
         icon.AddCssClass(state.Phase is DownloadPhase.Failed or DownloadPhase.Blocked ? "warning" : "dimmed");
         row.AddPrefix(icon);
@@ -216,13 +234,21 @@ internal sealed class DownloadsPage : IDisposable
         TrackKey[] one = [key];
         var action = state.Phase switch
         {
-            DownloadPhase.Failed or DownloadPhase.Blocked => Plain(L.T("Retry"), () => downloads.Resume(one)),
+            DownloadPhase.Failed => Plain(L.T("Retry"), () => downloads.Resume(one)),
+            // Trying again changes nothing until there is room.
+            DownloadPhase.Blocked => Plain(L.T("Storage Settings…"), app.OpenStorage),
             DownloadPhase.Paused => Plain(L.T("Resume"), () => downloads.Resume(one)),
             DownloadPhase.WaitingForNetwork when !downloads.IsOffline => Plain(L.T("Allow Once"), () => downloads.AllowOnce(one)),
             _ => null,
         };
-        if (action != null) row.AddSuffix(action);
-        var more = MenuButton(row, "view-more-symbolic", L.F("Actions for {0}", name), (model, add) =>
+        if (action != null)
+        {
+            // GTK names a button by its label, over any name of its own, until told not to.
+            action.ResetRelation(Gtk.AccessibleRelation.LabelledBy);
+            AccessibleName(action, $"{action.Label}, {subject}");
+            row.AddSuffix(action);
+        }
+        var more = MenuButton(row, "view-more-symbolic", L.F("Actions for {0}", subject), (model, add) =>
         {
             foreach (var line in downloads.Actions(key, downloads.Request(key), app.OpenStorage))
                 if (line.Run is { } run) add(model, line.Title, run);
@@ -254,14 +280,15 @@ internal sealed class DownloadsPage : IDisposable
         var row = Adw.ExpanderRow.New();
         row.UseMarkup = false;
         row.Title = first.Reciter.DisplayName;
+        var subject = $"{first.Reciter.DisplayName}, {first.Edition.RecordingName}";
         var detail = $"{Text.ShortRiwayah(first.Edition.DisplayRiwayah)} · {first.Edition.RecordingName} · "
             + $"{L.N(items.Length, "{0} surah", "{0} surahs")} · {DownloadText.Bytes(group.Bytes)}";
         row.Subtitle = group.IsEarlier ? $"{L.T("Earlier version")} · {detail}" : detail;
 
-        var play = Icon("media-playback-start-symbolic", L.F("Play {0}", first.Reciter.DisplayName), () => app.NowPlaying.Play(items));
+        var play = Icon("media-playback-start-symbolic", L.F("Play {0}", subject), () => app.NowPlaying.Play(items));
         play.Valign = Gtk.Align.Center;
         row.AddSuffix(play);
-        var more = MenuButton(row, "view-more-symbolic", L.F("Actions for {0}", first.Reciter.DisplayName), (model, add) =>
+        var more = MenuButton(row, "view-more-symbolic", L.F("Actions for {0}", subject), (model, add) =>
         {
             // Asked for, never automatic: the saved copy goes only once the new one is in.
             if (group.IsEarlier)
@@ -279,23 +306,13 @@ internal sealed class DownloadsPage : IDisposable
             filled = true;
             for (var i = 0; i < items.Length; i++)
             {
-                var item = items[i];
-                var index = i;
-                var key = item.Recording.DownloadKey;
-                var surah = Row(item.Chapter.DisplayName, L.N(item.Chapter.Ayahs, "{0} āyah", "{0} āyāt"));
-                surah.AddPrefix(NumberTile(item.Chapter.Id));
-                if (downloads.Saved.TryGetValue(key, out var copy))
-                {
-                    var size = Label(DownloadText.Bytes(copy.Bytes), "dimmed");
-                    size.Valign = Gtk.Align.Center;
-                    surah.AddSuffix(size);
-                }
-                var remove = Icon("user-trash-symbolic", L.F("Remove Download · {0}", item.Chapter.DisplayName), () => downloads.Remove([key]));
-                remove.Valign = Gtk.Align.Center;
-                surah.AddSuffix(remove);
-                surah.Activatable = true;
-                surah.OnActivated += (_, _) => app.NowPlaying.Play(items, index);
-                row.AddRow(surah);
+                // The row every other list of surahs has, inside the expander's own frame.
+                var surah = new ReciterSurahRow(app);
+                surah.Root.RemoveCssClass("tilawa-boxed-row");
+                surah.Bind(items[i], items, i, isFirst: false, isLast: false,
+                    downloads.Saved.TryGetValue(items[i].Recording.DownloadKey, out var copy) ? DownloadText.Bytes(copy.Bytes) : null);
+                surahRows.Add(surah);
+                row.AddRow(surah.Root);
             }
         }
         row.OnNotify += (_, args) =>
@@ -305,6 +322,7 @@ internal sealed class DownloadsPage : IDisposable
             {
                 expanded.Add(group.Id);
                 Fill();
+                app.ProbeDurations();
             }
             else expanded.Remove(group.Id);
         };

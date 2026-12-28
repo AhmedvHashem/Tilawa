@@ -406,7 +406,8 @@ final class Downloads: NSObject, ObservableObject {
             return
         } catch {
             guard !Task.isCancelled, attempts[key] === transfer, transfers[key] == .downloading else { return }
-            fail(key, error.localizedDescription)
+            // The system's own words are no use to a listener.
+            fail(key, String(localized: "This surah can't be downloaded right now."))
         }
     }
 
@@ -475,7 +476,7 @@ final class Downloads: NSObject, ObservableObject {
             try handle.write(contentsOf: data)
         } catch {
             // The disk filled under the transfer.
-            return (error as NSError).code == NSFileWriteOutOfSpaceError ? block(key) : fail(key, error.localizedDescription)
+            return (error as NSError).code == NSFileWriteOutOfSpaceError ? block(key) : fail(key, String(localized: "The download didn't finish. Try again."))
         }
         transfer.received += Int64(data.count)
         // Four times a second at most: a ring shows no more, and each step redraws it.
@@ -530,10 +531,12 @@ final class Downloads: NSObject, ObservableObject {
                 return fail(key, String(localized: "The download didn't finish. Try again."))
             }
             do {
+                // The catalog may have moved on since the part began, and each version has its own folder.
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try? FileManager.default.removeItem(at: file)
                 try FileManager.default.moveItem(at: part, to: file)
             } catch {
-                return fail(key, error.localizedDescription)
+                return fail(key, String(localized: "The download didn't finish. Try again."))
             }
             let recording = item.recording, replaced = saved[key]
             LibraryWriteQueue.async { [library] in
