@@ -4,6 +4,7 @@ After every major change, install the release version on every platform and leav
 
 What worked on 2026-12-27, from the Mac:
 
+- **Smoke first.** Run `workspace.py build --smoke` before packaging. It is the only check that loads the live catalog on Windows and Linux. Skipping it put a hanging 0.3.4 on three machines on 2026-12-28.
 - **Version.** Use one above the newest tag. The Windows build reads the public update feed, so a lower version offers the published release over the test build.
 - **macOS.** `TILAWA_RELEASE=true ./setup/dev-mac.sh --build-only --core`, then `package-mac.sh` and `sign-mac.sh` with `-`, copy `Tilawa.app` to `/Applications` and open it.
 - **Windows.** `workspace.py build windows --release-core`, then `package-windows-velopack.ps1` in the VM's build copy with `%USERPROFILE%\.dotnet\tools` on the path for `vpk`. Copy the same `Setup.exe` to the physical host. On each machine run it with `--silent` as an Interactive scheduled task, because SSH has no desktop and an existing install otherwise waits at a Repair dialog, then start `%LOCALAPPDATA%\com.hashem.Tilawa\current\TilawaWindows.exe` the same way. The physical PC can need about two minutes to install.
