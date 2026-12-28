@@ -147,7 +147,7 @@ public sealed partial class PlayedQueueRow : UserControl
             : $"{item.Chapter.DisplayName}, {item.Chapter.SecondaryName}";
         AutomationProperties.SetName(this, L.F("{0}, listened", baseName));
 
-        _lengthLoader.Bind(item.AudioUrl, paneToken);
+        _lengthLoader.Bind(_actions.LengthUrl(item.Recording, item.AudioUrl, item.PlaysSavedCopy)!, paneToken);
     }
 
     public void EnsureLength(CancellationToken paneToken) => _lengthLoader.Ensure(paneToken);

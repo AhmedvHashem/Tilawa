@@ -5,6 +5,8 @@ import SwiftUI
 struct RecordingActions: View {
     let recording: SurahRecording
     var collectionId: String? = nil
+    /// The row's own item, for a saved surah the catalog no longer lists.
+    var item: QueueItem? = nil
     let play: (() -> Void)?
     var showsPlayAction: Bool = true
     var showsQueueInsertion: Bool = true
@@ -21,7 +23,7 @@ struct RecordingActions: View {
     var body: some View {
         let reciter = catalog.reciter(of: recording)
         let edition = catalog.edition(of: recording)
-        let queueItem = catalog.item(for: recording)
+        let queueItem = item ?? catalog.item(for: recording)
 
         if showsPlayAction {
             Button {

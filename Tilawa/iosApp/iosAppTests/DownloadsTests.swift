@@ -12,6 +12,16 @@ final class DownloadsTests: XCTestCase {
         XCTAssertNil(Downloads.fileURL("audio/../../outside.mp3"))
     }
 
+    /// A saved surah lists and plays under the names it was saved with, so it outlives the catalog's own.
+    func testASavedSurahKeepsItsNamesAndItsVersion() throws {
+        let listed = Fixture.item(2)
+        let saved = QueueItem(saved: listed.recording, chapter: listed.chapter, revision: "earlier", hasTiming: true)
+        XCTAssertTrue(saved.recording.sameTrack(other: listed.recording))
+        XCTAssertEqual(saved.reciter.name, listed.reciter.name)
+        XCTAssertTrue(saved.playsSavedCopy)
+        XCTAssertNotEqual(Downloads.relativePath(for: saved), Downloads.relativePath(for: listed), "Its file is its own version's")
+    }
+
     func testThePlayerOpensAStreamOrTheSavedFile() {
         XCTAssertEqual(Downloads.playbackURL("https://example.invalid/53/002.mp3")?.scheme, "https")
         XCTAssertEqual(Downloads.playbackURL("audio/v1/mp3quran.net/53/ab/002.mp3")?.isFileURL, true)

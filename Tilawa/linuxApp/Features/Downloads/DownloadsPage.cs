@@ -206,6 +206,9 @@ internal sealed class DownloadsPage : IDisposable
         status.AddCssClass("dimmed");
         status.Valign = Gtk.Align.Center;
         status.MaxWidthChars = 34;
+        // One width while the bytes count up, so the bars of a list line up and stay put.
+        if (state.Phase == DownloadPhase.Downloading) status.WidthChars = 16;
+        status.Xalign = 1;
         progress[key] = (bar, status);
         row.AddSuffix(bar);
         row.AddSuffix(status);

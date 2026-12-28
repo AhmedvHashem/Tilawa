@@ -1,6 +1,7 @@
 package com.hashem.tilawa.library
 
 import android.content.Context
+import android.media.MediaDataSource
 import android.net.ConnectivityManager
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -14,6 +15,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.offline.Download
@@ -23,6 +25,7 @@ import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.Requirements
 import com.hashem.tilawa.api.QuranLibrary
 import com.hashem.tilawa.domain.model.DEFAULT_PROVIDER
+import com.hashem.tilawa.domain.model.DownloadRecord
 import com.hashem.tilawa.domain.model.DownloadStatus
 import com.hashem.tilawa.domain.model.SurahRecording
 import com.hashem.tilawa.platform.AppPreferences
@@ -62,7 +65,13 @@ data class DownloadState(val phase: DownloadPhase, val received: Long = 0, val e
 }
 
 /** A surah kept on this device. [recording] holds the names it was saved under. */
-data class SavedSurah(val recording: SurahRecording?, val bytes: Long, val path: String, val revision: String?)
+data class SavedSurah(
+    val recording: SurahRecording?,
+    val bytes: Long,
+    val path: String,
+    val revision: String?,
+    val hasTiming: Boolean,
+)
 
 /** A surah that is waiting, transferring, paused or failed. */
 data class Transfer(val key: TrackKey, val recording: SurahRecording?, val state: DownloadState)
@@ -85,6 +94,10 @@ data class DownloadsState(
         val copy = saved[recording.downloadKey] ?: return false
         return copy.revision == null || recording.revision == null || copy.revision == recording.revision
     }
+
+    /** What the player opens for the listed version's saved copy. Null when there is none. */
+    fun savedUrl(recording: SurahRecording): String? =
+        if (isSaved(recording)) saved[recording.downloadKey]?.let { DownloadPaths.playbackUrl(it.path) } else null
 
     /** One surah's state for a row: its transfer, else whether the listed version is saved. */
     fun state(recording: SurahRecording): DownloadState? =
@@ -171,6 +184,18 @@ class Downloads(
     private var allowedOnce = false
     private var poll: Job? = null
 
+    /** Copies already removed from the library that the player is still reading. */
+    private val heldByPlayer = HashSet<String>()
+
+    /** What the player has open. It reads the cache as it plays, so its copy goes only once it moves on. */
+    var playing: TrackKey? = null
+        set(value) {
+            field = value
+            val ready = heldByPlayer.filter { DownloadPaths.key(it) != value }
+            heldByPlayer.removeAll(ready.toSet())
+            ready.forEach(::removeContent)
+        }
+
     private val listener = object : DownloadManager.Listener {
         override fun onDownloadChanged(downloadManager: DownloadManager, download: Download, finalException: Exception?) {
             known[download.request.id] = download
@@ -196,6 +221,7 @@ class Downloads(
             if (!allowedOnce) return
             allowedOnce = false
             downloadManager.requirements = requirements()
+            releaseWaiting()
         }
     }
 
@@ -220,17 +246,19 @@ class Downloads(
     private suspend fun load() {
         val kept = withContext(writes.dispatcher) {
             val found = HashMap<TrackKey, SavedSurah>()
+            val gone = mutableListOf<DownloadRecord>()
             for (record in library.downloads()) {
                 if (record.status != DownloadStatus.DOWNLOADED) continue
                 val key = TrackKey(record.provider, record.editionId, record.chapterId)
                 val path = record.localPath
                 val bytes = record.byteCount
                 if (path != null && bytes != null && cache.isCached(path, 0, bytes)) {
-                    found[key] = SavedSurah(record.recording, bytes, path, record.identity?.revision)
+                    found[key] = SavedSurah(record.recording, bytes, path, record.identity?.revision, record.hasTiming)
                 } else {
-                    library.removeDownload(key.provider, key.editionId, key.chapterId)
+                    gone += record
                 }
             }
+            library.removeDownloads(gone)
             found
         }
         val held = withContext(Dispatchers.IO) {
@@ -241,7 +269,10 @@ class Downloads(
         loaded = true
         // A transfer that finished as Tilawa closed still needs its check.
         val paths = kept.values.mapTo(HashSet()) { it.path }
-        known.values.filter { it.state == Download.STATE_COMPLETED && it.request.id !in paths }.forEach(::verify)
+        known.values.filter { it.state == Download.STATE_COMPLETED && it.request.id !in paths }.forEach {
+            if (it.stopReason == STOP_REMOVED) removeContent(it.request.id) else verify(it)
+        }
+        if (!allowedOnce) releaseWaiting()
         if (known.values.any { !it.isTerminalState }) keepAlive()
         publish()
     }
@@ -258,21 +289,31 @@ class Downloads(
             val key = recording.downloadKey
             val path = DownloadPaths.relativePath(key, item.edition.revision) ?: continue
             if (saved[key]?.path == path) continue
+            if (heldByPlayer.remove(path)) {
+                // Removed while it plays and wanted again: its bytes never left.
+                known[path]?.let(::verify)
+                continue
+            }
+            // One transfer per surah: what an earlier version left behind goes.
+            transferIds(listOf(key)).filter { it != path }.forEach(::discard)
             val existing = known[path]
             if (existing != null && path !in failedChecks && existing.state != Download.STATE_FAILED) {
-                if (existing.state == Download.STATE_STOPPED) manager.setStopReason(path, Download.STOP_REASON_NONE)
+                if (existing.state == Download.STATE_STOPPED) manager.setStopReason(path, startReason)
                 continue
             }
             failedChecks.remove(path)
-            manager.addDownload(
-                DownloadRequest.Builder(path, item.audioUrl.toUri())
-                    .setCustomCacheKey(path)
-                    .setData(Json.encodeToString(SurahRecording.serializer(), recording).toByteArray())
-                    .build(),
-            )
+            enqueue(path, item.audioUrl, recording)
         }
         keepAlive()
     }
+
+    private fun enqueue(path: String, url: String, recording: SurahRecording) = manager.addDownload(
+        DownloadRequest.Builder(path, url.toUri())
+            .setCustomCacheKey(path)
+            .setData(Json.encodeToString(SurahRecording.serializer(), recording).toByteArray())
+            .build(),
+        startReason,
+    )
 
     /** Puts stopped transfers back in line: paused, failed, or blocked for room. */
     fun resume(keys: Collection<TrackKey>) {
@@ -282,11 +323,11 @@ class Downloads(
                 failedChecks.remove(id) == true -> {
                     // The bytes were wrong, so they go and the transfer starts over.
                     manager.removeDownload(id)
-                    manager.addDownload(download.request)
+                    manager.addDownload(download.request, startReason)
                 }
                 download.state == Download.STATE_COMPLETED -> verify(download)
-                download.state == Download.STATE_FAILED -> manager.addDownload(download.request)
-                download.state == Download.STATE_STOPPED -> manager.setStopReason(id, Download.STOP_REASON_NONE)
+                download.state == Download.STATE_FAILED -> manager.addDownload(download.request, startReason)
+                download.state == Download.STATE_STOPPED -> manager.setStopReason(id, startReason)
             }
         }
         keepAlive()
@@ -296,26 +337,51 @@ class Downloads(
     /** Stops transfers and keeps what has arrived, to carry on from later. */
     fun pause(keys: Collection<TrackKey>) {
         for (id in transferIds(keys)) {
-            val state = known[id]?.state ?: continue
-            if (state == Download.STATE_QUEUED || state == Download.STATE_DOWNLOADING || state == Download.STATE_RESTARTING) {
+            val download = known[id] ?: continue
+            val state = download.state
+            if (state == Download.STATE_QUEUED || state == Download.STATE_DOWNLOADING || state == Download.STATE_RESTARTING ||
+                download.stopReason == STOP_WAITING
+            ) {
                 manager.setStopReason(id, STOP_PAUSED)
             }
         }
     }
 
-    /** Lets waiting transfers use mobile data until this batch is done. */
-    fun allowOnce() {
+    /**
+     * Lets these transfers use mobile data. Media3 allows a network for all of them or none, so the
+     * others are held until these are done.
+     */
+    fun allowOnce(keys: Collection<TrackKey>) {
+        val allowed = transferIds(keys).toSet()
+        for ((id, download) in known) {
+            if (id in allowed) {
+                if (download.stopReason == STOP_WAITING) manager.setStopReason(id, Download.STOP_REASON_NONE)
+            } else if (!allowedOnce && !download.isTerminalState && download.state != Download.STATE_STOPPED) {
+                manager.setStopReason(id, STOP_WAITING)
+            }
+        }
         allowedOnce = true
         manager.requirements = Requirements(Requirements.NETWORK)
     }
 
+    /** What joins the line while mobile data is allowed for others waits for them. */
+    private val startReason: Int get() = if (allowedOnce) STOP_WAITING else Download.STOP_REASON_NONE
+
+    private fun releaseWaiting() {
+        for ((id, download) in known) if (download.stopReason == STOP_WAITING) manager.setStopReason(id, Download.STOP_REASON_NONE)
+    }
+
     /** Stops transfers and discards what has arrived. Saved surahs stay. */
     fun cancel(keys: Collection<TrackKey>) {
-        for (id in transferIds(keys)) {
-            failedChecks.remove(id)
-            manager.removeDownload(id)
-        }
+        transferIds(keys).forEach(::discard)
         publish()
+    }
+
+    private fun discard(id: String) {
+        failedChecks.remove(id)
+        // A check under way finds its place gone and records nothing.
+        verifying.remove(id)
+        manager.removeDownload(id)
     }
 
     /** Removes saved audio. The surahs stay in collections and history, and stream. */
@@ -323,10 +389,8 @@ class Downloads(
         val gone = keys.mapNotNull { key -> saved[key]?.let { key to it } }
         if (gone.isEmpty()) return
         saved = saved - gone.map { it.first }.toSet()
-        for ((key, copy) in gone) {
-            removeContent(copy.path)
-            writes.enqueue { library.removeDownload(key.provider, key.editionId, key.chapterId) }
-        }
+        for ((_, copy) in gone) removeContent(copy.path)
+        writes.enqueue { library.removeDownloads(gone.map { (key) -> library.download(key.provider, key.editionId, key.chapterId) }) }
         publish()
     }
 
@@ -342,6 +406,12 @@ class Downloads(
     }
 
     private fun removeContent(path: String) {
+        if (playing != null && DownloadPaths.key(path) == playing) {
+            heldByPlayer += path
+            // Kept with the download, so a relaunch removes it instead of checking it again.
+            if (known.containsKey(path)) manager.setStopReason(path, STOP_REMOVED)
+            return
+        }
         if (known.containsKey(path)) manager.removeDownload(path)
         else scope.launch(Dispatchers.IO) { try { cache.removeResource(path) } catch (_: Exception) {} }
     }
@@ -367,25 +437,31 @@ class Downloads(
         if (!verifying.add(id)) return
         failedChecks.remove(id)
         scope.launch {
-            // The saved copy when it passed; otherwise whether the bytes themselves were wrong.
-            val (copy, badBytes) = withContext(Dispatchers.IO) {
+            // The checked track when it passed; otherwise whether the bytes themselves were wrong.
+            var badBytes = false
+            val passed = withContext(Dispatchers.IO) {
                 val checked = runCatching { check(id, download.request.uri, download.contentLength) }.getOrNull()
-                    ?: return@withContext null to true
+                badBytes = checked == null
+                if (checked == null) return@withContext null
                 val track = runCatching { library.remoteSurah(key.chapterId, key.editionId).track }.getOrNull()
-                    ?: return@withContext null to false
-                // The catalog moved on while this transferred: the next request names the new version.
-                if (DownloadPaths.relativePath(key, track.identity.revision) != id) return@withContext null to true
-                withContext(writes.dispatcher) {
-                    library.completeDownload(key.chapterId, track, id, checked.first, checked.second, recording)
-                }
-                SavedSurah(recording, checked.second, id, track.identity.revision) to false
+                    ?: return@withContext null
+                checked to track
             }
-            verifying.remove(id)
-            if (copy == null) {
+            // Cancelled while it was checked: its bytes are gone, and whatever was saved before stays.
+            if (!verifying.remove(id)) return@launch
+            if (passed == null) {
                 failedChecks[id] = badBytes
+            } else if (DownloadPaths.relativePath(key, passed.second.identity.revision) != id) {
+                // The catalog moved on while this transferred, so the version it lists now is fetched instead.
+                val track = passed.second
+                manager.removeDownload(id)
+                DownloadPaths.relativePath(key, track.identity.revision)
+                    ?.let { enqueue(it, track.trackUrl, recording.copy(revision = track.identity.revision)) }
             } else {
+                val (checked, track) = passed
+                writes.enqueue { library.completeDownload(key.chapterId, track, id, checked.first, checked.second, recording) }
                 val previous = saved[key]
-                saved = saved + (key to copy)
+                saved = saved + (key to SavedSurah(recording, checked.second, id, track.identity.revision, track.timing != null))
                 // The earlier version goes only now that the new one is safe.
                 if (previous != null && previous.path != id) removeContent(previous.path)
             }
@@ -434,7 +510,11 @@ class Downloads(
                 download.state == Download.STATE_COMPLETED || download.state == Download.STATE_REMOVING -> return@mapNotNull null
                 download.state == Download.STATE_FAILED -> DownloadPhase.FAILED
                 download.state == Download.STATE_STOPPED ->
-                    if (download.stopReason == STOP_BLOCKED) DownloadPhase.BLOCKED else DownloadPhase.PAUSED
+                    when (download.stopReason) {
+                        STOP_BLOCKED -> DownloadPhase.BLOCKED
+                        STOP_WAITING -> DownloadPhase.WAITING_FOR_NETWORK
+                        else -> DownloadPhase.PAUSED
+                    }
                 waits -> DownloadPhase.WAITING_FOR_NETWORK
                 download.state == Download.STATE_DOWNLOADING -> DownloadPhase.DOWNLOADING
                 else -> DownloadPhase.QUEUED
@@ -490,10 +570,37 @@ class Downloads(
         .setCacheWriteDataSinkFactory(null)
         .setCacheKeyFactory { spec -> DownloadPaths.savedPath(spec.uri.scheme, spec.uri.path) ?: spec.key ?: spec.uri.toString() }
 
+    /** The bytes behind a saved copy's [DownloadPaths.playbackUrl], from the cache alone. Null for a stream. */
+    fun savedAudio(url: String): MediaDataSource? {
+        val uri = url.toUri()
+        val id = DownloadPaths.savedPath(uri.scheme, uri.path) ?: return null
+        return object : MediaDataSource() {
+            override fun getSize(): Long = ContentMetadata.getContentLength(cache.getContentMetadata(id))
+
+            override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+                if (size == 0) return 0
+                if (position >= getSize()) return -1
+                val source = CacheDataSource(cache, null)
+                return try {
+                    source.open(DataSpec.Builder().setUri(uri).setKey(id).setPosition(position).build())
+                    source.read(buffer, offset, size)
+                } finally {
+                    source.close()
+                }
+            }
+
+            override fun close() = Unit
+        }
+    }
+
     companion object {
         const val MAX_PARALLEL = 2
         const val STOP_PAUSED = 1
         const val STOP_BLOCKED = 2
+        /** Held while other transfers use mobile data that was allowed for them alone. */
+        const val STOP_WAITING = 3
+        /** Removed from the library while the player was still reading it. */
+        const val STOP_REMOVED = 4
         /** Kept free on the disk beyond what transfers still expect. */
         const val MARGIN = 200L * 1024 * 1024
     }

@@ -39,6 +39,7 @@ public sealed class NowPlaying : IDisposable
     private DateTime _lastSaved = DateTime.MinValue;
     private bool _autoplayOnLoad = true;
     private bool _restoredPaused;
+    private long _requestedMs;
     private bool _repeatsSurah;
     private bool _disposed;
     /// <summary>Resolves a saved surah's path to its file. Set once at launch.</summary>
@@ -255,7 +256,8 @@ public sealed class NowPlaying : IDisposable
 
     public void Retry()
     {
-        if (_index is int i) Open(i);
+        // From where the surah stopped, or where it was asked to start if it never did.
+        if (_index is int i) Open(i, positionMs: PositionMs > 0 ? PositionMs : _requestedMs);
     }
 
     /// <summary>Plays without a connection: saved in the listed version, or a saved copy opened from Downloads.</summary>
@@ -283,7 +285,7 @@ public sealed class NowPlaying : IDisposable
         var kept = _queue.Select((entry, position) => (entry, position)).Where(e => IsSaved(e.entry.Item)).ToList();
         if (kept.Count == 0) return;
         var start = kept.FindIndex(e => e.position > index);
-        Open(start >= 0 ? start : kept.Count - 1, kept.Select(e => e.entry).ToList());
+        Open(Math.Max(start, 0), kept.Select(e => e.entry).ToList());
     }
 
     public void Enqueue(QueueItem item, bool next = false)
@@ -354,6 +356,7 @@ public sealed class NowPlaying : IDisposable
         var generation = ++_loadGeneration;
         _autoplayOnLoad = autoplay;
         _restoredPaused = !autoplay;
+        _requestedMs = positionMs;
         _player?.Clear(notify: false);
         if (items != null)
         {

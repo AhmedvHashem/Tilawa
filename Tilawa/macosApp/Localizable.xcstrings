@@ -111,6 +111,7 @@
       }
     },
     "%@ left" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -1442,6 +1443,7 @@
       }
     },
     "Āyah %d of %d" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -3891,6 +3893,7 @@
       }
     },
     "Stopped at %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -4153,16 +4156,16 @@
     },
     "This deletes its audio file and frees %@ on this Mac. It is also removed from %@. It can't be undone." : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "This deletes its audio file and frees %1$@ on this Mac. It is also removed from %2$@. It can't be undone."
-          }
-        },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "يحذف هذا ملفه الصوتي ويوفّر %1$@ على جهاز Mac هذا. ويُزال أيضًا من %2$@. لا يمكن التراجع عنه."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This deletes its audio file and frees %1$@ on this Mac. It is also removed from %2$@. It can't be undone."
           }
         }
       }

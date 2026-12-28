@@ -163,12 +163,15 @@ class Mp3QuranApiTest {
     fun `a kept catalog response stands in when the request fails`() = runTest {
         val body = """{ "reciters": [ { "id": 7, "name": "Kept", "moshaf": [] } ] }"""
         val kept = mutableMapOf<String, String>()
+        var writes = 0
         val saved = { name: String ->
             object : Document {
                 override fun read(): String? = kept[name]
                 override fun write(text: String) {
+                    writes++
                     kept[name] = text
                 }
+                override fun delete() = Unit
             }
         }
         var online = true
@@ -179,6 +182,8 @@ class Mp3QuranApiTest {
 
         assertEquals(7, api.reciters("eng").single().id)
         assertEquals(body, kept["reciters-eng"])
+        api.reciters("eng")
+        assertEquals(1, writes, "The same answer isn't written again")
         online = false
         assertEquals(7, api.reciters("eng").single().id)
         // Another language was never kept, and a surah's timing never is.

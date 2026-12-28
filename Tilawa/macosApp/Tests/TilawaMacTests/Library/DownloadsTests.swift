@@ -27,6 +27,22 @@ final class DownloadsTests: XCTestCase {
         XCTAssertEqual(Downloads.resumption(status: 416, contentRange: nil, have: 100), .restart)
         XCTAssertEqual(Downloads.resumption(status: 206, contentRange: "bytes 0-999/1000", have: 0), .reject, "Nothing asked for a range")
         XCTAssertEqual(Downloads.resumption(status: 404, contentRange: nil, have: 0), .reject)
+        XCTAssertEqual(
+            Downloads.resumption(status: 206, contentRange: "bytes 100-999/1000", have: 100, expected: 2000), .restart, "A file that changed length"
+        )
+
+        // A server that can't answer for now is left alone and asked again, a minute later at most.
+        func busy(_ status: Int, _ wait: String? = nil) -> TimeInterval? {
+            Downloads.busy(HTTPURLResponse(
+                url: URL(string: "https://example.invalid/002.mp3")!, statusCode: status, httpVersion: nil,
+                headerFields: wait.map { ["Retry-After": $0] }
+            )!)
+        }
+        XCTAssertEqual(busy(503), 0)
+        XCTAssertEqual(busy(429, "20"), 20)
+        XCTAssertEqual(busy(429, "3600"), 60)
+        XCTAssertNil(busy(200))
+        XCTAssertNil(busy(404))
     }
 }
 

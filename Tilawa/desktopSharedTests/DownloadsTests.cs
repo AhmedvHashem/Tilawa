@@ -13,6 +13,7 @@ internal static class DownloadsTests
         assert(Downloads.Resumption(206, "bytes 100-999/1000", 100) == new Downloads.ResumptionResult(Downloads.ResumptionKind.Append, 1000), "206 continues the part");
         assert(Downloads.Resumption(206, "bytes 0-999/1000", 100).Kind == Downloads.ResumptionKind.Restart, "206 from another offset restarts");
         assert(Downloads.Resumption(206, "bytes 100-899/1000", 100).Kind == Downloads.ResumptionKind.Restart, "206 that stops short restarts");
+        assert(Downloads.Resumption(206, "bytes 100-999/1000", 100, 2000).Kind == Downloads.ResumptionKind.Restart, "206 of a file that changed length restarts");
         assert(Downloads.Resumption(206, "bytes 0-999/1000", 0).Kind == Downloads.ResumptionKind.Reject, "206 without a part is rejected");
         assert(Downloads.Resumption(416, null, 100).Kind == Downloads.ResumptionKind.Restart, "416 restarts");
         assert(Downloads.Resumption(404, null, 0).Kind == Downloads.ResumptionKind.Reject, "404 is rejected");

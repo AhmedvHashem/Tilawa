@@ -528,7 +528,7 @@ final class NowPlaying: ObservableObject {
     func playDownloaded() {
         guard let index else { return }
         let kept = queue.enumerated().filter { isSaved($0.element.item) }
-        guard let start = kept.firstIndex(where: { $0.offset > index }) ?? kept.indices.last else { return }
+        guard let start = kept.firstIndex(where: { $0.offset > index }) ?? kept.indices.first else { return }
         open(at: start, in: kept.map(\.element))
     }
 

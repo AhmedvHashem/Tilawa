@@ -516,7 +516,7 @@ public sealed partial class QueuePane : UserControl, IDisposable
 
     private async void LoadCurrentLength(QueueItem item, TextBlock target, CancellationToken token)
     {
-        var url = item.AudioUrl;
+        var url = _actions.LengthUrl(item.Recording, item.AudioUrl, item.PlaysSavedCopy)!;
         if (SurahLengths.TryGetSeconds(url, out var cached))
         {
             target.Text = Text.ClockTime(cached);

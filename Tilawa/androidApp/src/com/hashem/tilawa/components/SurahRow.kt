@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hashem.tilawa.R
 import com.hashem.tilawa.designsystem.CapabilityTag
 import com.hashem.tilawa.designsystem.PlayingBars
@@ -188,7 +189,8 @@ fun SurahRow(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    // As wide as the space after the length's own dot.
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(
                         text = subtitle,
@@ -199,7 +201,7 @@ fun SurahRow(
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (audioUrl != null && surahLengths != null) {
-                        SurahLengthSuffix(audioUrl = audioUrl, surahLengths = surahLengths)
+                        SurahLengthSuffix(audioUrl = audioUrl, recording = downloadRecording, surahLengths = surahLengths)
                     }
                 }
             }
@@ -280,9 +282,13 @@ fun SurahRow(
 @Composable
 private fun SurahLengthSuffix(
     audioUrl: String,
+    recording: SurahRecording?,
     surahLengths: SurahLengths,
 ) {
     val isArabic = isArabicUi()
+    // A saved surah's length is read from its own bytes, with no connection.
+    val downloads = LocalDownloads.current?.state?.collectAsStateWithLifecycle()?.value
+    val audioUrl = recording?.let { downloads?.savedUrl(it) } ?: audioUrl
     var durationMs by remember(audioUrl) { mutableStateOf<Long?>(null) }
     LaunchedEffect(audioUrl) {
         durationMs = surahLengths.durationMs(audioUrl)

@@ -62,7 +62,8 @@ internal sealed class AppDependencies : IAsyncDisposable
                 writes = writes.ContinueWith(_ =>
                 {
                     try { lock (storeLock) write(core); }
-                    catch (Exception error) { Console.Error.WriteLine(error); }
+                    // The kind alone: a file error's message holds a path.
+                    catch (Exception error) { Console.Error.WriteLine($"Library write failed: {error.GetType().Name}"); }
                 }, TaskScheduler.Default);
         }
         Downloads = new(new DownloadsHost
@@ -134,6 +135,7 @@ internal sealed class AppDependencies : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Imports.Quit();
         NowPlaying.Dispose();
         await History.PendingWrites();
         Task pending;

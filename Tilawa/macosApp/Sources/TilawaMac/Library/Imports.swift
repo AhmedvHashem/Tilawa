@@ -13,6 +13,8 @@ struct ImportRequest: Codable, Equatable {
     var collectionId: String?
     /// The entry whose missing file this import brings back.
     var replacing: String?
+    /// The entry this import makes, named before it starts so a relaunch can tell whether it did.
+    var id: String?
 }
 
 /// The one import that is running, or the one that stopped and waits for Retry or Dismiss.
@@ -63,6 +65,7 @@ final class Imports: ObservableObject {
     private let nowPlaying: NowPlaying
     private var running: Task<Void, Never>?
     private var process: Process?
+    private var quitObserver: NSObjectProtocol?
     /// The video's own title, as the helper reports it before the transfer starts.
     private var videoTitle = ""
 
@@ -73,19 +76,28 @@ final class Imports: ObservableObject {
         self.nowPlaying = nowPlaying
         recordings = LibraryWriteQueue.sync { library.imports() }
         toolsBytes = Self.installedToolsBytes()
-        // Whatever a quit left half done: staged audio goes, and so does a file no entry names.
+        // Only what a quit left half done goes. A recording no entry names stays: the document that
+        // named it may be the thing that was damaged.
         try? FileManager.default.removeItem(at: Self.staging)
-        let named = Set(recordings.map(\.fileName))
-        for file in (try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil)) ?? []
-        where file.pathExtension == "m4a" && !named.contains(file.lastPathComponent) {
-            try? FileManager.default.removeItem(at: file)
-        }
         missing = Set(recordings.filter { recording in
             Self.fileURL(recording).map(Downloads.size) != recording.byteCount
         }.map(\.id))
         if let request = (try? Data(contentsOf: Self.jobFile)).flatMap({ try? JSONDecoder().decode(ImportRequest.self, from: $0) }) {
-            job = ImportJob(request: request, stage: .interrupted)
+            if let id = request.id, recording(id) != nil, !missing.contains(id) {
+                // It finished; only its job document was left.
+                try? FileManager.default.removeItem(at: Self.jobFile)
+            } else {
+                // Moved into place, but the quit came before its entry.
+                if let id = request.id, request.replacing == nil, let file = Self.fileURL(named: "\(id).m4a") {
+                    try? FileManager.default.removeItem(at: file)
+                }
+                job = ImportJob(request: request, stage: .interrupted)
+            }
         }
+        // The helper goes with Tilawa. The job document stays, for Retry at the next launch.
+        quitObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { if let process = self?.process, process.isRunning { process.terminate() } } }
     }
 
     var totalBytes: Int64 { recordings.reduce(0) { $0 + $1.byteCount } }
@@ -145,11 +157,13 @@ final class Imports: ObservableObject {
     /// Starts the import. One runs at a time; the sheet doesn't offer a second.
     func start(_ request: ImportRequest) {
         guard job?.isRunning != true else { return }
+        var request = request
+        request.id = request.id ?? request.replacing ?? UUID().uuidString.lowercased()
         notice = nil
         job = ImportJob(request: request, stage: toolsInstalled ? .downloading(received: 0, total: 0) : .installingTools(0))
         try? FileManager.default.createDirectory(at: Downloads.root, withIntermediateDirectories: true)
         try? JSONEncoder().encode(request).write(to: Self.jobFile, options: .atomic)
-        running = Task {
+        running = Task { [request] in
             do {
                 try await run(request)
                 dismissJob()
@@ -169,7 +183,6 @@ final class Imports: ObservableObject {
 
     /// Stops a running import and clears what it staged; dismisses one that stopped.
     func cancel() {
-        process?.terminate()
         running?.cancel()
         if job?.isRunning != true { dismissJob() }
     }
@@ -189,6 +202,7 @@ final class Imports: ObservableObject {
             discardTools()
             throw ImportFailure(String(localized: "The import tools couldn't be verified. Try again to install them."))
         }
+        try Task.checkCancellation()
         job?.stage = .downloading(received: 0, total: 0)
         let staging = Self.staging
         try FileManager.default.createDirectory(at: staging.appendingPathComponent("tmp"), withIntermediateDirectories: true)
@@ -218,7 +232,7 @@ final class Imports: ObservableObject {
         try Task.checkCancellation()
 
         let previous = request.replacing.flatMap(recording)
-        let id = previous?.id ?? UUID().uuidString.lowercased()
+        let id = request.id ?? UUID().uuidString.lowercased()
         let title = request.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let reciter = request.reciter.trimmingCharacters(in: .whitespacesAndNewlines)
         let imported = ImportedRecording(
@@ -232,7 +246,7 @@ final class Imports: ObservableObject {
             checksumSha256: checked.sha256,
             importedAtMs: Int64(Date().timeIntervalSince1970 * 1000)
         )
-        // The file is in place before the entry names it; a quit in between leaves a file the next launch clears.
+        // The file is in place before the entry names it; after a quit in between, the job document names the file.
         guard let file = Self.fileURL(imported) else { throw ImportFailure(String(localized: "The import didn't finish. Try again.")) }
         try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: file)
@@ -266,6 +280,8 @@ final class Imports: ObservableObject {
     /// Deletes the file and every place that held it. A deleted recording that was playing stops,
     /// and nothing starts in its place.
     func delete(_ recording: ImportedRecording) {
+        // An import that would bring this recording back stops with it.
+        if job?.request.replacing == recording.id { cancel() }
         nowPlaying.forget(recording)
         _ = LibraryWriteQueue.sync { library.removeImport(id: recording.id) }
         if let file = Self.fileURL(recording) { try? FileManager.default.removeItem(at: file) }
@@ -346,6 +362,8 @@ final class Imports: ObservableObject {
         let total = Double(Self.toolsDownloadBytes)
         var done: Int64 = 0
         try FileManager.default.createDirectory(at: Self.toolsFolder, withIntermediateDirectories: true)
+        // One tool without the other is of no use, and nothing would show the room it takes.
+        defer { if !toolsInstalled { discardTools() } }
         for tool in Self.tools {
             guard let url = URL(string: tool.url) else { throw failure }
             let base = done
@@ -438,10 +456,16 @@ final class Imports: ObservableObject {
                     errors.fileHandleForReading.readabilityHandler = nil
                     continuation.resume(returning: (finished.terminationStatus, collected.text))
                 }
-                do { try process.run() } catch { continuation.resume(throwing: error) }
+                do {
+                    try process.run()
+                    if Task.isCancelled { process.terminate() }
+                } catch {
+                    continuation.resume(throwing: error)
+                }
             }
         } onCancel: {
-            process.terminate()
+            // Ending a process that hasn't started is a crash.
+            if process.isRunning { process.terminate() }
         }
     }
 
@@ -530,8 +554,9 @@ final class Imports: ObservableObject {
     nonisolated private static var jobFile: URL { Downloads.root.appendingPathComponent("import-job.json") }
 
     /// The recording's file, or nil when its name would lead anywhere but the imports folder.
-    nonisolated static func fileURL(_ recording: ImportedRecording) -> URL? {
-        let name = recording.fileName
+    nonisolated static func fileURL(_ recording: ImportedRecording) -> URL? { fileURL(named: recording.fileName) }
+
+    nonisolated private static func fileURL(named name: String) -> URL? {
         guard !name.isEmpty, !name.hasPrefix("."), (name as NSString).lastPathComponent == name else { return nil }
         return folder.appendingPathComponent(name)
     }

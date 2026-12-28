@@ -1,10 +1,15 @@
 package com.hashem.tilawa.data
 
 import com.hashem.tilawa.data.local.Document
+import com.hashem.tilawa.data.local.FileDocument
 import com.hashem.tilawa.domain.model.ImportedRecording
 import com.hashem.tilawa.domain.model.RecitationCollection.Companion.FAVORITES_ID
 import com.hashem.tilawa.domain.model.SavedQueue
 import com.hashem.tilawa.domain.model.SurahRecording
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.files.SystemTemporaryDirectory
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -17,6 +22,9 @@ private class MemoryDocument(private var text: String? = null) : Document {
     override fun write(text: String) {
         writes++
         this.text = text
+    }
+    override fun delete() {
+        text = null
     }
 }
 
@@ -37,6 +45,39 @@ private fun recording(
 )
 
 class LibraryStoreTest {
+    @Test
+    fun `an unreadable document is copied aside before anything writes over it`() {
+        imports.write("[{broken")
+        assertTrue(store().imports().isEmpty())
+        assertEquals("[{broken", backups["imports.unreadable"]?.read())
+    }
+
+    @Test
+    fun `clearing history also clears the copy made before the first import`() {
+        store().recordSession(recording(1), 5_000, 60_000, null, playedAtMs = 1)
+        store().addImport(ImportedRecording("a", "video", "a.m4a", "Night", null, 60_000, 9, "a".repeat(64), 1))
+        assertTrue("Alafasy" in backups["sessions.before-imports"]?.read().orEmpty())
+        store().clearHistory()
+        assertEquals("[]", backups["sessions.before-imports"]?.read())
+        assertNull(backups["sessions.unreadable"]?.read(), "Nothing is created just to be cleared")
+    }
+
+    @Test
+    fun `a write the disk refuses keeps the old document and never throws`() {
+        val directory = Path(SystemTemporaryDirectory, "tilawa-document-${Random.nextLong().toULong()}")
+        val file = Path(directory, "a.json")
+        try {
+            FileDocument("a.json", directory).write("old")
+            // A file stands where the directory should be.
+            FileDocument("b.json", file).write("new")
+            assertNull(FileDocument("b.json", file).read())
+            assertEquals("old", FileDocument("a.json", directory).read())
+        } finally {
+            SystemFileSystem.delete(file, mustExist = false)
+            SystemFileSystem.delete(directory, mustExist = false)
+        }
+    }
+
     private val sessions = MemoryDocument()
     private val collections = MemoryDocument()
     private val queue = MemoryDocument()
@@ -51,12 +92,12 @@ class LibraryStoreTest {
         val before = collections.read()
 
         store().addImport(imported("a"))
-        assertEquals(before, backups["collections"]?.read(), "Collections are copied aside before the first import")
-        assertNull(backups["sessions"], "History had nothing to copy")
+        assertEquals(before, backups["collections.before-imports"]?.read(), "Collections are copied aside before the first import")
+        assertNull(backups["sessions.before-imports"], "History had nothing to copy")
         store().addImport(imported("b"))
         store().addImport(imported("a"))
         assertEquals(listOf("a", "b"), store().imports().map { it.id }, "Newest first, each once")
-        assertEquals(1, backups["collections"]?.writes, "The copy is made once")
+        assertEquals(1, backups["collections.before-imports"]?.writes, "The copy is made once")
 
         val a = imported("a").recording
         assertEquals("a", a.importId)

@@ -71,6 +71,7 @@ final class NowPlaying: ObservableObject {
     private var loadGeneration = 0
     private var autoplayOnLoad = true
     private var restoredPaused = false
+    private var requestedMs: Int64 = 0
     private var lastSaved = Date.distantPast
 
     var currentRecordingPublisher: AnyPublisher<SurahRecording?, Never> {
@@ -206,7 +207,8 @@ final class NowPlaying: ObservableObject {
 
     func retry() {
         guard let index else { return }
-        open(at: index)
+        // From where the surah stopped, or where it was asked to start if it never did.
+        open(at: index, positionMs: player.elapsed > 0 ? Self.ms(player.elapsed) : requestedMs)
     }
 
     func enqueue(_ item: QueueItem, next: Bool = false) {
@@ -250,7 +252,7 @@ final class NowPlaying: ObservableObject {
     func playDownloaded() {
         guard let index else { return }
         let kept = queue.enumerated().filter { isSaved($0.element.item) }
-        guard let start = kept.firstIndex(where: { $0.offset > index }) ?? kept.indices.last else { return }
+        guard let start = kept.firstIndex(where: { $0.offset > index }) ?? kept.indices.first else { return }
         open(at: start, in: kept.map(\.element))
     }
 
@@ -272,7 +274,8 @@ final class NowPlaying: ObservableObject {
     /// paused and nothing starts by itself.
     func forget(_ imported: ImportedRecording) {
         let recording = imported.recording
-        guard holds(recording), let place = index else { return }
+        guard holds(recording) else { return }
+        guard let place = index else { return queue.removeAll { $0.item.recording.sameTrack(other: recording) } }
         let wasCurrent = isCurrent(recording)
         let kept = queue.prefix(place).filter { !$0.item.recording.sameTrack(other: recording) }.count
         // Nothing is current while the queue changes, so no session is saved for the deleted file.
@@ -303,6 +306,7 @@ final class NowPlaying: ObservableObject {
         let generation = loadGeneration
         autoplayOnLoad = autoplay
         restoredPaused = !autoplay
+        requestedMs = positionMs
         player.clear()
         if let items { queue = items }
         index = newIndex

@@ -214,6 +214,7 @@ public sealed class AppDependencies
         Preferences.Flush();
         try { _shutdown.Cancel(); } catch (Exception) { }
         SurahLengths.Cancel();
+        Imports.Quit();
         NowPlaying.Dispose();
         Player.Dispose();
         Catalog.Dispose();

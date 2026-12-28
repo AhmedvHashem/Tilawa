@@ -50,7 +50,8 @@ internal class Mp3QuranApi(
             }
             check(response.status.isSuccess()) { "MP3Quran returned HTTP ${response.status.value}" }
             val text = response.bodyAsText()
-            JSON.decodeFromString<T>(text).also { kept?.write(text) }
+            // The catalog rarely changes, and most launches would only write the same copy again.
+            JSON.decodeFromString<T>(text).also { if (kept?.read() != text) kept?.write(text) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -80,7 +81,8 @@ internal class Mp3QuranApi(
 
 @Serializable
 internal data class Mp3QuranRecitersDto(
-    val reciters: List<Mp3QuranReciterDto> = emptyList(),
+    // Required, so an answer without the list never replaces the kept catalog.
+    val reciters: List<Mp3QuranReciterDto>,
 )
 
 @Serializable

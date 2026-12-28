@@ -81,7 +81,13 @@ bundle_app() {
     local bin_dir
     bin_dir=$(swift build --show-bin-path)
 
-    xcrun xcstringstool sync Localizable.xcstrings --stringsdata "$strings_dir"/*.stringsdata
+    # A deleted source leaves its strings behind, which would keep them from going stale.
+    local source strings=()
+    while IFS= read -r source; do
+        source="$strings_dir/$(basename "$source" .swift).stringsdata"
+        [[ -f "$source" ]] && strings+=("$source")
+    done < <(find Sources -name '*.swift')
+    xcrun xcstringstool sync Localizable.xcstrings --stringsdata "${strings[@]}"
 
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     install -m 755 "$bin_dir/TilawaMac" "$app/Contents/MacOS/TilawaMac"

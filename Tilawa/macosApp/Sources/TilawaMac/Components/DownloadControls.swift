@@ -52,10 +52,10 @@ struct DownloadBadge: View {
                 Color.clear
             } else if let state = downloads.state(key) {
                 let label = state.label(offline: downloads.isOffline)
-                // AppKit repaints a borderless menu's label only under the pointer, so the
-                // glyph is drawn over an invisible one, as the ⋯ menu does.
+                // AppKit repaints a borderless menu's label only under the pointer, and ignores
+                // its opacity, so the glyph is drawn over an empty image.
                 Menu { DownloadActions(recording: recording) } label: {
-                    Image(systemName: "circle").opacity(0)
+                    Image(nsImage: NSImage(size: NSSize(width: 16, height: 16)))
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
@@ -69,6 +69,9 @@ struct DownloadBadge: View {
                 .buttonStyle(PressFeedback(.icon))
                 .help("Download")
                 .accessibilityLabel("Download \(name)")
+            } else {
+                // Holds the slot, so the columns stay put as the pointer or a download comes and goes.
+                Color.clear
             }
         }
         .font(.system(size: 13))

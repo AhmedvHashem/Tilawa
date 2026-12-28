@@ -15,7 +15,7 @@
     <string name="action_filter">Filter</string>
     <string name="action_clear">Clear</string>
     <string name="action_retry">Retry</string>
-    <string name="action_try_again">Try Again</string>
+    <string name="action_try_again">Try again</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_create">Create</string>
     <string name="action_rename">Rename</string>

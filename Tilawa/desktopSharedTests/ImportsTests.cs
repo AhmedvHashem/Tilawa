@@ -59,6 +59,12 @@ internal static class ImportsTests
             assert(Check(Audio(handler: "vide")) == null, "A video track is refused");
             assert(Check(Audio(tracks: 2)) == null, "A second track is refused");
             assert(Check(Encoding.ASCII.GetBytes("<html>Sign in</html>")) == null, "A page served as audio is refused");
+
+            // Launch deletes what the listener deleted, and never a recording no entry names.
+            foreach (var name in new[] { "gone.m4a", "gone.m4a.deleted", "kept.m4a" }) File.WriteAllText(Path.Combine(root, name), "");
+            Imports.FinishDeletions(root);
+            assert(!File.Exists(Path.Combine(root, "gone.m4a")) && !File.Exists(Path.Combine(root, "gone.m4a.deleted")), "A marked file is deleted with its mark");
+            assert(File.Exists(Path.Combine(root, "kept.m4a")), "An unmarked file stays");
         }
         finally { Directory.Delete(root, true); }
     }

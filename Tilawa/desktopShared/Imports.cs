@@ -25,6 +25,8 @@ public sealed class ImportRequest
     public string? CollectionId { get; set; }
     /// <summary>The entry whose missing file this import brings back.</summary>
     public string? Replacing { get; set; }
+    /// <summary>The entry this import makes, named before it starts so a relaunch can tell whether it did.</summary>
+    public string? Id { get; set; }
 }
 
 public enum ImportStage { InstallingTools, Downloading, Checking, Failed, Interrupted }
@@ -115,6 +117,7 @@ public sealed class Imports
     private List<ImportEntry> _recordings = [];
     private HashSet<string> _missing = [];
     private CancellationTokenSource? _running;
+    private Process? _helper;
     /// <summary>The video's own title, as the helper reports it before the transfer starts.</summary>
     private string _videoTitle = "";
 
@@ -124,16 +127,10 @@ public sealed class Imports
         host.Write(library =>
         {
             var recordings = Read(library);
-            // Whatever a quit left half done: staged audio goes, and so does a file no entry names.
+            // Only what a quit left half done goes. A recording no entry names stays: the document that
+            // named it may be the thing that was damaged.
             TryDelete(Staging);
-            try
-            {
-                var named = recordings.Select(r => r.FileName).ToHashSet();
-                if (Directory.Exists(Folder))
-                    foreach (var file in Directory.EnumerateFiles(Folder, "*.m4a"))
-                        if (!named.Contains(Path.GetFileName(file))) File.Delete(file);
-            }
-            catch (Exception) { }
+            FinishDeletions(Folder);
             var missing = recordings.Where(r => FilePath(r) is not { } file || Size(file) != r.ByteCount).Select(r => r.Id).ToHashSet();
             ImportRequest? left = null;
             try
@@ -141,6 +138,17 @@ public sealed class Imports
                 if (File.Exists(JobFile)) left = JsonSerializer.Deserialize(File.ReadAllText(JobFile), ImportJson.Default.ImportRequest);
             }
             catch (Exception) { }
+            if (left?.Id is { } id)
+            {
+                if (recordings.Any(r => r.Id == id) && !missing.Contains(id))
+                {
+                    // It finished; only its job document was left.
+                    TryDelete(JobFile);
+                    left = null;
+                }
+                // Moved into place, but the quit came before its entry.
+                else if (left.Replacing == null && FileName(id + ".m4a") is { } name) TryDelete(Path.Combine(Folder, name));
+            }
             var tools = InstalledToolsBytes();
             Post(() =>
             {
@@ -236,6 +244,7 @@ public sealed class Imports
     {
         if (Job?.IsRunning == true || !IsLoaded) return;
         Notice = null;
+        request.Id ??= request.Replacing ?? Guid.NewGuid().ToString();
         SetJob(new ImportJob(request, ToolsInstalled ? ImportStage.Downloading : ImportStage.InstallingTools));
         try
         {
@@ -343,7 +352,7 @@ public sealed class Imports
         cancel.ThrowIfCancellationRequested();
 
         var previous = request.Replacing is { } replacing ? Recording(replacing) : null;
-        var id = previous?.Id ?? Guid.NewGuid().ToString();
+        var id = request.Id!;
         var title = request.Title.Trim();
         var reciter = request.Reciter.Trim();
         var imported = new ImportEntry(
@@ -351,7 +360,7 @@ public sealed class Imports
             title.Length > 0 ? title : _videoTitle.Length > 0 ? _videoTitle : L.T("Imported recording"),
             reciter.Length > 0 ? reciter : null, durationMs, checkedAudio.Bytes, checkedAudio.Sha256,
             DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        // The file is in place before the entry names it; a quit in between leaves a file the next launch clears.
+        // The file is in place before the entry names it; after a quit in between, the job document names the file.
         var file = FilePath(imported) ?? throw new ImportFailure(L.T("The import didn't finish. Try again."));
         Directory.CreateDirectory(Folder);
         File.Move(audio, file, overwrite: true);
@@ -388,11 +397,16 @@ public sealed class Imports
     /// </summary>
     public async void Delete(ImportEntry recording)
     {
+        // An import that would bring this recording back stops with it.
+        if (Job?.Request.Replacing == recording.Id) Cancel();
         _host.Deleting(recording);
         _recordings = await OnCore(library =>
         {
+            // Marked first: Windows refuses to delete a file the player hasn't let go of yet, and the
+            // next launch finishes that.
+            try { if (FilePath(recording) is { } file && File.Exists(file)) File.WriteAllText(file + DeletedMark, ""); } catch (Exception) { }
+            FinishDeletions(Folder);
             library.RemoveImport(recording.Id);
-            if (FilePath(recording) is { } file) TryDelete(file);
             return Read(library);
         });
         _missing.Remove(recording.Id);
@@ -405,6 +419,22 @@ public sealed class Imports
     {
         VideoId = recording.SourceVideoId, Title = recording.Title, Reciter = recording.Reciter ?? "", Replacing = recording.Id,
     });
+
+    /// <summary>Deletes the files marked for it, and nothing else.</summary>
+    internal static void FinishDeletions(string folder)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) return;
+            foreach (var marker in Directory.EnumerateFiles(folder, "*" + DeletedMark))
+            {
+                var file = marker[..^DeletedMark.Length];
+                TryDelete(file);
+                if (!File.Exists(file)) TryDelete(marker);
+            }
+        }
+        catch (Exception) { }
+    }
 
     private static List<ImportEntry> Read(QuranLibrary library)
     {
@@ -482,19 +512,16 @@ public sealed class Imports
                 }
                 hash = Convert.ToHexStringLower(hasher.GetHashAndReset());
             }
-            catch (Exception error) when (error is not (OperationCanceledException or ImportFailure))
+            catch (Exception error)
             {
-                TryDelete(arriving);
+                // One tool without the other is of no use, and nothing would show the room it takes.
+                DiscardTools();
+                if (error is OperationCanceledException or ImportFailure) throw;
                 throw failure;
-            }
-            catch (Exception)
-            {
-                TryDelete(arriving);
-                throw;
             }
             if (hash != tool.Sha256)
             {
-                TryDelete(arriving);
+                DiscardTools();
                 throw new ImportFailure(L.T("The import tools couldn't be verified. Try again to install them."));
             }
             File.Move(arriving, file, overwrite: true);
@@ -572,7 +599,7 @@ public sealed class Imports
             "--", "https://www.youtube.com/watch?v=" + videoId,
         }) start.ArgumentList.Add(argument);
 
-        using var process = new Process { StartInfo = start };
+        using var process = _helper = new Process { StartInfo = start };
         var errors = new StringBuilder();
         process.OutputDataReceived += (_, e) => { if (e.Data is { } line) Post(() => onLine(line)); };
         process.ErrorDataReceived += (_, e) =>
@@ -600,7 +627,14 @@ public sealed class Imports
             await process.WaitForExitAsync(CancellationToken.None);
             throw;
         }
+        finally { _helper = null; }
         lock (errors) return (process.ExitCode, errors.ToString());
+    }
+
+    /// <summary>Tilawa is quitting: the helper goes with it. The job document stays, for Retry at the next launch.</summary>
+    public void Quit()
+    {
+        try { _helper?.Kill(entireProcessTree: true); } catch (Exception) { }
     }
 
     /// <summary>The helper's last words as something a listener can act on. Its own text is never shown or logged.</summary>
@@ -756,6 +790,8 @@ public sealed class Imports
     private string Staging => Path.Combine(Folder, ".staging");
     private string ToolsFolder => Path.Combine(_host.Root, "import-tools");
     private string JobFile => Path.Combine(_host.Root, "import-job.json");
+    /// <summary>What a recording's file is marked with while it waits to be deleted.</summary>
+    private const string DeletedMark = ".deleted";
 
     /// <summary>The recording's file, or null when its name would lead anywhere but the imports folder.</summary>
     public string? FilePath(ImportEntry recording) => FileName(recording.FileName) is { } name ? Path.Combine(Folder, name) : null;

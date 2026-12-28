@@ -8,6 +8,7 @@ import com.hashem.tilawa.library.LibraryWriteExecutor
 import com.hashem.tilawa.library.ListeningHistory
 import com.hashem.tilawa.library.SingleThreadLibraryWriteExecutor
 import com.hashem.tilawa.library.UserLibrary
+import com.hashem.tilawa.library.downloadKey
 import com.hashem.tilawa.platform.AppPreferences
 import com.hashem.tilawa.platform.Diagnostics
 import com.hashem.tilawa.playback.NowPlaying
@@ -16,6 +17,9 @@ import com.hashem.tilawa.playback.SurahLengths
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * Application-scoped composition root owning the single [QuranLibrary] instance
@@ -32,8 +36,8 @@ class AppDependencies(context: Context) {
     val catalog: Catalog = Catalog(library, appScope = applicationScope)
     val history: ListeningHistory = ListeningHistory(library, writeExecutor)
     val userLibrary: UserLibrary = UserLibrary(library, writeExecutor, appScope = applicationScope)
-    val surahLengths: SurahLengths = SurahLengths()
     val downloads: Downloads = Downloads(appContext, library, writeExecutor, preferences, applicationScope)
+    val surahLengths: SurahLengths = SurahLengths(downloads::savedAudio)
     val playbackController: PlaybackController = PlaybackController(appContext, applicationScope)
     val nowPlaying: NowPlaying = NowPlaying.create(
         context = appContext,
@@ -49,5 +53,8 @@ class AppDependencies(context: Context) {
         Diagnostics.attach(appContext)
         Diagnostics.applyConsent(preferences.shareDiagnostics.value == true)
         catalog.ensureLoading()
+        applicationScope.launch {
+            nowPlaying.state.map { it.current?.recording?.downloadKey }.distinctUntilChanged().collect { downloads.playing = it }
+        }
     }
 }

@@ -105,6 +105,8 @@ public sealed class Downloads
         public bool AllowsMetered;
         public int Retries;
         public DateTime NotBefore = DateTime.MinValue;
+        /// <summary>How long a busy server asked to be left alone, until the next try is planned.</summary>
+        public TimeSpan Busy;
     }
 
     private static readonly HttpClient Http = new(new SocketsHttpHandler
@@ -136,6 +138,7 @@ public sealed class Downloads
         host.Write(library =>
         {
             var saved = new Dictionary<TrackKey, SavedSurah>();
+            var gone = new List<DownloadRecord>();
             var records = library.Downloads();
             try
             {
@@ -147,16 +150,15 @@ public sealed class Downloads
                     {
                         using var recording = record.Recording;
                         using var identity = record.Identity;
-                        var timing = record.Timing;
-                        if (timing != null) foreach (var span in timing) span.Dispose();
                         saved[key] = new SavedSurah(recording == null ? null : RecordingNames.From(recording), bytes,
-                            record.LocalPath!, identity?.Revision, timing != null);
+                            record.LocalPath!, identity?.Revision, record.HasTiming);
                     }
                     else
                     {
-                        library.RemoveDownload(key.Provider, key.EditionId, key.ChapterId);
+                        gone.Add(record);
                     }
                 }
+                library.RemoveDownloads(gone);
             }
             finally
             {
@@ -341,12 +343,14 @@ public sealed class Downloads
         if (removed.Count == 0) return;
         _host.Write(library =>
         {
-            foreach (var (key, copy) in removed)
+            foreach (var (_, copy) in removed)
             {
                 // A file still playing is freed when the player lets go of it.
                 try { if (FilePath(copy.Path) is { } file) File.Delete(file); } catch (Exception) { }
-                library.RemoveDownload(key.Provider, key.EditionId, key.ChapterId);
             }
+            var records = removed.ConvertAll(r => library.Download(r.Key.Provider, r.Key.EditionId, r.Key.ChapterId));
+            library.RemoveDownloads(records);
+            foreach (var record in records) record.Dispose();
         });
         // The room it freed may be what a blocked transfer was waiting for.
         RetryBlocked();
@@ -482,9 +486,20 @@ public sealed class Downloads
             using var response = await Http.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, headersTimeout.Token);
             if (!Owns(transfer, key, DownloadPhase.Downloading)) return;
 
-            // The response is read before any byte is kept.
-            switch (Resumption((int)response.StatusCode, response.Content.Headers.ContentRange?.ToString(), have))
+            if ((int)response.StatusCode is 408 or 429 or >= 500)
             {
+                // It can't answer for now, so it is tried again like a dropped connection. A minute at
+                // most: past that the listener is asked instead.
+                transfer.Busy = response.Headers.RetryAfter?.Delta is { } wait ? TimeSpan.FromSeconds(Math.Min(wait.TotalSeconds, 60)) : TimeSpan.Zero;
+                throw new HttpRequestException(null, null, response.StatusCode);
+            }
+            // The response is read before any byte is kept.
+            switch (Resumption((int)response.StatusCode, response.Content.Headers.ContentRange?.ToString(), have, transfer.Attempt.Expected))
+            {
+                case { Kind: ResumptionKind.Append } when response.Headers.ETag is { } now && now.Tag != transfer.Attempt.Etag:
+                    // More of another file than the one the part began.
+                    Restart(key, transfer);
+                    return;
                 case { Kind: ResumptionKind.Append } append:
                     transfer.Attempt.Expected = append.Total;
                     break;
@@ -534,7 +549,12 @@ public sealed class Downloads
                     Interlocked.Add(ref transfer.Received, read);
                     if ((DateTime.UtcNow - published).TotalMilliseconds < 250) continue;
                     published = DateTime.UtcNow;
-                    Post(() => ProgressChanged?.Invoke());
+                    Post(() =>
+                    {
+                        ProgressChanged?.Invoke();
+                        // No length was given to hold room for, so the room is checked as the bytes arrive.
+                        if (transfer.Attempt.Expected == null && Owns(transfer, key, DownloadPhase.Downloading) && !HasRoom(0, key)) Block(key);
+                    });
                 }
             });
             if (!Owns(transfer, key, DownloadPhase.Downloading)) return;
@@ -592,19 +612,19 @@ public sealed class Downloads
         }
         catch (IOException error) when (IsDiskFull(error))
         {
-            if (Owns(transfer, key, DownloadPhase.Downloading)) Block(key);
+            if (Owns(transfer, key, DownloadPhase.Downloading) || Owns(transfer, key, DownloadPhase.Verifying)) Block(key);
         }
-        catch (Exception error) when (error is HttpRequestException or IOException or OperationCanceledException)
+        catch (Exception error) when (error is HttpRequestException or IOException or OperationCanceledException && Owns(transfer, key, DownloadPhase.Downloading))
         {
             // A dropped or stalled connection keeps its part and tries again a few times before it asks.
-            if (!Owns(transfer, key, DownloadPhase.Downloading)) return;
             if (transfer.Retries >= 3)
             {
-                Fail(key, L.T("The connection was lost."));
+                Fail(key, error is HttpRequestException { StatusCode: not null } ? incomplete : L.T("The connection was lost."));
                 return;
             }
             transfer.Retries++;
-            var delay = TimeSpan.FromSeconds(Math.Pow(4, transfer.Retries - 1));
+            var delay = TimeSpan.FromSeconds(Math.Max(Math.Pow(4, transfer.Retries - 1), transfer.Busy.TotalSeconds));
+            transfer.Busy = TimeSpan.Zero;
             transfer.NotBefore = DateTime.UtcNow + delay;
             _transfers[key] = new(DownloadPhase.Queued);
             Pump();
@@ -672,14 +692,18 @@ public sealed class Downloads
         var json = JsonSerializer.Serialize(_order.Where(_attempts.ContainsKey).Select(k => _attempts[k].Attempt).ToList(), TransferJson.Default.ListAttempt);
         if (json == _persisted) return;
         _persisted = json;
-        try
+        // In line behind the core's own writes: a finished surah leaves this document only once it is on record.
+        _host.Write(_ =>
         {
-            Directory.CreateDirectory(_host.Root);
-            var staging = AttemptsFile + ".tmp";
-            File.WriteAllText(staging, json);
-            File.Move(staging, AttemptsFile, overwrite: true);
-        }
-        catch (Exception) { }
+            try
+            {
+                Directory.CreateDirectory(_host.Root);
+                var staging = AttemptsFile + ".tmp";
+                File.WriteAllText(staging, json);
+                File.Move(staging, AttemptsFile, overwrite: true);
+            }
+            catch (Exception) { }
+        });
     }
 
     private void Post(Action action)
@@ -701,9 +725,9 @@ public sealed class Downloads
 
     /// <summary>
     /// What a response means for a part of <paramref name="have"/> bytes. Bytes are appended only
-    /// to a 206 that starts exactly where the part ends.
+    /// to a 206 that starts exactly where the part ends, of a file as long as it was before.
     /// </summary>
-    public static ResumptionResult Resumption(int status, string? contentRange, long have)
+    public static ResumptionResult Resumption(int status, string? contentRange, long have, long? expected = null)
     {
         switch (status)
         {
@@ -713,6 +737,7 @@ public sealed class Downloads
                 var parts = (contentRange ?? "").Split([' ', '-', '/'], StringSplitOptions.RemoveEmptyEntries);
                 return parts.Length == 4 && parts[0] == "bytes" && long.TryParse(parts[1], out var start) && long.TryParse(parts[2], out var end)
                     && long.TryParse(parts[3], out var total) && start == have && end == total - 1
+                    && (expected == null || expected == total)
                     ? new(ResumptionKind.Append, total)
                     : new(ResumptionKind.Restart);
             case 416 when have > 0: return new(ResumptionKind.Restart);

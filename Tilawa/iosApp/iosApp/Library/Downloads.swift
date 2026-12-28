@@ -5,6 +5,7 @@ import Shared
 import SwiftUI
 import UIKit
 
+typealias DownloadRecord = com.hashem.tilawa.domain.model.DownloadRecord
 typealias PlaybackTrack = com.hashem.tilawa.domain.model.PlaybackTrack
 
 /// Where one surah stands between asked for and saved. Every list, the Downloads
@@ -36,6 +37,7 @@ struct SavedSurah: Equatable {
     let bytes: Int64
     let path: String
     let revision: String?
+    let hasTiming: Bool
 }
 
 /// How far each running transfer is. Apart from `Downloads`, so a tick
@@ -108,6 +110,8 @@ final class Downloads: NSObject, ObservableObject {
         /// The finished file, out of the system's hands and not yet checked.
         var staged: String?
         var expected: Int64?
+        /// Where the bytes come from. What was gathered from another address is another version's audio.
+        var url: String?
         /// Whether the request was made free to use mobile data, which its resume data repeats.
         var metered = false
         var paused = false
@@ -124,6 +128,8 @@ final class Downloads: NSObject, ObservableObject {
         var allowsMetered = false
         var retries = 0
         var notBefore = Date.distantPast
+        /// How long a busy server asked to be left alone, until the next try is planned.
+        var busy: TimeInterval?
         var published = Date.distantPast
 
         init(_ attempt: Attempt) { self.attempt = attempt }
@@ -161,17 +167,19 @@ final class Downloads: NSObject, ObservableObject {
         // A record whose file is gone or the wrong size stops counting, and its surah streams
         // again. Size only: hashing the library would hold up every launch.
         saved = LibraryWriteQueue.sync {
-            var saved: [TrackKey: SavedSurah] = [:]
+            var saved: [TrackKey: SavedSurah] = [:], gone: [DownloadRecord] = []
             for record in library.downloads() {
                 let size = record.localPath.flatMap(Self.fileURL).map(Self.size)
                 if record.status == .DOWNLOADED, let path = record.localPath, let bytes = record.byteCount, size == bytes {
                     saved[TrackKey(provider: record.provider, editionId: record.editionId, chapterId: record.chapterId)] = SavedSurah(
-                        recording: record.recording, bytes: bytes, path: path, revision: record.identity?.revision
+                        recording: record.recording, bytes: bytes, path: path,
+                        revision: record.identity?.revision, hasTiming: record.hasTiming
                     )
                 } else {
-                    library.removeDownload(provider: record.provider, editionId: record.editionId, chapterId: record.chapterId)
+                    gone.append(record)
                 }
             }
+            library.removeDownloads(records: gone)
             return saved
         }
         // Unfinished transfers come back as they were left: paused ones paused, the rest in line
@@ -305,11 +313,13 @@ final class Downloads: NSObject, ObservableObject {
         let removed = keys.compactMap { key in saved.removeValue(forKey: key).map { (key, $0) } }
         earlier.subtract(keys)
         LibraryWriteQueue.async { [library] in
-            for (key, copy) in removed {
+            for (_, copy) in removed {
                 // A file still playing is freed when the player lets go of it.
                 if let file = Self.fileURL(copy.path) { try? FileManager.default.removeItem(at: file) }
-                library.removeDownload(provider: key.provider, editionId: key.editionId, chapterId: key.chapterId)
             }
+            library.removeDownloads(records: removed.map { key, _ in
+                library.download(provider: key.provider, editionId: key.editionId, chapterId: key.chapterId)
+            })
         }
         // The room it freed may be what a blocked transfer was waiting for.
         retryBlocked()
@@ -403,12 +413,14 @@ final class Downloads: NSObject, ObservableObject {
     }
 
     private func start(_ transfer: Transfer, _ key: TrackKey, _ item: QueueItem) {
-        // A file that arrived while its check couldn't run needs only the check.
-        if transfer.attempt.staged != nil { return verify(key, transfer, item) }
         guard let url = URL(string: item.edition.audioUrl(chapterId: item.chapter.id)), url.scheme?.hasPrefix("http") == true,
               Self.relativePath(for: item) != nil else {
             return fail(key, String(localized: "This surah can't be downloaded right now."))
         }
+        if transfer.attempt.url != url.absoluteString { discard(transfer) }
+        transfer.attempt.url = url.absoluteString
+        // A file that arrived while its check couldn't run needs only the check.
+        if transfer.attempt.staged != nil { return verify(key, transfer, item) }
         let metered = transfer.allowsMetered || Self.defaults.bool(forKey: Self.meteredKey)
         // Resume data repeats the request it came from, so new terms start the transfer over.
         if transfer.attempt.metered != metered { discard(transfer) }
@@ -462,8 +474,9 @@ final class Downloads: NSObject, ObservableObject {
     /// Takes the finished file before the system removes it. An error page finishes this way too.
     private func stage(_ description: String?, _ id: Int, response: URLResponse?, from location: URL) {
         guard !released.contains(id), let key = Self.key(description), let transfer = attempts[key], awaitsTask(key),
-              let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
-              http.mimeType?.hasPrefix("text/") != true else { return }
+              let http = response as? HTTPURLResponse else { return }
+        transfer.busy = Self.busy(http)
+        guard (200...299).contains(http.statusCode), http.mimeType?.hasPrefix("text/") != true else { return }
         // A transfer that finished while the app was away can report after its surah was asked
         // for again. Its file is the surah all the same, so the second request stops.
         if let task = transfer.task, task.taskIdentifier != id { detach(transfer) }
@@ -480,22 +493,26 @@ final class Downloads: NSObject, ObservableObject {
         guard released.remove(id) == nil, let (key, transfer) = owner(description, id) else { return }
         transfer.task = nil
         publish(key, transfer)
-        guard let error else {
+        let busy = transfer.busy
+        transfer.busy = nil
+        if error == nil, busy == nil {
             if let resume = transfer.attempt.resume.flatMap(Self.fileURL) { try? FileManager.default.removeItem(at: resume) }
             transfer.attempt.resume = nil
             guard transfer.attempt.staged != nil else { return fail(key, String(localized: "The download didn't finish. Try again.")) }
             transfers[key] = .queued
             return pump()
         }
-        if let resume = error.userInfo[NSURLSessionDownloadTaskResumeData] as? Data { keep(resume, for: transfer.attempt.id) }
+        if let resume = error?.userInfo[NSURLSessionDownloadTaskResumeData] as? Data { keep(resume, for: transfer.attempt.id) }
         transfers[key] = .queued
         // The system ended it, as it does when the app is swiped away: it goes back in line.
-        guard error.code != NSURLErrorCancelled else { return pump() }
-        // A dropped connection keeps what arrived and tries again a few times before it asks.
+        guard error?.code != NSURLErrorCancelled else { return pump() }
+        // A busy server is tried again like a dropped connection, which keeps what arrived, a few times before it asks.
         // The system's own words for a dropped connection are no use to a listener.
-        guard transfer.retries < 3 else { return fail(key, String(localized: "The connection was lost.")) }
+        guard transfer.retries < 3 else {
+            return fail(key, busy == nil ? String(localized: "The connection was lost.") : String(localized: "The download didn't finish. Try again."))
+        }
         transfer.retries += 1
-        let delay = pow(4, Double(transfer.retries - 1))
+        let delay = max(pow(4, Double(transfer.retries - 1)), busy ?? 0)
         transfer.notBefore = Date().addingTimeInterval(delay)
         Task {
             try? await Task.sleep(nanoseconds: UInt64((delay + 0.1) * 1_000_000_000))
@@ -548,7 +565,10 @@ final class Downloads: NSObject, ObservableObject {
                     try? FileManager.default.removeItem(at: old)
                 }
             }
-            saved[key] = SavedSurah(recording: recording, bytes: checked.bytes, path: path, revision: track.identity.revision)
+            saved[key] = SavedSurah(
+                recording: recording, bytes: checked.bytes, path: path,
+                revision: track.identity.revision, hasTiming: track.timing != nil
+            )
             earlier.remove(key)
             attempts[key] = nil
             order.removeAll { $0 == key }
@@ -629,8 +649,11 @@ final class Downloads: NSObject, ObservableObject {
     private func persist() {
         guard let data = try? JSONEncoder().encode(order.compactMap { attempts[$0]?.attempt }), data != persisted else { return }
         persisted = data
-        try? FileManager.default.createDirectory(at: Self.root, withIntermediateDirectories: true)
-        try? data.write(to: Self.attemptsFile, options: .atomic)
+        // In line behind the core's own writes: a finished surah leaves this document only once it is on record.
+        LibraryWriteQueue.async {
+            try? FileManager.default.createDirectory(at: Self.root, withIntermediateDirectories: true)
+            try? data.write(to: Self.attemptsFile, options: .atomic)
+        }
     }
 
     /// One spoken line per change that matters, never per percent.
@@ -639,6 +662,13 @@ final class Downloads: NSObject, ObservableObject {
     }
 
     // MARK: - Checks
+
+    /// How long to leave a server alone that can't answer for now, or nil when it did answer. A minute
+    /// at most: past that the listener is asked instead.
+    nonisolated static func busy(_ response: HTTPURLResponse) -> TimeInterval? {
+        guard response.statusCode == 408 || response.statusCode == 429 || response.statusCode >= 500 else { return nil }
+        return min(max(response.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 0, 0), 60)
+    }
 
     /// The file's size and SHA-256 when it is playable audio; nil for anything else. The system
     /// has already held the transfer to the length the server gave.
@@ -676,6 +706,8 @@ final class Downloads: NSObject, ObservableObject {
         let revision = SHA256.hash(data: Data(item.edition.revision.utf8)).map { String(format: "%02x", $0) }.joined()
         return "audio/v1/mp3quran.net/\(item.edition.id)/\(revision)/\(String(format: "%03d", item.chapter.id)).mp3"
     }
+
+    func savedFile(_ key: TrackKey) -> URL? { saved[key].flatMap { Self.fileURL($0.path) } }
 
     /// The file a saved path names, or nil when it would land outside `root`.
     nonisolated static func fileURL(_ relativePath: String) -> URL? {

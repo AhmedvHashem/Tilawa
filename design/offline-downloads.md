@@ -126,9 +126,10 @@ Treat mobile background scheduling as best effort. Never promise a transfer will
 Decisions made while building the Mac version. The other four apps should follow them unless their platform says otherwise.
 
 - **One saved copy per provider, edition and surah.** The revision stays in the record and the path. A copy of an earlier revision keeps playing from Downloads under “Earlier version”. Download New Version writes into the new revision's folder and deletes the old file only after the new one passes its checks.
-- **Transfers.** Two at a time, written to `.part` files with their attempts in `transfers.json`. A part continues only with a strong ETag, `Range` and `If-Range`, and only on a matching 206. A dropped connection retries after 1, 4 and 16 seconds, then shows “Download failed · The connection was lost.” Space is reserved against the limit and free space less a 200 MB margin.
+- **Transfers.** Two at a time, written to `.part` files with their attempts in `transfers.json`. A part continues only with a strong ETag, `Range` and `If-Range`, and only on a matching 206. A dropped connection retries after 1, 4 and 16 seconds, then shows “Download failed · The connection was lost.” Space is reserved against the limit and free space less a 200 MB margin. A size the server leaves out is checked as the bytes arrive.
 - **Network wording on the Mac.** A Mac has no mobile data, so the setting reads “Download on metered networks” and covers Personal Hotspot and Low Data Mode. Waiting rows read “Waiting for an unmetered network” with Allow Once, or “Waiting for a connection”.
 - **A queue that reaches an unsaved surah offline stops there.** The band takes the lens's place in the player bar and offers Retry, Skip and Play Downloaded, which keeps the saved surahs in their order. Nothing advances by itself.
+- **One transfer per surah, with no owner.** A surah two batches asked for is one transfer, so cancelling either batch cancels it. The specification keeps work another request needs. That would mean storing each transfer's requesters on every platform, and asking again brings the surah back.
 - **Imports are not downloads.** A collection's download button counts only catalog surahs and hides when there are none.
 
 ## The other four apps as built (28 December 2026)
@@ -137,4 +138,7 @@ Windows, Linux, Android and iOS follow the Mac decisions above. Differences:
 
 - **Windows and Linux** share the transfer engine in `Tilawa/desktopShared/Downloads.cs`. Their wording says “this PC” and “this computer”, and the network setting reads “Download on metered networks”.
 - **Android and iOS** say “Download on mobile data” and “Waiting for Wi-Fi”, with Allow Once. Android shows transfers in a notification. iOS keeps a transfer running across backgrounding.
-- **Play Downloaded** continues from the first saved surah after the one that stopped, on every platform.
+- **Manifest.** `downloads.json` holds the records and is rewritten when one changes. A surah's timing is about three quarters of what is stored for it and never changes, so each is a file of its own under `timing/`, named after the audio's SHA-256. Records whose audio is gone leave in one write at launch.
+- **Lengths.** A saved surah's row reads its length from the saved file, with no connection.
+- **Play Downloaded** continues from the first saved surah after the one that stopped, or from the first saved surah when none follows, on every platform.
+- **Android** defers removing a copy that is playing until the player moves on.

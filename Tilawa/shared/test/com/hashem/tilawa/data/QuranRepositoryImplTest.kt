@@ -457,6 +457,23 @@ class QuranRepositoryImplTest {
     )
 
     @Test
+    fun `a copy saved without its timing asks for it again and never takes another version's`() = runTest {
+        val downloadStore = InMemoryDownloadStore()
+        fun saved(revision: String) = DownloadRecord(
+            101, 1, DownloadStatus.DOWNLOADED, "audio/001.mp3", "a".repeat(64), 42,
+            RecordingIdentity("mp3quran.net", 101, 1, 1, "Murattal", revision),
+        )
+        val timings = (0..7).joinToString(",", "[", "]") { """{"ayah":$it,"start_time":${it * 1000},"end_time":${it * 1000 + 1000}}""" }
+        val routes = playbackRoutes(MockRoute("/ayat_timing/reads", responseJson = """[{"id":101,"folder_url":"https://audio/"}]"""))
+            .dropLast(1) + MockRoute("/ayat_timing", responseJson = timings)
+
+        downloadStore.set(saved("mp3quran.net:101:https://moved/"))
+        assertNull(createRepository(routes, customDownloadStore = downloadStore).timing(1, 101))
+        downloadStore.set(saved("mp3quran.net:101:https://audio"))
+        assertEquals(7, createRepository(routes, customDownloadStore = downloadStore).timing(1, 101)?.size)
+    }
+
+    @Test
     fun `timing discovery failure degrades and retries without blocking editions or audio`() = runTest {
         val reads = MockRoute("/ayat_timing/reads", responseJson = """[{"id":101,"folder_url":"https://audio/"}]""", failuresRemaining = 2)
         val repo = createRepository(playbackRoutes(reads))

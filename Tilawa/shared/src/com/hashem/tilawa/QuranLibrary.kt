@@ -3,7 +3,6 @@ package com.hashem.tilawa.api
 import com.hashem.tilawa.data.LibraryStore
 import com.hashem.tilawa.data.QuranRepositoryImpl
 import com.hashem.tilawa.data.defaultDownloadStore
-import com.hashem.tilawa.data.emptyRecord
 import com.hashem.tilawa.data.local.FileDocument
 import com.hashem.tilawa.data.local.LocalQuranTextSource
 import com.hashem.tilawa.data.local.recordUncaughtCrashes
@@ -158,10 +157,6 @@ class QuranLibrary {
     /** Enumerate persisted records before any catalog request, including interrupted transfers. */
     fun downloads(): List<DownloadRecord> = downloadStore.all()
 
-    fun beginDownload(provider: String, editionId: Int, chapterId: Int) {
-        downloadStore.set(emptyRecord(editionId, chapterId, provider).copy(status = DownloadStatus.DOWNLOADING))
-    }
-
     fun completeDownload(
         chapterId: Int,
         track: PlaybackTrack,
@@ -193,35 +188,8 @@ class QuranLibrary {
         )
     }
 
-    fun failDownload(provider: String, editionId: Int, chapterId: Int, message: String) {
-        downloadStore.set(
-            emptyRecord(editionId, chapterId, provider).copy(
-                status = DownloadStatus.FAILED,
-                failureMessage = message.takeIf { it.isNotBlank() },
-            )
-        )
-    }
-
-    /** Call after the native transfer service confirms this record has no active transfer. */
-    fun reconcileDownload(
-        provider: String,
-        editionId: Int,
-        chapterId: Int,
-        fileExists: Boolean,
-        actualChecksumSha256: String?,
-        actualByteCount: Long?,
-    ): DownloadRecord = downloadStore.reconcile(
-        editionId,
-        chapterId,
-        fileExists,
-        actualChecksumSha256,
-        actualByteCount,
-        provider,
-    )
-
-    fun removeDownload(provider: String, editionId: Int, chapterId: Int) {
-        downloadStore.remove(editionId, chapterId, provider)
-    }
+    /** Forgets any number of saved surahs in one write. */
+    fun removeDownloads(records: List<DownloadRecord>) = downloadStore.remove(records)
 
     // Imported recordings. Newest first; each is one file under a local id.
 

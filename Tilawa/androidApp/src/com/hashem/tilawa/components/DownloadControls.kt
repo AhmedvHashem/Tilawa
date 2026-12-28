@@ -138,7 +138,7 @@ fun downloadActions(downloads: Downloads, state: DownloadsState, recording: Sura
     when (transfer?.phase) {
         DownloadPhase.QUEUED, DownloadPhase.DOWNLOADING, DownloadPhase.WAITING_FOR_NETWORK -> {
             if (transfer.phase == DownloadPhase.WAITING_FOR_NETWORK && !state.isOffline) {
-                actions += DownloadAction(stringResource(R.string.download_allow_once), TilawaIcons.Download) { downloads.allowOnce() }
+                actions += DownloadAction(stringResource(R.string.download_allow_once), TilawaIcons.Download) { downloads.allowOnce(key) }
             }
             actions += DownloadAction(stringResource(R.string.download_pause_action), TilawaIcons.Pause) { downloads.pause(key) }
             actions += cancel

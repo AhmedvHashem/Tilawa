@@ -1,5 +1,6 @@
 package com.hashem.tilawa.data.local
 
+import kotlinx.io.IOException
 import kotlinx.io.buffered
 import kotlinx.io.files.Path
 import kotlinx.io.files.SystemFileSystem
@@ -13,12 +14,17 @@ internal expect fun tilawaStateDirectory(): Path
 internal interface Document {
     fun read(): String?
     fun write(text: String)
+    fun delete()
 }
 
 /**
  * A document stored as a file. Writes land in a temporary file first and then
  * atomically replace the target, so a crash mid-write never leaves a partial
  * document behind.
+ *
+ * A write the disk refuses keeps the old document. The stores hold the change in
+ * memory and write everything again with the next one, so a full disk never ends
+ * the app: an exception would leave the shared core through calls that can't throw.
  */
 internal class FileDocument(
     name: String,
@@ -35,8 +41,16 @@ internal class FileDocument(
     }
 
     override fun write(text: String) {
-        SystemFileSystem.createDirectories(directory)
-        SystemFileSystem.sink(temporary).buffered().use { it.writeString(text) }
-        SystemFileSystem.atomicMove(temporary, file)
+        try {
+            SystemFileSystem.createDirectories(directory)
+            SystemFileSystem.sink(temporary).buffered().use { it.writeString(text) }
+            SystemFileSystem.atomicMove(temporary, file)
+        } catch (_: IOException) {
+            runCatching { SystemFileSystem.delete(temporary, mustExist = false) }
+        }
+    }
+
+    override fun delete() {
+        runCatching { SystemFileSystem.delete(file, mustExist = false) }
     }
 }

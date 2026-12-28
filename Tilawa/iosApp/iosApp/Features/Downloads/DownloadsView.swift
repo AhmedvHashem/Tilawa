@@ -74,13 +74,19 @@ struct DownloadsView: View {
         .onReceive(playback.currentRecordingPublisher) { currentRecording = $0 }
     }
 
-    // ponytail: names come from the catalog, so a saved surah whose recording left it is kept
-    // and counted but not listed. Build the rows from the saved record's own names if that happens.
+    /// Saved surahs grouped by recording, each under the names its record kept. A record from
+    /// before names were kept borrows the catalog's.
     private func recordings() -> [Recording] {
         var groups: [String: (items: [QueueItem], bytes: Int64, isEarlier: Bool)] = [:]
         for (key, copy) in downloads.saved {
-            guard var item = catalog.item(for: key) else { continue }
-            item.playsSavedCopy = true
+            var item: QueueItem?
+            if let recording = copy.recording, let chapter = catalog.chapter(key.chapterId) {
+                item = QueueItem(saved: recording, chapter: chapter, revision: copy.revision ?? "", hasTiming: copy.hasTiming)
+            } else {
+                item = catalog.item(for: key)
+                item?.playsSavedCopy = true
+            }
+            guard let item else { continue }
             let isEarlier = downloads.earlier.contains(key)
             let group = "\(key.provider)/\(key.editionId)/\(isEarlier)"
             groups[group, default: ([], 0, isEarlier)].items.append(item)
@@ -117,6 +123,11 @@ struct DownloadsView: View {
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item?.chapter.displayName ?? String(localized: "Surah \(key.chapterId)").localizedDigits)
+                if let item {
+                    Text(verbatim: "\(item.reciter.displayName) · \(item.edition.recordingName)")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.labelSecondary)
+                }
                 Group {
                     switch state {
                     case .downloading: TransferBytes(key: key, progress: downloads.progress)
@@ -161,7 +172,7 @@ struct DownloadsView: View {
                     audioURL: item.audioURL,
                     play: play
                 ) {
-                    RecordingActions(recording: item.recording, play: play)
+                    RecordingActions(recording: item.recording, item: item, play: play)
                 }
                 .listRowInsets(EdgeInsets())
                 .swipeActions(edge: .trailing) {

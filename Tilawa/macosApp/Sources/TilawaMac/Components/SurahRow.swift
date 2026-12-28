@@ -93,7 +93,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
                     .frame(width: SurahColumns.ayat, alignment: .trailing)
             }
             if showsTime {
-                SurahLength(url: audio, color: isDimmed ? Theme.labelTertiary : Theme.labelSecondary)
+                SurahLength(recording: recording, url: audio, color: isDimmed ? Theme.labelTertiary : Theme.labelSecondary)
                     .frame(width: SurahColumns.time, alignment: .trailing)
             }
             trailing
@@ -224,12 +224,16 @@ extension SurahRow where Subtitle == EmptyView, Detail == EmptyView, Trailing ==
 
 /// A surah's length, shown once its audio file has been read.
 struct SurahLength: View {
+    let recording: SurahRecording
     let url: URL?
     var color: Color = Theme.labelSecondary
     @Environment(\.surahLengths) private var lengths
+    @EnvironmentObject private var downloads: Downloads
     @State private var seconds: Double?
 
     var body: some View {
+        // A saved surah is read from its file, with no connection.
+        let key = TrackKey(recording), url = downloads.isSaved(key) ? downloads.savedFile(key) : url
         Text(seconds?.clockTime ?? "")
             .font(.system(size: 11.5).monospacedDigit())
             .foregroundStyle(color)

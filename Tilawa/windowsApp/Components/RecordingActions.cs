@@ -17,10 +17,15 @@ public sealed record RecordingActions(Catalog Catalog, UserLibrary Library, NowP
     /// <summary>Settings, where the storage limit and the network setting are.</summary>
     public void OpenStorage() => Router.Destination = Destination.Settings;
 
+    /// <summary>What a row's length is read from: a saved surah's own file, with no connection.</summary>
+    public string? LengthUrl(Recording recording, string? url, bool playsSavedCopy = false) =>
+        (playsSavedCopy || Downloads.IsSaved(recording.Key)) && Downloads.SavedFile(recording.Key) is { } file ? new Uri(file).AbsoluteUri : url;
+
+    /// <param name="item">The row's own item, for a saved surah the catalog no longer lists.</param>
     public void Menu(IList<MenuFlyoutItemBase> items, Recording recording, Action? play,
-        string? collectionId = null, bool queueInsertion = true)
+        string? collectionId = null, bool queueInsertion = true, QueueItem? item = null)
     {
-        var item = Catalog.Item(recording);
+        item ??= Catalog.Item(recording);
         var reciter = Catalog.Reciter(recording);
         var edition = Catalog.Edition(recording);
 

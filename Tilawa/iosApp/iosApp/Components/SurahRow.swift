@@ -23,12 +23,15 @@ struct SurahRow<Actions: View>: View {
     @Environment(\.surahLengths) private var lengths
     @State private var duration: (url: URL, text: String)?
     @EnvironmentObject private var userLibrary: UserLibrary
+    @EnvironmentObject private var downloads: Downloads
     @Environment(\.tilawaAccent) private var accent
 
     var body: some View {
         let title = chapter?.displayName ?? String(localized: "Surah \(recording.chapterId)").localizedDigits
         let secondaryName = chapter?.secondaryName
         let primaryLabel = chapter?.spokenName ?? title
+        // A saved surah's length is read from its file, with no connection.
+        let key = TrackKey(recording), audioURL = downloads.isSaved(key) ? downloads.savedFile(key) : audioURL
         let time = duration?.url == audioURL ? duration?.text : nil
         let accessibilityDetail = [subtitle, time, progressLabel].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
 
@@ -60,13 +63,19 @@ struct SurahRow<Actions: View>: View {
                             }
                         }
                         if !subtitle.isEmpty {
-                            HStack(spacing: 6) {
+                            HStack(spacing: 3) {
                                 Text(subtitle)
                                     .font(.footnote)
                                     .foregroundStyle(Theme.labelSecondary)
                                     .lineLimit(1)
                                 if let time {
-                                    Text(verbatim: "· \(time)")
+                                    // Apart from the time: digits alone read left to right, which would put it
+                                    // on the far side in Arabic.
+                                    Text(verbatim: "·")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.labelSecondary)
+                                        .accessibilityHidden(true)
+                                    Text(verbatim: time)
                                         .font(.footnote.monospacedDigit())
                                         .foregroundStyle(Theme.labelSecondary)
                                         .lineLimit(1)

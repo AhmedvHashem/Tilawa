@@ -226,6 +226,9 @@ public sealed partial class DownloadsPage : PageView
             : state.Label(_downloads.IsOffline), 11.5);
         status.VerticalAlignment = VerticalAlignment.Center;
         status.TextTrimming = TextTrimming.CharacterEllipsis;
+        // One width while the bytes count up, so the bars of a list line up and stay put.
+        if (state.Phase == DownloadPhase.Downloading) status.MinWidth = 100;
+        status.TextAlignment = TextAlignment.End;
         _progress[key] = (bar, status);
 
         Button? action = state.Phase switch
@@ -303,7 +306,7 @@ public sealed partial class DownloadsPage : PageView
                 return new SurahRowModel(item.Recording, item.Chapter.DisplayName, item.Chapter.SecondaryName,
                     file == null ? null : new Uri(file).AbsoluteUri, play,
                     detailText: L.N(item.Chapter.VersesCount, "{0} āyah", "{0} āyāt"), createDetail: null,
-                    menu: menu => _actions.Menu(menu, item.Recording, play),
+                    menu: menu => _actions.Menu(menu, item.Recording, play, item: item),
                     trailingText: _downloads.Saved.TryGetValue(key, out var copy) ? DownloadText.Bytes(copy.Bytes) : null, trailingWidth: 64);
             }).ToList();
             var list = new VirtualListView(first.Reciter.DisplayName, "VirtualSurahRowTemplate", "RowItem",

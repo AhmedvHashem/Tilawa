@@ -240,22 +240,27 @@ internal class QuranRepositoryImpl(
 
     override suspend fun timing(chapterId: Int, editionId: Int): List<VerseTiming>? {
         validateChapterId(chapterId)
-        downloadedTrack(chapterId, editionId, includeVerses = false)?.let { downloaded ->
-            cacheTimingIfPresent(downloaded)
-            return downloaded.timing
+        val saved = downloadedTrack(chapterId, editionId, includeVerses = false)
+        saved?.timing?.let {
+            cacheTimingIfPresent(saved)
+            return it
         }
+        // A copy saved while its timing couldn't be reached asks again, as a streamed surah does.
+        // ponytail: asked on each play, not kept with the copy, so offline it stays untimed.
         val (moshaf, track) = resolveEditionTrack(chapterId, editionId, includeVerses = false)
+        if (saved != null && saved.identity.revision != track.identity.revision) return null
         if (track.textAvailability != TextAvailability.VERIFIED) return null
         track.timing?.let { return it }
-        return remoteTiming(moshaf, track)
+        return remoteTiming(moshaf, track).also { cacheTimingIfPresent(track.copy(timing = it)) }
     }
 
+    /** Not cached here: a download asks for the listed version's timing while an earlier one may be playing. */
     private suspend fun remoteTiming(moshaf: Mp3QuranMoshafDto, track: PlaybackTrack): List<VerseTiming>? {
         val chapterId = track.chapterId
         val editionId = track.identity.editionId
         if (!moshaf.matchesTiming(loadTimedReads())) return null
 
-        val resolved = try {
+        return try {
             val verseCount = localTextSource.chapters().getOrNull(chapterId - 1)?.versesCount
                 ?: localTextSource.verses(chapterId).size
             remote { api.timing(chapterId, editionId) }
@@ -264,8 +269,6 @@ internal class QuranRepositoryImpl(
         } catch (_: QuranException) {
             null
         }
-        cacheTimingIfPresent(track.copy(timing = resolved))
-        return resolved
     }
 
     override fun cachedTiming(editionId: Int, chapterId: Int): List<VerseTiming>? =
@@ -332,7 +335,7 @@ internal class QuranRepositoryImpl(
             chapterId = chapterId,
             trackUrl = checkNotNull(downloaded.localPath),
             verses = verses,
-            timing = if (compatible) downloaded.timing.validatedTiming(verseCount) else null,
+            timing = if (compatible) downloadStore.timing(downloaded).validatedTiming(verseCount) else null,
             textAvailability = if (compatible) TextAvailability.VERIFIED else TextAvailability.AUDIO_ONLY,
         )
     }

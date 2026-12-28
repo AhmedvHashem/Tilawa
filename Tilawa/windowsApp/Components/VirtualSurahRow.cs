@@ -98,6 +98,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
     private RecordingActions _actions = null!;
     private ReciterItem? _detailReciter;
     private EditionItem? _recordingEdition;
+    private string? _audioUrl;
     private CancellationTokenSource? _lengthCts;
     private int _lengthGeneration;
     private bool _showsDivider = true;
@@ -357,7 +358,8 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
 
         Refresh();
 
-        if (model.AudioUrl == null)
+        _audioUrl = actions.LengthUrl(model.Recording, model.AudioUrl);
+        if (_audioUrl == null)
         {
             _length.Visibility = Visibility.Collapsed;
             _length.Text = "";
@@ -365,14 +367,14 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         else
         {
             _length.Visibility = Visibility.Visible;
-            if (SurahLengths.TryGetSeconds(model.AudioUrl, out var cached))
+            if (SurahLengths.TryGetSeconds(_audioUrl, out var cached))
             {
                 _length.Text = Text.ClockTime(cached);
             }
             else
             {
                 _length.Text = "";
-                LoadLength(model.AudioUrl, ++_lengthGeneration, pageToken);
+                LoadLength(_audioUrl, ++_lengthGeneration, pageToken);
             }
         }
     }
@@ -453,7 +455,7 @@ public sealed partial class VirtualSurahRow : Grid, IVirtualRow
         try
         {
             var seconds = await SurahLengths.SecondsAsync(url, cts.Token);
-            if (generation != _lengthGeneration || _model?.AudioUrl != url) return;
+            if (generation != _lengthGeneration || _audioUrl != url) return;
             _length.Text = seconds is double value ? Text.ClockTime(value) : "";
         }
         catch (Exception)

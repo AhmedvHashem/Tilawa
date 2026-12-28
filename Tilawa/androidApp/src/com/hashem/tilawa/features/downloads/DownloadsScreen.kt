@@ -67,6 +67,7 @@ import com.hashem.tilawa.library.TrackKey
 import com.hashem.tilawa.library.Transfer
 import com.hashem.tilawa.library.downloadKey
 import com.hashem.tilawa.playback.NowPlaying
+import com.hashem.tilawa.playback.QueueItem
 
 /** What is kept on this device and what is on its way, under Library. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -208,7 +209,7 @@ fun DownloadsScreen(
                         transfer = transfer,
                         catalog = catalog,
                         isOffline = state.isOffline,
-                        onAllowOnce = downloads::allowOnce,
+                        onAllowOnce = { downloads.allowOnce(listOf(transfer.key)) },
                         onResume = { downloads.resume(listOf(transfer.key)) },
                         onMore = { transfer.recording?.let { onOpenActions(SurahActionRequest(recording = it, showsQueueInsertion = false)) } },
                     )
@@ -222,7 +223,11 @@ fun DownloadsScreen(
                 // Read with the catalog's state so the tag appears once the catalog has loaded.
                 val listed = if (catalogState.isLoaded) catalog.edition(first) else null
                 val earlier = listed != null && group.any { it.revision != null && it.revision != listed.revision }
-                val items = group.mapNotNull { catalog.item(it.recording!!)?.copy(playsSavedCopy = true) }
+                val items = group.mapNotNull { copy ->
+                    catalog.item(copy.recording!!)?.copy(playsSavedCopy = true)
+                        ?: catalog.chapter(copy.recording.chapterId)
+                            ?.let { QueueItem.saved(copy.recording, it, copy.revision.orEmpty(), copy.hasTiming) }
+                }
                 item(key = "group-${first.provider}-${first.editionId}") {
                     GroupHeader(
                         name = catalog.reciterName(first, isArabic),
@@ -240,8 +245,6 @@ fun DownloadsScreen(
                         copy = copy,
                         catalog = catalog,
                         isCurrent = playing.current?.recording?.sameTrack(copy.recording!!) == true,
-                        // ponytail: a copy whose recording left the catalog is listed and removable but
-                        // not playable; build its queue item from the saved names if that ever happens.
                         onPlay = items.indexOfFirst { it.chapter.id == copy.recording!!.chapterId }.takeIf { it >= 0 }?.let { index ->
                             { nowPlaying.play(items, startingAt = index, title = catalog.reciterName(first, isArabic)) }
                         },
@@ -356,7 +359,8 @@ private fun TransferRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = listOfNotNull(recording?.let { catalog.reciterName(it, isArabic) }, downloadLabel(transfer.state, isOffline))
+                // The state leads: beside a button there is room for little more, and it says what to do.
+                text = listOfNotNull(downloadLabel(transfer.state, isOffline), recording?.let { catalog.reciterName(it, isArabic) })
                     .joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (transfer.state.phase == DownloadPhase.FAILED || transfer.state.phase == DownloadPhase.BLOCKED) {

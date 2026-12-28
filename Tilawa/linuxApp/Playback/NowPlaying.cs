@@ -79,7 +79,7 @@ internal sealed class NowPlaying : IDisposable
         Save();
         queue.Clear();
         queue.AddRange(kept.Select(e => e.entry));
-        Open(start >= 0 ? start : kept.Length - 1, save: false);
+        Open(Math.Max(start, 0), save: false);
     }
 
     /// <summary>Plays the surah again when it ends instead of moving on. Next, Previous and the queue still move freely. Off at each launch.</summary>
