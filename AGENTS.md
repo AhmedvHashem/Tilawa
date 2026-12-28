@@ -13,12 +13,13 @@
 ## Verification
 
 - For Android and iOS, always check for connected physical devices first and run the latest build on them. Do not start an emulator or simulator when a physical device for that platform is connected.
+- On the development Mac, use [`apksim` for Android app UI checks](.ai/memory/android-ui-simulator.md) when no physical Android device is connected. Reserve the emulator for tests beyond the app UI.
 - Use the [setup runners](setup/SETUP.md#2-daily-iteration-workflow). Run `python3 setup/workspace.py build all` for all desktops or omit `all` for just the two remotes. Use `python` on Windows. The runner flushes only this worktree's target sessions.
 - The runners rebuild the native bridges when `Tilawa/shared` changed since their last core build; pass the core flag to force it.
 - For visual changes, [capture the desktop apps](setup/SETUP.md#open-and-capture-the-apps) with `python3 setup/workspace.py screenshots` and review macOS, Windows and Linux. Coordinate manual UI work with other tasks on that desktop.
 - After any app edit, run the real app, test the change and show the user screenshots in the same turn. A clean build alone is not enough to report back on. Screen Recording is denied to the agent on macOS, so capture in-process (`cacheDisplay` with a temporary env-var hook, glass drawn flat) and remove the hook afterwards. Show the PNGs inline. If a capture truly can't be made, say so instead of skipping it.
 - After any macOS UI automation, restore the user's `AppleLanguages`, `accent` and `appearance`. See [Safety rules](.ai/verification/driving-apps.md#safety-rules).
-- When driving the apps with automation, match controls by exact name so a click can't change the user's library, and bind the harness to the PID it launched. Platform recipes: [driving the desktop apps](.ai/verification/driving-apps.md) and [Android emulator testing](.ai/verification/android-testing.md).
+- When driving the apps with automation, match controls by exact name so a click can't change the user's library, and bind the harness to the PID it launched. See [driving the desktop apps](.ai/verification/driving-apps.md).
 
 ## Memory
 
