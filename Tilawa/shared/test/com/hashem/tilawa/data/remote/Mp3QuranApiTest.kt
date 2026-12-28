@@ -150,6 +150,15 @@ class Mp3QuranApiTest {
         assertEquals(12000L, timing[1].endTime)
     }
 
+    /** Ktor's bodyAsText never returns on Windows and Linux when a character lands across two network buffers. */
+    @Test
+    fun `reads Arabic that crosses network buffers`() = runTest {
+        // Three bytes each, so nearly every 8 KB boundary falls inside a character.
+        val name = "\uFDFD".repeat(30_000)
+
+        assertEquals(name, createApi("/reciters" to """{ "reciters": [ { "id": 1, "name": "$name" } ] }""").reciters().single().name)
+    }
+
     @Test
     fun `rejects unsuccessful HTTP status`() = runTest {
         val api = Mp3QuranApi(

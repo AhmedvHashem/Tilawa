@@ -4,7 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import com.hashem.tilawa.data.local.Document
@@ -49,7 +49,8 @@ internal class Mp3QuranApi(
                 parameters.forEach { (name, value) -> url.parameters.append(name, value) }
             }
             check(response.status.isSuccess()) { "MP3Quran returned HTTP ${response.status.value}" }
-            val text = response.bodyAsText()
+            // Not bodyAsText: on Windows and Linux it never returns when a character lands across two buffers.
+            val text = response.bodyAsBytes().decodeToString()
             // The catalog rarely changes, and most launches would only write the same copy again.
             JSON.decodeFromString<T>(text).also { if (kept?.read() != text) kept?.write(text) }
         } catch (cancelled: CancellationException) {
