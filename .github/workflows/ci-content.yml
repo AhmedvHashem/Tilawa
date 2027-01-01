@@ -35,9 +35,9 @@ jobs:
       - name: Check the generated design tokens match tokens.json
         run: |
           python3 scripts/generate_tokens.py
-          if [[ -n "$(git status --porcelain -- ../design)" ]]; then
+          if [[ -n "$(git status --porcelain -- ../design windowsApp/Themes/TilawaTokens.xaml linuxApp/style.css)" ]]; then
             echo "Regenerate the design tokens with python3 Tilawa/scripts/generate_tokens.py and commit the outputs."
-            git status --short -- ../design
-            git diff -- ../design
+            git status --short -- ../design windowsApp/Themes/TilawaTokens.xaml linuxApp/style.css
+            git diff -- ../design windowsApp/Themes/TilawaTokens.xaml linuxApp/style.css
             exit 1
           fi

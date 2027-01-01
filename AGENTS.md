@@ -31,5 +31,5 @@
 
 ## Generated files and content
 
-- Edit `design/tokens.json` and regenerate the platform outputs. Never hand-edit `design/windows/TilawaTokens.xaml` or `design/linux/style*.css`.
+- Edit `design/tokens.json` and regenerate the platform outputs. Never hand-edit `Tilawa/windowsApp/Themes/TilawaTokens.xaml` or `Tilawa/linuxApp/style.css`.
 - Run `python3 Tilawa/scripts/check_content.py` after changing bundled Quran data and before opening any PR.
