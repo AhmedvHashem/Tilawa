@@ -40,7 +40,8 @@ public sealed partial class ReaderPane : UserControl, IDisposable
     private readonly AppRouter _router;
     private readonly Preferences _preferences;
     private readonly List<TextBlock> _text = [];
-    private readonly StackPanel _rows = new() { FlowDirection = FlowDirection.RightToLeft };
+    private readonly StackPanel _rows = new() { FlowDirection = FlowDirection.RightToLeft, Padding = new Thickness(14, 0, 14, 0) };
+    private readonly Border _room;
     private readonly ScrollViewer _scroller;
     private readonly StackPanel _credits;
     private readonly ContentControl _message = new() { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center };
@@ -71,6 +72,7 @@ public sealed partial class ReaderPane : UserControl, IDisposable
         }
 
         _scroller = V.Scroller(_rows, default);
+        _room = (Border)_scroller.Content;
         // The text is the pane's tab stop, where the arrow keys scroll it. Without one, Tab went straight to the
         // link after the last āyah and threw the view to the end of the surah.
         _scroller.IsTabStop = true;
@@ -270,7 +272,8 @@ public sealed partial class ReaderPane : UserControl, IDisposable
     private void Pad()
     {
         var room = _timed ? Math.Max(_scroller.ViewportHeight / 2, 24) : 24;
-        _rows.Padding = new Thickness(14, room, 14, room);
+        // Around the rows, not inside them, which would lay out every āyah again at each step of a window resize.
+        _room.Padding = new Thickness(0, room, 0, room);
     }
 
     private void Refresh()
@@ -328,7 +331,7 @@ public sealed partial class ReaderPane : UserControl, IDisposable
         if (!_follows || !_timed || _text.Count == 0 || _scroller.ViewportHeight <= 0) return;
         if ((Ayah is int ayah ? _text.Find(row => (int)row.Tag == ayah) : _text[0]) is not { } recited) return;
         var glide = animated && Motion.AnimationsEnabled;
-        if (_scroller.ChangeView(null, Offset(recited.ActualOffset.Y, recited.ActualHeight, _scroller.ViewportHeight), null, disableAnimation: !glide))
+        if (_scroller.ChangeView(null, Offset(_rows.ActualOffset.Y + recited.ActualOffset.Y, recited.ActualHeight, _scroller.ViewportHeight), null, disableAnimation: !glide))
             _gliding = glide;
     }
 

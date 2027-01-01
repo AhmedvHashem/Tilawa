@@ -27,7 +27,9 @@ public sealed class Preferences
         bool AutoCheckUpdates = true,
         string? Language = null,
         [property: JsonPropertyName("reader.textSize")] int ReaderTextSize = 2,
-        [property: JsonPropertyName("reader.dimsOthers")] bool ReaderDimsOthers = true);
+        [property: JsonPropertyName("reader.dimsOthers")] bool ReaderDimsOthers = true,
+        long DownloadLimitBytes = 0,
+        bool DownloadsOnMetered = false);
 
     private readonly object _saveGate = new();
     private Task _pendingSave = Task.CompletedTask;
@@ -38,6 +40,8 @@ public sealed class Preferences
     private string? _language;
     private int _readerTextSize = 2;
     private bool _readerDimsOthers = true;
+    private long _downloadLimitBytes;
+    private bool _downloadsOnMetered;
 
     public Preferences()
     {
@@ -53,6 +57,8 @@ public sealed class Preferences
                 _language = stored.Language is "en" or "ar" ? stored.Language : null;
                 _readerTextSize = stored.ReaderTextSize;
                 _readerDimsOthers = stored.ReaderDimsOthers;
+                _downloadLimitBytes = Math.Max(0, stored.DownloadLimitBytes);
+                _downloadsOnMetered = stored.DownloadsOnMetered;
             }
         }
         catch (Exception)
@@ -118,10 +124,26 @@ public sealed class Preferences
         set { if (_readerDimsOthers != value) { _readerDimsOthers = value; Save(); ReaderChanged?.Invoke(); } }
     }
 
+    /// <summary>The most room downloads may take, in bytes; 0 for no limit.</summary>
+    public long DownloadLimitBytes
+    {
+        get => _downloadLimitBytes;
+        set { if (_downloadLimitBytes != value) { _downloadLimitBytes = value; Save(); DownloadsChanged?.Invoke(); } }
+    }
+
+    /// <summary>Whether a metered network may carry downloads.</summary>
+    public bool DownloadsOnMetered
+    {
+        get => _downloadsOnMetered;
+        set { if (_downloadsOnMetered != value) { _downloadsOnMetered = value; Save(); DownloadsChanged?.Invoke(); } }
+    }
+
     /// <summary>Appearance or accent changed.</summary>
     public event Action? Changed;
     /// <summary>The reader's text size or fading changed.</summary>
     public event Action? ReaderChanged;
+    /// <summary>The storage limit or the metered-network setting changed.</summary>
+    public event Action? DownloadsChanged;
 
     public void Flush(int timeoutMs = 2000)
     {
@@ -132,7 +154,8 @@ public sealed class Preferences
 
     private void Save()
     {
-        var snapshot = new Stored(_appearance, _accent, _shareDiagnostics, _autoCheckUpdates, _language, _readerTextSize, _readerDimsOthers);
+        var snapshot = new Stored(_appearance, _accent, _shareDiagnostics, _autoCheckUpdates, _language, _readerTextSize, _readerDimsOthers,
+            _downloadLimitBytes, _downloadsOnMetered);
         lock (_saveGate)
         {
             _pendingSave = _pendingSave.ContinueWith(_ =>

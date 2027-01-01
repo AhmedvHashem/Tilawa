@@ -10,10 +10,10 @@ THEME_SWIFT = ROOT / "Tilawa/macosApp/Sources/TilawaMac/DesignSystem/Theme.swift
 MACOS_HOME = ROOT / "design/macOS/Home.dc.html"
 
 OUT_CSS = ROOT / "design/tokens.css"
-OUT_XAML = ROOT / "design/windows/TilawaTokens.xaml"
+OUT_XAML = ROOT / "Tilawa/windowsApp/Themes/TilawaTokens.xaml"
 # AdwApplication loads these names from its resource base path and follows Adw.StyleManager,
 # so the in-app Appearance choice and the system high-contrast setting both apply.
-OUT_GTK_DIR = ROOT / "design/linux"
+OUT_GTK_DIR = ROOT / "Tilawa/linuxApp"
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:

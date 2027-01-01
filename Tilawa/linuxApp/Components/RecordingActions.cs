@@ -16,17 +16,50 @@ internal sealed record RecordingActions(
     Action<CatalogKey, int> OpenRecording,
     Action<Recording> NewCollection,
     Action<Action> ChangeLibrary,
-    Action ProbeDurations)
+    Action ProbeDurations,
+    Downloads Downloads,
+    Imports Imports,
+    Action OpenStorage,
+    Action<string> OpenDestination,
+    Action LoadCatalog,
+    Gtk.Window Window)
 {
     public string AvailabilityLabel => Catalog.Loaded ? L.T("Unavailable") : Catalog.Loading ? L.T("Waiting for catalog") : L.T("Offline");
 
-    public string ChapterName(Recording recording) => Catalog.Chapter(recording.ChapterId)?.DisplayName ?? L.F("Surah {0}", recording.ChapterId);
+    /// <summary>An imported recording, by the provider every list holds it under. It has a title where a surah has a name.</summary>
+    public static bool IsImport(Recording recording) => recording.Edition.Provider.StartsWith("import:", StringComparison.Ordinal);
 
-    public string RecordingName(Recording recording) => Catalog.Edition(recording.Edition)?.RecordingName ?? Catalog.StyleName(recording);
+    /// <summary>Why a held recording can't play: the catalog's state, or an import's missing file.</summary>
+    public string Availability(Recording recording) => IsImport(recording) ? L.T("Unavailable · file missing") : AvailabilityLabel;
+
+    /// <summary>The surah's number for its tile; an import has none.</summary>
+    public static string TileText(int chapterId) => chapterId > 0 ? L.Number(chapterId) : "♪";
+
+    // An import's names are the live ones; what a list holds is the snapshot from when it was added.
+    public string ChapterName(Recording recording) => IsImport(recording) ? Catalog.Import(recording)?.Title ?? recording.Style
+        : Catalog.Chapter(recording.ChapterId)?.DisplayName ?? L.F("Surah {0}", recording.ChapterId);
+
+    public string RecordingName(Recording recording) => IsImport(recording) ? L.T("Imported recording")
+        : Catalog.Edition(recording.Edition)?.RecordingName ?? Catalog.StyleName(recording);
+
+    public string ReciterName(Recording recording) => IsImport(recording) ? Catalog.Import(recording)?.Reciter ?? ""
+        : Catalog.Reciter(recording.Reciter)?.DisplayName ?? recording.DisplayReciterName;
+
+    /// <summary>"Reciter, riwayah · style": what tells a surah's row from the same surah in another recording, said aloud.</summary>
+    public string Subject(Recording recording) =>
+        $"{ReciterName(recording)}, {Catalog.RiwayahShortName(recording)} · {RecordingName(recording)}";
+
+    /// <summary>An import's own place, with its row in view.</summary>
+    public void ShowImport(ImportEntry import)
+    {
+        Imports.Reveal(import);
+        OpenDestination(AppRouter.Imports);
+    }
 
     public bool Matches(Recording recording, string query)
     {
         if (query.Length == 0) return true;
+        if (Catalog.Import(recording) is { } import) return Text.Matches(query, import.Title, import.Reciter ?? "");
         if (Catalog.Reciter(recording.Reciter) is { } reciter)
         {
             if (Text.MatchesPrecomputed(query, reciter.NameKey, reciter.ArabicKey)) return true;
@@ -39,17 +72,19 @@ internal sealed record RecordingActions(
 
     public Gtk.Widget ReciterLink(Recording recording) => Catalog.Reciter(recording.Reciter) is { } reciter
         ? Link(reciter.DisplayName, () => OpenReciter(reciter.Key))
-        : Label(recording.DisplayReciterName, "dimmed");
+        : Label(ReciterName(recording) is { Length: > 0 } name ? name : RecordingName(recording), "dimmed");
 
-    public Gtk.Widget EditionLink(Recording recording, string label) => Catalog.Edition(recording.Edition) != null
-        ? Link(label, () => OpenRecording(recording.Edition, recording.ChapterId))
+    public Gtk.Widget EditionLink(Recording recording, string label) =>
+        IsImport(recording) ? Link(label, () => { if (Catalog.Import(recording) is { } import) ShowImport(import); else OpenDestination(AppRouter.Imports); })
+        : Catalog.Edition(recording.Edition) != null ? Link(label, () => OpenRecording(recording.Edition, recording.ChapterId))
         : Label(label, "heading");
 
     /// <summary>Plays <paramref name="track"/> from where <paramref name="session"/> stopped, continuing through its recording.</summary>
     public void Resume(QueueItem track, Session session, bool autoplay = true)
     {
         if (NowPlaying.IsCurrent(track.Recording)) { NowPlaying.Play(); return; }
-        var tracks = Catalog.Queue(track.Edition);
+        // An import belongs to no edition: it resumes alone.
+        var tracks = track.Import != null ? [track] : Catalog.Queue(track.Edition);
         NowPlaying.Play(tracks, Array.FindIndex(tracks, item => item.Chapter.Id == track.Chapter.Id),
             History.ResumePosition(session, track), autoplay);
     }
@@ -84,14 +119,51 @@ internal sealed record RecordingActions(
         AddFavorite(library, add, recording);
         library.AppendSubmenu(L.T("Add to Collection"), Collections(add, recording));
         model.AppendSection(null, library);
+        AppendDownloads(model, add, recording);
+    }
+
+    /// <summary>What can be done about the surah's download. A line with no command is a line of text.</summary>
+    public void AppendDownloads(Gio.Menu model, Action<Gio.Menu, string, Action> add, Recording recording)
+    {
+        if (IsImport(recording))
+        {
+            if (Catalog.Import(recording) is { } import) AppendImport(model, add, import);
+            return;
+        }
+        var section = Gio.Menu.New();
+        foreach (var action in Downloads.Actions(recording.DownloadKey, Catalog.Resolve(recording)?.Request, OpenStorage))
+            if (action.Run is { } run) add(section, action.Title, run);
+            else section.Append(action.Title, null);
+        model.AppendSection(null, section);
+    }
+
+    /// <summary>What an imported recording's menu adds, wherever it is listed: its own names, its place and its end.</summary>
+    private void AppendImport(Gio.Menu model, Action<Gio.Menu, string, Action> add, ImportEntry import)
+    {
+        var section = Gio.Menu.New();
+        add(section, L.T("Edit Details…"), () => ImportDialogs.Edit(this, import));
+        add(section, L.T("Show in Imports"), () => ShowImport(import));
+        // Its file is gone: bring it back from the same video, or let the entry go.
+        if (Imports.PlayableFile(import) == null)
+        {
+            if (!Imports.CanReimport(import)) section.Append(L.T("Reimport"), null);
+            else add(section, L.T("Reimport"), () => ImportDialogs.Reimport(this, import));
+        }
+        model.AppendSection(null, section);
+        var removal = Gio.Menu.New();
+        add(removal, L.T("Delete from Library…"), () => ImportDialogs.ConfirmDelete(this, import));
+        model.AppendSection(null, removal);
     }
 
     /// <summary>One flat list, for the Continue card and the player's title.</summary>
     public void Populate(Gio.Menu model, Action<Gio.Menu, string, Action> add, Recording recording, Action? play)
     {
         if (play != null) add(model, L.T("Play"), play);
-        add(model, L.T("Go to Reciter"), () => OpenReciter(recording.Reciter));
-        add(model, L.T("Go to Recording"), () => OpenRecording(recording.Edition, recording.ChapterId));
+        if (!IsImport(recording))
+        {
+            add(model, L.T("Go to Reciter"), () => OpenReciter(recording.Reciter));
+            add(model, L.T("Go to Recording"), () => OpenRecording(recording.Edition, recording.ChapterId));
+        }
         AddFavorite(model, add, recording);
         model.AppendSubmenu(L.T("Add to Collection"), Collections(add, recording));
         if (Catalog.Resolve(recording) is { } track)
@@ -99,6 +171,7 @@ internal sealed record RecordingActions(
             add(model, L.T("Play Next"), () => NowPlaying.Enqueue(track, true));
             add(model, L.T("Add to Queue"), () => NowPlaying.Enqueue(track, false));
         }
+        AppendDownloads(model, add, recording);
     }
 
     private void AddFavorite(Gio.Menu menu, Action<Gio.Menu, string, Action> add, Recording recording) =>

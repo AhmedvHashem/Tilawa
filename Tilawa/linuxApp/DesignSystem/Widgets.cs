@@ -76,18 +76,6 @@ internal static class Widgets
         return button;
     }
 
-    /// <summary>A placeholder until downloads exist: a round icon button like the favorite star, always disabled.</summary>
-    public static Gtk.Button DownloadButton()
-    {
-        var button = Icon("folder-download-symbolic", L.T("Download"), () => { });
-        button.RemoveCssClass("flat");
-        button.AddCssClass("circular");
-        button.Valign = Gtk.Align.Center;
-        button.Sensitive = false;
-        AccessibleName(button, L.T("Download"));
-        return button;
-    }
-
     public static Gtk.Button Icon(string icon, string title, Action action)
     {
         var button = Gtk.Button.NewFromIconName(icon);
@@ -562,6 +550,68 @@ internal static class Widgets
         row.AddController(target);
     }
 
+    private const string RowName = "row:";
+
+    /// <summary>Names a row for <see cref="KeepingFocus"/>, so its controls are found again after a rebuild.</summary>
+    public static void Identify(Gtk.Widget row, string id) => row.Name = RowName + id;
+
+    /// <summary>
+    /// Rebuilds what is inside <paramref name="root"/> without losing the keyboard's place: focus goes back to the
+    /// same control of the same row, else to that row, else to what now stands where the control was.
+    /// </summary>
+    public static void KeepingFocus(Gtk.Window window, Gtk.Widget root, Action rebuild)
+    {
+        if (window.FocusWidget is not { } focus || !focus.IsAncestor(root))
+        {
+            rebuild();
+            return;
+        }
+        var index = Math.Max(0, Stops(root).FindIndex(w => w == focus));
+        var key = Identity(focus, root);
+        // Let go first: GTK moves the focus of a removed widget itself, to the first control of the page.
+        window.SetFocus(null);
+        rebuild();
+        // After the new rows have their places, so the page scrolls only when the control is out of view.
+        GLib.Functions.IdleAdd(200, () =>
+        {
+            if (window.FocusWidget?.IsAncestor(root) == true || !root.GetMapped()) return false;
+            var stops = Stops(root);
+            if (stops.Count == 0) return false;
+            (stops.Find(w => Identity(w, root) == key)
+                ?? (key.Row.Length > 0 ? stops.Find(w => Identity(w, root).Row == key.Row) : null)
+                ?? stops[Math.Min(index, stops.Count - 1)]).GrabFocus();
+            return false;
+        });
+    }
+
+    /// <summary>What stays the same about a control across a rebuild: the row it is in, and its own words.</summary>
+    private static (string Row, string Words) Identity(Gtk.Widget widget, Gtk.Widget root)
+    {
+        string? words = null;
+        for (Gtk.Widget? w = widget; w != null && w != root; w = w.GetParent())
+        {
+            if (w.Name is { } name && name.StartsWith(RowName, StringComparison.Ordinal)) return (name, words ?? "");
+            words ??= (w as Gtk.Button)?.Label ?? w.TooltipText;
+        }
+        return ("", words ?? "");
+    }
+
+    private static List<Gtk.Widget> Stops(Gtk.Widget root)
+    {
+        var stops = new List<Gtk.Widget>();
+        void Collect(Gtk.Widget widget)
+        {
+            for (var child = widget.GetFirstChild(); child != null; child = child.GetNextSibling())
+            {
+                if (!child.Visible || !child.Sensitive) continue;
+                if (child.Focusable) stops.Add(child);
+                Collect(child);
+            }
+        }
+        Collect(root);
+        return stops;
+    }
+
     public static Gtk.Widget CatalogStatus(string? failure, Action retry)
     {
         if (failure != null)
@@ -648,13 +698,13 @@ internal static class Widgets
         AccessibleName(button, label);
     }
 
-    public static void UpdateFavoriteButton(Gtk.Button button, bool isFav)
+    public static void UpdateFavoriteButton(Gtk.Button button, bool isFav, string name)
     {
         var icon = isFav ? "starred-symbolic" : "non-starred-symbolic";
         if (button.IconName != icon) button.IconName = icon;
         if (isFav) button.AddCssClass("accent");
         else button.RemoveCssClass("accent");
-        var tip = isFav ? L.T("Remove from Favorites") : L.T("Add to Favorites");
+        var tip = isFav ? L.F("Remove from Favorites · {0}", name) : L.F("Add to Favorites · {0}", name);
         if (button.TooltipText != tip)
         {
             button.TooltipText = tip;

@@ -21,6 +21,8 @@ internal sealed class ReciterDetailPage : IDisposable
     private readonly Gtk.Box headerRoot = Vertical(14);
     private readonly Gtk.Button play;
     private readonly Gtk.Button favorite;
+    private readonly DownloadButton download;
+    private string recordingName = "";
     private readonly Gtk.Box chips = Vertical();
     private readonly Adw.WrapBox summary = WrapControls();
     private readonly Gtk.Box emptyStatusSlot = Vertical();
@@ -83,6 +85,9 @@ internal sealed class ReciterDetailPage : IDisposable
         favorite.RemoveCssClass("flat");
         favorite.AddCssClass("circular");
         favorite.Valign = Gtk.Align.Center;
+        download = new DownloadButton(app, L.T("Download this recording"),
+            () => weakSelf.TryGetTarget(out var self) ? self.recordingName : null,
+            () => weakSelf.TryGetTarget(out var self) ? self.tracks : []);
 
         headerRoot.Append(Hero());
         missingEdition = edition != null && !groups.Any(group => group.Any(choice => choice.Edition.Key == edition));
@@ -240,7 +245,7 @@ internal sealed class ReciterDetailPage : IDisposable
         actions.Halign = Gtk.Align.Center;
         actions.Append(favorite);
         actions.Append(play);
-        actions.Append(DownloadButton());
+        actions.Append(download.Root);
         hero.Append(actions);
         return hero;
     }
@@ -447,6 +452,8 @@ internal sealed class ReciterDetailPage : IDisposable
         var count = tracks.Length;
         var coverage = count < 114 ? L.F("{0} of 114 surahs", count) : L.N(count, "{0} surah", "{0} surahs");
         recordingSummary.Label_ = $"{choice.Name} · {coverage}";
+        recordingName = $"{edition.DisplayRiwayah} · {edition.RecordingName}";
+        download.Refresh();
         defaultTag.Visible = count > 0 && edition.Key == defaultEdition;
         verseSyncTag.Visible = count > 0 && edition.Timed;
         fullAudioTag.Visible = count > 0 && !edition.Timed;

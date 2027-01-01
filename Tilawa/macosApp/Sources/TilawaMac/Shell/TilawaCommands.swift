@@ -9,6 +9,7 @@ struct TilawaCommands: Commands {
     @ObservedObject var nowPlaying: NowPlaying
     @ObservedObject var player: PlaybackController
     @ObservedObject var updater: AppUpdater
+    @ObservedObject var imports: Imports
 
     var body: some Commands {
         if updater.isAvailable {
@@ -20,6 +21,9 @@ struct TilawaCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button("New Collection…") { router.newCollection() }
                 .keyboardShortcut("n", modifiers: .command)
+            Button("Import from YouTube…") { imports.isAsking = true }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .disabled(imports.job?.isRunning == true)
         }
         CommandGroup(after: .textEditing) {
             Button("Find…") { focusToolbarSearch() }
@@ -44,14 +48,16 @@ struct TilawaCommands: Commands {
             Button(router.showsReader ? "Hide Reader" : "Show Reader") { router.showsReader.toggle() }
                 .disabled(nowPlaying.reader == nil && !router.showsReader)
             Divider()
+            // An import has no reciter page or recording to go to.
+            let listed = nowPlaying.current.flatMap { $0.imported == nil ? $0 : nil }
             Button("Go to Reciter") {
-                if let item = nowPlaying.current { router.open(.reciter(item.reciter)) }
+                if let item = listed { router.open(.reciter(item.reciter)) }
             }
-            .disabled(nowPlaying.current == nil)
+            .disabled(listed == nil)
             Button("Go to Recording") {
-                if let item = nowPlaying.current { router.openRecording(item.edition, of: item.reciter, chapterId: item.chapter.id) }
+                if let item = listed { router.openRecording(item.edition, of: item.reciter, chapterId: item.chapter.id) }
             }
-            .disabled(nowPlaying.current == nil)
+            .disabled(listed == nil)
         }
     }
 }

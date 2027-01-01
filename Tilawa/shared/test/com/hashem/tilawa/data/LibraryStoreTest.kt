@@ -1,9 +1,15 @@
 package com.hashem.tilawa.data
 
 import com.hashem.tilawa.data.local.Document
+import com.hashem.tilawa.data.local.FileDocument
+import com.hashem.tilawa.domain.model.ImportedRecording
 import com.hashem.tilawa.domain.model.RecitationCollection.Companion.FAVORITES_ID
 import com.hashem.tilawa.domain.model.SavedQueue
 import com.hashem.tilawa.domain.model.SurahRecording
+import kotlinx.io.files.Path
+import kotlinx.io.files.SystemFileSystem
+import kotlinx.io.files.SystemTemporaryDirectory
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -12,10 +18,17 @@ import kotlin.test.assertTrue
 
 private class MemoryDocument(private var text: String? = null) : Document {
     var writes = 0
+    /** Stands in for a full disk. */
+    var refuses = false
     override fun read(): String? = text
-    override fun write(text: String) {
+    override fun write(text: String): Boolean {
+        if (refuses) return false
         writes++
         this.text = text
+        return true
+    }
+    override fun delete() {
+        text = null
     }
 }
 
@@ -36,10 +49,81 @@ private fun recording(
 )
 
 class LibraryStoreTest {
+    @Test
+    fun `an unreadable document is copied aside before anything writes over it`() {
+        imports.write("[{broken")
+        assertTrue(store().imports().isEmpty())
+        assertEquals("[{broken", backups["imports.unreadable"]?.read())
+    }
+
+    @Test
+    fun `clearing history also clears the copy made before the first import`() {
+        store().recordSession(recording(1), 5_000, 60_000, null, playedAtMs = 1)
+        store().addImport(ImportedRecording("a", "video", "a.m4a", "Night", null, 60_000, 9, "a".repeat(64), 1))
+        assertTrue("Alafasy" in backups["sessions.before-imports"]?.read().orEmpty())
+        store().clearHistory()
+        assertEquals("[]", backups["sessions.before-imports"]?.read())
+        assertNull(backups["sessions.unreadable"]?.read(), "Nothing is created just to be cleared")
+    }
+
+    @Test
+    fun `a write the disk refuses keeps the old document and never throws`() {
+        val directory = Path(SystemTemporaryDirectory, "tilawa-document-${Random.nextLong().toULong()}")
+        val file = Path(directory, "a.json")
+        try {
+            FileDocument("a.json", directory).write("old")
+            // A file stands where the directory should be.
+            FileDocument("b.json", file).write("new")
+            assertNull(FileDocument("b.json", file).read())
+            assertEquals("old", FileDocument("a.json", directory).read())
+        } finally {
+            SystemFileSystem.delete(file, mustExist = false)
+            SystemFileSystem.delete(directory, mustExist = false)
+        }
+    }
+
     private val sessions = MemoryDocument()
     private val collections = MemoryDocument()
     private val queue = MemoryDocument()
-    private fun store() = LibraryStore(sessions, collections, queue)
+    private val imports = MemoryDocument()
+    private val backups = mutableMapOf<String, MemoryDocument>()
+    private fun imported(id: String) = ImportedRecording(id, "video-$id", "$id.m4a", "Night $id", null, 60_000, 9, "a".repeat(64), 1)
+    private fun store() = LibraryStore(sessions, collections, queue, imports) { backups.getOrPut(it) { MemoryDocument() } }
+
+    @Test
+    fun `an import is kept once and renamed in place then forgotten everywhere it was held`() {
+        store().addToCollection(FAVORITES_ID, recording(1), nowMs = 1)
+        val before = collections.read()
+
+        store().addImport(imported("a"))
+        assertEquals(before, backups["collections.before-imports"]?.read(), "Collections are copied aside before the first import")
+        assertNull(backups["sessions.before-imports"], "History had nothing to copy")
+        store().addImport(imported("b"))
+        store().addImport(imported("a"))
+        assertEquals(listOf("a", "b"), store().imports().map { it.id }, "Newest first, each once")
+        assertEquals(1, backups["collections.before-imports"]?.writes, "The copy is made once")
+
+        val a = imported("a").recording
+        assertEquals("a", a.importId)
+        assertNull(recording(1).importId)
+        assertFalse(a.sameTrack(imported("b").recording), "Two imports are two tracks")
+        store().addToCollection(FAVORITES_ID, a, nowMs = 2)
+        store().recordSession(a, 5_000, 60_000, null, playedAtMs = 3)
+        store().saveQueue(listOf(recording(1), a, recording(2)), index = 2)
+
+        assertTrue(store().updateImport("a", "  Tarawih  ", " "))
+        assertEquals("Tarawih" to null, store().imports().first().let { it.title to it.reciter })
+        assertTrue(store().updateImport("a", " ", "Reciter"))
+        assertEquals("Tarawih" to "Reciter", store().imports().first().let { it.title to it.reciter }, "A blank title keeps the name")
+        assertFalse(store().updateImport("missing", "x", null))
+
+        assertTrue(store().removeImport("a"))
+        assertFalse(store().removeImport("a"))
+        assertEquals(listOf("b"), store().imports().map { it.id })
+        assertEquals(listOf(recording(1)), store().collections().first().items.map { it.recording })
+        assertTrue(store().sessions().isEmpty())
+        assertEquals(SavedQueue(listOf(recording(1), recording(2)), 1), store().restoredQueue(recording(2)), "The queue keeps its place")
+    }
 
     @Test
     fun `a relaunch restores the saved queue at the restored surah`() {
@@ -230,5 +314,39 @@ class LibraryStoreTest {
         val sessionWrites = sessions.writes
         store.clearHistory()
         assertEquals(sessionWrites, sessions.writes)
+    }
+
+    @Test
+    fun `an import that comes back keeps the names its entry has now`() {
+        val store = store()
+        assertTrue(store.addImport(imported("a")))
+        store.updateImport("a", "Tarawih", "Reciter")
+        assertTrue(store.addImport(imported("a").copy(byteCount = 10)))
+        assertEquals(Triple("Tarawih", "Reciter", 10L), store().imports().single().let { Triple(it.title, it.reciter, it.byteCount) })
+    }
+
+    @Test
+    fun `an import the disk refuses isn't listed`() {
+        val store = store()
+        imports.refuses = true
+        assertFalse(store.addImport(imported("a")))
+        assertTrue(store.imports().isEmpty())
+    }
+
+    @Test
+    fun `an import whose removal is cut short is still there to remove`() {
+        val store = store()
+        store.addImport(imported("a"))
+        store.recordSession(imported("a").recording, 5_000, 60_000, null, playedAtMs = 1)
+        // Its entry is written last, so a quit before that is an entry that never went.
+        imports.refuses = true
+        store.removeImport("a")
+
+        val reopened = store()
+        assertTrue(reopened.sessions().isEmpty())
+        assertEquals(listOf("a"), reopened.imports().map { it.id })
+        imports.refuses = false
+        assertTrue(reopened.removeImport("a"))
+        assertTrue(store().imports().isEmpty())
     }
 }

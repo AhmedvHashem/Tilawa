@@ -43,6 +43,9 @@ public sealed partial class ReciterDetailPage : PageView
     private List<SurahRowModel> _models = [];
     private CancellationTokenSource _visibleCts = new();
     private bool _refreshDirty;
+    private readonly DownloadButton _download;
+    private TextBlock? _summaryLabel;
+    private string _summaryText = "";
 
     public ReciterDetailPage(ReciterItem reciter, RecordingActions actions)
     {
@@ -58,6 +61,8 @@ public sealed partial class ReciterDetailPage : PageView
         RefreshStar();
 
         _play = V.Button(L.T("Start"), Glyph.Play, () => _actions.NowPlaying.Play(_queue), accent: true);
+        _download = new DownloadButton(actions, L.T("Download this recording"),
+            () => _edition == null ? null : $"{_edition.RiwayahDisplayName} · {_edition.RecordingName}", () => _queue);
         _chipScroll = new ScrollViewer
         {
             Content = _chips,
@@ -109,6 +114,21 @@ public sealed partial class ReciterDetailPage : PageView
         Watch(h => nowPlaying.Changed += h, h => nowPlaying.Changed -= h, OnStateChanged);
         Watch(h => nowPlaying.Player.Changed += h, h => nowPlaying.Player.Changed -= h, OnStateChanged);
         Watch(h => library.Changed += h, h => library.Changed -= h, OnStateChanged);
+        WatchDownloads(actions.Downloads, () =>
+        {
+            _download.Refresh();
+            RefreshSaved();
+            OnStateChanged();
+        });
+    }
+
+    /// <summary>"Murattal · 114 surahs · 3 saved".</summary>
+    private void RefreshSaved()
+    {
+        if (_summaryLabel == null) return;
+        var saved = _queue.Count(i => _actions.Downloads.IsSaved(i.Recording.Key));
+        var text = saved > 0 ? $"{_summaryText} · {L.F("{0} saved", saved)}" : _summaryText;
+        if (_summaryLabel.Text != text) _summaryLabel.Text = text;
     }
 
     public override string Title => _reciter.DisplayName;
@@ -127,7 +147,7 @@ public sealed partial class ReciterDetailPage : PageView
         if (arabic != null) arabic.TextAlignment = TextAlignment.Center;
         var profile = V.VStack(5, name, arabic);
         profile.HorizontalAlignment = HorizontalAlignment.Center;
-        var actions = V.HStack(8, _star, _play, V.DownloadButton());
+        var actions = V.HStack(8, _star, _play, _download);
         actions.HorizontalAlignment = HorizontalAlignment.Center;
         var hero = V.VStack(16, cover, profile, actions);
         hero.Margin = new Thickness(0, 0, 0, 8);
@@ -226,7 +246,10 @@ public sealed partial class ReciterDetailPage : PageView
         _play.IsEnabled = queue.Count > 0;
         var count = edition.AvailableSurahs.Count;
         var surahs = count < 114 ? L.F("{0} of 114 surahs", count) : L.N(count, "{0} surah", "{0} surahs");
-        var label = V.Secondary($"{edition.RecordingName} · {surahs}");
+        _summaryText = $"{edition.RecordingName} · {surahs}";
+        var label = _summaryLabel = V.Secondary(_summaryText);
+        RefreshSaved();
+        _download.Refresh();
         label.TextWrapping = TextWrapping.Wrap;
         label.VerticalAlignment = VerticalAlignment.Center;
         var capability = edition.HasTiming

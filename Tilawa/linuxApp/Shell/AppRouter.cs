@@ -9,6 +9,8 @@ internal sealed class AppRouter
     public const string Home = "home";
     public const string Reciters = "reciters";
     public const string History = "history";
+    public const string Downloads = "downloads";
+    public const string Imports = "imports";
     private const string CollectionPrefix = "collection:";
 
     public sealed record Route(CatalogKey Key);
@@ -28,8 +30,9 @@ internal sealed class AppRouter
     public Route? Current => Path.LastOrDefault();
     public PageState Page => pages.TryGetValue((Destination, Current), out var page) ? page : pages[(Destination, Current)] = new PageState();
     public bool IsCollection => Destination.StartsWith(CollectionPrefix, StringComparison.Ordinal);
+    public bool IsDownloads => Destination == Downloads;
     public string CollectionId => Destination[CollectionPrefix.Length..];
-    public bool Searchable => Current != null || Destination is Reciters or History || IsCollection;
+    public bool Searchable => Current != null || Destination is Reciters or History or Imports || IsCollection;
     private List<Route> Path => paths.TryGetValue(Destination, out var path) ? path : paths[Destination] = [];
 
     public static string Collection(string id) => CollectionPrefix + id;

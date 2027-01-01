@@ -107,9 +107,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hashem.tilawa.R
+import com.hashem.tilawa.components.LocalDownloads
 import com.hashem.tilawa.components.SurahActionRequest
 import com.hashem.tilawa.designsystem.ObsidianGlowBackdrop
 import com.hashem.tilawa.designsystem.SurahCalligraphyGlyph
@@ -757,49 +759,7 @@ private fun NowPlayingControlsColumn(
     }
 
     if (state.errorMessage != null) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = Color(0x2EFF6961),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = horizontalPad, vertical = 8.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Warning,
-                    contentDescription = null,
-                    tint = Color(0xFFFFB0AA),
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = state.errorMessage.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFFFB0AA),
-                    modifier = Modifier.weight(1f),
-                )
-                Button(
-                    onClick = nowPlaying::retry,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = Color(0xFF121315),
-                    ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_retry),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        }
+        PlaybackFailureBanner(state = state, nowPlaying = nowPlaying, horizontalPad = horizontalPad)
     }
 
     // Transport controls strictly LTR in all locales
@@ -1100,5 +1060,94 @@ private fun NowPlayingTimeRule(
                 )
             }
         }
+    }
+}
+
+/**
+ * Why playback stopped, with Retry. When the network failed on a surah that isn't saved, it
+ * also says how much of the queue is, and offers to skip it or carry on with the saved surahs.
+ */
+@Composable
+private fun PlaybackFailureBanner(state: NowPlayingState, nowPlaying: NowPlaying, horizontalPad: Dp) {
+    val isArabic = isArabicUi()
+    val downloads = LocalDownloads.current?.state?.collectAsStateWithLifecycle()?.value
+    val current = state.current
+    val offlineStop = downloads != null && current != null && state.errorIsNetwork && !downloads.isSaved(current.recording)
+    val savedInQueue = if (offlineStop) state.queue.count { downloads.isSaved(it.item.recording) } else 0
+    val message = if (offlineStop) {
+        stringResource(R.string.player_not_downloaded, current.chapter.displayName(isArabic)) + " · " +
+            stringResource(if (downloads.isOffline) R.string.player_offline else R.string.player_could_not_connect) + " " +
+            stringResource(
+                R.string.player_saved_in_queue,
+                formatNumber(savedInQueue, isArabic),
+                formatNumber(state.queue.size, isArabic),
+            )
+    } else {
+        state.errorMessage.orEmpty()
+    }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0x2EFF6961),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPad, vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Column(modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = if (offlineStop) TilawaIcons.WifiOff else Icons.Rounded.Warning,
+                    contentDescription = null,
+                    tint = Color(0xFFFFB0AA),
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFFFB0AA),
+                    modifier = Modifier.weight(1f),
+                )
+                if (!offlineStop) FailureButton(stringResource(R.string.action_retry), nowPlaying::retry)
+            }
+            if (offlineStop) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                ) {
+                    FailureButton(stringResource(R.string.action_retry), nowPlaying::retry)
+                    if (state.hasNextSurah) FailureButton(stringResource(R.string.player_skip), nowPlaying::nextSurah)
+                    if (savedInQueue > 0) {
+                        FailureButton(stringResource(R.string.player_play_downloaded)) {
+                            nowPlaying.playSaved { downloads.isSaved(it) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FailureButton(label: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.White,
+            contentColor = Color(0xFF121315),
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }

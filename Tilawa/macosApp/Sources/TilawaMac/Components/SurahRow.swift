@@ -33,6 +33,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
     var linksToRecording = false
     var showsAyat = true
     var showsTime = true
+    var showsDownload = true
     /// The audio file the row's length is read from.
     var audio: URL? = nil
     var titleWeight: Font.Weight = .medium
@@ -60,6 +61,8 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
     var body: some View {
         let title = chapter?.displayName ?? String(localized: "Surah \(recording.chapterId)")
         let spoken = chapter?.spokenName ?? title
+        // A list of several recordings can hold one surah twice.
+        let subject = linksToRecording && recording.importId == nil ? "\(title), \(recording.spokenRecording)" : title
         HStack(spacing: spacing) {
             // Grip, favorite, surah number / hover play-pause, then the columns.
             if showsDragHandle {
@@ -81,27 +84,30 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
                 isCurrent ? playback.togglePlay() : play()
             }
             .disabled(!isAvailable)
+            // Only what can't be used dims. The reason it can't, and the menu that can help, stay readable.
+            .opacity(isAvailable ? 1 : 0.5)
             titleColumn(title)
             detail
             if showsAyat, let chapter {
-                Text("\(chapter.versesCount) āyāt")
+                // An import has no āyāt to count; its slot stays, so the columns line up.
+                (chapter.versesCount > 0 ? Text("\(chapter.versesCount) āyāt") : Text(verbatim: ""))
                     .font(.system(size: 11.5).monospacedDigit())
                     .foregroundStyle(Theme.labelSecondary)
                     .lineLimit(1)
                     .frame(width: SurahColumns.ayat, alignment: .trailing)
             }
             if showsTime {
-                SurahLength(url: audio, color: isDimmed ? Theme.labelTertiary : Theme.labelSecondary)
+                SurahLength(recording: recording, url: audio, color: isDimmed ? Theme.labelTertiary : Theme.labelSecondary)
                     .frame(width: SurahColumns.time, alignment: .trailing)
             }
             trailing
+            if showsDownload { DownloadBadge(recording: recording, name: subject) }
             control
         }
         .padding(.horizontal, horizontalPadding)
         .frame(height: height)
         .environment(\.isRowHovered, isHovered)
         .background(rowBackground, in: RoundedRectangle(cornerRadius: cornerRadius))
-        .opacity(isAvailable ? 1 : 0.5)
         .surahRowClicks(select: select, play: isAvailable ? play : nil)
         // Observe the hold without taking ownership of double-clicks or drag reordering.
         .simultaneousGesture(
@@ -130,7 +136,7 @@ struct SurahRow<Subtitle: View, Detail: View, Trailing: View, Control: View, Act
                 secondaryColor: isDimmed ? Theme.labelTertiary : Theme.labelSecondary
             )
             .font(.system(size: 13, weight: titleWeight))
-            .foregroundStyle(isCurrent ? accent : (isDimmed ? Theme.labelSecondary : .primary))
+            .foregroundStyle(isCurrent ? accent : (isDimmed || !isAvailable ? Theme.labelSecondary : .primary))
             subtitle
         }
         if let titleWidth {
@@ -221,12 +227,16 @@ extension SurahRow where Subtitle == EmptyView, Detail == EmptyView, Trailing ==
 
 /// A surah's length, shown once its audio file has been read.
 struct SurahLength: View {
+    let recording: SurahRecording
     let url: URL?
     var color: Color = Theme.labelSecondary
     @Environment(\.surahLengths) private var lengths
+    @EnvironmentObject private var downloads: Downloads
     @State private var seconds: Double?
 
     var body: some View {
+        // A saved surah is read from its file, with no connection.
+        let key = TrackKey(recording), url = downloads.isSaved(key) ? downloads.savedFile(key) : url
         Text(seconds?.clockTime ?? "")
             .font(.system(size: 11.5).monospacedDigit())
             .foregroundStyle(color)
@@ -271,11 +281,14 @@ struct RowPlayButton: View {
                     Group {
                         if isCurrent {
                             PlayingBars()
-                        } else {
+                        } else if number > 0 {
                             Text(number.formatted())
                                 .font(.system(size: 13, design: .serif).monospacedDigit())
                                 .foregroundStyle(accent)
                                 .lineLimit(1)
+                        } else {
+                            // An imported recording has no surah number.
+                            Image(systemName: "waveform").font(.system(size: 12)).foregroundStyle(accent)
                         }
                     }
                     .frame(width: SurahColumns.play, height: SurahColumns.play)

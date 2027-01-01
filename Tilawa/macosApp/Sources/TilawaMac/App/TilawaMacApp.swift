@@ -20,6 +20,8 @@ struct TilawaMacApp: App {
     @State private var userLibrary: UserLibrary
     @State private var history: ListeningHistory
     @State private var nowPlaying: NowPlaying
+    @State private var downloads: Downloads
+    @State private var imports: Imports
     @State private var updater = AppUpdater()
     @State private var surahLengths = SurahLengths()
     @State private var keyMonitor: KeyMonitor
@@ -33,12 +35,25 @@ struct TilawaMacApp: App {
         // One shared-core instance for the whole app; features never build their own.
         let library = api.QuranLibrary()
         let userLibrary = UserLibrary(library: library)
-        _catalog = State(initialValue: Catalog(library: library))
+        let catalog = Catalog(library: library)
+        _catalog = State(initialValue: catalog)
         let history = ListeningHistory(library: library)
         _userLibrary = State(initialValue: userLibrary)
         _history = State(initialValue: history)
         let nowPlaying = NowPlaying(library: library, player: PlaybackController(), history: history)
         _nowPlaying = State(initialValue: nowPlaying)
+        let downloads = Downloads(library: library)
+        _downloads = State(initialValue: downloads)
+        let imports = Imports(library: library, userLibrary: userLibrary, history: history, nowPlaying: nowPlaying)
+        _imports = State(initialValue: imports)
+        catalog.imports = imports
+        // What an offline stop counts as playable without a connection.
+        nowPlaying.isSaved = { [weak downloads] item in
+            guard let downloads, item.imported == nil else { return item.imported != nil }
+            let key = TrackKey(item.recording)
+            return item.playsSavedCopy ? downloads.saved[key] != nil : downloads.isSaved(key)
+        }
+        nowPlaying.isOffline = { [weak downloads] in downloads?.isOffline == true }
 
         // Space plays and pauses, except while typing. A bare-Space menu
         // shortcut would take the space out of every search and name field.
@@ -54,12 +69,14 @@ struct TilawaMacApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(catalog: catalog, userLibrary: userLibrary, history: history, nowPlaying: nowPlaying)
+            RootView(catalog: catalog, userLibrary: userLibrary, history: history, nowPlaying: nowPlaying, downloads: downloads, imports: imports)
                 .environmentObject(router)
                 .environmentObject(catalog)
                 .environmentObject(userLibrary)
                 .environmentObject(history)
                 .environmentObject(nowPlaying)
+                .environmentObject(downloads)
+                .environmentObject(imports)
                 .environment(\.navigator, Navigator(router))
                 .environment(\.playbackActions, PlaybackActions(nowPlaying))
                 .environment(\.listeningHistory, history)
@@ -73,12 +90,12 @@ struct TilawaMacApp: App {
         .defaultSize(width: 1280, height: 800)
 
         Settings {
-            SettingsView(appearance: $appearance, updater: updater)
+            SettingsView(appearance: $appearance, updater: updater, downloads: downloads, imports: imports, router: router)
                 .onAppear(perform: applyAppearance)
                 .onChange(of: appearance) { _ in applyAppearance() }
         }
         .commands {
-            TilawaCommands(router: router, nowPlaying: nowPlaying, player: nowPlaying.player, updater: updater)
+            TilawaCommands(router: router, nowPlaying: nowPlaying, player: nowPlaying.player, updater: updater, imports: imports)
         }
     }
 

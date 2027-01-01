@@ -50,7 +50,6 @@
     <!-- Reciter Detail -->
     <string name="reciter_find_surah">البحث عن سورة</string>
     <string name="reciter_start">ابدأ</string>
-    <string name="reciter_download">تنزيل</string>
     <string name="reciter_default_badge">الافتراضي</string>
     <string name="reciter_verse_sync">مزامنة الآيات</string>
     <string name="reciter_full_audio">تلاوة كاملة</string>
@@ -258,4 +257,94 @@
         <item quantity="many">منذ %1$s يومًا</item>
         <item quantity="other">منذ %1$s يوم</item>
     </plurals>
+
+    <!-- Downloads -->
+    <string name="downloads_title">التنزيلات</string>
+    <string name="download_action">تنزيل</string>
+    <string name="download_new_version">تنزيل النسخة الجديدة</string>
+    <string name="download_remove">إزالة التنزيل</string>
+    <string name="download_pause">إيقاف مؤقت</string>
+    <string name="download_pause_action">إيقاف التنزيل مؤقتًا</string>
+    <string name="download_resume">متابعة</string>
+    <string name="download_resume_action">استئناف التنزيل</string>
+    <string name="download_cancel_action">إلغاء التنزيل</string>
+    <string name="download_allow_once">السماح هذه المرة</string>
+    <string name="download_state_queued">في الانتظار</string>
+    <string name="download_state_waiting_connection">في انتظار الاتصال</string>
+    <string name="download_waiting_wifi">في انتظار Wi-Fi</string>
+    <string name="download_state_downloading">جارٍ التنزيل</string>
+    <string name="download_state_paused">متوقف مؤقتًا</string>
+    <string name="download_state_verifying">جارٍ التحقق</string>
+    <string name="download_state_saved">تم التنزيل</string>
+    <string name="download_state_failed">تعذّر التنزيل</string>
+    <string name="download_state_blocked">المساحة غير كافية</string>
+    <string name="download_progress">%1$s من %2$s</string>
+    <string name="download_sheet_recording">تنزيل التسجيل</string>
+    <string name="download_sheet_collection">تنزيل المجموعة</string>
+    <string name="download_stat_available">متاحة</string>
+    <string name="download_stat_saved">محفوظة</string>
+    <string name="download_stat_in_progress">قيد التنزيل</string>
+    <string name="download_stat_to_get">للتنزيل</string>
+    <string name="download_wifi_only_note">عبر Wi-Fi فقط. على بيانات الجوال ينتظر التنزيل حتى تسمح به مرة.</string>
+    <string name="download_any_network_note">يستخدم Wi-Fi أو بيانات الجوال.</string>
+    <string name="download_all">تنزيل الكل (%1$s)</string>
+    <string name="download_remaining">تنزيل المتبقي (%1$s)</string>
+    <string name="download_cancel_batch">إلغاء التنزيلات</string>
+    <string name="download_remove_batch">إزالة التنزيلات…</string>
+    <plurals name="download_unavailable">
+        <item quantity="zero">%1$s سورة لم تعد في الفهرس.</item>
+        <item quantity="one">سورة واحدة لم تعد في الفهرس.</item>
+        <item quantity="two">سورتان لم تعودا في الفهرس.</item>
+        <item quantity="few">%1$s سور لم تعد في الفهرس.</item>
+        <item quantity="many">%1$s سورة لم تعد في الفهرس.</item>
+        <item quantity="other">%1$s سورة لم تعد في الفهرس.</item>
+    </plurals>
+    <plurals name="download_remove_title">
+        <item quantity="zero">إزالة %1$s تنزيل؟</item>
+        <item quantity="one">إزالة تنزيل واحد؟</item>
+        <item quantity="two">إزالة تنزيلين؟</item>
+        <item quantity="few">إزالة %1$s تنزيلات؟</item>
+        <item quantity="many">إزالة %1$s تنزيلًا؟</item>
+        <item quantity="other">إزالة %1$s تنزيل؟</item>
+    </plurals>
+    <string name="download_remove_message">يوفّر هذا %1$s على هذا الجهاز. تبقى السور في مجموعاتك وسجلّك، وتُشغَّل عبر الشبكة.</string>
+    <string name="download_remove_confirm">إزالة</string>
+    <plurals name="download_notification_title">
+        <item quantity="zero">جارٍ تنزيل %1$d سورة</item>
+        <item quantity="one">جارٍ تنزيل سورة واحدة</item>
+        <item quantity="two">جارٍ تنزيل سورتين</item>
+        <item quantity="few">جارٍ تنزيل %1$d سور</item>
+        <item quantity="many">جارٍ تنزيل %1$d سورة</item>
+        <item quantity="other">جارٍ تنزيل %1$d سورة</item>
+    </plurals>
+    <string name="downloads_summary">%1$s · %2$s</string>
+    <string name="downloads_in_progress">قيد التنزيل</string>
+    <string name="downloads_in_progress_count">%1$s قيد التنزيل</string>
+    <string name="downloads_saved">المحفوظة</string>
+    <string name="downloads_pause_all">إيقاف الكل مؤقتًا</string>
+    <string name="downloads_resume_all">استئناف الكل</string>
+    <string name="downloads_manage">إدارة</string>
+    <string name="downloads_retry_failed">إعادة محاولة ما تعذّر</string>
+    <string name="downloads_cancel_all">إلغاء كل عمليات التنزيل</string>
+    <string name="downloads_remove_all">إزالة كل التنزيلات…</string>
+    <string name="downloads_storage_settings">إعدادات التخزين</string>
+    <string name="downloads_empty_title">لا تنزيلات بعد</string>
+    <string name="downloads_empty_message">السور التي تنزّلها تُحفظ على هذا الجهاز وتُشغَّل دون اتصال.</string>
+    <string name="downloads_empty_offline">أنت غير متصل. اتصل لتنزيل السور، ثم تُشغَّل دون اتصال.</string>
+    <string name="downloads_browse">تصفّح القرّاء</string>
+    <string name="downloads_earlier_version">نسخة سابقة</string>
+    <string name="settings_storage">التخزين</string>
+    <string name="settings_storage_used">يستخدم تلاوة %1$s</string>
+    <string name="settings_storage_detail">التنزيلات %1$s · غير المكتملة %2$s · المتاح %3$s</string>
+    <string name="settings_storage_limit">حد التخزين</string>
+    <string name="settings_storage_limit_summary">يتوقف التنزيل عند بلوغ الحد، ولا يُزال الصوت المحفوظ تلقائيًا أبدًا.</string>
+    <string name="settings_storage_no_limit">بلا حد</string>
+    <string name="settings_mobile_data">التنزيل عبر بيانات الجوال</string>
+    <string name="settings_mobile_data_summary">عند الإيقاف، ينتظر التنزيل شبكة Wi-Fi ما لم تسمح به مرة.</string>
+    <string name="player_not_downloaded">%1$s غير منزَّلة</string>
+    <string name="player_offline">أنت غير متصل.</string>
+    <string name="player_could_not_connect">تعذّر الاتصال.</string>
+    <string name="player_saved_in_queue">المحفوظ على هذا الجهاز من سور هذه القائمة: %1$s من %2$s.</string>
+    <string name="player_skip">تخطي</string>
+    <string name="player_play_downloaded">تشغيل المنزَّل</string>
 </resources>

@@ -9,6 +9,8 @@ struct RootView: View {
     let userLibrary: UserLibrary
     let history: ListeningHistory
     let nowPlaying: NowPlaying
+    let downloads: Downloads
+    let imports: Imports
     @EnvironmentObject private var router: AppRouter
     @Environment(\.layoutDirection) private var layoutDirection
 
@@ -30,6 +32,10 @@ struct RootView: View {
             } message: {
                 Text("Tilawa can send crash reports and anonymous launch counts, with your Mac’s model and macOS version, so problems get fixed. They never include what you listen to or search for. You can change this in Settings.")
             }
+            .presentsImports(imports)
+            .sheet(isPresented: Binding(get: { router.downloading != nil }, set: { if !$0 { router.downloading = nil } })) {
+                if let reciter = router.downloading { ReciterDownloadSheet(reciter: reciter) }
+            }
             .tint(accent.color)
             .environment(\.tilawaAccent, accent.color)
             .onChange(of: accent) { _ in nowPlaying.player.refreshArtwork() }
@@ -38,8 +44,13 @@ struct RootView: View {
                 if let session = history.newestUnfinished(in: catalog) {
                     nowPlaying.restore(session, from: catalog)
                 }
+                // Transfers a quit interrupted pick up their surahs again.
+                downloads.attach(catalog)
             }
-            .onReceive(nowPlaying.$showsLens.removeDuplicates()) { barHeight = PlayerBar.height(showsLens: $0) }
+            // The offline stop takes the lens's slot, so the bar is as tall for either.
+            .onReceive(
+                nowPlaying.$showsLens.combineLatest(nowPlaying.$offlineStop).map { $0 || $1 != nil }.removeDuplicates()
+            ) { barHeight = PlayerBar.height(showsLens: $0) }
             .task {
                 if Bundle.main.object(forInfoDictionaryKey: "CFBundleIconFile") == nil,
                    let url = Bundle.module.url(forResource: "AppIcon", withExtension: "icns") {
@@ -108,6 +119,8 @@ struct RootView: View {
             userLibrary: userLibrary,
             history: history,
             nowPlaying: nowPlaying,
+            downloads: downloads,
+            imports: imports,
             navigator: Navigator(router),
             playback: PlaybackActions(nowPlaying)
         )
@@ -243,6 +256,8 @@ private struct PlayerBarHost: View {
     let userLibrary: UserLibrary
     let history: ListeningHistory
     let nowPlaying: NowPlaying
+    let downloads: Downloads
+    let imports: Imports
     let navigator: Navigator
     let playback: PlaybackActions
 
@@ -254,6 +269,8 @@ private struct PlayerBarHost: View {
             .environmentObject(userLibrary)
             .environmentObject(history)
             .environmentObject(nowPlaying)
+            .environmentObject(downloads)
+            .environmentObject(imports)
             .environment(\.navigator, navigator)
             .environment(\.playbackActions, playback)
             .environment(\.listeningHistory, history)
@@ -313,6 +330,13 @@ private struct DetailRoot: View {
                     query: searchStore.query(for: .history)
                 )
                 .persistentDestination(isActive: destination == .history)
+            }
+            if visited.contains(.downloads) || destination == .downloads {
+                DownloadsView().persistentDestination(isActive: destination == .downloads)
+            }
+            if visited.contains(.imports) || destination == .imports {
+                ImportsView(query: searchStore.query(for: .imports), clearSearch: { searchStore.clear(.imports) })
+                    .persistentDestination(isActive: destination == .imports)
             }
             if case .collection(let id) = destination {
                 CollectionView(
@@ -393,6 +417,8 @@ private struct DetailRoot: View {
         case .home: String(localized: "Home")
         case .reciters: String(localized: "Reciters")
         case .history: String(localized: "History")
+        case .downloads: String(localized: "Downloads")
+        case .imports: String(localized: "Imports")
         case .collection: currentCollection?.title ?? ""
         }
     }
@@ -410,6 +436,9 @@ private struct DetailRoot: View {
         }
         if destination == .history {
             historyToolbar(historyEmpty: historyEmpty)
+        }
+        if destination == .imports {
+            ToolbarSearchItem(text: searchStore.binding(for: .imports), prompt: "Search imports")
         }
         if case .collection(let id) = destination, let currentCollection {
             collectionToolbar(id: id, collection: currentCollection)

@@ -18,11 +18,13 @@ Listening is the application. A persistent player bar runs on every screen. It o
 
 A personal library surrounds the player: recently played with resume, and collections with favorites.
 
-**Scope change, 2026-11-23.** The product owner dropped offline downloads and the read-along reader (the text viewer, with its focus mode) from version 1. Ayah bookmarks went with the reader, since a bookmark opens the reader. All three are listed under Later features. Streaming is the only playback source in version 1.
+**Scope change, 2026-11-23.** The product owner dropped offline downloads and the read-along reader (the text viewer, with its focus mode) from version 1. Ayah bookmarks went with the reader, since a bookmark opens the reader. All three are listed under Later features. Streaming was the only playback source until downloads returned on 2026-12-28.
 
 **Scope change, 2026-12-25.** The product owner scheduled the read-along reader ahead of P11 and T8, and it is built on all five platforms on the `feat/quran-reader` branch. It follows whole āyāt under Hafs recordings and opens the way the queue does. The [reader research](research/quran-text-reader.md#what-every-design-keeps) holds its behaviour. Downloads, āyah bookmarks and the old focus-mode screen stay later features.
 
-**Scope change, 2026-12-14.** The product owner removed Shuffle from every platform. A Download button takes its place as a disabled placeholder until [offline listening](ROADMAP.md#p9-offline-listening) arrives.
+**Scope change, 2026-12-28.** The product owner took offline downloads (P9) and YouTube import ahead of P11 and T8. Downloads are built on all five platforms and import on macOS, Windows and Linux, on the `feat/offline-downloads` branch. **YouTube import stays desktop only.** Android and iOS will not get it: the helper is a desktop process, and neither store accepts a YouTube downloader. The [downloads](../design/offline-downloads.md) and [import](../design/youtube-import.md) designs hold the behaviour. Āyah bookmarks and the old focus-mode screen stay later features.
+
+**Scope change, 2026-12-14.** The product owner removed Shuffle from every platform. A Download button takes its place, and works since [offline listening](ROADMAP.md#p9-offline-listening) was built.
 
 The [listening-first decision](decisions/listening-first.md) keeps social features, engagement counters, tafsir suites and unrelated utilities outside v1. Listening requires no account.
 
@@ -31,7 +33,7 @@ The [listening-first decision](decisions/listening-first.md) keeps social featur
 - Build the five canonical library screens and the persistent player bar as one connected library, with General settings for appearance.
 - Prioritize audio playback and the functionality around it: fast startup, playback lifecycle, native system controls, queue and continuous surah navigation.
 - The bundled Quran text supplies ayah counts, timing validation and the reader.
-- The reader follows whole āyāt only. Defer downloads, fixed-page Mushaf rendering, translations and tafsir. Discard word-level sync permanently.
+- The reader follows whole āyāt only. Defer fixed-page Mushaf rendering, translations and tafsir. Discard word-level sync permanently.
 
 ## Audience and user needs
 
@@ -94,7 +96,7 @@ Decided 2026-12-05.
 
 ## Canonical information architecture
 
-Tilawa has one persistent player and four library destinations. The listening chain is the primary path.
+Tilawa has one persistent player and its library destinations. The listening chain is the primary path.
 
 ```text
 Persistent player bar  (present on every screen)
@@ -104,6 +106,8 @@ Library
 ├── Reciters                     ← the whole catalog, searchable and filterable
 │   └── Reciter                  ← a tab per riwayah, its recordings in chips, every surah listed
 ├── History
+├── Downloads                    ← saved surahs and running transfers, playable offline
+├── Imports                      ← private recordings from YouTube links (desktop only)
 └── Collections
     ├── Favorites                ← pinned, always present
     └── User collections         ← reorderable and renamable
@@ -220,7 +224,7 @@ Content:
 
 - Title bar with Back and a trailing surah search field (the cover carries the reciter's name). The search filters the open tab and accepts a surah number.
 - A cover with the reciter's Arabic name in gold calligraphy, then the reciter's name in the interface language and a line with the country and the birth and death years.
-- The favorite star, which keeps the reciter in Favorites and removes them again, then Start, which starts the open tab's recording at its first available surah and queues the rest, then a round Download icon button, disabled until downloads exist (2026-12-14).
+- The favorite star, which keeps the reciter in Favorites and removes them again, then Start, which starts the open tab's recording at its first available surah and queues the rest, then a round Download icon button that saves the open recording for offline listening.
 - One tab per riwayah, named by its narrator with the reader beneath it: Ḥafṣ, ʿan ʿĀṣim. The tab shows nothing else (updated 2026-12-11).
 - Under the tabs, a chip for each of the open riwayah's recordings, by style. A riwayah with one recording shows no chips.
 - The tabs scroll with the page. Switching riwayah or recording keeps the page at its current scroll position when space permits. Arrow keys move between them. On Windows and Linux, tabs wrap to keep every riwayah visible. On macOS, they scroll sideways with a fade at the edge where more tabs lie beyond it.
@@ -283,7 +287,7 @@ Content:
 - Title and a filter field.
 - Hero with a collection icon (a star for Favorites), a collection kicker, the name and a metadata line: item count, reciter count and, for user collections, the last update.
 - Items join a collection from any surah row's actions menu: Add to Favorites, or Add to Collection with a New Collection choice.
-- Actions: play all, a round Download icon button (disabled until downloads exist), and, for a user collection, edit (rename or delete).
+- Actions: play all, a round Download icon button for its catalog surahs, and, for a user collection, edit (rename or delete).
 - In Favorites, a Reciters section above the recitations lists favorite reciters, newest first. Each opens the reciter's page, and its star removes the reciter.
 - A recitations list, without a table header, whose rows show the surah number (which becomes the play/pause control on hover) and follow the canonical column order shared with the reciter surah list: Surah, Reciter, Riwayah, Recording, Āyāt, Time, and (in Favorites) Added last. On narrow Windows collection pages, riwayah, recording and āyah count move below the names. When the list is narrow, the surah name keeps its room first and the reciter truncates; an Arabic name that cannot fit whole is left out.
 - Favorites and user collections keep a manual order and reorder by dragging or with Move Up and Move Down (Favorites added 2026-12-11). A new favorite lands at the top of Favorites, and a new item at the end of a user collection. Edits and reordering keep the list at the current scroll position when space permits.
@@ -296,6 +300,7 @@ All three desktop apps use this column order, headerless rows and manual Favorit
 - Appearance offers System, Light and Dark.
 - Accent offers System, Green and Gold, using the design's Tweaks palette for the custom colors.
 - Both preferences default to System, apply immediately and persist across launches. On macOS, open Settings from the Tilawa menu or press ⌘,.
+- Storage shows what Tilawa uses, a limit for downloads, whether they may use a metered or mobile connection, and, on desktop, the imports and their removable tools.
 - Share crash reports under Privacy covers crashes, release sessions and time to first audio. Explain that app and OS versions accompany reports. Consent and withdrawal take effect immediately.
 - A build that can send reports asks once, on first launch: "Share Crash Reports?" with Share and Don't Share, neither preselected. Dismissing the question counts as Don't Share. A build without a report destination never asks and shows no setting.
 - Reports never include what the listener plays or searches for, the device or host name, the time zone or the locale.
@@ -398,7 +403,7 @@ The canonical macOS direction is the Claude Design project [Tilawa macOS design 
 
 The Reciter screen (2026-12-09) supersedes the Reciter detail and Recording edition frames.
 
-The built reader follows the [chosen design](research/quran-text-reader.md#chosen-design), not the Reader frames. The Reader, Reader focus mode, Downloads, Settings — Audio, Settings — Reading, the āyah-bookmark section of Favorites and every offline column are later-feature references. General settings uses the Appearance and Accent options from Tweaks.
+The built reader follows the [chosen design](research/quran-text-reader.md#chosen-design), not the Reader frames. The Reader, Reader focus mode, Settings — Audio, Settings — Reading and the āyah-bookmark section of Favorites are later-feature references. Downloads and its offline states follow the [built design](../design/offline-downloads.md). General settings uses the Appearance and Accent options from Tweaks.
 
 The macOS implementation is the living behavioral reference. This product document wins when a mockup conflicts with an accepted product decision.
 
@@ -616,7 +621,7 @@ These boxes track evidence across all five platforms for P11. See the [product p
 
 ## Later features
 
-See the [prioritized roadmap](ROADMAP.md) for playback controls, offline listening, reading and research questions. Defer their controls, models and infrastructure until P11 and T8 pass. Fix v1 correctness and data-loss risks as needed.
+See the [prioritized roadmap](ROADMAP.md) for playback controls, reading and research questions. Defer their controls, models and infrastructure until P11 and T8 pass. Fix v1 correctness and data-loss risks as needed.
 
 ## Explicitly outside version 1
 

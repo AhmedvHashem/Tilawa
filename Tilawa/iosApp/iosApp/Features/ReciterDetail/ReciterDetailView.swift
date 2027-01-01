@@ -176,13 +176,19 @@ struct ReciterDetailView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("reciter_detail_start")
 
-                    GlassCircleIconButton(
-                        systemName: "arrow.down.circle",
-                        label: "Download",
-                        onDarkStage: true
-                    ) {}
-                    .disabled(true)
-                    .opacity(0.45)
+                    DownloadButton(
+                        title: "Download this recording",
+                        detail: queue.first.map { "\($0.edition.riwayah.displayName) · \($0.edition.recordingName)" },
+                        items: queue
+                    ) { isComplete, open in
+                        GlassCircleIconButton(
+                            systemName: isComplete ? "checkmark.circle.fill" : "arrow.down.circle",
+                            label: isComplete ? "Downloaded" : "Download",
+                            foreground: isComplete ? stageAccent : .white,
+                            onDarkStage: true,
+                            action: open
+                        )
+                    }
                 }
             }
             .padding(.top, 14)

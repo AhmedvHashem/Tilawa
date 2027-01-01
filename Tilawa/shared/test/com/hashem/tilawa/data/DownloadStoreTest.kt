@@ -3,21 +3,114 @@ package com.hashem.tilawa.data
 import com.hashem.tilawa.data.local.Document
 import com.hashem.tilawa.domain.model.DownloadRecord
 import com.hashem.tilawa.domain.model.DownloadStatus
-import com.hashem.tilawa.domain.model.RecordingIdentity
+import com.hashem.tilawa.domain.model.VerseTiming
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Stands in for a file on disk: what one store writes, the next store reads. */
 private class FakeDocument(private var text: String? = null) : Document {
+    var writes = 0
+    /** Stands in for a full disk. */
+    var refuses = false
     override fun read(): String? = text
-    override fun write(text: String) {
+    override fun write(text: String): Boolean {
+        if (refuses) return false
+        writes++
         this.text = text
+        return true
+    }
+    override fun delete() {
+        text = null
     }
 }
 
 class DownloadStoreTest {
+    private val timings = mutableMapOf<String, FakeDocument>()
+
+    private fun DocumentDownloadStore(document: Document) =
+        DocumentDownloadStore(document) { name -> timings.getOrPut(name) { FakeDocument() } }
+
+    private fun saved(chapterId: Int, checksum: Char, startMs: Long) = DownloadRecord(
+        editionId = 101,
+        chapterId = chapterId,
+        status = DownloadStatus.DOWNLOADED,
+        localPath = "audio/$chapterId.mp3",
+        checksumSha256 = checksum.toString().repeat(64),
+        byteCount = 42,
+        timing = listOf(VerseTiming(1, startMs, startMs + 5)),
+    )
+
+    @Test
+    fun `timing stays out of the document that every change rewrites`() {
+        val document = FakeDocument()
+        val store = DocumentDownloadStore(document)
+        store.set(saved(1, 'a', startMs = 70))
+        // Saved again as it was: the timing it shares with itself stays.
+        store.set(saved(1, 'a', startMs = 70))
+
+        assertFalse("startMs" in document.read().orEmpty())
+        val reopened = DocumentDownloadStore(document)
+        val record = reopened.record(101, 1)
+        assertTrue(record.hasTiming)
+        assertEquals(70, reopened.timing(record)?.single()?.startMs)
+
+        // Another version brings its own, and the earlier one's goes.
+        reopened.set(saved(1, 'b', startMs = 90))
+        assertEquals(90, reopened.timing(reopened.record(101, 1))?.single()?.startMs)
+        assertEquals(1, timings.values.count { it.read() != null })
+    }
+
+    @Test
+    fun `a record the disk refuses leaves the earlier version and its timing`() {
+        val document = FakeDocument()
+        val store = DocumentDownloadStore(document)
+        assertTrue(store.set(saved(1, 'a', startMs = 70)))
+
+        fun assertEarlierStands() {
+            for (reader in listOf(store, DocumentDownloadStore(document))) {
+                val record = reader.record(101, 1)
+                assertEquals("a".repeat(64), record.checksumSha256)
+                assertEquals(70, reader.timing(record)?.single()?.startMs)
+            }
+        }
+        document.refuses = true
+        assertFalse(store.set(saved(1, 'b', startMs = 90)))
+        assertEarlierStands()
+        assertEquals(1, timings.values.count { it.read() != null }, "The refused version's timing goes too")
+
+        document.refuses = false
+        timings.values.forEach { it.refuses = true }
+        assertFalse(store.set(saved(1, 'b', startMs = 90)))
+        assertEarlierStands()
+    }
+
+    @Test
+    fun `a record saved with its timing inside still has it`() {
+        val inline = """[{"editionId":101,"chapterId":1,"status":"DOWNLOADED","timing":[{"verseNumber":1,"startMs":7,"endMs":9}]}]"""
+        val store = DocumentDownloadStore(FakeDocument(inline))
+        val record = store.record(101, 1)
+        assertTrue(record.hasTiming)
+        assertEquals(7, store.timing(record)?.single()?.startMs)
+    }
+
+    @Test
+    fun `any number of records leave in one write`() {
+        val document = FakeDocument()
+        val store = DocumentDownloadStore(document)
+        (1..5).forEach { store.set(saved(it, 'a', startMs = 0)) }
+        val writes = document.writes
+
+        store.remove(store.all().filter { it.chapterId != 3 })
+        assertEquals(writes + 1, document.writes)
+        assertEquals(listOf(3), DocumentDownloadStore(document).all().map { it.chapterId })
+        assertEquals(1, timings.values.count { it.read() != null })
+
+        store.remove(emptyList())
+        assertEquals(writes + 1, document.writes)
+    }
+
     @Test
     fun `download metadata survives a new store instance`() {
         val document = FakeDocument()
@@ -33,55 +126,6 @@ class DownloadStoreTest {
         DocumentDownloadStore(document).set(expected)
 
         assertEquals(expected, DocumentDownloadStore(document).record(101, 1))
-    }
-
-    @Test
-    fun `missing or corrupt file clears durable metadata`() {
-        val store: DownloadStore = InMemoryDownloadStore()
-        store.set(
-            DownloadRecord(
-                editionId = 101,
-                chapterId = 1,
-                status = DownloadStatus.DOWNLOADED,
-                localPath = "file:///path/001.mp3",
-                checksumSha256 = "a".repeat(64),
-                byteCount = 42,
-            )
-        )
-
-        val result = store.reconcile(101, 1, fileExists = false, actualChecksumSha256 = null, actualByteCount = null)
-
-        assertEquals(DownloadStatus.NOT_DOWNLOADED, result.status)
-        assertNull(store.record(101, 1).localPath)
-    }
-
-    @Test
-    fun `reconciliation requires complete matching integrity and identity metadata`() {
-        val document = FakeDocument()
-        val store = DocumentDownloadStore(document)
-        val ready = DownloadRecord(101, 1, DownloadStatus.DOWNLOADED,
-            "file:///001.mp3", "a".repeat(64), 42,
-            RecordingIdentity("mp3quran.net", 101, 1, 1, "Murattal", "revision-1"))
-        store.set(ready)
-        assertEquals(listOf(ready), DocumentDownloadStore(document).all())
-        assertEquals(ready, store.reconcile(101, 1, true, "a".repeat(64), 42))
-        for (bad in listOf(ready.copy(checksumSha256 = null), ready.copy(byteCount = 0),
-            ready.copy(identity = null), ready.copy(identity = ready.identity!!.copy(editionId = 102)),
-            ready.copy(checksumSha256 = "b".repeat(64)), ready.copy(byteCount = 43))) {
-            store.set(bad)
-            assertEquals(DownloadStatus.NOT_DOWNLOADED, store.reconcile(101, 1, true, "a".repeat(64), 42).status)
-        }
-        assertEquals(emptyList(), DocumentDownloadStore(document).all())
-    }
-
-    @Test
-    fun `abandoned transfer becomes retryable after restart`() {
-        val document = FakeDocument()
-        DocumentDownloadStore(document).set(DownloadRecord(101, 1, DownloadStatus.DOWNLOADING))
-        val restarted = DocumentDownloadStore(document)
-        assertEquals(DownloadStatus.DOWNLOADING, restarted.all().single().status)
-        assertEquals(DownloadStatus.FAILED, restarted.reconcile(101, 1, false, null, null).status)
-        assertEquals(DownloadStatus.FAILED, DocumentDownloadStore(document).record(101, 1).status)
     }
 
     @Test
@@ -108,7 +152,7 @@ class DownloadStoreTest {
         assertEquals(DownloadStatus.FAILED, reopened.record(102, 1).status)
         assertEquals(DownloadStatus.NOT_DOWNLOADED, reopened.record(101, 2).status)
 
-        reopened.remove(101, 1)
+        reopened.remove(listOf(reopened.record(101, 1)))
         assertEquals(1, DocumentDownloadStore(document).all().size)
     }
 

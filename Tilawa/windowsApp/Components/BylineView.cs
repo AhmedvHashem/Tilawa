@@ -68,15 +68,16 @@ public sealed partial class BylineView : Grid
             var name = reciter.DisplayName;
             if (_reciterLinkText.Text != name) _reciterLinkText.Text = name;
             AutomationProperties.SetName(_reciterLink, name);
-            _reciterLink.Visibility = Visibility.Visible;
+            _reciterLink.Visibility = _dot.Visibility = Visibility.Visible;
             _reciterText.Visibility = Visibility.Collapsed;
         }
         else
         {
-            var name = recording.DisplayReciterName;
+            var name = catalog.ReciterName(recording);
             if (_reciterText.Text != name) _reciterText.Text = name;
             _reciterLink.Visibility = Visibility.Collapsed;
-            _reciterText.Visibility = Visibility.Visible;
+            // An import with no reciter shows only its kind, with no dot before it.
+            _reciterText.Visibility = _dot.Visibility = name.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         var edition = catalog.Edition(recording);

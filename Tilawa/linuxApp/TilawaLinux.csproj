@@ -12,20 +12,17 @@
 
   <ItemGroup>
     <Using Include="Tilawa.Core.Domain.Model" />
+    <!-- Downloads and imports: the code Windows and Linux share. It reads interface text through L. -->
+    <Compile Include="../desktopShared/**/*.cs" Link="Shared/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Using Include="Tilawa.Desktop" />
+    <Using Include="Tilawa.Linux.L" Alias="L" />
     <PackageReference Include="GirCore.Adw-1" Version="0.8.1" />
     <PackageReference Include="GirCore.GstPbutils-1.0" Version="0.8.1" />
     <PackageReference Include="Tilawa.Core" Version="0.2.0" />
     <!-- Opt-in crash reports and release health (Diagnostics.cs). -->
     <PackageReference Include="Sentry" Version="7.0.1" />
     <Content Include="icons\**\*;fonts\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../design/fonts/TilawaRuqaaInk-Regular.ttf" Link="fonts/TilawaRuqaaInk-Regular.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../design/fonts/OFL.txt" Link="fonts/TilawaRuqaaInk-OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../design/fonts/surah-name-v4.ttf" Link="fonts/surah-name-v4.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../design/fonts/surah-name-v4-NOTICE.txt" Link="fonts/surah-name-v4-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../design/fonts/uthmanic_hafs_v20.ttf" Link="fonts/uthmanic_hafs_v20.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../design/fonts/uthmanic_hafs_v20-NOTICE.txt" Link="fonts/uthmanic_hafs_v20-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(IntermediateOutputPath)tilawa.gresource" TargetPath="tilawa.gresource" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <ThemeSource Include="../../design/linux/style.css" />
   </ItemGroup>
 
   <!-- `-p:SentryDsn=...` lets this build send reports; without it Tilawa never asks. -->
@@ -45,9 +42,9 @@
   </ItemGroup>
 
   <Target Name="CompileGResource" BeforeTargets="PrepareForBuild"
-          Inputs="tilawa.gresource.xml;layout.css;@(ThemeSource)"
+          Inputs="tilawa.gresource.xml;layout.css;style.css"
           Outputs="$(IntermediateOutputPath)tilawa.gresource">
     <MakeDir Directories="$(IntermediateOutputPath)" />
-    <Exec Command="glib-compile-resources --sourcedir=. --sourcedir=../../design/linux --target=&quot;$(IntermediateOutputPath)tilawa.gresource&quot; tilawa.gresource.xml" />
+    <Exec Command="glib-compile-resources --sourcedir=. --target=&quot;$(IntermediateOutputPath)tilawa.gresource&quot; tilawa.gresource.xml" />
   </Target>
 </Project>

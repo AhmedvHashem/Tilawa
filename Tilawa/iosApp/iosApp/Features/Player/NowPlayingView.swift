@@ -683,33 +683,58 @@ private struct NowPlayingContent: View {
         }
     }
 
+    /// Why playback stopped, with Retry. At a surah that isn't saved and couldn't be streamed it
+    /// also says how much of the queue is saved, and offers to skip it or carry on with those.
     private func errorBanner(message: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle")
-                .font(.body.weight(.medium))
-            Text(message)
-                .font(.footnote)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                TilawaHaptics.impact(.medium)
-                nowPlaying.retry()
-            } label: {
-                Text("Retry")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color(hex: 0x121315))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                    .background(.white, in: Capsule())
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
+        let stop = nowPlaying.offlineStop
+        return VStack(alignment: .trailing, spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: stop == nil ? "exclamationmark.triangle" : "wifi.slash")
+                    .font(.body.weight(.medium))
+                Text(verbatim: stop.map(Self.words) ?? message)
+                    .font(.footnote)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if stop == nil { bannerButton("Retry", action: nowPlaying.retry) }
             }
-            .buttonStyle(.plain)
+            if let stop {
+                HStack(spacing: 8) {
+                    bannerButton("Retry", action: nowPlaying.retry)
+                    if nowPlaying.nextItem != nil { bannerButton("Skip", action: nowPlaying.nextSurah) }
+                    if stop.saved > 0 { bannerButton("Play Downloaded", action: nowPlaying.playDownloaded) }
+                }
+            }
         }
+        .accessibilityElement(children: .contain)
         .foregroundStyle(Color(hex: 0xFFB0AA))
         .padding(.vertical, 4)
         .padding(.leading, 14)
         .padding(.trailing, 6)
         .background(Color(hex: 0xFF6961).opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private static func words(_ stop: NowPlaying.OfflineStop) -> String {
+        [
+            String(localized: "\(stop.title) isn’t downloaded"),
+            (stop.isOffline ? String(localized: "You’re offline.") : String(localized: "Could not connect.")) + " "
+                + String(localized: "\(stop.saved) of \(stop.total) surahs in this queue are saved on this device.").localizedDigits,
+        ].joined(separator: " · ")
+    }
+
+    private func bannerButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button {
+            TilawaHaptics.impact(.medium)
+            action()
+        } label: {
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color(hex: 0x121315))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(.white, in: Capsule())
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// Repeat by Previous and the star by Next flank the transport, in secondary weight.

@@ -298,7 +298,7 @@ public sealed partial class VirtualHistoryRow : Grid, IVirtualRow
         if (model.IsAvailable)
         {
             if (_riwayahTagText.Text != model.Riwayah) _riwayahTagText.Text = model.Riwayah;
-            _riwayahTag.Visibility = Visibility.Visible;
+            _riwayahTag.Visibility = model.Riwayah.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             _unavailableText.Visibility = Visibility.Collapsed;
         }
         else

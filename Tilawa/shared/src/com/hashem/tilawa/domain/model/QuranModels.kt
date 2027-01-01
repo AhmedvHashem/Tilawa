@@ -202,6 +202,10 @@ data class DownloadRecord(
     val timing: List<VerseTiming>? = null,
     val failureMessage: String? = null,
     val provider: String = identity?.provider ?: DEFAULT_PROVIDER,
+    /** The names the surah was saved under, so Downloads lists and plays it without the catalog. */
+    val recording: SurahRecording? = null,
+    /** Whether the surah was saved with its timing. A stored record keeps [timing] in a document of its own. */
+    val hasTiming: Boolean = timing != null,
 )
 
 enum class QuranErrorCode { NETWORK, EDITION_NOT_FOUND, SURAH_UNAVAILABLE }

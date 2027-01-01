@@ -25,8 +25,8 @@ python3 Tilawa/scripts/generate_tokens.py
 The stdlib generator cross-checks `design/tokens.json` against [Theme.swift](../Tilawa/macosApp/Sources/TilawaMac/DesignSystem/Theme.swift) and [Home.dc.html](macOS/Home.dc.html), verifies WCAG contrast thresholds, and emits:
 
 - [design/tokens.css](tokens.css) — shared multi-platform CSS custom properties for Claude Design / web spec boards.
-- [design/windows/TilawaTokens.xaml](windows/TilawaTokens.xaml) — WinUI 3 `ResourceDictionary` with `Light`, `Dark`, and `HighContrast` `ThemeDictionaries`. All three define the same keys; HighContrast maps every `*Color` and brush to `SystemColor*`. `TilawaAccentSoft/Wash/BorderBrush` tint the live `SystemAccentColor` family, so selected rows and pills follow the user's accent. Green or Gold overrides that family at startup.
-- [design/linux/style.css](linux/style.css) — GTK 4 / libadwaita variables, accent classes (`window.tilawa-accent-green`, `window.tilawa-accent-gold`) and domain widget classes. `Adw.Application` loads the stylesheet from its resource base path. GTK 4.20+ media queries apply dark mode and high contrast independently.
+- [Tilawa/windowsApp/Themes/TilawaTokens.xaml](../Tilawa/windowsApp/Themes/TilawaTokens.xaml) — WinUI 3 `ResourceDictionary` with `Light`, `Dark`, and `HighContrast` `ThemeDictionaries`. All three define the same keys; HighContrast maps every `*Color` and brush to `SystemColor*`. `TilawaAccentSoft/Wash/BorderBrush` tint the live `SystemAccentColor` family, so selected rows and pills follow the user's accent. Green or Gold overrides that family at startup.
+- [Tilawa/linuxApp/style.css](../Tilawa/linuxApp/style.css) — GTK 4 / libadwaita variables, accent classes (`window.tilawa-accent-green`, `window.tilawa-accent-gold`) and domain widget classes. `Adw.Application` loads the stylesheet from its resource base path. GTK 4.20+ media queries apply dark mode and high contrast independently.
 
 ---
 

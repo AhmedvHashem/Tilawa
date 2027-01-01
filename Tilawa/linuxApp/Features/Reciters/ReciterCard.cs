@@ -9,7 +9,8 @@ internal sealed record ReciterCardActions(
     NowPlaying NowPlaying,
     Func<CatalogKey, EditionInfo?> Edition,
     Action<CatalogKey, EditionInfo?> Open,
-    Action<Action> ChangeLibrary);
+    Action<Action> ChangeLibrary,
+    Action<Gtk.Widget, ReciterInfo> Download);
 
 /// <summary>A reciter card that grids and Home bind and rebind. Cards hold their actions weakly, so the host owns them.</summary>
 internal sealed class ReciterCard
@@ -95,7 +96,8 @@ internal sealed class ReciterCard
             {
                 item(m, edition.Available.Count == 114 ? L.T("Play Complete Muṣḥaf") : L.T("Start"),
                     () => host.NowPlaying.Play(host.Catalog.Queue(edition)));
-                m.Append(L.T("Download"), "context.download"); // A placeholder: no such action, so it shows disabled.
+                // The card anchors a popover that asks which recording before anything transfers.
+                item(m, L.T("Download…"), () => { if (cardState.Actions.TryGetTarget(out var target)) target.Download(Root, reciter); });
             }
         });
         Root.AddOverlay(controls);

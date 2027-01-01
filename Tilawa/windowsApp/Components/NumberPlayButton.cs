@@ -80,7 +80,8 @@ public sealed partial class NumberPlayButton : Button
 
     public void SetNumber(int number)
     {
-        var text = L.Number(number);
+        // An import has no surah number.
+        var text = number > 0 ? L.Number(number) : "♪";
         if (_number.Text != text) _number.Text = text;
         Refresh();
     }

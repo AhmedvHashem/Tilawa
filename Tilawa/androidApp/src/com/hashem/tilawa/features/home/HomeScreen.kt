@@ -50,6 +50,7 @@ import com.hashem.tilawa.designsystem.LocalMiniPlayerInset
 import com.hashem.tilawa.designsystem.RelativeTimeFormatter
 import com.hashem.tilawa.designsystem.TilawaIcons
 import com.hashem.tilawa.designsystem.displayName
+import com.hashem.tilawa.designsystem.displayRecording
 import com.hashem.tilawa.designsystem.displayStyle
 import com.hashem.tilawa.designsystem.formatNumber
 import com.hashem.tilawa.designsystem.isArabicUi
@@ -209,9 +210,11 @@ fun HomeScreen(
 
                             SurahRow(
                                 chapterId = rec.chapterId,
+                                downloadRecording = item?.recording ?: rec,
                                 title = title,
                                 arabicSecondaryTitle = chapter?.secondaryName(isArabic),
                                 subtitle = "${catalog.reciterName(rec, isArabic)} · ${rec.displayStyle(isArabic)}",
+                                moreSubject = "$title, ${catalog.reciterName(rec, isArabic)}, ${rec.displayRecording(isArabic)}",
                                 isAvailable = isAvailable,
                                 isFavorite = userLibrary.isFavorite(rec),
                                 isCurrent = currentRecording?.sameTrack(rec) == true,
@@ -268,9 +271,11 @@ fun HomeScreen(
 
                                 SurahRow(
                                     chapterId = rec.chapterId,
+                                    downloadRecording = item?.recording ?: rec,
                                     title = title,
                                     arabicSecondaryTitle = chapter?.secondaryName(isArabic),
                                     subtitle = "${catalog.reciterName(rec, isArabic)} · ${rec.displayStyle(isArabic)}",
+                                    moreSubject = "$title, ${catalog.reciterName(rec, isArabic)}, ${rec.displayRecording(isArabic)}",
                                     isCurrent = isCurrent,
                                     isAvailable = isAvailable,
                                     audioUrl = item?.audioUrl,
@@ -432,6 +437,7 @@ private fun FeaturedReciterCard(
     val preferred = catalog.preferredEdition(reciter)
     ReciterCard(
         reciter = reciter,
+        catalog = catalog,
         stylesSummary = catalog.styles(reciter, isArabic),
         hasSync = catalog.hasSync(reciter),
         isFavorite = isFavorite,

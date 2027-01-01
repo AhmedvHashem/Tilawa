@@ -48,14 +48,14 @@ internal sealed class RecitersPage : IDisposable
     /// <param name="openReciter">Routes to a reciter with the card's resolved recording.</param>
     /// <param name="clearSearch">Clears the window's search text for this page.</param>
     public RecitersPage(Catalog catalog, UserLibrary userLibrary, NowPlaying nowPlaying, Action<CatalogKey, EditionInfo?> openReciter,
-        Action<Action> changeLibrary, Action retry, Action clearSearch)
+        Action<Action> changeLibrary, Action retry, Action clearSearch, Action<Gtk.Widget, ReciterInfo> download)
     {
         this.catalog = catalog;
         this.userLibrary = userLibrary;
         this.retry = retry;
         this.clearSearch = clearSearch;
         viewModel = new RecitersViewModel(catalog.MatchingEditions);
-        cardActions = new ReciterCardActions(catalog, userLibrary, nowPlaying, CardEdition, openReciter, changeLibrary);
+        cardActions = new ReciterCardActions(catalog, userLibrary, nowPlaying, CardEdition, openReciter, changeLibrary, download);
         Root.Vexpand = true;
         var weakSelf = new WeakReference<RecitersPage>(this);
         collectionsChanged = () => { if (weakSelf.TryGetTarget(out var self)) self.RefreshFavorites(); };

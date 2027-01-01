@@ -4,6 +4,8 @@ import UIKit
 /// Settings sheet presented from Home's gear button (or iPad sidebar):
 /// Appearance, Accent color (live), Language shortcut to iOS Settings, Privacy (DSN-gated), and About.
 struct SettingsView: View {
+    /// Opened for a download that ran out of room.
+    var showsStorage = false
     @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.system
     @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
     @AppStorage(Diagnostics.consentKey) private var shareDiagnostics: Bool?
@@ -11,73 +13,78 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Appearance") {
-                    Picker("Appearance", selection: $appearance) {
-                        ForEach(AppearanceChoice.allCases, id: \.self) { choice in
-                            Text(choice.title).tag(choice)
+            ScrollViewReader { scroll in
+                Form {
+                    Section("Appearance") {
+                        Picker("Appearance", selection: $appearance) {
+                            ForEach(AppearanceChoice.allCases, id: \.self) { choice in
+                                Text(choice.title).tag(choice)
+                            }
                         }
-                    }
 
-                    HStack {
-                        Text("Accent color")
-                        Spacer()
-                        HStack(spacing: 4) {
-                            ForEach(AccentChoice.allCases, id: \.self) { choice in
-                                AccentSwatch(choice: choice, isSelected: accent == choice) {
-                                    TilawaHaptics.impact(.light)
-                                    accent = choice
+                        HStack {
+                            Text("Accent color")
+                            Spacer()
+                            HStack(spacing: 4) {
+                                ForEach(AccentChoice.allCases, id: \.self) { choice in
+                                    AccentSwatch(choice: choice, isSelected: accent == choice) {
+                                        TilawaHaptics.impact(.light)
+                                        accent = choice
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                Section {
-                    Button {
-                        if let url = URL(string: UIApplication.openSettingsURLString) {
-                            UIApplication.shared.open(url)
-                        }
-                    } label: {
-                        HStack {
-                            Text("Language")
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Text(Interface.currentLanguageDisplayName)
-                                .foregroundStyle(Theme.labelSecondary)
-                            Image(systemName: "arrow.up.right")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(Theme.labelSecondary)
-                        }
-                    }
-                } header: {
-                    Text("Language")
-                } footer: {
-                    Text("Opens iOS Settings, where Tilawa’s language is set.")
-                }
-
-                if Diagnostics.isAvailable {
                     Section {
-                        Toggle("Share crash reports", isOn: Binding(
-                            get: { shareDiagnostics == true },
-                            set: {
-                                shareDiagnostics = $0
-                                Diagnostics.apply(sharing: $0)
+                        Button {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(url)
                             }
-                        ))
+                        } label: {
+                            HStack {
+                                Text("Language")
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                Text(Interface.currentLanguageDisplayName)
+                                    .foregroundStyle(Theme.labelSecondary)
+                                Image(systemName: "arrow.up.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Theme.labelSecondary)
+                            }
+                        }
                     } header: {
-                        Text("Privacy")
+                        Text("Language")
                     } footer: {
-                        Text("Crash reports, release sessions, and time to first audio, with app and iOS versions and your device’s model. Never what you listen to or search for.")
+                        Text("Opens iOS Settings, where Tilawa’s language is set.")
                     }
-                }
 
-                Section("About") {
-                    LabeledContent("Version", value: appVersion)
-                    NavigationLink("Acknowledgements") {
-                        AcknowledgementsView()
+                    StorageSettings()
+
+                    if Diagnostics.isAvailable {
+                        Section {
+                            Toggle("Share crash reports", isOn: Binding(
+                                get: { shareDiagnostics == true },
+                                set: {
+                                    shareDiagnostics = $0
+                                    Diagnostics.apply(sharing: $0)
+                                }
+                            ))
+                        } header: {
+                            Text("Privacy")
+                        } footer: {
+                            Text("Crash reports, release sessions, and time to first audio, with app and iOS versions and your device’s model. Never what you listen to or search for.")
+                        }
+                    }
+
+                    Section("About") {
+                        LabeledContent("Version", value: appVersion)
+                        NavigationLink("Acknowledgements") {
+                            AcknowledgementsView()
+                        }
                     }
                 }
+                .onAppear { if showsStorage { scroll.scrollTo(StorageSettings.anchor, anchor: .top) } }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

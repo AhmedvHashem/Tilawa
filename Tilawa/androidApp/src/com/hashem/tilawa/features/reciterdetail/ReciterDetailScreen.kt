@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hashem.tilawa.R
+import com.hashem.tilawa.components.DownloadButton
 import com.hashem.tilawa.components.StateMessage
 import com.hashem.tilawa.components.StatusBarProtection
 import com.hashem.tilawa.components.SurahActionRequest
@@ -314,6 +315,15 @@ fun ReciterDetailScreen(
                                                         nowPlaying.play(snapshot.fullQueue, startingAt = 0)
                                                     }
                                                 },
+                                                download = {
+                                                    DownloadButton(
+                                                        title = stringResource(R.string.download_sheet_recording),
+                                                        detail = snapshot.openEdition?.let {
+                                                            "${reciter.displayName(isArabic)} · ${it.riwayah.displayName(isArabic)} · ${it.recordingName(isArabic)}"
+                                                        },
+                                                        items = snapshot.fullQueue,
+                                                    )
+                                                },
                                             )
                                         }
 
@@ -431,6 +441,7 @@ fun ReciterDetailScreen(
                                                 isFavorite = isRowFav,
                                                 audioUrl = item.audioUrl,
                                                 surahLengths = surahLengths,
+                                                downloadRecording = recording,
                                                 onClick = {
                                                     nowPlaying.play(snapshot.fullQueue, startingAt = queueIdx)
                                                 },
@@ -471,6 +482,7 @@ private fun ReciterHeroSection(
     canStart: Boolean,
     onToggleFavorite: () -> Unit,
     onStart: () -> Unit,
+    download: @Composable () -> Unit,
 ) {
     val wraps = artworkName.length > 12 && artworkName.contains(' ')
     val isArabicArtwork = artworkName.firstOrNull()?.code in 0x0600..0x06FF
@@ -567,19 +579,7 @@ private fun ReciterHeroSection(
                 )
             }
 
-            if (canStart) {
-                IconButton(
-                    onClick = {},
-                    enabled = false,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        imageVector = TilawaIcons.Download,
-                        contentDescription = stringResource(R.string.reciter_download),
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
+            if (canStart) download()
         }
     }
 }

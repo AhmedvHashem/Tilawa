@@ -12,11 +12,14 @@ final class AppDependencies {
     let nowPlaying: NowPlaying
     let surahLengths: SurahLengths
     let playbackActions: PlaybackActions
+    let downloads: Downloads
 
     init() {
         let library = api.QuranLibrary()
         let userLibrary = UserLibrary(library: library)
         let history = ListeningHistory(library: library)
+        let downloads = Downloads(library: library)
+        self.downloads = downloads
 
         #if DEBUG
         if ProcessInfo.processInfo.environment["TILAWA_TEST_LOCAL_FIXTURE"] == "1" {
@@ -69,6 +72,11 @@ final class AppDependencies {
         let catalog = Catalog(library: library)
         let player = PlaybackController()
         let nowPlaying = NowPlaying(library: library, player: player, history: history)
+        nowPlaying.isSaved = {
+            let key = TrackKey($0.recording)
+            return $0.playsSavedCopy ? downloads.saved[key] != nil : downloads.isSaved(key)
+        }
+        nowPlaying.isOffline = { downloads.isOffline }
 
         self.library = library
         self.userLibrary = userLibrary

@@ -5,6 +5,8 @@ import com.hashem.tilawa.data.local.FileDocument
 import com.hashem.tilawa.domain.model.CollectionItem
 import com.hashem.tilawa.domain.model.DEFAULT_PROVIDER
 import com.hashem.tilawa.domain.model.FavoriteReciter
+import com.hashem.tilawa.domain.model.IMPORT_PROVIDER
+import com.hashem.tilawa.domain.model.ImportedRecording
 import com.hashem.tilawa.domain.model.ListeningSession
 import com.hashem.tilawa.domain.model.RecitationCollection
 import com.hashem.tilawa.domain.model.RecitationCollection.Companion.FAVORITES_ID
@@ -22,6 +24,9 @@ internal class LibraryStore(
     private val sessionsDocument: Document = FileDocument("sessions.json"),
     private val collectionsDocument: Document = FileDocument("collections.json"),
     private val queueDocument: Document = FileDocument("queue.json"),
+    private val importsDocument: Document = FileDocument("imports.json"),
+    /** Copies kept beside the documents, by name: those from before imports, and any that can't be read. */
+    private val backup: (String) -> Document = { FileDocument("$it.json") },
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -29,12 +34,14 @@ internal class LibraryStore(
     }
 
     private var sessions: List<ListeningSession> =
-        sessionsDocument.decode<List<ListeningSession>>().orEmpty().sortedByDescending { it.lastPlayedAtMs }
+        sessionsDocument.decode<List<ListeningSession>>("sessions").orEmpty().sortedByDescending { it.lastPlayedAtMs }
 
     private var collections: List<RecitationCollection> =
-        collectionsDocument.decode<List<RecitationCollection>>().orEmpty().withFavoritesFirst()
+        collectionsDocument.decode<List<RecitationCollection>>("collections").orEmpty().withFavoritesFirst()
 
     private var queue: SavedQueue? = queueDocument.decode<SavedQueue>()
+
+    private var imports: List<ImportedRecording> = importsDocument.decode<List<ImportedRecording>>("imports").orEmpty()
 
     // MARK: history
 
@@ -87,6 +94,8 @@ internal class LibraryStore(
     /** Clearing history also forgets the saved queue, which would otherwise keep what was played. */
     fun clearHistory() {
         if (queue != null) saveQueue(emptyList(), 0)
+        // The copies hold the same history.
+        for (name in listOf(BEFORE_IMPORTS, UNREADABLE)) backup("sessions$name").let { if (it.read() != null) it.write("[]") }
         if (sessions.isEmpty()) return
         sessions = emptyList()
         sessionsDocument.write(json.encodeToString(sessions))
@@ -113,6 +122,71 @@ internal class LibraryStore(
             ?: saved.recordings.indexOfFirst { it.sameTrack(recording) }.takeIf { it >= 0 }
             ?: return null
         return saved.copy(index = at)
+    }
+
+    // MARK: imports
+
+    /** Newest first. */
+    fun imports(): List<ImportedRecording> = imports
+
+    /**
+     * Keeps a finished import. Before the first one, history and collections are copied aside: a build
+     * from before imports reads an import's reference as a surah that has left the catalog.
+     *
+     * One that comes back keeps the names its entry has now. False when the entry couldn't be stored.
+     */
+    fun addImport(recording: ImportedRecording): Boolean {
+        if (importsDocument.read() == null) {
+            sessionsDocument.read()?.let { backup("sessions$BEFORE_IMPORTS").write(it) }
+            collectionsDocument.read()?.let { backup("collections$BEFORE_IMPORTS").write(it) }
+        }
+        val current = imports.firstOrNull { it.id == recording.id }
+        val kept = if (current == null) recording else recording.copy(title = current.title, reciter = current.reciter)
+        val updated = listOf(kept) + imports.filterNot { it.id == recording.id }
+        if (!importsDocument.write(json.encodeToString(updated))) return false
+        imports = updated
+        return true
+    }
+
+    /** Renames an import. A blank title keeps the old one; a blank reciter clears it. */
+    fun updateImport(id: String, title: String, reciter: String?): Boolean {
+        val current = imports.firstOrNull { it.id == id } ?: return false
+        val updated = current.copy(
+            title = title.trim().ifEmpty { current.title },
+            reciter = reciter?.trim()?.takeIf { it.isNotEmpty() },
+        )
+        if (updated == current) return true
+        imports = imports.map { if (it.id == id) updated else it }
+        importsDocument.write(json.encodeToString(imports))
+        return true
+    }
+
+    /**
+     * Forgets an import and every place that holds it: its session, collections and the saved queue.
+     * The entry goes last, so a quit in between leaves it listed to delete again.
+     */
+    fun removeImport(id: String): Boolean {
+        if (imports.none { it.id == id }) return false
+        val provider = IMPORT_PROVIDER + id
+        if (sessions.any { it.recording.provider == provider }) {
+            sessions = sessions.filterNot { it.recording.provider == provider }
+            sessionsDocument.write(json.encodeToString(sessions))
+        }
+        if (collections.any { collection -> collection.items.any { it.recording.provider == provider } }) {
+            save(collections.map { collection ->
+                collection.copy(items = collection.items.filterNot { it.recording.provider == provider })
+            })
+        }
+        queue?.let { saved ->
+            val kept = saved.recordings.filterNot { it.provider == provider }
+            if (kept.size != saved.recordings.size) {
+                val before = saved.recordings.take(saved.index).count { it.provider == provider }
+                saveQueue(kept, (saved.index - before).coerceIn(0, maxOf(kept.size - 1, 0)))
+            }
+        }
+        imports = imports.filterNot { it.id == id }
+        importsDocument.write(json.encodeToString(imports))
+        return true
     }
 
     // MARK: collections
@@ -230,8 +304,18 @@ internal class LibraryStore(
         collectionsDocument.write(json.encodeToString(collections))
     }
 
-    private inline fun <reified T> Document.decode(): T? =
-        read()?.let { runCatching { json.decodeFromString<T>(it) }.getOrNull() }
+    /** A named document that can't be read is copied aside, because the next change writes over it. */
+    private inline fun <reified T> Document.decode(name: String? = null): T? {
+        val text = read() ?: return null
+        return runCatching { json.decodeFromString<T>(text) }
+            .onFailure { if (name != null) backup(name + UNREADABLE).write(text) }
+            .getOrNull()
+    }
+
+    private companion object {
+        const val BEFORE_IMPORTS = ".before-imports"
+        const val UNREADABLE = ".unreadable"
+    }
 }
 
 /** Favorites always exists and always comes first. */

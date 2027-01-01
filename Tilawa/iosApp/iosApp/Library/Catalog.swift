@@ -79,7 +79,8 @@ final class Catalog: ObservableObject {
             async let recitersResult = loadReciters()
             async let editionsResult = loadEditions()
 
-            let (resolvedChapters, reciters, editions) = try await (loadedChapters, recitersResult, editionsResult)
+            // Bundled with the app, so saved surahs are named and listed while the network is still slow or gone.
+            let resolvedChapters = try await loadedChapters
             guard !Task.isCancelled, loadGeneration == generation else { return }
             if chapters.isEmpty { chapters = resolvedChapters }
             if chapterSearchKeys.isEmpty {
@@ -94,6 +95,8 @@ final class Catalog: ObservableObject {
                 }
                 chapterSearchKeys = chKeys
             }
+            let (reciters, editions) = try await (recitersResult, editionsResult)
+            guard !Task.isCancelled, loadGeneration == generation else { return }
             if let failure = reciters.failure { return fail(failure) }
             if let failure = editions.failure { return fail(failure) }
 
@@ -363,6 +366,14 @@ final class Catalog: ObservableObject {
         return matches(recording, queryKey: queryKey, queryNumber: Int32(queryKey))
     }
 
+    func item(for key: TrackKey) -> QueueItem? {
+        guard let edition = editionsById[CatalogKey(provider: key.provider, id: key.editionId)],
+              edition.hasSurah(key.chapterId),
+              let reciter = reciter(of: edition),
+              let chapter = chapter(key.chapterId) else { return nil }
+        return QueueItem(reciter: reciter, edition: edition, chapter: chapter)
+    }
+
     func item(for recording: SurahRecording) -> QueueItem? {
         guard let edition = edition(of: recording),
               edition.hasSurah(recording.chapterId),
@@ -423,6 +434,8 @@ extension SurahRecording {
     var displayReciterName: String { Interface.isArabic ? reciterArabicName ?? reciterName : reciterName }
     var displayStyle: String { Interface.isArabic ? arabicStyle ?? style : style }
     var riwayahShortName: String { shortRiwayah(Interface.isArabic ? arabicRiwayah ?? riwayah : riwayah) }
+    /// "Reciter, riwayah · style": what tells a surah's row from the same surah in another recording, said aloud.
+    var spokenRecording: String { "\(displayReciterName), \(riwayahShortName) · \(displayStyle)" }
 }
 
 private func shortRiwayah(_ name: String) -> String {

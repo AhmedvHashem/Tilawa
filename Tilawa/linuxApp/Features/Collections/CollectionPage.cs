@@ -197,7 +197,10 @@ internal sealed class CollectionPage : IDisposable
         var playAll = Button(L.T("Play All"), () => app.NowPlaying.Play(tracks), suggested: true);
         playAll.Sensitive = tracks.Length > 0;
         actions.Append(playAll);
-        actions.Append(DownloadButton());
+        // Only what the catalog lists can be saved; a collection with none has no button.
+        if (tracks.Length > 0)
+            actions.Append(new DownloadButton(app, L.T("Download this collection"), () => collection.Title, () => tracks,
+                () => collection.Items.Length - tracks.Length).Root);
         details.Append(actions);
         details.Hexpand = true;
         var cover = Gtk.Image.NewFromIconName(collection.IsFavorites ? "starred-symbolic" : "view-list-symbolic");

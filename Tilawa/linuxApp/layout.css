@@ -90,6 +90,10 @@ listview.tilawa-virtual-page > row:focus-visible .tilawa-boxed-row {
   outline: 2px solid alpha(var(--accent-color), 0.6);
   outline-offset: -2px;
 }
+/* A row whose second line says what went wrong, at full strength rather than dimmed. */
+.tilawa-explains label.subtitle {
+  opacity: 1;
+}
 .tilawa-card {
   padding: 0;
   border-radius: 12px;

@@ -31,20 +31,17 @@
   <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
     <Content Include="Assets\AppIcon.ico" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\design\fonts\TilawaRuqaaInk-Regular.ttf" Link="Assets\Fonts\TilawaRuqaaInk-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\design\fonts\OFL.txt" Link="Assets\Fonts\TilawaRuqaaInk-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\design\fonts\surah-name-v4.ttf" Link="Assets\Fonts\surah-name-v4.ttf" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\design\fonts\surah-name-v4-NOTICE.txt" Link="Assets\Fonts\surah-name-v4-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\design\fonts\uthmanic_hafs_v20.ttf" Link="Assets\Fonts\uthmanic_hafs_v20.ttf" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\design\fonts\uthmanic_hafs_v20-NOTICE.txt" Link="Assets\Fonts\uthmanic_hafs_v20-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Generated from design/tokens.json; edit the tokens, not this file. -->
-    <Page Include="..\..\design\windows\TilawaTokens.xaml" Link="Themes\TilawaTokens.xaml" />
+    <Content Include="Assets\Fonts\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Tilawa.Core.Domain.Model" />
+    <!-- Downloads and imports: the code Windows and Linux share. It reads interface text through L. -->
+    <Compile Include="..\desktopShared\**\*.cs" Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Using Include="Tilawa.Desktop" />
+    <Using Include="TilawaWindows.L" Alias="L" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.7175" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.251106002" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
     <PackageReference Include="Tilawa.Core" Version="0.2.0" />
     <!-- Opt-in crash reports and release health (Platform/Diagnostics.cs). -->
     <PackageReference Include="Sentry" Version="7.0.1" />

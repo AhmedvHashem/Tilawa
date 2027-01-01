@@ -57,10 +57,13 @@ struct MiniPlayerBar: View {
         }
     }
 
+    /// With surahs saved, a surah the network couldn't reach opens the player, where the choices are.
+    private var retriesOnTap: Bool { nowPlaying.errorMessage != nil && (nowPlaying.offlineStop?.saved ?? 0) == 0 }
+
     private var barContent: some View {
         HStack(spacing: 4) {
             Button {
-                if nowPlaying.errorMessage != nil {
+                if retriesOnTap {
                     TilawaHaptics.impact(.medium)
                     nowPlaying.retry()
                 } else if let onOpen {
@@ -86,7 +89,12 @@ struct MiniPlayerBar: View {
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
 
-                            if nowPlaying.errorMessage != nil {
+                            if let stop = nowPlaying.offlineStop, stop.saved > 0 {
+                                Text(stop.isOffline ? "You’re offline." : "Could not connect.")
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.danger)
+                                    .lineLimit(1)
+                            } else if nowPlaying.errorMessage != nil {
                                 Text("Couldn’t play · Tap to retry")
                                     .font(.caption)
                                     .foregroundStyle(Theme.danger)
@@ -116,7 +124,7 @@ struct MiniPlayerBar: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(openIdentifier)
             .accessibilityHint(
-                nowPlaying.errorMessage != nil
+                retriesOnTap
                     ? Text("Retry")
                     : (nowPlaying.current != nil ? Text("Open Now Playing") : Text("Choose a reciter to start listening"))
             )

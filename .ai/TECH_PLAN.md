@@ -2,7 +2,7 @@
 
 Use the [architecture](TECH.md) and [product specification](PRODUCT.md) for current requirements. See the [product plan](PRODUCT_PLAN.md) for P0–P11 and the [platform baseline](README.md#platform-status) for delivery status. See [verification history](verification/parity.md) for dated runs.
 
-The [port alignment plan](PORT_ALIGNMENT_PLAN.md) coordinates work across T1–T8. The [desktop recording journey](verification/parity.md#desktop-recording-journey) established the reference for Android and iOS. Both mobile apps now implement that journey. Finish the outstanding device checks in T4 and T5 and verify all five installed apps in T8.
+The [port alignment plan](PORT_ALIGNMENT_PLAN.md) coordinates work across T1–T8. The [desktop recording journey](verification/parity.md#desktop-recording-journey) established the reference for Android and iOS. Both mobile apps now implement that journey. Finish the outstanding device checks in T4 and T5 and verify all five installed apps in T8, including [offline downloads and desktop imports](PRODUCT_PLAN.md#p9--offline-downloads-and-storage).
 
 ## Planning rules
 
@@ -10,10 +10,10 @@ The [port alignment plan](PORT_ALIGNMENT_PLAN.md) coordinates work across T1–T
 - Reuse the existing shared models, repository, tests and macOS screens where they satisfy this document.
 - Replace target-incompatible code directly; do not preserve two bridge or shell implementations.
 - Keep each native player inside its application. Share inputs, timing rules and durable metadata, not a universal player abstraction.
-- Keep bundled text intact for counts and validation. No v1 reading surface.
+- Keep bundled text intact for counts, validation and the reader.
 - Add no backend, dependency-injection framework or shared navigation framework in v1.
 - Keep exactly one durable store mechanism. Every new entity is another document, never a second mechanism.
-- Do not implement anything from `PRODUCT.md`'s later-feature list.
+- Do not implement anything from `PRODUCT.md`'s later-feature list. The owner has scheduled P5 and P9 out of it.
 - Do not leave inactive future controls in a v1 interface.
 
 ## Phase dependency

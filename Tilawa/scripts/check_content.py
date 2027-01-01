@@ -32,12 +32,13 @@ for chapter in payload["chapters"]:
     fields = re.findall(r'"(?:[^"\\]|\\.)*"', metadata)
     assert [json.loads(v) for v in fields] == [chapter[k] for k in ("name", "translatedName", "arabicName")]
     assert metadata.endswith(f'{chapter["versesCount"]}, RevelationPlace.{chapter["revelationPlace"]}')
-# The copies the apps bundle, each with its notice. Windows and Linux link the one in design/fonts.
+# The copies the five apps bundle, each with its notice.
 FONTS = {
-    "design/fonts": "design/fonts",
     "Tilawa/macosApp/Sources/TilawaMac/Resources": "Tilawa/macosApp/Sources/TilawaMac/Resources",
     "Tilawa/iosApp/iosApp": "Tilawa/iosApp/iosApp",
     "Tilawa/androidApp/res/font": "Tilawa/androidApp/assets/fonts",
+    "Tilawa/windowsApp/Assets/Fonts": "Tilawa/windowsApp/Assets/Fonts",
+    "Tilawa/linuxApp/fonts": "Tilawa/linuxApp/fonts",
 }
 for folder, notice in FONTS.items():
     font = root.parent / folder / "uthmanic_hafs_v20.ttf"

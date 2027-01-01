@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hashem.tilawa.R
+import com.hashem.tilawa.components.LocalDownloads
 import com.hashem.tilawa.designsystem.SurahArtworkTile
 import com.hashem.tilawa.designsystem.TilawaIcons
 import com.hashem.tilawa.designsystem.displayName
@@ -80,6 +81,9 @@ fun MiniPlayerBar(
     val playerState by nowPlaying.playbackState.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
     val item = state.current
+    val downloads = LocalDownloads.current?.state?.collectAsStateWithLifecycle()?.value
+    // With surahs saved, a surah the network couldn't reach opens the player, where the choices are.
+    val offlineStop = state.errorIsNetwork && downloads?.saved?.isNotEmpty() == true
 
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     Surface(
@@ -97,7 +101,7 @@ fun MiniPlayerBar(
             .clickable(
                 enabled = item != null,
                 onClick = {
-                    if (state.errorMessage != null) nowPlaying.retry() else onExpand()
+                    if (state.errorMessage != null && !offlineStop) nowPlaying.retry() else onExpand()
                 },
             )
             .draggable(
@@ -140,7 +144,12 @@ fun MiniPlayerBar(
                             riwayahShortName = item.edition.riwayah.shortName(isArabic),
                             versesCount = item.chapter.versesCount,
                             showsLens = state.showsLens,
-                            errorMessage = state.errorMessage,
+                            errorMessage = when {
+                                state.errorMessage == null -> null
+                                !offlineStop -> stringResource(R.string.player_failed_mini)
+                                downloads?.isOffline == true -> stringResource(R.string.player_offline)
+                                else -> stringResource(R.string.player_could_not_connect)
+                            },
                             playbackClockFlow = nowPlaying.playbackClock,
                         )
                     } else {
@@ -210,7 +219,7 @@ private fun MiniPlayerSubtitle(
     val isArabic = isArabicUi()
     if (errorMessage != null) {
         Text(
-            text = stringResource(R.string.player_failed_mini),
+            text = errorMessage,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
             maxLines = 1,

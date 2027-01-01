@@ -6,6 +6,7 @@ struct LibraryView: View {
     @EnvironmentObject private var catalog: Catalog
     @EnvironmentObject private var userLibrary: UserLibrary
     @EnvironmentObject private var history: ListeningHistory
+    @EnvironmentObject private var downloads: Downloads
     @Environment(\.navigator) private var navigator
     @Environment(\.tilawaAccent) private var accent
     @Environment(\.tilawaAccentChoice) private var accentChoice
@@ -43,6 +44,16 @@ struct LibraryView: View {
                         title: "Favorites",
                         count: favoritesCount,
                         systemImage: "star.fill",
+                        badgeBackground: accent,
+                        badgeForeground: accentChoice.onColor
+                    )
+                }
+
+                NavigationLink(value: AppRouter.Route.downloads) {
+                    libraryRowLabel(
+                        title: "Downloads",
+                        count: downloads.saved.count,
+                        systemImage: "arrow.down",
                         badgeBackground: accent,
                         badgeForeground: accentChoice.onColor
                     )

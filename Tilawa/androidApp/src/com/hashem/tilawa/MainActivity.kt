@@ -43,6 +43,11 @@ class MainActivity : AppCompatActivity() {
         handleIntent(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        (application as TilawaApplication).dependencies.downloads.appOpened()
+    }
+
     override fun onStop() {
         super.onStop()
         (application as TilawaApplication).dependencies.nowPlaying.saveSessionAndFlush()

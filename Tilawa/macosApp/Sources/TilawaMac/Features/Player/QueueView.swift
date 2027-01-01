@@ -162,6 +162,7 @@ struct QueueView: View {
             showsFavorite: false,
             linksToRecording: true,
             showsAyat: false,
+            showsDownload: false,
             audio: item.audioURL,
             titleWeight: .semibold,
             spacing: 5,

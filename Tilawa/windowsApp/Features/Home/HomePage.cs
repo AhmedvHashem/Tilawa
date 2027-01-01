@@ -93,6 +93,11 @@ public sealed partial class HomePage : PageView
             _gate.Update();
             OnDataChanged();
         });
+        WatchImports(actions.Imports, () =>
+        {
+            _recentSignature = _favoritesSignature = "";
+            OnDataChanged();
+        });
         WatchHistory(history, OnDataChanged);
         WatchPlayback(actions.NowPlaying, OnDataChanged);
         WatchLibrary(actions.Library, OnDataChanged);
@@ -158,7 +163,7 @@ public sealed partial class HomePage : PageView
                 isFirstInGroup: i == 0,
                 isLastInGroup: i == recent.Count - 1,
                 isFirstGroup: true,
-                title: chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId),
+                title: catalog.Title(recording),
                 arabic: chapter?.SecondaryName,
                 riwayah: isAvailable ? catalog.RiwayahShortName(recording) : "",
                 isAvailable: isAvailable,
@@ -199,7 +204,7 @@ public sealed partial class HomePage : PageView
             Action? play = item == null ? null : () => PlayFavorites(recording);
             return new SurahRowModel(
                 recording,
-                chapter?.DisplayName ?? L.F("Surah {0}", recording.ChapterId),
+                catalog.Title(recording),
                 chapter?.SecondaryName,
                 item?.AudioUrl,
                 play,

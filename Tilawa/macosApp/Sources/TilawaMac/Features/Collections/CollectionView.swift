@@ -125,7 +125,16 @@ struct CollectionView: View {
                 HStack(spacing: 9) {
                     PillButton(title: "Play All", symbol: "play.fill", isPrimary: true) { playback.play(playable) }
                         .disabled(playable.isEmpty)
-                    DownloadButton()
+                    // An import is already a file on this Mac, so only the catalog's surahs transfer.
+                    let surahs = playable.filter { $0.imported == nil }
+                    if !surahs.isEmpty {
+                        DownloadButton(
+                            title: "Download this collection",
+                            detail: collection.title,
+                            items: surahs,
+                            unavailable: collection.items.count - playable.count
+                        )
+                    }
                 }
                 .padding(.top, 5)
             }
@@ -209,7 +218,7 @@ struct CollectionView: View {
         isCurrent: Bool,
         addedText: String?
     ) -> some View {
-        if let chapter = catalog.chapter(entry.recording.chapterId) {
+        if let chapter = catalog.chapter(of: entry.recording) {
             let item = catalog.item(for: entry.recording)
             let play = { () -> Void in
                 guard let item, let start = playable.firstIndex(of: item) else { return }

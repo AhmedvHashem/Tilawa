@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hashem.tilawa.R
+import com.hashem.tilawa.components.ReciterDownloadSheet
 import com.hashem.tilawa.designsystem.CapabilityTag
 import com.hashem.tilawa.designsystem.ReciterArtworkTile
 import com.hashem.tilawa.designsystem.TilawaIcons
@@ -56,11 +57,13 @@ import com.hashem.tilawa.designsystem.isArabicUi
 import com.hashem.tilawa.domain.model.FavoriteReciter
 import com.hashem.tilawa.domain.model.RecitationEdition
 import com.hashem.tilawa.domain.model.Reciter
+import com.hashem.tilawa.library.Catalog
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ReciterCard(
     reciter: Reciter,
+    catalog: Catalog,
     stylesSummary: String,
     hasSync: Boolean,
     isFavorite: Boolean,
@@ -73,6 +76,7 @@ fun ReciterCard(
 ) {
     val isArabic = isArabicUi()
     var showMenu by remember { mutableStateOf(false) }
+    var isDownloading by remember { mutableStateOf(false) }
 
     Box(modifier = modifier) {
         Surface(
@@ -184,6 +188,15 @@ fun ReciterCard(
                 },
             )
             DropdownMenuItem(
+                text = { Text(stringResource(R.string.download_action)) },
+                leadingIcon = { Icon(TilawaIcons.Download, contentDescription = null) },
+                enabled = canPlay,
+                onClick = {
+                    showMenu = false
+                    isDownloading = true
+                },
+            )
+            DropdownMenuItem(
                 text = {
                     Text(
                         stringResource(
@@ -204,6 +217,7 @@ fun ReciterCard(
             )
         }
     }
+    if (isDownloading) ReciterDownloadSheet(reciter, catalog) { isDownloading = false }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

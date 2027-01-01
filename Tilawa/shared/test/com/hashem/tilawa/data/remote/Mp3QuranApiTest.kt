@@ -1,5 +1,6 @@
 package com.hashem.tilawa.data.remote
 
+import com.hashem.tilawa.data.local.Document
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -149,12 +150,57 @@ class Mp3QuranApiTest {
         assertEquals(12000L, timing[1].endTime)
     }
 
+    /** Ktor's bodyAsText never returns on Windows and Linux when a character lands across two network buffers. */
     @Test
-    fun `rejects unsuccessful HTTP status`() = runTest {
+    fun `reads Arabic that crosses network buffers`() = runTest {
+        // Three bytes each, so nearly every 8 KB boundary falls inside a character.
+        val name = "\uFDFD".repeat(30_000)
+
+        assertEquals(name, createApi("/reciters" to """{ "reciters": [ { "id": 1, "name": "$name" } ] }""").reciters().single().name)
+    }
+
+    /** With the app's own client settings, and a body that would hang if anything read it as text. */
+    @Test
+    fun `rejects unsuccessful HTTP status without reading its page`() = runTest {
         val api = Mp3QuranApi(
-            HttpClient(MockEngine { respond("{}", status = HttpStatusCode.ServiceUnavailable) })
+            HttpClient(MockEngine { respond("\uFDFD".repeat(30_000), status = HttpStatusCode.ServiceUnavailable) }) {
+                with(Mp3QuranApi) { configure() }
+            }
         )
 
-        assertFailsWith<IllegalStateException> { api.reciters() }
+        assertEquals("MP3Quran returned HTTP 503", assertFailsWith<IllegalStateException> { api.reciters() }.message)
+    }
+
+    @Test
+    fun `a kept catalog response stands in when the request fails`() = runTest {
+        val body = """{ "reciters": [ { "id": 7, "name": "Kept", "moshaf": [] } ] }"""
+        val kept = mutableMapOf<String, String>()
+        var writes = 0
+        val saved = { name: String ->
+            object : Document {
+                override fun read(): String? = kept[name]
+                override fun write(text: String): Boolean {
+                    writes++
+                    kept[name] = text
+                    return true
+                }
+                override fun delete() = Unit
+            }
+        }
+        var online = true
+        val api = Mp3QuranApi(
+            HttpClient(MockEngine { if (online) respond(body) else error("offline") }),
+            saved,
+        )
+
+        assertEquals(7, api.reciters("eng").single().id)
+        assertEquals(body, kept["reciters-eng"])
+        api.reciters("eng")
+        assertEquals(1, writes, "The same answer isn't written again")
+        online = false
+        assertEquals(7, api.reciters("eng").single().id)
+        // Another language was never kept, and a surah's timing never is.
+        assertFailsWith<IllegalStateException> { api.reciters("ar") }
+        assertFailsWith<IllegalStateException> { api.timing(surahId = 1, readId = 1) }
     }
 }

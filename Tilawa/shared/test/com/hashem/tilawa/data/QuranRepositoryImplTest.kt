@@ -338,6 +338,42 @@ class QuranRepositoryImplTest {
     }
 
     @Test
+    fun `a saved earlier version never stands in for the recording the catalog lists now`() = runTest {
+        val downloadStore = InMemoryDownloadStore()
+        fun saved(revision: String) = DownloadRecord(
+            editionId = 101,
+            chapterId = 1,
+            status = DownloadStatus.DOWNLOADED,
+            localPath = "audio/001.mp3",
+            checksumSha256 = "a".repeat(64),
+            byteCount = 42,
+            identity = RecordingIdentity("mp3quran.net", 101, 1, 1, "Murattal", revision),
+        )
+        downloadStore.set(saved("mp3quran.net:101:https://moved/"))
+        val repo = createRepository(
+            listOf(
+                MockRoute(
+                    "/reciters",
+                    "language=eng",
+                    """{ "reciters": [{ "id": 1, "name": "Reciter", "moshaf": [{ "id": 101, "name": "Hafs", "rewaya_id": 1, "server": "https://audio/", "surah_list": "1" }] }] }""",
+                ),
+                MockRoute("/reciters", "language=ar", """{ "reciters": [] }"""),
+                MockRoute("/riwayat", responseJson = """{ "riwayat": [{ "id": 1, "name": "Rewayat Hafs" }] }"""),
+            ),
+            customDownloadStore = downloadStore,
+        )
+
+        assertEquals("audio/001.mp3", repo.playbackStream(1, 101).trackUrl, "Until the catalog loads, the saved copy plays")
+        repo.reciters()
+        assertEquals("https://audio/001.mp3", repo.playbackStream(1, 101).trackUrl, "The listed version streams")
+        assertEquals("audio/001.mp3", repo.savedTrack(1, 101)?.trackUrl, "Downloads still plays the earlier copy")
+        assertEquals("https://audio/001.mp3", repo.remoteTrack(1, 101).trackUrl, "A transfer never starts from a saved copy")
+
+        downloadStore.set(saved(repo.remoteTrack(1, 101).identity.revision))
+        assertEquals("audio/001.mp3", repo.playbackStream(1, 101).trackUrl, "The listed version plays from its saved copy")
+    }
+
+    @Test
     fun `playbackTrack rejects a surah absent from the edition`() = runTest {
         val repo = createRepository(
             listOf(
@@ -419,6 +455,23 @@ class QuranRepositoryImplTest {
         timedReads,
         MockRoute("/ayat_timing", responseJson = "[]"),
     )
+
+    @Test
+    fun `a copy saved without its timing asks for it again and never takes another version's`() = runTest {
+        val downloadStore = InMemoryDownloadStore()
+        fun saved(revision: String) = DownloadRecord(
+            101, 1, DownloadStatus.DOWNLOADED, "audio/001.mp3", "a".repeat(64), 42,
+            RecordingIdentity("mp3quran.net", 101, 1, 1, "Murattal", revision),
+        )
+        val timings = (0..7).joinToString(",", "[", "]") { """{"ayah":$it,"start_time":${it * 1000},"end_time":${it * 1000 + 1000}}""" }
+        val routes = playbackRoutes(MockRoute("/ayat_timing/reads", responseJson = """[{"id":101,"folder_url":"https://audio/"}]"""))
+            .dropLast(1) + MockRoute("/ayat_timing", responseJson = timings)
+
+        downloadStore.set(saved("mp3quran.net:101:https://moved/"))
+        assertNull(createRepository(routes, customDownloadStore = downloadStore).timing(1, 101))
+        downloadStore.set(saved("mp3quran.net:101:https://audio"))
+        assertEquals(7, createRepository(routes, customDownloadStore = downloadStore).timing(1, 101)?.size)
+    }
 
     @Test
     fun `timing discovery failure degrades and retries without blocking editions or audio`() = runTest {

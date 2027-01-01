@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct TilawaApp: App {
+    @UIApplicationDelegateAdaptor(TilawaAppDelegate.self) private var appDelegate
     @State private var dependencies: AppDependencies
     @StateObject private var router = AppRouter()
     private let appStorageDefaults: UserDefaults
@@ -18,6 +19,7 @@ struct TilawaApp: App {
             setenv("TILAWA_STATE_DIR", isolatedDir.path, 1)
             let suiteName = "com.hashem.Tilawa.uitest.\(isolationID)"
             appStorageDefaults = UserDefaults(suiteName: suiteName) ?? .standard
+            Downloads.defaults = appStorageDefaults
         } else {
             appStorageDefaults = .standard
             Self.prepareStorageDirectory()

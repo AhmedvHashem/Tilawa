@@ -1,3 +1,4 @@
+import Combine
 import Shared
 import SwiftUI
 
@@ -45,6 +46,20 @@ final class Catalog: ObservableObject {
     private var editionSearchKeys: [CatalogKey: (arabicStyle: String, arabicRiwayah: String)] = [:]
     private var snapshotKeyCache: [String: String] = [:]
     private let library: api.QuranLibrary
+    /// The listener's imported recordings, which favorites, collections, history and the queue hold
+    /// beside the catalog's own.
+    weak var imports: Imports? {
+        // A rename, a deletion or a lost file redraws every row that names the import.
+        didSet {
+            importsChanged = imports.map { imports in
+                imports.$recordings.dropFirst().map { _ in }.merge(with: imports.$missing.dropFirst().map { _ in })
+                    .sink { [weak self] in self?.importsRevision += 1 }
+            }
+        }
+    }
+    /// Counts the changes to imports, for a view that keeps what it worked out from them.
+    @Published private(set) var importsRevision = 0
+    private var importsChanged: AnyCancellable?
 
     private static let styleOrder = ["Murattal", "Mujawwad", "Muʿallim", "مرتل", "مجود", "معلم"]
 
@@ -62,7 +77,8 @@ final class Catalog: ObservableObject {
             async let recitersResult = library.reciters()
             async let editionsResult = library.allEditions()
 
-            let (resolvedChapters, reciters, editions) = try await (loadedChapters, recitersResult, editionsResult)
+            // Bundled with the app, so saved surahs are named and listed while the network is still slow or gone.
+            let resolvedChapters = try await loadedChapters
             if chapters.isEmpty { chapters = resolvedChapters }
             if chapterSearchKeys.isEmpty {
                 var chKeys: [Int32: (name: String, translated: String, arabic: String)] = [:]
@@ -76,6 +92,7 @@ final class Catalog: ObservableObject {
                 }
                 chapterSearchKeys = chKeys
             }
+            let (reciters, editions) = try await (recitersResult, editionsResult)
             if let failure = reciters.failure { return fail(failure) }
             if let failure = editions.failure { return fail(failure) }
 
@@ -201,7 +218,10 @@ final class Catalog: ObservableObject {
 
     /// The catalog's current name for a saved recording's reciter, else the saved snapshot.
     func reciterName(of recording: SurahRecording) -> String {
-        reciter(of: recording)?.displayName ?? recording.displayReciterName
+        if let id = recording.importId {
+            return imports?.recording(id)?.reciter ?? String(localized: "Imported recording")
+        }
+        return reciter(of: recording)?.displayName ?? recording.displayReciterName
     }
 
     /// The catalog's short riwayah for a saved recording, else the saved snapshot's.
@@ -227,6 +247,12 @@ final class Catalog: ObservableObject {
 
     func chapter(_ id: Int32) -> Chapter? {
         chapters.indices.contains(Int(id) - 1) ? chapters[Int(id) - 1] : nil
+    }
+
+    /// The surah a saved recording names. An import has none: its title stands where the name goes.
+    func chapter(of recording: SurahRecording) -> Chapter? {
+        if let id = recording.importId { return imports?.recording(id).map { QueueItem($0).chapter } }
+        return chapter(recording.chapterId)
     }
 
     /// The edition a reciter's shortcuts play: the one their page opens on.
@@ -291,6 +317,11 @@ final class Catalog: ObservableObject {
 
     func matches(_ recording: SurahRecording, queryKey: String, queryNumber: Int32?) -> Bool {
         if queryKey.isEmpty { return true }
+        if let id = recording.importId {
+            guard let imported = imports?.recording(id) else { return false }
+            return cachedSearchKey(imported.title).contains(queryKey)
+                || imported.reciter.map { cachedSearchKey($0).contains(queryKey) } == true
+        }
         if let chapter = chapter(recording.chapterId), matches(chapter, queryKey: queryKey, queryNumber: queryNumber) {
             return true
         }
@@ -338,11 +369,14 @@ final class Catalog: ObservableObject {
     }
 
     /// A saved recording, or nil when it has left the catalog.
-    func item(for recording: SurahRecording) -> QueueItem? {
-        guard let edition = edition(of: recording),
-              edition.hasSurah(recording.chapterId),
+    func item(for recording: SurahRecording) -> QueueItem? { item(for: TrackKey(recording)) }
+
+    func item(for key: TrackKey) -> QueueItem? {
+        if let id = key.importId { return imports?.item(id) }
+        guard let edition = editionsById[CatalogKey(provider: key.provider, id: key.editionId)],
+              edition.hasSurah(key.chapterId),
               let reciter = reciter(of: edition),
-              let chapter = chapter(recording.chapterId) else { return nil }
+              let chapter = chapter(key.chapterId) else { return nil }
         return QueueItem(reciter: reciter, edition: edition, chapter: chapter)
     }
 }
@@ -377,7 +411,8 @@ extension Reciter {
 
 extension Chapter {
     var displayName: String { Interface.isArabic ? arabicName : name }
-    var secondaryName: String? { Interface.isArabic ? nil : arabicName }
+    /// An import's title stands alone: it has no second name to show beside it.
+    var secondaryName: String? { Interface.isArabic || id == 0 ? nil : arabicName }
     var spokenName: String { secondaryName.map { "\(displayName), \($0)" } ?? displayName }
 }
 
@@ -406,6 +441,8 @@ extension SurahRecording {
     var displayReciterName: String { Interface.isArabic ? reciterArabicName ?? reciterName : reciterName }
     var displayStyle: String { Interface.isArabic ? arabicStyle ?? style : style }
     var riwayahShortName: String { shortRiwayah(Interface.isArabic ? arabicRiwayah ?? riwayah : riwayah) }
+    /// "Reciter, riwayah · style": what tells a surah's row from the same surah in another recording, said aloud.
+    var spokenRecording: String { "\(displayReciterName), \(riwayahShortName) · \(displayStyle)" }
 }
 
 /// `Ḥafṣ` from `Ḥafṣ ʿan ʿĀṣim` and `حفص` from `حفص عن عاصم`; also reads names

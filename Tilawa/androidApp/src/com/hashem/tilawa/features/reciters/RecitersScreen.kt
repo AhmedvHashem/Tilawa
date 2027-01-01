@@ -394,6 +394,7 @@ fun RecitersScreen(
                                 }
                                 ReciterCard(
                                     reciter = reciter,
+                                    catalog = catalog,
                                     stylesSummary = catalog.styles(reciter, isArabic),
                                     hasSync = catalog.hasSync(reciter),
                                     isFavorite = favoriteReciterKeys.contains(CatalogKey(reciter.provider, reciter.id)),

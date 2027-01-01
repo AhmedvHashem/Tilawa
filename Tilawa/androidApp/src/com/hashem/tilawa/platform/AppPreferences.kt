@@ -89,6 +89,25 @@ class AppPreferences(context: Context) {
     /** Whether the reader fades the āyāt around the recited one. */
     val readerDimsOthers: StateFlow<Boolean> = _readerDimsOthers.asStateFlow()
 
+    private val _downloadLimitBytes = MutableStateFlow(prefs.getLong(KEY_DOWNLOAD_LIMIT, 0L).coerceAtLeast(0L))
+    /** How much saved audio Tilawa may keep; 0 for no limit. */
+    val downloadLimitBytes: StateFlow<Long> = _downloadLimitBytes.asStateFlow()
+
+    private val _downloadsOnMobileData = MutableStateFlow(prefs.getBoolean(KEY_DOWNLOADS_ON_MOBILE_DATA, false))
+    /** Whether surahs transfer on a metered network without being asked each time. */
+    val downloadsOnMobileData: StateFlow<Boolean> = _downloadsOnMobileData.asStateFlow()
+
+    fun setDownloadLimitBytes(bytes: Long) {
+        val clamped = bytes.coerceAtLeast(0L)
+        prefs.edit().putLong(KEY_DOWNLOAD_LIMIT, clamped).apply()
+        _downloadLimitBytes.value = clamped
+    }
+
+    fun setDownloadsOnMobileData(allowed: Boolean) {
+        prefs.edit().putBoolean(KEY_DOWNLOADS_ON_MOBILE_DATA, allowed).apply()
+        _downloadsOnMobileData.value = allowed
+    }
+
     fun setAppearance(choice: AppearanceChoice) {
         prefs.edit().putString(KEY_APPEARANCE, choice.storageKey).apply()
         _appearance.value = choice
@@ -135,5 +154,7 @@ class AppPreferences(context: Context) {
         private const val KEY_SHARE_DIAGNOSTICS = "shareDiagnostics"
         private const val KEY_READER_TEXT_SIZE = "reader.textSize"
         private const val KEY_READER_DIMS_OTHERS = "reader.dimsOthers"
+        private const val KEY_DOWNLOAD_LIMIT = "downloads.limitBytes"
+        private const val KEY_DOWNLOADS_ON_MOBILE_DATA = "downloads.onMetered"
     }
 }

@@ -2,7 +2,7 @@ using static Tilawa.Linux.Widgets;
 
 namespace Tilawa.Linux;
 
-/// <summary>A surah row on a reciter page. Rows are pooled across pages and hold the app's actions weakly.</summary>
+/// <summary>A surah row on a reciter page, which pools them across pages, and in Downloads. It holds the app's actions weakly.</summary>
 internal sealed class ReciterSurahRow
 {
     private sealed class RowState
@@ -21,6 +21,7 @@ internal sealed class ReciterSurahRow
     private readonly SecondaryNameView secondaryName;
     private readonly Gtk.Label ayatLabel;
     private readonly Gtk.MenuButton menu;
+    private readonly DownloadBadge download;
 
     public Gtk.Box Root { get; }
     public Gtk.Label DurationLabel { get; }
@@ -80,6 +81,9 @@ internal sealed class ReciterSurahRow
         DurationLabel.Ellipsize = Pango.EllipsizeMode.None;
         line.Append(DurationLabel);
 
+        download = new DownloadBadge(actions);
+        line.Append(download.Widget);
+
         menu = MenuButton(Root, "view-more-symbolic", "", (model, item) =>
         {
             if (rowState.Track is not { } track || !rowState.App.TryGetTarget(out var app)) return;
@@ -99,7 +103,8 @@ internal sealed class ReciterSurahRow
         Root.Append(line);
     }
 
-    public void Bind(QueueItem track, QueueItem[] queue, int queueIndex, bool isFirst, bool isLast)
+    /// <param name="size">What the saved file takes, for Downloads.</param>
+    public void Bind(QueueItem track, QueueItem[] queue, int queueIndex, bool isFirst, bool isLast, string? size = null)
     {
         state.Track = track;
         state.Queue = queue;
@@ -117,10 +122,11 @@ internal sealed class ReciterSurahRow
         SetTileText(numberTile, L.Number(track.Chapter.Id));
         UpdateLabel(titleLabel, name);
         secondaryName.Bind(track.Chapter.SecondaryName);
-        UpdateLabel(ayatLabel, ayahs);
+        UpdateLabel(ayatLabel, size == null ? ayahs : $"{ayahs} · {size}");
         menu.TooltipText = L.F("Actions for {0}", name);
         AccessibleName(menu, menu.TooltipText);
         UpdateLabel(DurationLabel, app.Lengths.Time(track));
+        download.Bind(track.Recording, name);
 
         RefreshFavorite();
         RefreshPlayback();
@@ -129,6 +135,7 @@ internal sealed class ReciterSurahRow
     public void Unbind()
     {
         state.Track = null;
+        download.Unbind();
         state.Queue = [];
         state.QueueIndex = 0;
     }
@@ -136,7 +143,7 @@ internal sealed class ReciterSurahRow
     public void RefreshFavorite()
     {
         if (state.Track is not { } track || !state.App.TryGetTarget(out var app)) return;
-        UpdateFavoriteButton(favorite, app.UserLibrary.IsFavorite(track.Recording));
+        UpdateFavoriteButton(favorite, app.UserLibrary.IsFavorite(track.Recording), track.Chapter.DisplayName);
     }
 
     public void RefreshPlayback()

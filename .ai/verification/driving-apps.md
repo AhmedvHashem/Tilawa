@@ -26,6 +26,7 @@ SSH runs in Session 0, so UI Automation (PowerShell `UIAutomationClient`) must r
 - The tray's Win32 menu (`#32768`) exposes no items to UIA. Post the callback message (0x8001, lParam 0x7B) to open it, then send `{DOWN}{ENTER}` for Open Tilawa or `{UP}{ENTER}` for Quit Tilawa.
 - PowerShell's UIA client sometimes crashes while a flyout closes. Treat a log with no final line as a crash and resume after the last logged step.
 - A copy of the build in another folder once drew an all-black window. Run the Debug executable from the build output directory for the current worktree.
+- Another task's screenshot run closes every open Tilawa. Hold its lock for the length of a run: the first byte of `%USERPROFILE%\.tilawa-build\desktop.lock` (`FileStream.Lock(0, 1)`).
 - **Isolated runs:** setting `LOCALAPPDATA`/`APPDATA` before launch moves only the Kotlin core's data (sessions, collections). .NET `GetFolderPath` ignores the variables, so `windows-preferences.json`, `windows.log` and the artwork cache still land in the real `%LOCALAPPDATA%\Tilawa`. Back those up and restore them. For an Arabic run, write `"Language":"ar"` just before launch and restore right after, because the app reads it only at startup.
 - The host keeps daily Volume Shadow Copies (`Get-CimInstance Win32_ShadowCopy`; SSH is elevated). Mount one with `mklink /d <dir> \\?\GLOBALROOT\Device\HarddiskVolumeShadowCopyN\` to restore a real file byte for byte, then `rmdir` the link.
 
@@ -46,7 +47,7 @@ SSH runs in Session 0, so UI Automation (PowerShell `UIAutomationClient`) must r
 
 ## Accessibility actions skip focus
 
-AT-SPI `do_action` and UIA `Invoke` press a button without focusing it, and GTK 4 refuses AT-SPI `grab_focus`. Bugs that follow a real click, such as GTK re-anchoring a list on the clicked row, need real input:
+AT-SPI `do_action` presses a button without focusing it, and GTK 4 refuses AT-SPI `grab_focus`. UIA `Invoke` does focus a WinUI button (seen 2026-12-28), so it moves the focus a check set beforehand. Bugs that follow a real click, such as GTK re-anchoring a list on the clicked row, need real input:
 
 - **Linux:** Mutter RemoteDesktop pointer clicks, with the window origin from `capture_window_and_origin(find_origin=True)` added to AT-SPI window coordinates.
 - **Windows:** call `SetProcessDPIAware`, then `SetCursorPos`, a few relative `mouse_event` moves (without them the click is lost), and then down and up.

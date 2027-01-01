@@ -230,6 +230,7 @@ struct RecitersView: View {
 struct ReciterCard: View {
     let reciter: Reciter
     var filteredEdition: RecitationEdition? = nil
+    @State private var isDownloading = false
 
     @EnvironmentObject private var catalog: Catalog
     @EnvironmentObject private var userLibrary: UserLibrary
@@ -306,6 +307,11 @@ struct ReciterCard: View {
                     } label: {
                         Label("Play", systemImage: "play")
                     }
+                    Button {
+                        isDownloading = true
+                    } label: {
+                        Label("Download…", systemImage: "arrow.down.circle")
+                    }
                 }
             }
 
@@ -320,5 +326,6 @@ struct ReciterCard: View {
                 )
             }
         }
+        .sheet(isPresented: $isDownloading) { ReciterDownloadSheet(reciter: reciter) }
     }
 }

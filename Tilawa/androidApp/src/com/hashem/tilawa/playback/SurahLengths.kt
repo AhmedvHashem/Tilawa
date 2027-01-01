@@ -1,5 +1,6 @@
 package com.hashem.tilawa.playback
 
+import android.media.MediaDataSource
 import android.media.MediaMetadataRetriever
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -17,7 +18,9 @@ import java.util.concurrent.ConcurrentHashMap
  * with bounded concurrency and session-level caching, since MP3Quran lists no durations.
  */
 class SurahLengths(
-    private val probe: suspend (String) -> Long? = ::defaultProbeDurationMs,
+    /** The bytes of a saved surah, which are read without a connection. Null for a stream. */
+    private val savedAudio: (String) -> MediaDataSource? = { null },
+    private val probe: suspend (String) -> Long? = { probeDurationMs(it, savedAudio(it)) },
 ) {
     private class ProbeEntry(val deferred: Deferred<Long?>) {
         var waiters: Int = 0
@@ -91,10 +94,10 @@ class SurahLengths(
     }
 
     companion object {
-        private fun defaultProbeDurationMs(url: String): Long? {
+        private fun probeDurationMs(url: String, saved: MediaDataSource?): Long? {
             val retriever = MediaMetadataRetriever()
             return try {
-                retriever.setDataSource(url, emptyMap())
+                if (saved != null) retriever.setDataSource(saved) else retriever.setDataSource(url, emptyMap())
                 val raw = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 raw?.toLongOrNull()?.takeIf { it > 0L }
             } catch (_: Exception) {

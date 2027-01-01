@@ -195,7 +195,7 @@ struct ReciterName: View {
             if let reciter = catalog.reciter(of: recording) {
                 NameLink(title: reciter.displayName) { navigator.open(.reciter(reciter)) }
             } else {
-                Text(recording.displayReciterName)
+                Text(catalog.reciterName(of: recording))
             }
         }
         .lineLimit(1)
@@ -213,7 +213,7 @@ struct RecordingName: View {
         Group {
             if let edition = catalog.edition(of: recording), let reciter = catalog.reciter(of: edition) {
                 NameLink(title: edition.recordingName) { navigator.openRecording(edition, of: reciter) }
-            } else {
+            } else if recording.importId == nil {
                 Text(recording.displayStyle)
             }
         }
@@ -236,16 +236,19 @@ struct RecordingByline: View {
             if let reciter = catalog.reciter(of: recording) {
                 NameLink(title: reciter.displayName) { navigator.open(.reciter(reciter)) }
             } else {
-                Text(recording.displayReciterName)
+                Text(catalog.reciterName(of: recording))
             }
-            Text(verbatim: "·")
-            if let edition = catalog.edition(of: recording), let reciter = catalog.reciter(of: edition) {
-                NameLink(title: edition.recordingName) { navigator.openRecording(edition, of: reciter) }
-                    .layoutPriority(1)
-            } else {
-                Text(recording.displayStyle)
+            // An import names its reciter alone: it has no recording or riwayah to name.
+            if recording.importId == nil {
+                Text(verbatim: "·")
+                if let edition = catalog.edition(of: recording), let reciter = catalog.reciter(of: edition) {
+                    NameLink(title: edition.recordingName) { navigator.openRecording(edition, of: reciter) }
+                        .layoutPriority(1)
+                } else {
+                    Text(recording.displayStyle)
+                }
             }
-            if showsRiwayah {
+            if showsRiwayah, recording.importId == nil {
                 Text(verbatim: "·")
                 Text(catalog.riwayahShortName(of: recording))
             }

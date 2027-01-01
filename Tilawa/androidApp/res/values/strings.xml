@@ -15,7 +15,7 @@
     <string name="action_filter">Filter</string>
     <string name="action_clear">Clear</string>
     <string name="action_retry">Retry</string>
-    <string name="action_try_again">Try Again</string>
+    <string name="action_try_again">Try again</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_create">Create</string>
     <string name="action_rename">Rename</string>
@@ -50,7 +50,6 @@
     <!-- Reciter Detail -->
     <string name="reciter_find_surah">Find surah</string>
     <string name="reciter_start">Start</string>
-    <string name="reciter_download">Download</string>
     <string name="reciter_default_badge">Default</string>
     <string name="reciter_verse_sync">Verse Sync</string>
     <string name="reciter_full_audio">Full Audio</string>
@@ -234,4 +233,82 @@
         <item quantity="one">1 day ago</item>
         <item quantity="other">%1$s days ago</item>
     </plurals>
+
+    <!-- Downloads -->
+    <string name="downloads_title">Downloads</string>
+    <string name="download_action">Download</string>
+    <string name="download_new_version">Download new version</string>
+    <string name="download_remove">Remove download</string>
+    <string name="download_pause">Pause</string>
+    <string name="download_pause_action">Pause download</string>
+    <string name="download_resume">Resume</string>
+    <string name="download_resume_action">Resume download</string>
+    <string name="download_cancel_action">Cancel download</string>
+    <string name="download_allow_once">Allow once</string>
+    <string name="download_state_queued">Queued</string>
+    <string name="download_state_waiting_connection">Waiting for a connection</string>
+    <string name="download_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="download_state_downloading">Downloading</string>
+    <string name="download_state_paused">Paused</string>
+    <string name="download_state_verifying">Verifying</string>
+    <string name="download_state_saved">Downloaded</string>
+    <string name="download_state_failed">Download failed</string>
+    <string name="download_state_blocked">Not enough space</string>
+    <string name="download_progress">%1$s of %2$s</string>
+    <string name="download_sheet_recording">Download recording</string>
+    <string name="download_sheet_collection">Download collection</string>
+    <string name="download_stat_available">available</string>
+    <string name="download_stat_saved">saved</string>
+    <string name="download_stat_in_progress">in progress</string>
+    <string name="download_stat_to_get">to get</string>
+    <string name="download_wifi_only_note">Wi-Fi only. On mobile data this waits until you allow it once.</string>
+    <string name="download_any_network_note">Uses Wi-Fi or mobile data.</string>
+    <string name="download_all">Download all (%1$s)</string>
+    <string name="download_remaining">Download remaining (%1$s)</string>
+    <string name="download_cancel_batch">Cancel downloads</string>
+    <string name="download_remove_batch">Remove downloads…</string>
+    <plurals name="download_unavailable">
+        <item quantity="one">%1$s surah is no longer in the catalog.</item>
+        <item quantity="other">%1$s surahs are no longer in the catalog.</item>
+    </plurals>
+    <plurals name="download_remove_title">
+        <item quantity="one">Remove %1$s download?</item>
+        <item quantity="other">Remove %1$s downloads?</item>
+    </plurals>
+    <string name="download_remove_message">This frees %1$s on this device. The surahs stay in your collections and history, and play over the network.</string>
+    <string name="download_remove_confirm">Remove</string>
+    <plurals name="download_notification_title">
+        <item quantity="one">Downloading %1$d surah</item>
+        <item quantity="other">Downloading %1$d surahs</item>
+    </plurals>
+    <string name="downloads_summary">%1$s · %2$s</string>
+    <string name="downloads_in_progress">In progress</string>
+    <string name="downloads_in_progress_count">%1$s in progress</string>
+    <string name="downloads_saved">Saved</string>
+    <string name="downloads_pause_all">Pause all</string>
+    <string name="downloads_resume_all">Resume all</string>
+    <string name="downloads_manage">Manage</string>
+    <string name="downloads_retry_failed">Retry failed</string>
+    <string name="downloads_cancel_all">Cancel all transfers</string>
+    <string name="downloads_remove_all">Remove all downloads…</string>
+    <string name="downloads_storage_settings">Storage settings</string>
+    <string name="downloads_empty_title">No downloads yet</string>
+    <string name="downloads_empty_message">Surahs you download are kept on this device and play without a connection.</string>
+    <string name="downloads_empty_offline">You’re offline. Connect to download surahs, then they play without a connection.</string>
+    <string name="downloads_browse">Browse reciters</string>
+    <string name="downloads_earlier_version">Earlier version</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_storage_used">%1$s used by Tilawa</string>
+    <string name="settings_storage_detail">Downloads %1$s · Unfinished %2$s · %3$s free</string>
+    <string name="settings_storage_limit">Storage limit</string>
+    <string name="settings_storage_limit_summary">Downloads stop at the limit, and saved audio is never removed for you.</string>
+    <string name="settings_storage_no_limit">No limit</string>
+    <string name="settings_mobile_data">Download on mobile data</string>
+    <string name="settings_mobile_data_summary">When off, downloads wait for Wi-Fi unless you allow them once.</string>
+    <string name="player_not_downloaded">%1$s isn’t downloaded</string>
+    <string name="player_offline">You’re offline.</string>
+    <string name="player_could_not_connect">Could not connect.</string>
+    <string name="player_saved_in_queue">%1$s of %2$s surahs in this queue are saved on this device.</string>
+    <string name="player_skip">Skip</string>
+    <string name="player_play_downloaded">Play downloaded</string>
 </resources>

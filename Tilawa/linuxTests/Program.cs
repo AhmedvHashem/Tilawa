@@ -47,6 +47,8 @@ public static class Program
             AyahLensTests.Run();
             ReaderPaneTests.Run();
             TextTests.Run();
+            Tilawa.Desktop.Tests.DownloadsTests.Run(Assert);
+            Tilawa.Desktop.Tests.ImportsTests.Run(Assert);
             RecitersViewModelTests.Run();
             AppRouterTests.Run();
             await Mp3DurationProberTests.Run();

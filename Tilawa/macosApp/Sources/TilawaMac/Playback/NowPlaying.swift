@@ -45,6 +45,22 @@ final class NowPlaying: ObservableObject {
     /// Plays the surah again when it ends instead of moving on. Next, Previous
     /// and the queue still move freely. Off at each launch.
     @Published var repeatsSurah = false
+    /// Set while the queue waits at a surah that isn't on this Mac and couldn't be streamed. It holds
+    /// its place there, never moving to another surah or reciter by itself.
+    @Published private(set) var offlineStop: OfflineStop?
+
+    struct OfflineStop: Equatable {
+        let title: String
+        /// How many of the queue's surahs play without a connection.
+        let saved: Int
+        let total: Int
+        let isOffline: Bool
+    }
+
+    /// Whether an item's audio is on this Mac, and whether the Mac has a connection, as Downloads
+    /// answers both. Tests leave everything unsaved and online.
+    var isSaved: (QueueItem) -> Bool = { _ in false }
+    var isOffline: () -> Bool = { false }
 
     private let library: api.QuranLibrary
     private let history: ListeningHistory
@@ -55,6 +71,7 @@ final class NowPlaying: ObservableObject {
     private var loadGeneration = 0
     private var autoplayOnLoad = true
     private var restoredPaused = false
+    private var requestedMs: Int64 = 0
     private var lastSaved = Date.distantPast
 
     var currentRecordingPublisher: AnyPublisher<SurahRecording?, Never> {
@@ -75,6 +92,7 @@ final class NowPlaying: ObservableObject {
             .sink { [weak self] state in
                 if state == .playing { self?.restoredPaused = false }
                 if state == .paused || state == .ended { self?.saveSession() }
+                if case .failed = state { self?.playbackFailed() }
             }
             .store(in: &subscriptions)
         NotificationCenter.default
@@ -163,7 +181,11 @@ final class NowPlaying: ObservableObject {
     func restore(_ session: ListeningSession, from catalog: Catalog) {
         guard queue.isEmpty, let item = catalog.item(for: session.recording) else { return }
         let items: [QueueItem], start: Int
-        if let saved = LibraryWriteQueue.sync({ library.restoredQueue(recording: session.recording) }) {
+        if item.imported != nil, LibraryWriteQueue.sync({ library.restoredQueue(recording: session.recording) }) == nil {
+            // An import belongs to no recording whose surahs could fill the queue around it.
+            items = [item]
+            start = 0
+        } else if let saved = LibraryWriteQueue.sync({ library.restoredQueue(recording: session.recording) }) {
             // Surahs that left the catalog drop out around the restored one.
             let at = Int(saved.index)
             let before = saved.recordings[..<at].compactMap(catalog.item(for:))
@@ -185,7 +207,8 @@ final class NowPlaying: ObservableObject {
 
     func retry() {
         guard let index else { return }
-        open(at: index)
+        // From where the surah stopped, or where it was asked to start if it never did.
+        open(at: index, positionMs: player.elapsed > 0 ? Self.ms(player.elapsed) : requestedMs)
     }
 
     func enqueue(_ item: QueueItem, next: Bool = false) {
@@ -219,6 +242,62 @@ final class NowPlaying: ObservableObject {
         queue.removeSubrange(upcoming.indices)
     }
 
+    /// Moves past the surah the queue stopped at. At the end of the queue there is nothing to move to.
+    func skip() {
+        guard !upcoming.isEmpty else { return }
+        open(at: upcoming.startIndex)
+    }
+
+    /// Keeps only what plays without a connection, in the queue's order, and plays from where it stopped.
+    func playDownloaded() {
+        guard let index else { return }
+        let kept = queue.enumerated().filter { isSaved($0.element.item) }
+        guard let start = kept.firstIndex(where: { $0.offset > index }) ?? kept.indices.first else { return }
+        open(at: start, in: kept.map(\.element))
+    }
+
+    // MARK: - Imports
+
+    func holds(_ recording: SurahRecording) -> Bool {
+        queue.contains { $0.item.recording.sameTrack(other: recording) }
+    }
+
+    /// Shows an import's new title and reciter wherever the queue holds it. Playback carries on.
+    func refresh(_ imported: ImportedRecording) {
+        let item = QueueItem(imported)
+        guard holds(item.recording) else { return }
+        queue = queue.map { $0.item.recording.sameTrack(other: item.recording) ? QueueEntry(item: item) : $0 }
+        syncCurrentRecording()
+    }
+
+    /// Takes a deleted import out of the queue. Playing, it stops there: what follows is loaded
+    /// paused and nothing starts by itself.
+    func forget(_ imported: ImportedRecording) {
+        let recording = imported.recording
+        guard holds(recording) else { return }
+        guard let place = index else { return queue.removeAll { $0.item.recording.sameTrack(other: recording) } }
+        let wasCurrent = isCurrent(recording)
+        let kept = queue.prefix(place).filter { !$0.item.recording.sameTrack(other: recording) }.count
+        // Nothing is current while the queue changes, so no session is saved for the deleted file.
+        index = nil
+        queue.removeAll { $0.item.recording.sameTrack(other: recording) }
+        if !wasCurrent {
+            index = kept
+        } else if queue.isEmpty {
+            loadGeneration += 1
+            player.clear()
+            setTiming(nil)
+            reader = nil
+            showsLens = false
+            errorMessage = nil
+            offlineStop = nil
+            isLoading = false
+        } else {
+            open(at: min(kept, queue.count - 1), autoplay: false)
+        }
+        syncCurrentRecording()
+    }
+
     /// Saves where the current surah stopped, then loads `newIndex` of `items`.
     private func open(at newIndex: Int, in items: [QueueEntry]? = nil, positionMs: Int64 = 0, autoplay: Bool = true) {
         guard (items ?? queue).indices.contains(newIndex) else { return }
@@ -227,6 +306,7 @@ final class NowPlaying: ObservableObject {
         let generation = loadGeneration
         autoplayOnLoad = autoplay
         restoredPaused = !autoplay
+        requestedMs = positionMs
         player.clear()
         if let items { queue = items }
         index = newIndex
@@ -236,6 +316,7 @@ final class NowPlaying: ObservableObject {
         player.clock.ayah = nil
         player.clock.recited = nil
         errorMessage = nil
+        offlineStop = nil
         isLoading = true
 
         let item = queue[newIndex].item
@@ -245,14 +326,34 @@ final class NowPlaying: ObservableObject {
 
     private func load(_ item: QueueItem, generation: Int, positionMs: Int64) async {
         guard generation == loadGeneration else { return }
+        if let imported = item.imported {
+            // The file itself: an import has no surah identity, timing or text.
+            isLoading = false
+            showsLens = false
+            guard let url = Imports.fileURL(imported), FileManager.default.fileExists(atPath: url.path) else {
+                errorMessage = String(localized: "This import’s file is missing.")
+                return
+            }
+            player.load(
+                url,
+                metadata: PlaybackMetadata(chapterId: 0, title: imported.title, artist: item.reciter.displayName, album: ""),
+                startAt: Double(positionMs) / 1000,
+                autoplay: autoplayOnLoad
+            )
+            return
+        }
         do {
-            let result = try await stream(item.chapter.id, item.edition.id)
+            // Downloads plays the file it lists, whichever version the catalog names now.
+            let saved = item.playsSavedCopy
+                ? try await library.savedSurah(chapterId: item.chapter.id, editionId: item.edition.id) : nil
+            let result = saved == nil ? try await stream(item.chapter.id, item.edition.id) : nil
             guard generation == loadGeneration else { return }
             isLoading = false
-            guard let track = result.track, let url = URL(string: track.trackUrl) else {
-                Diagnostics.log.error("Surah unavailable: \(String(describing: result.failure?.code), privacy: .public)")
-                errorMessage = result.failure?.localizedMessage ?? String(localized: "This surah can't be played right now.")
+            guard let track = saved ?? result?.track, let url = Downloads.playbackURL(track.trackUrl) else {
+                Diagnostics.log.error("Surah unavailable: \(String(describing: result?.failure?.code), privacy: .public)")
                 showsLens = false
+                if result?.failure?.code == .NETWORK, stopOffline(at: item) { return }
+                errorMessage = result?.failure?.localizedMessage ?? String(localized: "This surah can't be played right now.")
                 return
             }
             setTiming(track.timing)
@@ -281,9 +382,27 @@ final class NowPlaying: ObservableObject {
             guard generation == loadGeneration else { return }
             Diagnostics.log.error("Surah failed to load: \(error.localizedDescription)")
             isLoading = false
-            errorMessage = error.localizedDescription
             showsLens = false
+            if !stopOffline(at: item) { errorMessage = error.localizedDescription }
         }
+    }
+
+    /// A surah that isn't saved couldn't be reached: the queue waits at it. False for a saved one,
+    /// whose failure is the file's and not the connection's.
+    private func stopOffline(at item: QueueItem) -> Bool {
+        guard !isSaved(item) else { return false }
+        offlineStop = OfflineStop(
+            title: item.chapter.displayName, saved: queue.filter { isSaved($0.item) }.count, total: queue.count,
+            isOffline: isOffline()
+        )
+        return true
+    }
+
+    /// The player gave up on the audio after it was handed over, as a stream does without a connection.
+    private func playbackFailed() {
+        guard let item = current, offlineStop == nil, errorMessage == nil else { return }
+        showsLens = false
+        if !stopOffline(at: item) { errorMessage = String(localized: "This surah can't be played right now.") }
     }
 
     /// Continues to the next queued surah, or stops at the end of the queue.
@@ -423,7 +542,8 @@ extension PlaybackActions {
             return
         }
         guard let item = catalog.item(for: session.recording) else { return }
-        let queue = catalog.queue(item.edition)
+        // An import plays alone: it belongs to no recording whose surahs could follow it.
+        let queue = item.imported == nil ? catalog.queue(item.edition) : [item]
         let start = queue.firstIndex { $0.chapter.id == item.chapter.id } ?? 0
         play(queue, startingAt: start, positionMs: session.resumePositionMs(currentRevision: item.edition.revision))
     }

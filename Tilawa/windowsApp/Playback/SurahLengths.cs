@@ -28,6 +28,9 @@ public static class SurahLengths
     /// <summary>Stops every probe as Tilawa closes.</summary>
     public static void Cancel() => Shutdown.Cancel();
 
+    /// <summary>A length already measured, such as an import's.</summary>
+    public static void Remember(string url, double seconds) => Known[url] = seconds;
+
     /// <summary>Synchronous cache lookup so already-known rows skip async state machines.</summary>
     public static bool TryGetSeconds(string url, out double seconds) => Known.TryGetValue(url, out seconds);
 

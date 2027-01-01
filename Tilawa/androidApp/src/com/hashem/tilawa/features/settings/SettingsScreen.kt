@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -56,6 +58,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hashem.tilawa.BuildConfig
 import com.hashem.tilawa.R
+import com.hashem.tilawa.components.LocalDownloads
+import com.hashem.tilawa.components.formatBytes
 import com.hashem.tilawa.components.StatusBarProtection
 import com.hashem.tilawa.designsystem.LocalMiniPlayerInset
 import com.hashem.tilawa.designsystem.isArabicUi
@@ -72,6 +76,7 @@ fun SettingsScreen(
     preferences: AppPreferences,
     onBack: () -> Unit,
     onAccentChanged: () -> Unit = {},
+    onOpenDownloads: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val appearance by preferences.appearance.collectAsStateWithLifecycle()
@@ -81,6 +86,11 @@ fun SettingsScreen(
     val bottomInset = LocalMiniPlayerInset.current
 
     var currentLanguage by remember { mutableStateOf(preferences.currentLanguage()) }
+    val downloads = LocalDownloads.current
+    val downloadsState = downloads?.state?.collectAsStateWithLifecycle()?.value
+    val downloadLimit by preferences.downloadLimitBytes.collectAsStateWithLifecycle()
+    val downloadsOnMobileData by preferences.downloadsOnMobileData.collectAsStateWithLifecycle()
+    var showLimitDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
 
@@ -181,6 +191,70 @@ fun SettingsScreen(
                     )
                 }
 
+                if (downloads != null && downloadsState != null) {
+                    item(key = "storage-header") {
+                        SettingsSectionHeader(stringResource(R.string.settings_storage))
+                    }
+                    item(key = "storage-usage") {
+                        // Nothing saved is ever removed to make room, so this only reports.
+                        SettingsRow(
+                            title = stringResource(
+                                R.string.settings_storage_used,
+                                formatBytes(downloadsState.savedBytes + downloadsState.partialBytes),
+                            ),
+                            subtitle = stringResource(
+                                R.string.settings_storage_detail,
+                                formatBytes(downloadsState.savedBytes),
+                                formatBytes(downloadsState.partialBytes),
+                                formatBytes(downloads.freeBytes),
+                            ),
+                            onClick = onOpenDownloads,
+                        )
+                    }
+                    item(key = "storage-limit") {
+                        SettingsRow(
+                            title = stringResource(R.string.settings_storage_limit),
+                            subtitle = if (downloadLimit == 0L) {
+                                stringResource(R.string.settings_storage_no_limit)
+                            } else {
+                                formatBytes(downloadLimit)
+                            },
+                            onClick = { showLimitDialog = true },
+                        )
+                    }
+                    item(key = "storage-mobile-data") {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = downloadsOnMobileData,
+                                    role = Role.Switch,
+                                    onValueChange = { preferences.setDownloadsOnMobileData(it) },
+                                )
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_mobile_data),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_mobile_data_summary),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                            Switch(
+                                checked = downloadsOnMobileData,
+                                onCheckedChange = null,
+                            )
+                        }
+                    }
+                }
+
                 if (Diagnostics.isAvailable) {
                     item(key = "privacy-header") {
                         SettingsSectionHeader(stringResource(R.string.settings_privacy))
@@ -272,6 +346,53 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) {
+                    Text(stringResource(R.string.action_close))
+                }
+            },
+        )
+    }
+
+    if (showLimitDialog) {
+        AlertDialog(
+            onDismissRequest = { showLimitDialog = false },
+            title = { Text(stringResource(R.string.settings_storage_limit)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                    Text(
+                        text = stringResource(R.string.settings_storage_limit_summary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    STORAGE_LIMITS_GB.forEach { gigabytes ->
+                        val bytes = gigabytes * 1_000_000_000L
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .selectable(
+                                    selected = downloadLimit == bytes,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        preferences.setDownloadLimitBytes(bytes)
+                                        showLimitDialog = false
+                                    },
+                                )
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                        ) {
+                            RadioButton(selected = downloadLimit == bytes, onClick = null)
+                            Text(
+                                text = if (bytes == 0L) stringResource(R.string.settings_storage_no_limit) else formatBytes(bytes),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLimitDialog = false }) {
                     Text(stringResource(R.string.action_close))
                 }
             },
@@ -432,3 +553,5 @@ private fun AccentSwatch(
         }
     }
 }
+
+private val STORAGE_LIMITS_GB = listOf(0L, 1L, 5L, 10L, 25L, 50L, 100L)

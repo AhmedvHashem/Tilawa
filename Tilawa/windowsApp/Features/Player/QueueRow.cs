@@ -118,7 +118,7 @@ public sealed partial class QueueRow : Grid, IVirtualRow
         AutomationProperties.SetName(_more, L.F("Queue actions for {0}", item.Chapter.DisplayName));
         AutomationProperties.SetName(container, item.Chapter.SecondaryName == null ? item.Chapter.DisplayName : $"{item.Chapter.DisplayName}, {item.Chapter.SecondaryName}");
 
-        _lengthLoader.Bind(item.AudioUrl, paneToken);
+        _lengthLoader.Bind(_actions.LengthUrl(item.Recording, item.AudioUrl, item.PlaysSavedCopy)!, paneToken);
     }
 
     public void EnsureLength(CancellationToken paneToken) => _lengthLoader.Ensure(paneToken);

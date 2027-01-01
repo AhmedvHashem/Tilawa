@@ -15,12 +15,14 @@ final class AppRouter: ObservableObject {
         case home
         case reciters
         case history
+        case downloads
         case collection(String)
     }
 
     enum Route: Hashable {
         case reciter(Reciter)
         case history
+        case downloads
         case collection(String)
     }
 
@@ -49,6 +51,8 @@ final class AppRouter: ObservableObject {
     @Published var recordingLink: RecordingLink?
     @Published var showsNowPlaying = false
     @Published var showsSettings = false
+    /// Settings opens at its Storage section, for a download that ran out of room.
+    var settingsShowsStorage = false
     @Published var naming: Naming?
 
     var isCompact = true
@@ -83,6 +87,15 @@ final class AppRouter: ObservableObject {
             push(.history)
         } else {
             sidebarSelection = .history
+        }
+    }
+
+    func openDownloads() {
+        dismissModals()
+        if isCompact {
+            push(.downloads)
+        } else {
+            sidebarSelection = .downloads
         }
     }
 
@@ -141,6 +154,7 @@ final class AppRouter: ObservableObject {
         } else {
             let current = sidebarSelection ?? .home
             if current == .history, case .history = route { return }
+            if current == .downloads, case .downloads = route { return }
             if case .collection(let currentId) = current, case .collection(let targetId) = route, currentId == targetId { return }
             var stack = splitPaths[current] ?? []
             pushUnique(route, onto: &stack)
@@ -192,7 +206,12 @@ struct Navigator {
         router?.showsNowPlaying = true
     }
 
-    @MainActor func openSettings() {
+    @MainActor func openDownloads() {
+        router?.openDownloads()
+    }
+
+    @MainActor func openSettings(storage: Bool = false) {
+        router?.settingsShowsStorage = storage
         router?.showsSettings = true
     }
 

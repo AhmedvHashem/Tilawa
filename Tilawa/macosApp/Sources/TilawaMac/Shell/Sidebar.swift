@@ -6,6 +6,8 @@ import SwiftUI
 struct Sidebar: View {
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var userLibrary: UserLibrary
+    @EnvironmentObject private var downloads: Downloads
+    @EnvironmentObject private var imports: Imports
     @Environment(\.tilawaAccent) private var accent
     @State private var deleting: RecitationCollection?
     @StateObject private var reclickMonitor = SidebarReclickMonitor()
@@ -23,6 +25,8 @@ struct Sidebar: View {
                 row(userLibrary.favorites.title, "star.fill", favorites,
 
                     count: userLibrary.favorites.items.count + userLibrary.favorites.reciters.count)
+                row(String(localized: "Downloads"), "arrow.down.circle", .downloads, count: downloads.savedCount)
+                row(String(localized: "Imports"), "square.and.arrow.down", .imports, count: imports.recordings.count)
 
                 // Favorites is pinned above the collections you order yourself.
                 // The divider has no tag, so it can't be selected.

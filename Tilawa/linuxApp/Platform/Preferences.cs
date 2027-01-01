@@ -5,7 +5,10 @@ namespace Tilawa.Linux;
 
 internal sealed record Preferences(uint Appearance = 0, uint Accent = 0, bool? ShareDiagnostics = null, string? Language = null,
     [property: JsonPropertyName("reader.textSize")] int ReaderTextSize = 2,
-    [property: JsonPropertyName("reader.dimsOthers")] bool ReaderDimsOthers = true);
+    [property: JsonPropertyName("reader.dimsOthers")] bool ReaderDimsOthers = true,
+    // The most room downloads may take, in bytes; 0 for no limit.
+    [property: JsonPropertyName("downloads.limitBytes")] long DownloadLimitBytes = 0,
+    [property: JsonPropertyName("downloads.onMetered")] bool DownloadsOnMetered = false);
 
 [JsonSerializable(typeof(Preferences))]
 internal sealed partial class PreferencesJson : JsonSerializerContext;
@@ -42,6 +45,7 @@ internal static class PreferencesStore
                         Appearance = Math.Min(saved.Appearance, 2), Accent = Math.Min(saved.Accent, 2),
                         Language = Array.IndexOf(Languages, saved.Language) > 0 ? saved.Language : null,
                         ReaderTextSize = Math.Clamp(saved.ReaderTextSize, 0, ReaderPane.Sizes.Length - 1),
+                        DownloadLimitBytes = Math.Max(0, saved.DownloadLimitBytes),
                     };
             }
         }

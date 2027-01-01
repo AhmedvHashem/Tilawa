@@ -101,6 +101,27 @@ final class NowPlayingTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: saved.path), "The session is written to the temporary home")
     }
 
+    func testAQueueWaitsAtASurahThatIsNotSavedAndKeepsItsOrder() async throws {
+        let (nowPlaying, _) = makeNowPlaying { _, _ in
+            SurahResult(track: nil, failure: QuranFailure(code: .NETWORK, retryable: true, message: ""))
+        }
+        nowPlaying.isSaved = { [1, 4].contains($0.chapter.id) }
+        nowPlaying.play([1, 2, 3, 4].map(Fixture.item), startingAt: 1)
+        let deadline = Date().addingTimeInterval(10)
+        while nowPlaying.offlineStop == nil {
+            guard Date() < deadline else { return XCTFail("The queue never stopped") }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(nowPlaying.offlineStop?.saved, 2)
+        XCTAssertEqual(nowPlaying.offlineStop?.total, 4)
+        XCTAssertEqual(nowPlaying.current?.chapter.id, 2, "It waits there and moves to no other surah by itself")
+
+        nowPlaying.playDownloaded()
+        XCTAssertEqual(nowPlaying.current?.chapter.id, 4, "The next saved surah after the stop")
+        XCTAssertEqual(nowPlaying.played.map(\.item.chapter.id), [1], "What isn't saved leaves; the order stays")
+        XCTAssertNil(nowPlaying.offlineStop)
+    }
+
     private func waitForLength(of nowPlaying: NowPlaying) async throws {
         let deadline = Date().addingTimeInterval(10)
         while nowPlaying.player.duration == 0 {

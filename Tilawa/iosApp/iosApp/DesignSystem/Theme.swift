@@ -7,7 +7,11 @@ enum Theme {
     static let content = Color(light: 0xFFFFFF, dark: 0x1C1C1E)
     static let card = Color(uiColor: .secondarySystemGroupedBackground)
     static let sheetCard = Color(uiColor: .tertiarySystemGroupedBackground)
-    static let labelSecondary = Color(uiColor: .secondaryLabel)
+    /// The system's secondary label, darker in light mode: on a grouped background it is 3.3:1, and small text needs 4.5:1.
+    static let labelSecondary = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark || traits.accessibilityContrast == .high
+            ? .secondaryLabel : UIColor(red: 60 / 255, green: 60 / 255, blue: 67 / 255, alpha: 0.75)
+    })
     static let labelTertiary = Color(uiColor: .tertiaryLabel)
     static let hairline = Color(uiColor: .separator)
     static let segment = Color(

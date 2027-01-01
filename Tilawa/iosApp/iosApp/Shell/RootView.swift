@@ -44,6 +44,7 @@ struct RootView: View {
         .environmentObject(dependencies.userLibrary)
         .environmentObject(dependencies.history)
         .environmentObject(dependencies.nowPlaying)
+        .environmentObject(dependencies.downloads)
         .environmentObject(router)
         .environment(\.navigator, Navigator(router))
         .environment(\.playbackActions, dependencies.playbackActions)
@@ -53,6 +54,7 @@ struct RootView: View {
             dependencies.player.refreshArtwork()
         }
         .onReceive(dependencies.catalog.$isLoaded.filter { $0 }.first()) { _ in
+            dependencies.downloads.attach(dependencies.catalog)
             if dependencies.nowPlaying.current == nil,
                let session = dependencies.history.newestUnfinished(in: dependencies.catalog) {
                 dependencies.nowPlaying.restore(session, from: dependencies.catalog)
@@ -61,8 +63,10 @@ struct RootView: View {
         .task {
             await dependencies.catalog.load()
         }
-        .sheet(isPresented: $router.showsSettings) {
-            SettingsView()
+        .sheet(isPresented: $router.showsSettings, onDismiss: { router.settingsShowsStorage = false }) {
+            SettingsView(showsStorage: router.settingsShowsStorage)
+                .environment(\.navigator, Navigator(router))
+                .environmentObject(dependencies.downloads)
                 .preferredColorScheme(appearance.preferredColorScheme)
                 .tint(accent.color)
                 .environment(\.tilawaAccent, accent.color)
@@ -169,6 +173,7 @@ struct RootView: View {
         case .home: HomeView()
         case .reciters: RecitersView()
         case .history: HistoryView()
+        case .downloads: DownloadsView()
         case .collection(let id): CollectionView(collectionId: id)
         }
     }
@@ -178,6 +183,7 @@ struct RootView: View {
         switch route {
         case .reciter(let reciter): ReciterDetailView(reciter: reciter)
         case .history: HistoryView()
+        case .downloads: DownloadsView()
         case .collection(let id): CollectionView(collectionId: id)
         }
     }
@@ -260,6 +266,7 @@ private struct SidebarList: View {
     let onDidDeleteCollection: (String) -> Void
     let onSettings: () -> Void
 
+    @EnvironmentObject private var downloads: Downloads
     @State private var deletingCollection: RecitationCollection?
 
     var body: some View {
@@ -276,27 +283,22 @@ private struct SidebarList: View {
                 .tag(AppRouter.SidebarDestination.history)
 
             Section {
-                HStack {
-                    Label("Favorites", systemImage: "star.fill")
-                    Spacer(minLength: 8)
-                    Text(favoritesCount.localizedString)
-                        .font(.subheadline.monospacedDigit())
-                        .foregroundStyle(Theme.labelSecondary)
-                }
+                // A badge takes the selected row's own color; a secondary label is unreadable on it.
+                Label("Favorites", systemImage: "star.fill")
+                    .badge(Text(verbatim: favoritesCount.localizedString))
                 .tag(AppRouter.SidebarDestination.collection(favorites.id))
 
+                Label("Downloads", systemImage: "arrow.down.circle")
+                    .badge(Text(verbatim: downloads.saved.count.localizedString))
+                .tag(AppRouter.SidebarDestination.downloads)
+
                 ForEach(userCollections, id: \.id) { collection in
-                    HStack {
-                        Label {
-                            Text(verbatim: collection.name)
-                        } icon: {
-                            Image(systemName: "rectangle.stack")
-                        }
-                        Spacer(minLength: 8)
-                        Text(collection.items.count.localizedString)
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundStyle(Theme.labelSecondary)
+                    Label {
+                        Text(verbatim: collection.name)
+                    } icon: {
+                        Image(systemName: "rectangle.stack")
                     }
+                    .badge(Text(verbatim: collection.items.count.localizedString))
                     .tag(AppRouter.SidebarDestination.collection(collection.id))
                     .contentShape(.dragPreview, RoundedRectangle(cornerRadius: 24, style: .continuous))
                     .contextMenu {

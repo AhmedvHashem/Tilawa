@@ -29,6 +29,8 @@ internal sealed class HistoryRow
     private readonly SecondaryNameView secondaryName;
     private readonly LinkOrLabel reciterLink;
     private readonly Gtk.Label riwayahLabel;
+    private readonly Gtk.Label riwayahDot = Label("·", "dimmed");
+    private readonly Gtk.Label editionDot = Label("·", "dimmed");
     private readonly LinkOrLabel editionLink;
     private readonly Gtk.Label progressTime;
     private readonly Gtk.ProgressBar progressBar;
@@ -89,10 +91,10 @@ internal sealed class HistoryRow
         var credits = Horizontal(4);
         reciterLink = new LinkOrLabel("dimmed");
         credits.Append(reciterLink.Root);
-        credits.Append(Label("·", "dimmed"));
+        credits.Append(riwayahDot);
         riwayahLabel = Label("", "dimmed");
         credits.Append(riwayahLabel);
-        credits.Append(Label("·", "dimmed"));
+        credits.Append(editionDot);
         editionLink = new LinkOrLabel("heading");
         credits.Append(editionLink.Root);
         names.Append(credits);
@@ -177,10 +179,10 @@ internal sealed class HistoryRow
         var metadata = Text.ContextualTime(session.PlayedAt);
         var position = $"{Text.Time(session.Position)} / {Text.Time(session.Duration)}";
         var description = $"{name}, {position}, {metadata}";
-        AccessibleName(cardBox, item.Track == null ? $"{description}, {app.AvailabilityLabel}" : description);
+        AccessibleName(cardBox, item.Track == null ? $"{description}, {app.Availability(recording)}" : description);
 
         playButton.Sensitive = item.Track != null;
-        SetTileText(numberTile, L.Number(recording.ChapterId));
+        SetTileText(numberTile, RecordingActions.TileText(recording.ChapterId));
 
         var editionAction = app.Catalog.Edition(recording.Edition) != null
             ? () =>
@@ -200,8 +202,13 @@ internal sealed class HistoryRow
                     a.OpenReciter(current.Session.Recording.Reciter);
             }
         : (Action?)null;
-        reciterLink.Bind(reciterInfo?.DisplayName ?? recording.DisplayReciterName, reciterAction);
-        UpdateLabel(riwayahLabel, app.Catalog.RiwayahShortName(recording));
+        var reciterName = app.ReciterName(recording);
+        var riwayah = app.Catalog.RiwayahShortName(recording);
+        reciterLink.Bind(reciterName, reciterAction);
+        UpdateLabel(riwayahLabel, riwayah);
+        // An import has no riwayah and may have no reciter: no dot stands beside an empty name.
+        riwayahDot.Visible = riwayahLabel.Visible = riwayah.Length > 0;
+        editionDot.Visible = reciterName.Length > 0 || riwayah.Length > 0;
         editionLink.Bind(app.RecordingName(recording), editionAction);
 
         UpdateLabel(progressTime, position);
@@ -210,7 +217,7 @@ internal sealed class HistoryRow
 
         var unavailable = item.Track == null;
         if (availabilityLabel.Visible != unavailable) availabilityLabel.Visible = unavailable;
-        if (unavailable) UpdateLabel(availabilityLabel, app.AvailabilityLabel);
+        if (unavailable) UpdateLabel(availabilityLabel, app.Availability(recording));
         UpdateLabel(detailLabel, metadata);
         detailLabel.TooltipText = metadata;
 
@@ -233,7 +240,7 @@ internal sealed class HistoryRow
     public void RefreshFavorite()
     {
         if (state.Item is not { } item || !state.App.TryGetTarget(out var app)) return;
-        UpdateFavoriteButton(favorite, app.UserLibrary.IsFavorite(item.Session.Recording));
+        UpdateFavoriteButton(favorite, app.UserLibrary.IsFavorite(item.Session.Recording), app.ChapterName(item.Session.Recording));
     }
 
     public void RefreshPlayback()

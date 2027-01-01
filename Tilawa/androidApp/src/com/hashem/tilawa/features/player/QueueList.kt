@@ -239,9 +239,11 @@ private fun QueueTrackRow(
 
     SurahRow(
         chapterId = item.chapter.id,
+        downloadRecording = item.recording,
         title = item.chapter.displayName(isArabic),
         arabicSecondaryTitle = item.chapter.secondaryName(isArabic),
         subtitle = subtitle,
+        moreSubject = "${item.chapter.displayName(isArabic)}, $subtitle",
         isCurrent = isCurrent,
         isFavorite = isFavorite,
         audioUrl = item.audioUrl,

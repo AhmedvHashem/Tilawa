@@ -708,7 +708,7 @@ internal sealed class QueuePane : IDisposable
             var rowLabel = isPlayed ? L.F("{0}, listened", description) : description;
             AccessibleName(Root, rowLabel);
             AccessibleListItemName(Root, rowLabel);
-            SetTileText(numberTile, L.Number(chapter.Id));
+            SetTileText(numberTile, RecordingActions.TileText(chapter.Id));
 
             var editionAction = owner.app.Catalog.Edition(recording.Edition) != null
                 ? () =>

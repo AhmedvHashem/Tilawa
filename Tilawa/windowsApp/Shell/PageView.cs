@@ -1,9 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using TilawaWindows.DesignSystem;
 using TilawaWindows.Library;
 using TilawaWindows.Playback;
@@ -86,6 +90,25 @@ public abstract partial class PageView : UserControl, IDisposable
     protected void WatchHistory(ListeningHistory history, Action handler) =>
         Watch(h => history.Changed += h, h => history.Changed -= h, handler);
 
+    /// <summary>A surah was saved or removed, or a transfer changed state or moved on.</summary>
+    protected void WatchDownloads(Downloads downloads, Action handler)
+    {
+        Watch(h => downloads.Changed += h, h => downloads.Changed -= h, handler);
+        Watch(h => downloads.ProgressChanged += h, h => downloads.ProgressChanged -= h, handler);
+    }
+
+    /// <summary>An import was added, renamed or deleted, or its file came back. A job's own stages don't count.</summary>
+    protected void WatchImports(Imports imports, Action handler)
+    {
+        var seen = imports.Recordings;
+        Watch(h => imports.Changed += h, h => imports.Changed -= h, () =>
+        {
+            if (ReferenceEquals(seen, imports.Recordings)) return;
+            seen = imports.Recordings;
+            handler();
+        });
+    }
+
     // Saved pages stay usable when the catalog is offline.
     protected InfoBar LibraryCatalogNotice(Catalog catalog)
     {
@@ -104,6 +127,50 @@ public abstract partial class PageView : UserControl, IDisposable
         WatchCatalog(catalog, Update);
         Update();
         return notice;
+    }
+
+    /// <summary>
+    /// Rebuilds the page without losing the keyboard's place: focus goes back to the control of the
+    /// same name, or near where a control that went away was.
+    /// </summary>
+    protected void KeepingFocus(Action rebuild)
+    {
+        var focused = XamlRoot == null ? null : FocusManager.GetFocusedElement(XamlRoot) as Control;
+        var parent = focused as DependencyObject;
+        while (parent != null && parent != this) parent = VisualTreeHelper.GetParent(parent);
+        if (focused == null || parent == null)
+        {
+            rebuild();
+            return;
+        }
+        var before = Stops(this).ToList();
+        var index = Math.Max(0, before.IndexOf(focused));
+        var name = AutomationProperties.GetName(focused);
+        // Two rows can share a name, and keep their order.
+        var nth = before.Take(index).Count(c => AutomationProperties.GetName(c) == name);
+        var state = focused.FocusState;
+        rebuild();
+        UpdateLayout();
+        var after = Stops(this).ToList();
+        var named = after.Where(c => AutomationProperties.GetName(c) == name).ToList();
+        // Gone: where it stood when only its words changed, else the closest control before it that is still
+        // there, which is the rest of its row.
+        var target = named.ElementAtOrDefault(Math.Min(nth, named.Count - 1))
+            ?? (after.Count == before.Count ? after.ElementAtOrDefault(index) : before.Take(index).Reverse().Select(AutomationProperties.GetName)
+                .Where(n => n.Length > 0).Select(n => after.LastOrDefault(c => AutomationProperties.GetName(c) == n)).FirstOrDefault(c => c != null))
+            ?? after.FirstOrDefault();
+        target?.Focus(state == FocusState.Unfocused ? FocusState.Programmatic : state);
+    }
+
+    private static IEnumerable<Control> Stops(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is UIElement { Visibility: Visibility.Collapsed }) continue;
+            if (child is Control { IsTabStop: true, IsEnabled: true } control) yield return control;
+            foreach (var stop in Stops(child)) yield return stop;
+        }
     }
 
     protected void OnDispose(Action cleanup) => _detach.Add(cleanup);

@@ -6,6 +6,9 @@ namespace Tilawa.Linux;
 /// <summary>One timing segment of the surah, which the āyah lens draws. Āyah 0 is an unlabeled region.</summary>
 internal readonly record struct AyahSpan(int Ayah, long StartMs, long EndMs);
 
+/// <summary>The queue stopped at a surah that isn't saved and couldn't be reached.</summary>
+internal sealed record OfflineStop(string Title, int Saved, int Total, bool IsOffline);
+
 /// <summary>
 /// The queue the player works through, the surah it holds and its listening session. Lives for the whole app
 /// session, so playback survives every navigation. It opens each surah's stream and timing through the shared core,
@@ -54,6 +57,31 @@ internal sealed class NowPlaying : IDisposable
 
     public PlaybackController Player { get; } = new();
 
+    /// <summary>The downloads engine, which names saved files and says what plays without a connection.</summary>
+    public Downloads? Downloads { get; set; }
+
+    /// <summary>Set while the queue waits at a surah it couldn't reach; the bar offers Retry, Skip and Play Downloaded.</summary>
+    public OfflineStop? Stopped { get; private set; }
+
+    /// <summary>Plays without a connection: saved in the listed version, or a saved copy opened from Downloads.</summary>
+    private bool IsSaved(QueueItem item) => item.Import != null || Downloads is { } downloads
+        && (item.PlaysSavedCopy ? downloads.Saved.ContainsKey(item.Recording.DownloadKey) : downloads.IsSaved(item.Recording.DownloadKey));
+
+    /// <summary>Moves past the surah the queue stopped at. At the end of the queue there is nothing to move to.</summary>
+    public void Skip() => Advance();
+
+    /// <summary>Keeps only what plays without a connection, in the queue's order, and plays from where it stopped.</summary>
+    public void PlayDownloaded()
+    {
+        var kept = queue.Select((entry, position) => (entry, position)).Where(e => IsSaved(e.entry.Item)).ToArray();
+        if (index < 0 || kept.Length == 0) return;
+        var start = Array.FindIndex(kept, e => e.position > index);
+        Save();
+        queue.Clear();
+        queue.AddRange(kept.Select(e => e.entry));
+        Open(Math.Max(start, 0), save: false);
+    }
+
     /// <summary>Plays the surah again when it ends instead of moving on. Next, Previous and the queue still move freely. Off at each launch.</summary>
     public bool RepeatsSurah
     {
@@ -91,6 +119,53 @@ internal sealed class NowPlaying : IDisposable
     public bool CanNextSurah => NextEntry != null;
 
     public bool IsCurrent(Recording recording) => Current?.Item.Recording.Key == recording.Key;
+
+    /// <summary>The importer, which names an imported recording's file.</summary>
+    public Imports? Imports { get; set; }
+
+    private static bool Is(QueueEntry entry, ImportEntry import) => entry.Item.Import?.Id == import.Id;
+
+    public bool Holds(ImportEntry import) => queue.Any(entry => Is(entry, import));
+
+    /// <summary>Shows an import's new title and reciter wherever the queue holds it. Playback carries on.</summary>
+    public void Refresh(ImportEntry import)
+    {
+        if (!Holds(import)) return;
+        var item = QueueItem.Imported(import);
+        for (var i = 0; i < queue.Count; i++)
+            if (Is(queue[i], import)) queue[i] = queue[i] with { Item = item };
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Takes a deleted import out of the queue. Playing, it stops there: what follows is opened paused and
+    /// nothing starts by itself.
+    /// </summary>
+    public void Forget(ImportEntry import)
+    {
+        if (!Holds(import)) return;
+        var wasCurrent = Current is { } current && Is(current, import);
+        var kept = queue.Take(Math.Max(index, 0)).Count(entry => !Is(entry, import));
+        if (!wasCurrent)
+        {
+            queue.RemoveAll(entry => Is(entry, import));
+            if (index >= 0) index = kept;
+            Changed?.Invoke();
+            return;
+        }
+        // Nothing is current while the queue changes, so no session is saved for the deleted file.
+        CancelLoad();
+        index = -1;
+        queue.RemoveAll(entry => Is(entry, import));
+        if (queue.Count > 0)
+        {
+            Open(Math.Min(kept, queue.Count - 1), save: false, autoplay: false);
+            return;
+        }
+        ClearTiming();
+        Reader = null;
+        Player.Clear();
+    }
 
     /// <summary>Replaces the queue and opens <paramref name="start"/>; a restored session passes its position and no autoplay.</summary>
     public void Play(IEnumerable<QueueItem> items, int start = 0, long position = 0, bool autoplay = true)
@@ -222,6 +297,7 @@ internal sealed class NowPlaying : IDisposable
         if (save) Save();
         CancelLoad();
         index = target;
+        Stopped = null;
         lastSaved = Stopwatch.GetTimestamp();
         restoredPaused = !autoplay;
         ClearTiming();
@@ -236,10 +312,17 @@ internal sealed class NowPlaying : IDisposable
     {
         try
         {
-            var (url, error, retryable, reader) = await Stream(item, token);
+            var (url, error, retryable, reader, saved) = await Stream(item, token);
             if (token.IsCancellationRequested) return;
             Reader = reader;
-            if (reader != null) Changed?.Invoke();
+            // A saved copy carries the timing of the version it was saved in.
+            if (saved != null)
+            {
+                timing = saved;
+                TimingLoading = false;
+                UpdateAyah();
+            }
+            if (reader != null || saved != null) Changed?.Invoke();
             if (url == null)
             {
                 Diagnostics.Log($"Surah unavailable: {error}");
@@ -247,6 +330,7 @@ internal sealed class NowPlaying : IDisposable
                 return;
             }
             if (!Player.Load(url)) return;
+            if (item.PlaysSavedCopy) return;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
         catch (Exception error)
@@ -262,15 +346,27 @@ internal sealed class NowPlaying : IDisposable
         await LoadTiming(item, token);
     }
 
-    private async Task<(string? Url, string? Error, bool Retryable, ReaderSurah? Reader)> Stream(QueueItem item, CancellationToken token)
+    private async Task<(string? Url, string? Error, bool Retryable, ReaderSurah? Reader, AyahSpan[]? Timing)> Stream(QueueItem item, CancellationToken token)
     {
-        using var result = await core.SurahStreamAsync(item.Chapter.Id, item.Edition.Key.Id, token);
-        using var stream = result.Track;
-        using var failure = result.Failure;
+        // The file itself: an import has no surah identity, timing or text.
+        if (item.Import is { } import)
+            return Imports?.PlayableFile(import) is { } file && File.Exists(file)
+                ? (new Uri(file).AbsoluteUri, null, false, null, [])
+                : (null, L.T("This import’s file is missing."), false, null, []);
+        // Downloads plays its saved copy whatever the catalog lists; other lists use a saved copy only while it
+        // is the listed version, and stream otherwise.
+        using var result = item.PlaysSavedCopy ? null : await core.SurahStreamAsync(item.Chapter.Id, item.Edition.Key.Id, token);
+        using var saved = item.PlaysSavedCopy ? await core.SavedSurahAsync(item.Chapter.Id, item.Edition.Key.Id, token) : null;
+        using var streamed = result?.Track;
+        using var failure = result?.Failure;
+        var stream = saved ?? streamed;
         using var surah = stream == null ? null : core.ReaderText(stream);
         var reader = surah == null ? null
             : new ReaderSurah(surah.Basmalah, CoreValues.Copy(surah.Verses, verse => new ReaderAyah(verse.Number, verse.Text, verse.Plain)));
-        return (stream?.TrackUrl, failure == null ? null : Text.Failure(failure.Code), failure?.Retryable ?? true, reader);
+        var spans = saved?.Timing is { } marks ? CoreValues.Copy(marks, mark => new AyahSpan(mark.VerseNumber, mark.StartMs, mark.EndMs)) : null;
+        // A stream's address, or the saved file when the core resolved a download.
+        var url = stream == null ? null : Downloads != null ? Downloads.PlaybackUri(stream.TrackUrl)?.AbsoluteUri : stream.TrackUrl;
+        return (url, failure == null ? null : Text.Failure(failure.Code), failure?.Retryable ?? true, reader, item.PlaysSavedCopy ? spans ?? [] : null);
     }
 
     private async Task LoadTiming(QueueItem item, CancellationToken token)
@@ -323,6 +419,10 @@ internal sealed class NowPlaying : IDisposable
                     Save();
                     CancelLoad();
                     ClearTiming();
+                    // A surah that isn't saved couldn't be reached: the queue waits at it. A saved one's failure is
+                    // the file's, and one that can't be retried is the catalog's, not the connection's.
+                    if (Player.Retryable && Downloads is { } downloads && Current is { Item: var failed } && !IsSaved(failed))
+                        Stopped = new(failed.Chapter.DisplayName, queue.Count(e => IsSaved(e.Item)), queue.Count, downloads.IsOffline);
                     break;
             }
         }

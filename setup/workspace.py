@@ -31,14 +31,14 @@ if HOST == "windows":
         SSH, SCP = str(git_bin / "ssh.exe"), str(git_bin / "scp.exe")
         os.environ.setdefault("MUTAGEN_SSH_PATH", str(git_bin))
 
-# Only the three build input trees. Include .git files from linked worktrees in
+# Only the two build input trees. Include .git files from linked worktrees in
 # the exclusions too, since --ignore-vcs alone only handles directories.
 IGNORE = [
-    "/*", "!/Tilawa/", "!/design/", "!/setup/", ".git", ".gitignore", "local.properties", "keystore.properties",
+    "/*", "!/Tilawa/", "!/setup/", ".git", ".gitignore", "local.properties", "keystore.properties",
     ".env*", "*.pfx", "*.p12", "*.pem", "*.keystore", "*.jks", "*.key", "*.mobileprovision",
     ".gradle/", ".kotlin/", ".build/", ".swiftpm/", "build/", "bin/", "obj/", ".cxx/",
     ".idea/", ".vs/", ".vscode/", ".claude/", ".codex/", "xcuserdata/", "__pycache__/",
-    ".DS_Store", "*.app/", "*.dc.html", "_runtime/", "/design/explorations/",
+    ".DS_Store", "*.app/",
 ]
 
 

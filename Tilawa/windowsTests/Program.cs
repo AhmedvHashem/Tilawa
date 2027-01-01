@@ -57,6 +57,8 @@ public static partial class Program
         try
         {
             L.Start("en");
+            Tilawa.Desktop.Tests.DownloadsTests.Run(Assert);
+            Tilawa.Desktop.Tests.ImportsTests.Run(Assert);
             TestCollectionOrder();
             TestRowUpdates();
             TestThemeContrast();

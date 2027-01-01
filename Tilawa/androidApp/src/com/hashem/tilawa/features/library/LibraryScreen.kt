@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hashem.tilawa.R
+import com.hashem.tilawa.components.LocalDownloads
 import com.hashem.tilawa.designsystem.LocalMiniPlayerInset
 import com.hashem.tilawa.designsystem.TilawaIcons
 import com.hashem.tilawa.designsystem.formatNumber
@@ -78,6 +79,7 @@ fun LibraryScreen(
     onOpenCollection: (String) -> Unit,
     onNewCollection: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenDownloads: () -> Unit = {},
     selectedDestination: LibrarySelection? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -86,6 +88,7 @@ fun LibraryScreen(
     val collections by userLibrary.collections.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
     val scope = rememberCoroutineScope()
+    val downloadsState = LocalDownloads.current?.state?.collectAsStateWithLifecycle()?.value
 
     val favorites = collections.firstOrNull()
     val favoritesCount = (favorites?.items?.size ?: 0) + (favorites?.reciters?.size ?: 0)
@@ -173,6 +176,27 @@ fun LibraryScreen(
                         isSelected = favorites != null && selectedDestination == LibrarySelection.Collection(favorites.id),
                         onClick = onOpenFavorites,
                     )
+                }
+
+                if (downloadsState != null) {
+                    item(key = "downloads") {
+                        val saved = formatNumber(downloadsState.saved.size, isArabic)
+                        LibraryDestinationRow(
+                            icon = TilawaIcons.Download,
+                            iconContainer = MaterialTheme.colorScheme.secondaryContainer,
+                            iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            title = stringResource(R.string.downloads_title),
+                            count = if (downloadsState.transfers.isEmpty()) {
+                                saved
+                            } else {
+                                stringResource(
+                                    R.string.downloads_in_progress_count,
+                                    formatNumber(downloadsState.transfers.size, isArabic),
+                                ) + " · " + saved
+                            },
+                            onClick = onOpenDownloads,
+                        )
+                    }
                 }
 
                 item(key = "collections-label") {

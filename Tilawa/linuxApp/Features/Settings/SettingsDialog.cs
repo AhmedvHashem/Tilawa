@@ -1,3 +1,5 @@
+using static Tilawa.Linux.Widgets;
+
 namespace Tilawa.Linux;
 
 /// <summary>
@@ -10,7 +12,11 @@ internal sealed class SettingsDialog : IDisposable
     private readonly Gtk.Widget accentProbe;
     private readonly Action accentChanged;
     private readonly Action<Action> changeLibrary;
+    private readonly AppDependencies library;
+    private readonly Action<string> openDestination;
     private readonly string? launchedLanguage;
+    /// <summary>The storage limits offered, in decimal gigabytes; 0 is none.</summary>
+    private static readonly long[] Limits = [0, 1, 5, 10, 25, 50, 100];
     private Preferences preferences;
     private bool askedToShare;
     private GObject.SignalHandler<GObject.Object, GObject.Object.NotifySignalArgs>? styleManagerNotifyHandler;
@@ -18,8 +24,11 @@ internal sealed class SettingsDialog : IDisposable
 
     /// <param name="accentProbe">A widget in the accent colour, to read the system accent from once it is mapped.</param>
     /// <param name="accentChanged">Redraws what is painted in the accent colour.</param>
-    public SettingsDialog(Adw.ApplicationWindow window, Gtk.Widget accentProbe, Action accentChanged, Action<Action> changeLibrary)
+    public SettingsDialog(Adw.ApplicationWindow window, Gtk.Widget accentProbe, Action accentChanged, Action<Action> changeLibrary,
+        AppDependencies library, Action<string> openDestination)
     {
+        this.library = library;
+        this.openDestination = openDestination;
         this.window = window;
         this.accentProbe = accentProbe;
         this.accentChanged = accentChanged;
@@ -61,6 +70,7 @@ internal sealed class SettingsDialog : IDisposable
         AddPreference(L.T("Style"), [L.T("System"), L.T("Light"), L.T("Dark")], preferences.Appearance, choice => preferences with { Appearance = choice });
         AddPreference(L.T("Accent Color"), [L.T("System"), L.T("Green"), L.T("Gold")], preferences.Accent, choice => preferences with { Accent = choice });
         page.Add(group);
+        page.Add(StoragePreferences(dialog));
         // Only a build that can send reports offers the choice.
         if (Diagnostics.IsAvailable)
         {
@@ -115,6 +125,110 @@ internal sealed class SettingsDialog : IDisposable
         };
         group.Add(row);
         return group;
+    }
+
+    /// <summary>Storage: what Tilawa keeps on this computer. Nothing saved is ever removed to make room.</summary>
+    private Adw.PreferencesGroup StoragePreferences(Adw.PreferencesDialog dialog)
+    {
+        var downloads = library.Downloads;
+        var group = Adw.PreferencesGroup.New();
+        group.Title = L.T("Storage");
+        var usage = Row("");
+        usage.SubtitleLines = 0;
+        group.Add(usage);
+
+        var limit = Adw.ComboRow.New();
+        limit.Title = L.T("Storage limit");
+        limit.Subtitle = L.T("Downloads stop at the limit, and saved audio is never removed for you.");
+        limit.Model = Gtk.StringList.New(Limits.Select(gb => gb == 0 ? L.T("No limit") : DownloadText.Bytes(gb * 1_000_000_000)).ToArray());
+        limit.Selected = (uint)Math.Max(0, Array.IndexOf(Limits, preferences.DownloadLimitBytes / 1_000_000_000));
+        limit.OnNotify += (sender, args) =>
+        {
+            if (args.Pspec.GetName() != "selected" || sender is not Adw.ComboRow combo) return;
+            preferences = preferences with { DownloadLimitBytes = Limits[combo.Selected] * 1_000_000_000 };
+            SaveDownloads();
+        };
+        group.Add(limit);
+
+        var metered = Adw.SwitchRow.New();
+        metered.Title = L.T("Download on metered networks");
+        metered.Subtitle = L.T("On a metered connection, downloads wait unless you allow them.");
+        metered.Active = preferences.DownloadsOnMetered;
+        metered.OnNotify += (sender, args) =>
+        {
+            if (args.Pspec.GetName() != "active" || sender is not Adw.SwitchRow row) return;
+            preferences = preferences with { DownloadsOnMetered = row.Active };
+            SaveDownloads();
+        };
+        group.Add(metered);
+
+        var manage = Row(L.T("Downloads"), "");
+        var open = Gtk.Button.NewWithLabel(L.T("Manage…"));
+        open.Valign = Gtk.Align.Center;
+        open.OnClicked += (_, _) =>
+        {
+            dialog.Close();
+            openDestination(AppRouter.Downloads);
+        };
+        manage.AddSuffix(open);
+        group.Add(manage);
+
+        var imports = library.Imports;
+        var imported = Row(L.T("Imports"), "");
+        var show = Gtk.Button.NewWithLabel(L.T("Show"));
+        show.Valign = Gtk.Align.Center;
+        show.OnClicked += (_, _) =>
+        {
+            dialog.Close();
+            openDestination(AppRouter.Imports);
+        };
+        imported.AddSuffix(show);
+        group.Add(imported);
+
+        // Counted apart from the recordings, and removing them keeps every recording playable.
+        var tools = Row(L.T("Import tools"), "");
+        tools.SubtitleLines = 0;
+        var removeTools = Gtk.Button.NewWithLabel(L.T("Remove"));
+        removeTools.Valign = Gtk.Align.Center;
+        removeTools.OnClicked += (_, _) => imports.RemoveTools();
+        tools.AddSuffix(removeTools);
+        group.Add(tools);
+
+        void ShowStorage()
+        {
+            var unfinished = downloads.PartialBytes;
+            usage.Title = L.F("{0} used by Tilawa", DownloadText.Bytes(downloads.SavedBytes + imports.TotalBytes + imports.ToolsBytes + unfinished));
+            var parts = new List<string>
+            {
+                $"{L.T("Downloads")} {DownloadText.Bytes(downloads.SavedBytes)}",
+                $"{L.T("Imports")} {DownloadText.Bytes(imports.TotalBytes)}",
+                $"{L.T("Import tools")} {DownloadText.Bytes(imports.ToolsBytes)}",
+                $"{L.T("Unfinished downloads")} {DownloadText.Bytes(unfinished)}",
+            };
+            imported.Subtitle = $"{ImportText.Count(imports)} · {DownloadText.Bytes(imports.TotalBytes)}";
+            tools.Subtitle = ImportText.Tools(imports);
+            removeTools.Sensitive = imports.ToolsInstalled && imports.Job?.IsRunning != true;
+            if (downloads.FreeBytes is { } free) parts.Add(L.F("{0} free on this computer", DownloadText.Bytes(free)));
+            usage.Subtitle = string.Join(" · ", parts);
+            manage.Subtitle = L.N(downloads.SavedCount, "{0} surah", "{0} surahs") + " · " + DownloadText.Bytes(downloads.SavedBytes);
+        }
+        downloads.Changed += ShowStorage;
+        downloads.ProgressChanged += ShowStorage;
+        imports.Changed += ShowStorage;
+        dialog.OnClosed += (_, _) =>
+        {
+            downloads.Changed -= ShowStorage;
+            downloads.ProgressChanged -= ShowStorage;
+            imports.Changed -= ShowStorage;
+        };
+        ShowStorage();
+        return group;
+    }
+
+    private void SaveDownloads()
+    {
+        Save();
+        library.SetDownloadPreferences(preferences.DownloadLimitBytes, preferences.DownloadsOnMetered);
     }
 
     /// <summary>Asked once, on the first launch of a build that can send reports.</summary>

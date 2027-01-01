@@ -75,6 +75,7 @@ fun SurahActionSheetsHost(
     userLibrary: UserLibrary,
     onDismiss: () -> Unit,
     onNewCollection: (SurahRecording) -> Unit,
+    onOpenStorage: () -> Unit,
 ) {
     if (request == null) return
     var showAddToCollection by remember(request) { mutableStateOf(false) }
@@ -162,6 +163,20 @@ fun SurahActionSheetsHost(
                     label = stringResource(R.string.action_add_to_collection),
                     onClick = { showAddToCollection = true },
                 )
+                LocalDownloads.current?.let { downloads ->
+                    val downloadsState by downloads.state.collectAsStateWithLifecycle()
+                    for (action in downloadActions(downloads, downloadsState, request.recording, catalog.item(request.recording), onOpenStorage)) {
+                        ActionSheetItem(
+                            icon = action.icon,
+                            label = action.label,
+                            isDestructive = action.isDestructive,
+                            onClick = {
+                                onDismiss()
+                                action.run()
+                            },
+                        )
+                    }
+                }
                 request.onMoveUp?.let { action ->
                     ActionSheetItem(
                         icon = TilawaIcons.ArrowUpward,

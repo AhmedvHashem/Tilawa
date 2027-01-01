@@ -61,14 +61,6 @@ class QuranLibraryCollectionsStore(private val library: QuranLibrary) : Collecti
         library.removeFavoriteReciter(provider, reciterId, nowMs)
 }
 
-private data class TrackKey(
-    val provider: String,
-    val editionId: Int,
-    val chapterId: Int,
-) {
-    constructor(recording: SurahRecording) : this(recording.provider, recording.editionId, recording.chapterId)
-}
-
 /**
  * Favorites and user collections, updated immediately in memory and serialized
  * through [LibraryWriteExecutor].
@@ -106,7 +98,7 @@ class UserLibrary(
         val tracks = HashMap<String, Set<TrackKey>>(updated.size)
         for (collection in updated) {
             byId[collection.id] = collection
-            tracks[collection.id] = collection.items.mapTo(HashSet()) { TrackKey(it.recording) }
+            tracks[collection.id] = collection.items.mapTo(HashSet()) { it.recording.downloadKey }
         }
         collectionsById = byId
         trackKeysByCollection = tracks
@@ -137,7 +129,7 @@ class UserLibrary(
     fun collection(id: String): RecitationCollection? = synchronized(lock) { collectionsById[id] }
 
     fun contains(recording: SurahRecording, collectionId: String): Boolean = synchronized(lock) {
-        trackKeysByCollection[collectionId]?.contains(TrackKey(recording)) == true
+        trackKeysByCollection[collectionId]?.contains(recording.downloadKey) == true
     }
 
     fun isFavorite(recording: SurahRecording): Boolean = contains(recording, RecitationCollection.FAVORITES_ID)

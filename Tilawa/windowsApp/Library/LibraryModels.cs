@@ -21,8 +21,22 @@ public sealed record Recording(
 
     // Recordings saved before the Arabic interface have no Arabic snapshots and show in English.
     public string DisplayReciterName => L.IsArabic ? ReciterArabicName ?? ReciterName : ReciterName;
-    public string DisplayStyle => L.IsArabic ? ArabicStyle ?? Style : Style;
+    // An import keeps its title where a surah keeps its style, so it is named for what it is.
+    public string DisplayStyle => IsImport ? L.T("Imported recording") : L.IsArabic ? ArabicStyle ?? Style : Style;
     public string RiwayahShortName => Text.ShortRiwayah(L.IsArabic ? ArabicRiwayah ?? Riwayah : Riwayah);
+
+    public TrackKey Key => new(Provider, EditionId, ChapterId);
+
+    /// <summary>A recording imported from a link: one file under a local id, not a catalog surah.</summary>
+    public bool IsImport => Provider.StartsWith(LibraryModels.ImportProvider, StringComparison.Ordinal);
+
+    /// <summary>The names as the downloads engine keeps them.</summary>
+    public RecordingNames Names => new(Provider, EditionId, ChapterId, ReciterId, ReciterName, Style, Riwayah, Revision,
+        ReciterArabicName, ArabicStyle, ArabicRiwayah);
+
+    public static Recording From(RecordingNames names) => new(
+        names.Provider, names.EditionId, names.ChapterId, names.ReciterId, names.ReciterName, names.Style, names.Riwayah,
+        names.Revision, names.ReciterArabicName, names.ArabicStyle, names.ArabicRiwayah);
 
     internal static Recording From(SurahRecording native) => new(
         native.Provider, native.EditionId, native.ChapterId, native.ReciterId,
