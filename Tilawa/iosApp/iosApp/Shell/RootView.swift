@@ -6,6 +6,7 @@ struct RootView: View {
     @ObservedObject var router: AppRouter
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.system
     @AppStorage(AccentChoice.key) private var accent = AccentChoice.system
     @AppStorage(Diagnostics.consentKey) private var shareDiagnostics: Bool?
@@ -161,9 +162,11 @@ struct RootView: View {
     }
 
     private var regularMiniPlayerBar: some View {
-        MiniPlayerDock(sheet: playerSheet, nowPlaying: dependencies.nowPlaying)
-            .frame(maxWidth: 560)
-            .padding(.horizontal, 20)
+        // A large iPhone in landscape also has this shell, but no height to spare for the wide bar.
+        let isWide = verticalSizeClass == .regular
+        return MiniPlayerDock(sheet: playerSheet, nowPlaying: dependencies.nowPlaying, isWide: isWide)
+            .frame(maxWidth: isWide ? .infinity : 560)
+            .padding(.horizontal, isWide ? 14 : 20)
             .padding(.bottom, 12)
     }
 

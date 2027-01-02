@@ -63,24 +63,25 @@ import com.hashem.tilawa.library.ListeningHistory
 import com.hashem.tilawa.library.UserLibrary
 import kotlinx.coroutines.launch
 
-sealed interface LibrarySelection {
-    data object History : LibrarySelection
-    data class Collection(val collectionId: String) : LibrarySelection
-}
-
+/**
+ * History, Favorites, Downloads and the listener's collections. A tablet's rail already lists the first three and
+ * Settings, so there this screen is Collections alone.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     catalog: Catalog,
     history: ListeningHistory,
     userLibrary: UserLibrary,
-    onOpenHistory: () -> Unit,
-    onOpenFavorites: () -> Unit,
     onOpenCollection: (String) -> Unit,
     onNewCollection: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenHistory: () -> Unit = {},
+    onOpenFavorites: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
-    selectedDestination: LibrarySelection? = null,
+    collectionsOnly: Boolean = false,
+    /** The collection open beside the list. */
+    selectedCollectionId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val catalogState by catalog.state.collectAsStateWithLifecycle()
@@ -106,13 +107,15 @@ fun LibraryScreen(
         topBar = {
             val barAlpha = 1f - scrollBehavior.state.collapsedFraction
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.nav_library)) },
+                title = { Text(stringResource(if (collectionsOnly) R.string.library_collections else R.string.nav_library)) },
                 navigationIcon = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = stringResource(R.string.settings_title),
-                        )
+                    if (!collectionsOnly) {
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = stringResource(R.string.settings_title),
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -154,61 +157,61 @@ fun LibraryScreen(
                     }
                 }
 
-                item(key = "history") {
-                    LibraryDestinationRow(
-                        icon = TilawaIcons.History,
-                        iconContainer = MaterialTheme.colorScheme.secondaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        title = stringResource(R.string.history_title),
-                        count = formatNumber(sessions.size, isArabic),
-                        isSelected = selectedDestination == LibrarySelection.History,
-                        onClick = onOpenHistory,
-                    )
-                }
-
-                item(key = "favorites") {
-                    LibraryDestinationRow(
-                        icon = Icons.Rounded.Star,
-                        iconContainer = MaterialTheme.colorScheme.secondaryContainer,
-                        iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        title = stringResource(R.string.home_favorites),
-                        count = formatNumber(favoritesCount, isArabic),
-                        isSelected = favorites != null && selectedDestination == LibrarySelection.Collection(favorites.id),
-                        onClick = onOpenFavorites,
-                    )
-                }
-
-                if (downloadsState != null) {
-                    item(key = "downloads") {
-                        val saved = formatNumber(downloadsState.saved.size, isArabic)
+                if (!collectionsOnly) {
+                    item(key = "history") {
                         LibraryDestinationRow(
-                            icon = TilawaIcons.Download,
+                            icon = TilawaIcons.History,
                             iconContainer = MaterialTheme.colorScheme.secondaryContainer,
                             iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            title = stringResource(R.string.downloads_title),
-                            count = if (downloadsState.transfers.isEmpty()) {
-                                saved
-                            } else {
-                                stringResource(
-                                    R.string.downloads_in_progress_count,
-                                    formatNumber(downloadsState.transfers.size, isArabic),
-                                ) + " · " + saved
-                            },
-                            onClick = onOpenDownloads,
+                            title = stringResource(R.string.history_title),
+                            count = formatNumber(sessions.size, isArabic),
+                            onClick = onOpenHistory,
                         )
                     }
-                }
 
-                item(key = "collections-label") {
-                    Text(
-                        text = stringResource(R.string.library_collections),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(horizontal = 10.dp, vertical = 12.dp)
-                            .semantics { heading() },
-                    )
+                    item(key = "favorites") {
+                        LibraryDestinationRow(
+                            icon = Icons.Rounded.Star,
+                            iconContainer = MaterialTheme.colorScheme.secondaryContainer,
+                            iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            title = stringResource(R.string.home_favorites),
+                            count = formatNumber(favoritesCount, isArabic),
+                            onClick = onOpenFavorites,
+                        )
+                    }
+
+                    if (downloadsState != null) {
+                        item(key = "downloads") {
+                            val saved = formatNumber(downloadsState.saved.size, isArabic)
+                            LibraryDestinationRow(
+                                icon = TilawaIcons.Download,
+                                iconContainer = MaterialTheme.colorScheme.secondaryContainer,
+                                iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                title = stringResource(R.string.downloads_title),
+                                count = if (downloadsState.transfers.isEmpty()) {
+                                    saved
+                                } else {
+                                    stringResource(
+                                        R.string.downloads_in_progress_count,
+                                        formatNumber(downloadsState.transfers.size, isArabic),
+                                    ) + " · " + saved
+                                },
+                                onClick = onOpenDownloads,
+                            )
+                        }
+                    }
+
+                    item(key = "collections-label") {
+                        Text(
+                            text = stringResource(R.string.library_collections),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(horizontal = 10.dp, vertical = 12.dp)
+                                .semantics { heading() },
+                        )
+                    }
                 }
 
                 itemsIndexed(
@@ -222,7 +225,7 @@ fun LibraryScreen(
                         iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                         title = collection.name,
                         count = formatNumber(collection.items.size, isArabic),
-                        isSelected = selectedDestination == LibrarySelection.Collection(collection.id),
+                        isSelected = selectedCollectionId == collection.id,
                         onClick = { onOpenCollection(collection.id) },
                         trailingAction = if (userCollections.size > 1) {
                             {

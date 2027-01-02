@@ -311,7 +311,7 @@ class MobileJourneyUiTest {
     }
 
     @Test
-    fun tabletWidthRendersTwoPaneListDetailOnRecitersAndLibraryTabs() {
+    fun tabletRailOpensReciterDetailBesideTheListAndLibraryPages() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val executor = ImmediateUiWriteExecutor()
@@ -387,20 +387,19 @@ class MobileJourneyUiTest {
             }
         }
 
-        // Reciters tab shows list pane and detail placeholder side-by-side
-        composeTestRule.onNodeWithText("Select a reciter").assertIsDisplayed()
+        // The reciter opens beside the list, which stays visible.
         composeTestRule.onNodeWithText("Abdul Basit Abdul Samad").performClick()
         composeTestRule.waitForIdle()
-
-        // Both list filter summary and detail surah list remain visible simultaneously
         composeTestRule.onNodeWithText("Al-Fatihah").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Filter").assertIsDisplayed()
 
-        // Library tab shows Library list and History detail side-by-side
-        composeTestRule.onNodeWithText("Library").performClick()
+        // The rail opens the library's pages directly.
+        composeTestRule.onNodeWithText("History").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onAllNodesWithText("History").onFirst().assertIsDisplayed()
         composeTestRule.onNodeWithText(context.getString(R.string.history_empty_title)).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Collections").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(context.getString(R.string.library_no_collections_title)).assertIsDisplayed()
     }
 }
 

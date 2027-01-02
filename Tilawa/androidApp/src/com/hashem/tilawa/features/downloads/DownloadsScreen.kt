@@ -81,6 +81,7 @@ fun DownloadsScreen(
     onOpenSettings: () -> Unit,
     onBrowse: () -> Unit,
     onOpenActions: (SurahActionRequest) -> Unit,
+    showBackButton: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val downloads = LocalDownloads.current ?: return
@@ -127,8 +128,10 @@ fun DownloadsScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                    if (showBackButton) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                        }
                     }
                 },
                 actions = {

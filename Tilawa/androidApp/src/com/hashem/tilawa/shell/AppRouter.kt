@@ -2,7 +2,7 @@ package com.hashem.tilawa.shell
 
 import com.hashem.tilawa.domain.model.RecitationCollection
 import com.hashem.tilawa.domain.model.SurahRecording
-import com.hashem.tilawa.features.player.NowPlayingPanel
+import com.hashem.tilawa.platform.NowPlayingPanel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +25,9 @@ sealed interface AppRoute {
     data object Downloads : AppRoute
 }
 
+/** The pages a tablet's rail opens. The phone's Library tab lists the last five. */
+enum class RailPage { HOME, RECITERS, HISTORY, FAVORITES, DOWNLOADS, COLLECTIONS, SETTINGS }
+
 data class CollectionNamingState(
     val collectionId: String? = null,
     val addingRecording: SurahRecording? = null,
@@ -35,7 +38,7 @@ data class RouterState(
     val currentTab: AppTab = AppTab.HOME,
     val stacks: Map<AppTab, List<AppRoute>> = AppTab.entries.associateWith { emptyList() },
     val isNowPlayingExpanded: Boolean = false,
-    /** The queue or the reader, open inside Now Playing. One at a time. */
+    /** The queue or the reader, open over the phone's player. One at a time. */
     val panel: NowPlayingPanel? = null,
     val namingDialog: CollectionNamingState? = null,
     val focusRecitersSearchToken: Int = 0,
@@ -48,6 +51,31 @@ data class RouterState(
 
     val canPopBack: Boolean
         get() = panel != null || isNowPlayingExpanded || currentStack.isNotEmpty()
+
+    /** The rail page this state belongs to: the page itself, or the one that led to it. */
+    val railPage: RailPage
+        get() = when (currentTab) {
+            AppTab.HOME -> RailPage.HOME
+            AppTab.RECITERS -> RailPage.RECITERS
+            AppTab.LIBRARY -> when (val root = currentStack.firstOrNull()) {
+                is AppRoute.History -> RailPage.HISTORY
+                is AppRoute.Downloads -> RailPage.DOWNLOADS
+                is AppRoute.Settings -> RailPage.SETTINGS
+                is AppRoute.Collection ->
+                    if (root.collectionId == RecitationCollection.FAVORITES_ID) RailPage.FAVORITES else RailPage.COLLECTIONS
+                else -> RailPage.COLLECTIONS
+            }
+        }
+
+    /** Whether the page on screen is one the rail opened, so a tablet has nothing to go back to. */
+    val isRailRoot: Boolean
+        get() = currentStack.isEmpty() ||
+            (currentTab == AppTab.LIBRARY && currentStack.size == 1 && railPage != RailPage.COLLECTIONS)
+
+    /** Whether the collections are on screen, and not a page opened from one of them. */
+    val isCollectionsPage: Boolean
+        get() = railPage == RailPage.COLLECTIONS &&
+            (currentStack.isEmpty() || currentStack.singleOrNull() is AppRoute.Collection)
 }
 
 class AppRouter {
@@ -121,24 +149,43 @@ class AppRouter {
         )
     }
 
-    fun openHistory(replaceLibrary: Boolean = false) {
-        push(AppRoute.History, replaceLibraryRoot = replaceLibrary)
+    fun openRailPage(page: RailPage) {
+        when (page) {
+            RailPage.HOME -> selectTab(AppTab.HOME)
+            RailPage.RECITERS -> selectTab(AppTab.RECITERS)
+            RailPage.HISTORY -> openHistory(asRoot = true)
+            RailPage.FAVORITES -> openFavorites(asRoot = true)
+            RailPage.DOWNLOADS -> openDownloads(asRoot = true)
+            RailPage.COLLECTIONS -> showLibrary(emptyList())
+            RailPage.SETTINGS -> openSettings(asRoot = true)
+        }
     }
 
-    fun openFavorites(replaceLibrary: Boolean = false) {
-        push(AppRoute.Collection(RecitationCollection.FAVORITES_ID), replaceLibraryRoot = replaceLibrary)
+    // On a tablet these pages are their own roots in the rail; on a phone they open over the current page.
+
+    fun openHistory(asRoot: Boolean = false) = open(AppRoute.History, asRoot)
+
+    fun openFavorites(asRoot: Boolean = false) = openCollection(RecitationCollection.FAVORITES_ID, asRoot)
+
+    fun openCollection(collectionId: String, asRoot: Boolean = false) = open(AppRoute.Collection(collectionId), asRoot)
+
+    fun openDownloads(asRoot: Boolean = false) = open(AppRoute.Downloads, asRoot)
+
+    fun openSettings(asRoot: Boolean = false) = open(AppRoute.Settings, asRoot)
+
+    private fun open(route: AppRoute, asRoot: Boolean) {
+        if (asRoot) showLibrary(listOf(route)) else push(route)
     }
 
-    fun openCollection(collectionId: String, replaceLibrary: Boolean = false) {
-        push(AppRoute.Collection(collectionId), replaceLibraryRoot = replaceLibrary)
-    }
-
-    fun openDownloads() {
-        push(AppRoute.Downloads)
-    }
-
-    fun openSettings() {
-        push(AppRoute.Settings)
+    private fun showLibrary(stack: List<AppRoute>) {
+        _state.update { current ->
+            current.copy(
+                currentTab = AppTab.LIBRARY,
+                stacks = current.stacks + (AppTab.LIBRARY to stack),
+                isNowPlayingExpanded = false,
+                panel = null,
+            )
+        }
     }
 
     fun expandNowPlaying() {
@@ -217,15 +264,12 @@ class AppRouter {
     private fun push(
         route: AppRoute,
         replaceMatchingDetail: Boolean = false,
-        replaceLibraryRoot: Boolean = false,
     ) {
         _state.update { current ->
             val stack = current.currentStack
             val nextStack = when {
                 replaceMatchingDetail && route is AppRoute.ReciterDetail && stack.lastOrNull() is AppRoute.ReciterDetail ->
                     stack.dropLast(1) + route
-                replaceLibraryRoot && (route is AppRoute.History || route is AppRoute.Collection) ->
-                    listOf(route)
                 route is AppRoute.ReciterDetail &&
                     stack.lastOrNull().let {
                         it is AppRoute.ReciterDetail &&

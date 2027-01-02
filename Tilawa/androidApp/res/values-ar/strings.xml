@@ -59,8 +59,6 @@
     <string name="reciter_no_surahs_in_edition">لا سور متاحة في هذا التسجيل</string>
     <string name="reciter_no_surah_match">لا سورة تطابق «%1$s»</string>
     <string name="reciter_no_surah_match_hint">ابحث بالاسم أو الرقم بالعربية أو الإنجليزية.</string>
-    <string name="reciters_select_title">اختر قارئًا</string>
-    <string name="reciters_select_message">اختر قارئًا من القائمة لتصفح تسجيلاته وسوره.</string>
     <string name="surah_of_114">%1$s من ١١٤ سورة</string>
     <string name="surah_fallback_name">السورة %1$s</string>
 
@@ -113,6 +111,8 @@
     <string name="reader_dim_others">تعتيم الآيات الأخرى</string>
     <string name="reader_nothing_playing_title">لا توجد تلاوة</string>
     <string name="reader_nothing_playing_message">شغّل سورة لتقرأ مع التلاوة.</string>
+    <string name="reader_no_text_yet_title">لا يوجد نص بعد</string>
+    <string name="reader_no_text_yet_message">يظهر النص عند تشغيل تلاوة برواية حفص.</string>
     <string name="reader_no_text_title">لا يوجد نص لهذه التلاوة</string>
     <string name="reader_no_text_message">النص متاح لتلاوات رواية حفص فقط.</string>
     <string name="reader_basmalah">البسملة</string>
@@ -137,6 +137,8 @@
 
     <!-- Library, History & Collections -->
     <string name="library_collections">المجموعات</string>
+    <string name="library_no_collections_title">لا توجد مجموعات بعد</string>
+    <string name="library_no_collections_message">اجمع سورًا لأي قارئ في مجموعة واحدة.</string>
     <string name="library_new_collection">مجموعة جديدة</string>
     <string name="library_rename_collection">إعادة تسمية المجموعة</string>
     <string name="library_collection_name">الاسم</string>

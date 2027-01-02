@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -39,6 +40,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,6 +62,7 @@ import com.hashem.tilawa.designsystem.formatClockTime
 import com.hashem.tilawa.designsystem.formatNumber
 import com.hashem.tilawa.designsystem.isArabicUi
 import com.hashem.tilawa.designsystem.shortName
+import com.hashem.tilawa.platform.NowPlayingPanel
 import com.hashem.tilawa.playback.NowPlaying
 import com.hashem.tilawa.playback.PlaybackClockState
 import com.hashem.tilawa.playback.PlaybackState
@@ -76,11 +80,19 @@ fun MiniPlayerBar(
     /** Vertical drag on the bar, in pixels (negative is up), so Now Playing can follow the finger. */
     onSwipe: (Float) -> Unit = {},
     onSwipeEnd: suspend (velocity: Float) -> Unit = {},
+    /** Opens the player with the reader or the queue. Given on a tablet, where the bar also seeks. */
+    onOpenPanel: ((NowPlayingPanel) -> Unit)? = null,
 ) {
     val state by nowPlaying.state.collectAsStateWithLifecycle()
     val playerState by nowPlaying.playbackState.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
     val item = state.current
+    val openPanel = onOpenPanel.takeIf { item != null }
+    val windowWidth = LocalConfiguration.current.screenWidthDp
+    // A small tablet held upright has no room to seek, and shows the progress along the edge as a phone does.
+    val seeks = openPanel != null && windowWidth >= 800
+    // Larger text takes the room the times need.
+    val showsTimes = windowWidth >= 960 * LocalDensity.current.fontScale.coerceAtLeast(1f)
     val downloads = LocalDownloads.current?.state?.collectAsStateWithLifecycle()?.value
     // With surahs saved, a surah the network couldn't reach opens the player, where the choices are.
     val offlineStop = state.errorIsNetwork && downloads?.saved?.isNotEmpty() == true
@@ -129,7 +141,11 @@ fun MiniPlayerBar(
 
                 Column(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.weight(1f),
+                    modifier = when {
+                        !seeks -> Modifier.weight(1f)
+                        windowWidth < 840 -> Modifier.width(208.dp)
+                        else -> Modifier.width(232.dp)
+                    },
                 ) {
                     if (item != null) {
                         Text(
@@ -151,6 +167,7 @@ fun MiniPlayerBar(
                                 else -> stringResource(R.string.player_could_not_connect)
                             },
                             playbackClockFlow = nowPlaying.playbackClock,
+                            isShort = seeks,
                         )
                     } else {
                         Text(
@@ -173,8 +190,17 @@ fun MiniPlayerBar(
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (openPanel != null) 6.dp else 2.dp),
+                        modifier = if (seeks) Modifier.weight(1f) else Modifier,
                     ) {
+                        if (openPanel != null) {
+                            IconButton(onClick = nowPlaying::previousSurah, modifier = Modifier.size(48.dp)) {
+                                Icon(
+                                    imageVector = TilawaIcons.SkipPrevious,
+                                    contentDescription = stringResource(R.string.player_previous_surah),
+                                )
+                            }
+                        }
                         MiniPrimaryButton(
                             enabled = state.canPlay,
                             isError = state.errorMessage != null,
@@ -196,11 +222,34 @@ fun MiniPlayerBar(
                                 modifier = Modifier.alpha(if (state.hasNextSurah) 1f else 0.38f),
                             )
                         }
+                        if (seeks) {
+                            NowPlayingTimeRule(
+                                trackKey = state.currentId,
+                                clockFlow = nowPlaying.playbackClock,
+                                accent = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f),
+                                secondaryText = MaterialTheme.colorScheme.onSurfaceVariant,
+                                onSeekMs = nowPlaying::seekTo,
+                                isInline = true,
+                                showsTimes = showsTimes,
+                                modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                            )
+                        }
+                    }
+                }
+
+                if (openPanel != null) {
+                    // Only a compatible Hafs recording has text.
+                    IconButton(onClick = { openPanel(NowPlayingPanel.READER) }, enabled = state.reader != null) {
+                        Icon(TilawaIcons.Reader, contentDescription = stringResource(R.string.reader_show))
+                    }
+                    IconButton(onClick = { openPanel(NowPlayingPanel.QUEUE) }) {
+                        Icon(TilawaIcons.QueueMusic, contentDescription = stringResource(R.string.player_up_next))
                     }
                 }
             }
 
-            if (item != null) {
+            if (item != null && !seeks) {
                 MiniPlayerProgressEdge(playbackClockFlow = nowPlaying.playbackClock)
             }
         }
@@ -215,6 +264,8 @@ private fun MiniPlayerSubtitle(
     showsLens: Boolean,
     errorMessage: String?,
     playbackClockFlow: StateFlow<PlaybackClockState>,
+    /** Leaves out the surah's length and the time, where the bar has a seek bar. */
+    isShort: Boolean,
 ) {
     val isArabic = isArabicUi()
     if (errorMessage != null) {
@@ -231,6 +282,9 @@ private fun MiniPlayerSubtitle(
     val clock by playbackClockFlow.collectAsStateWithLifecycle()
     val ayah = clock.ayah
     val subtitle = when {
+        isShort && showsLens && ayah != null ->
+            "$reciterName · ${stringResource(R.string.reader_ayah, formatNumber(ayah, isArabic))}"
+        isShort -> reciterName
         showsLens && ayah != null ->
             "$reciterName · ${
                 stringResource(

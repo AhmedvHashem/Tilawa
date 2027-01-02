@@ -77,6 +77,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onAccentChanged: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
+    showBackButton: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val appearance by preferences.appearance.collectAsStateWithLifecycle()
@@ -108,11 +109,13 @@ fun SettingsScreen(
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
+                    if (showBackButton) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = stringResource(R.string.action_back),
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

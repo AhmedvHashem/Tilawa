@@ -27,7 +27,12 @@ struct ReaderSurah: Equatable {
 struct ReaderView: View {
     static let sizes: [CGFloat] = [22, 26, 30, 36, 44]
     static let sizeKey = "reader.textSize"
+    /// Larger on iPad, which is read from further away.
+    @MainActor static let defaultSizeStep = UIDevice.current.userInterfaceIdiom == .pad ? 3 : 2
     static let dimKey = "reader.dimsOthers"
+
+    /// Says why there is no text while a surah loads or fails. A phone leaves that to the player.
+    var explainsGaps = false
 
     @EnvironmentObject private var nowPlaying: NowPlaying
     @Environment(\.tilawaAccentChoice) private var accentChoice
@@ -35,7 +40,7 @@ struct ReaderView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.layoutDirection) private var layoutDirection
-    @AppStorage(sizeKey) private var sizeStep = 2
+    @AppStorage(sizeKey) private var sizeStep = defaultSizeStep
     @AppStorage(dimKey) private var dimsOthers = true
     @State private var ayah: Int32?
     @State private var follows = true
@@ -48,8 +53,14 @@ struct ReaderView: View {
                 text(surah)
                     // A new surah starts from its top, following again.
                     .id(nowPlaying.currentID)
-            } else if !nowPlaying.isLoading, nowPlaying.errorMessage == nil {
-                // A surah that failed to load says so itself; this is for a recording the text does not follow.
+            } else if !explainsGaps, nowPlaying.isLoading || nowPlaying.errorMessage != nil {
+                EmptyView()
+            } else if nowPlaying.isLoading {
+                ProgressView().controlSize(.large).tint(.white)
+            } else if !nowPlaying.engineLoadedForCurrentTrack {
+                // The surah failed to load, or was restored at launch and not played yet.
+                StateMessage(icon: ReaderIcon(size: 36), title: "No Text Yet", message: "The text appears when a Hafs recording plays.")
+            } else {
                 StateMessage(icon: ReaderIcon(size: 36), title: "No Text for This Recording", message: "The text follows Hafs recordings only.")
             }
         }
@@ -215,7 +226,7 @@ private struct ReaderRow: View {
 
 /// Text size and the fading switch, in a popover from the reader panel's header.
 struct ReaderTextMenu: View {
-    @AppStorage(ReaderView.sizeKey) private var sizeStep = 2
+    @AppStorage(ReaderView.sizeKey) private var sizeStep = ReaderView.defaultSizeStep
     @AppStorage(ReaderView.dimKey) private var dimsOthers = true
     @State private var isOpen = false
 

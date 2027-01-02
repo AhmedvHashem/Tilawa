@@ -71,6 +71,8 @@ data class NowPlayingState(
      * verified text for, which keeps the reader's button disabled.
      */
     val reader: ReaderText? = null,
+    /** Whether the recording's details arrived, so a missing [reader] means it has no text. */
+    val isTrackLoaded: Boolean = false,
     val isLoading: Boolean = false,
     val pendingAutoplay: Boolean = false,
     val hideFromContinue: Boolean = false,
@@ -719,6 +721,7 @@ class NowPlaying(
             _state.value = _state.value.copy(
                 spans = initialSpans,
                 reader = reader,
+                isTrackLoaded = true,
                 isLoading = false,
                 pendingAutoplay = false,
                 errorMessage = null,

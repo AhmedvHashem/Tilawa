@@ -1,7 +1,7 @@
 package com.hashem.tilawa.shell
 
 import com.google.common.truth.Truth.assertThat
-import com.hashem.tilawa.features.player.NowPlayingPanel
+import com.hashem.tilawa.platform.NowPlayingPanel
 import org.junit.Test
 
 class AppRouterTest {
@@ -102,7 +102,7 @@ class AppRouterTest {
     }
 
     @Test
-    fun twoPaneReplaceFlagsKeepSingleDetailAndLibrarySelectionDepth() {
+    fun twoPaneReplaceFlagKeepsSingleReciterDetail() {
         val router = AppRouter()
 
         router.selectTab(AppTab.RECITERS)
@@ -110,11 +110,40 @@ class AppRouterTest {
         router.openReciter("mp3quran.net", 118, replaceDetail = true)
         assertThat(router.state.value.currentStack).hasSize(1)
         assertThat((router.state.value.currentRoute as AppRoute.ReciterDetail).reciterId).isEqualTo(118)
+    }
 
-        router.selectTab(AppTab.LIBRARY)
-        router.openFavorites(replaceLibrary = true)
-        router.openCollection("col-1", replaceLibrary = true)
-        router.openHistory(replaceLibrary = true)
-        assertThat(router.state.value.currentStack).containsExactly(AppRoute.History)
+    @Test
+    fun everyRailPageSelectsItselfAndHasNothingToGoBackTo() {
+        val router = AppRouter()
+
+        RailPage.entries.forEach { page ->
+            router.openRailPage(page)
+            assertThat(router.state.value.railPage).isEqualTo(page)
+            assertThat(router.state.value.isRailRoot).isTrue()
+        }
+    }
+
+    @Test
+    fun aPageOpenedOverTheCollectionsGoesBackToThem() {
+        val router = AppRouter()
+
+        // A wide tablet shows the first collection without a route for it, so a reciter opens straight over the list.
+        router.openRailPage(RailPage.COLLECTIONS)
+        assertThat(router.state.value.isCollectionsPage).isTrue()
+        router.openReciter("mp3quran.net", 51)
+        assertThat(router.state.value.railPage).isEqualTo(RailPage.COLLECTIONS)
+        assertThat(router.state.value.isCollectionsPage).isFalse()
+        assertThat(router.state.value.isRailRoot).isFalse()
+        assertThat(router.popBack()).isTrue()
+        assertThat(router.state.value.isCollectionsPage).isTrue()
+
+        // And over a chosen collection.
+        router.openCollection("col-1", asRoot = true)
+        assertThat(router.state.value.isCollectionsPage).isTrue()
+        router.openRecording("mp3quran.net", 51, editionId = 53, chapterId = 2)
+        assertThat(router.state.value.isCollectionsPage).isFalse()
+        assertThat(router.popBack()).isTrue()
+        assertThat(router.state.value.currentRoute).isEqualTo(AppRoute.Collection("col-1"))
+        assertThat(router.state.value.isCollectionsPage).isTrue()
     }
 }
