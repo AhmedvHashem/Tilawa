@@ -62,6 +62,9 @@ enum class LanguageChoice(
     }
 }
 
+/** What Now Playing shows besides the controls, one at a time: over them on a phone, beside them on a tablet. */
+enum class NowPlayingPanel { QUEUE, READER }
+
 class AppPreferences(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -81,7 +84,19 @@ class AppPreferences(context: Context) {
     )
     val shareDiagnostics: StateFlow<Boolean?> = _shareDiagnostics.asStateFlow()
 
-    private val _readerTextSize = MutableStateFlow(prefs.getInt(KEY_READER_TEXT_SIZE, 2).coerceIn(0, 4))
+    private val _tabletPanel = MutableStateFlow(
+        when (val stored = prefs.getString(KEY_PLAYER_PANEL, NowPlayingPanel.READER.name)) {
+            NO_PANEL -> null
+            else -> NowPlayingPanel.entries.firstOrNull { it.name == stored } ?: NowPlayingPanel.READER
+        }
+    )
+    /** What a tablet's player shows beside its controls. It stays from one opening to the next. */
+    val tabletPanel: StateFlow<NowPlayingPanel?> = _tabletPanel.asStateFlow()
+
+    /** Larger on a tablet, which is read from further away. */
+    private val defaultReaderTextSize = if (context.resources.configuration.smallestScreenWidthDp >= 600) 3 else 2
+    private val _readerTextSize =
+        MutableStateFlow(prefs.getInt(KEY_READER_TEXT_SIZE, defaultReaderTextSize).coerceIn(0, 4))
     /** The reader's text size as a step, 0 (smallest) to 4. */
     val readerTextSize: StateFlow<Int> = _readerTextSize.asStateFlow()
 
@@ -124,6 +139,11 @@ class AppPreferences(context: Context) {
         Diagnostics.applyConsent(sharing)
     }
 
+    fun setTabletPanel(panel: NowPlayingPanel?) {
+        prefs.edit().putString(KEY_PLAYER_PANEL, panel?.name ?: NO_PANEL).apply()
+        _tabletPanel.value = panel
+    }
+
     fun setReaderTextSize(step: Int) {
         val clamped = step.coerceIn(0, 4)
         prefs.edit().putInt(KEY_READER_TEXT_SIZE, clamped).apply()
@@ -152,6 +172,8 @@ class AppPreferences(context: Context) {
         private const val KEY_APPEARANCE = "appearance"
         private const val KEY_ACCENT = "accent"
         private const val KEY_SHARE_DIAGNOSTICS = "shareDiagnostics"
+        private const val KEY_PLAYER_PANEL = "player.panel"
+        private const val NO_PANEL = "NONE"
         private const val KEY_READER_TEXT_SIZE = "reader.textSize"
         private const val KEY_READER_DIMS_OTHERS = "reader.dimsOthers"
         private const val KEY_DOWNLOAD_LIMIT = "downloads.limitBytes"

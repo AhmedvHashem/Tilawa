@@ -86,6 +86,8 @@ fun ObsidianGlowBackdrop(
     modifier: Modifier = Modifier,
     glowColor: Color = TilawaTheme.stage.stageAccent,
     isHeroStage: Boolean = false,
+    /** Where a hero stage's glow sits, as fractions of its size: behind the calligraphy. */
+    glowCenter: () -> Offset = { Offset(0.5f, 0.24f) },
 ) {
     val isDark = TilawaTheme.isDark
     val centerAlpha = if (isHeroStage) 0.30f else if (isDark) 0.16f else 0.22f
@@ -99,7 +101,7 @@ fun ObsidianGlowBackdrop(
             drawRect(
                 brush = Brush.radialGradient(
                     colors = listOf(glowColor.copy(alpha = centerAlpha), Color.Transparent),
-                    center = Offset(size.width / 2f, size.height * 0.24f),
+                    center = glowCenter().let { Offset(size.width * it.x, size.height * it.y) },
                     radius = maxOf(size.width, size.height) * 0.68f,
                 )
             )

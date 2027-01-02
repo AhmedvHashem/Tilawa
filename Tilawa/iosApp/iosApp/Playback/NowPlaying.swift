@@ -83,7 +83,8 @@ final class NowPlaying: ObservableObject {
     private var pendingPositionMs: Int64 = 0
     private var autoplayOnLoad = true
     private var restoredPaused = false
-    private var engineLoadedForCurrentTrack = false
+    /// Whether the current surah's audio, and so its text, has been loaded. A session restored at launch waits for Play.
+    private(set) var engineLoadedForCurrentTrack = false
     private var historySuppressedForCurrent = false
     private var hideFromContinue = false
     private var lastSaved = Date.distantPast

@@ -18,17 +18,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -82,8 +85,6 @@ import com.hashem.tilawa.components.LocalDownloads
 import com.hashem.tilawa.components.SurahActionSheetsHost
 import com.hashem.tilawa.features.downloads.DownloadsScreen
 import com.hashem.tilawa.designsystem.LocalMiniPlayerInset
-import com.hashem.tilawa.designsystem.ObsidianGlowBackdrop
-import com.hashem.tilawa.designsystem.TilawaDarkStageTheme
 import com.hashem.tilawa.designsystem.TilawaIcons
 import com.hashem.tilawa.designsystem.TilawaTheme
 import com.hashem.tilawa.features.collections.CollectionScreen
@@ -91,7 +92,6 @@ import com.hashem.tilawa.features.history.HistoryScreen
 import com.hashem.tilawa.features.history.HistoryViewModel
 import com.hashem.tilawa.features.home.HomeScreen
 import com.hashem.tilawa.features.library.LibraryScreen
-import com.hashem.tilawa.features.library.LibrarySelection
 import com.hashem.tilawa.features.player.MiniPlayerBar
 import com.hashem.tilawa.features.player.NowPlayingScreen
 import com.hashem.tilawa.features.reciterdetail.ReciterDetailScreen
@@ -154,6 +154,7 @@ fun TilawaRoot(
     val appearance by preferences.appearance.collectAsStateWithLifecycle()
     val accent by preferences.accent.collectAsStateWithLifecycle()
     val shareDiagnostics by preferences.shareDiagnostics.collectAsStateWithLifecycle()
+    val tabletPanel by preferences.tabletPanel.collectAsStateWithLifecycle()
     val catalogState by catalog.state.collectAsStateWithLifecycle()
     val routerState by router.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -178,14 +179,6 @@ fun TilawaRoot(
                     nowPlaying.restore(session, catalog)
                 }
             }
-        }
-    }
-
-    BackHandler(enabled = activeActionRequest != null || routerState.canPopBack) {
-        if (activeActionRequest != null) {
-            activeActionRequest = null
-        } else {
-            router.popBack()
         }
     }
 
@@ -216,7 +209,29 @@ fun TilawaRoot(
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isExpandedWidth = maxWidth >= 600.dp
-                val isTwoPaneTablet = maxWidth >= 840.dp && maxHeight >= 480.dp
+                // A phone in landscape is as wide, but has no height for the tablet's rail and player.
+                val isTablet = isExpandedWidth && maxHeight >= 540.dp
+                val isTwoPaneTablet = isTablet && maxWidth >= 840.dp
+                // A panel open over the phone's player moves beside the controls when a foldable or a window widens.
+                LaunchedEffect(isTablet) {
+                    val panel = router.state.value.panel
+                    if (isTablet && panel != null) {
+                        preferences.setTabletPanel(panel)
+                        router.setPanel(null)
+                    }
+                }
+                val canPopBack = if (isTablet) {
+                    routerState.isNowPlayingExpanded || !routerState.isRailRoot
+                } else {
+                    routerState.canPopBack
+                }
+                BackHandler(enabled = activeActionRequest != null || canPopBack) {
+                    if (activeActionRequest != null) {
+                        activeActionRequest = null
+                    } else {
+                        router.popBack()
+                    }
+                }
                 val layoutType = if (isExpandedWidth) {
                     NavigationSuiteType.NavigationRail
                 } else {
@@ -267,6 +282,26 @@ fun TilawaRoot(
                         layoutType = layoutType,
                         containerColor = MaterialTheme.colorScheme.background,
                         navigationSuiteItems = {
+                            if (isTablet) {
+                                RailPage.entries.forEach { page ->
+                                    val (icon, label) = when (page) {
+                                        RailPage.HOME -> Icons.Rounded.Home to R.string.nav_home
+                                        RailPage.RECITERS -> TilawaIcons.People to R.string.nav_reciters
+                                        RailPage.HISTORY -> TilawaIcons.History to R.string.history_title
+                                        RailPage.FAVORITES -> Icons.Rounded.Star to R.string.home_favorites
+                                        RailPage.DOWNLOADS -> TilawaIcons.Download to R.string.downloads_title
+                                        RailPage.COLLECTIONS -> TilawaIcons.LibraryMusic to R.string.library_collections
+                                        RailPage.SETTINGS -> Icons.Rounded.Settings to R.string.settings_title
+                                    }
+                                    item(
+                                        selected = routerState.railPage == page,
+                                        onClick = { router.openRailPage(page) },
+                                        icon = { Icon(icon, contentDescription = null) },
+                                        label = { Text(stringResource(label), maxLines = 1) },
+                                    )
+                                }
+                                return@NavigationSuiteScaffold
+                            }
                             AppTab.entries.forEach { tab ->
                                 val selected = routerState.currentTab == tab
                                 val (icon, label) = when (tab) {
@@ -306,6 +341,7 @@ fun TilawaRoot(
                                     historyViewModel = historyViewModel,
                                     routeStores = routeStores,
                                     isExpandedWidth = isExpandedWidth,
+                                    isTablet = isTablet,
                                     isTwoPaneTablet = isTwoPaneTablet,
                                     onOpenActions = { activeActionRequest = it },
                                 )
@@ -336,10 +372,25 @@ fun TilawaRoot(
                                         onExpand = router::expandNowPlaying,
                                         onSwipe = onSheetSwipe,
                                         onSwipeEnd = onSheetSwipeEnd,
+                                        onOpenPanel = if (isTablet) {
+                                            { panel ->
+                                                preferences.setTabletPanel(panel)
+                                                router.expandNowPlaying()
+                                            }
+                                        } else {
+                                            null
+                                        },
                                         modifier = Modifier
-                                            .let { if (isTwoPaneTablet) it.widthIn(max = 560.dp) else it }
                                             .onGloballyPositioned { miniBar = it.boundsInRoot() }
                                             .graphicsLayer { alpha = if (expansion.value > 0f) 0f else 1f },
+                                    )
+                                } else {
+                                    // Its place is still measured, for a window that changes size or turns meanwhile.
+                                    Spacer(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(miniPlayerHeight)
+                                            .onGloballyPositioned { miniBar = it.boundsInRoot() },
                                     )
                                 }
                             }
@@ -355,8 +406,9 @@ fun TilawaRoot(
                             expansion = expansion,
                             miniBar = miniBar,
                             sheetTravel = sheetTravel,
-                            panel = routerState.panel,
-                            onPanelChange = router::setPanel,
+                            isTablet = isTablet,
+                            panel = if (isTablet) tabletPanel else routerState.panel,
+                            onPanelChange = if (isTablet) preferences::setTabletPanel else router::setPanel,
                             onExpand = router::expandNowPlaying,
                             onCollapse = router::collapseNowPlaying,
                             onBarSwipe = onSheetSwipe,
@@ -373,7 +425,7 @@ fun TilawaRoot(
                         userLibrary = userLibrary,
                         onDismiss = { activeActionRequest = null },
                         onNewCollection = { recording -> router.showNewCollection(addingRecording = recording) },
-                        onOpenStorage = router::openSettings,
+                        onOpenStorage = { router.openSettings(asRoot = isTablet) },
                     )
 
                     routerState.namingDialog?.let { naming ->
@@ -391,10 +443,7 @@ fun TilawaRoot(
                                             addingRecording = naming.addingRecording,
                                         ) ?: return@launch
                                         if (naming.addingRecording == null) {
-                                            router.openCollection(
-                                                collectionId = created.id,
-                                                replaceLibrary = isTwoPaneTablet && routerState.currentTab == AppTab.LIBRARY,
-                                            )
+                                            router.openCollection(created.id, asRoot = isTablet)
                                         }
                                     }
                                 }
@@ -439,12 +488,13 @@ private fun ActiveDestinationContent(
     historyViewModel: HistoryViewModel,
     routeStores: RouteViewModelStores,
     isExpandedWidth: Boolean,
+    isTablet: Boolean,
     isTwoPaneTablet: Boolean,
     onOpenActions: (SurahActionRequest) -> Unit,
 ) {
     val route = routerState.currentRoute
 
-    // Tablet two-pane list/detail on Reciters tab (width >= 840dp & height >= 480dp)
+    // Two panes on a wide tablet. The list has the whole width until a reciter is chosen.
     if (isTwoPaneTablet &&
         routerState.currentTab == AppTab.RECITERS &&
         (route == null || route is AppRoute.ReciterDetail)
@@ -470,9 +520,9 @@ private fun ActiveDestinationContent(
                 },
                 modifier = Modifier.weight(0.42f),
             )
-            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            Box(modifier = Modifier.weight(0.58f)) {
-                if (activeDetail != null) {
+            if (activeDetail != null) {
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Box(modifier = Modifier.weight(0.58f)) {
                     key(activeDetail.entryId) {
                         val entryOwner = routeStores.ownerFor(activeDetail.entryId)
                         val detailVm: ReciterDetailViewModel = viewModel(
@@ -497,53 +547,33 @@ private fun ActiveDestinationContent(
                             showBackButton = false,
                         )
                     }
-                } else {
-                    TilawaDarkStageTheme {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            ObsidianGlowBackdrop(modifier = Modifier.fillMaxSize(), isHeroStage = true)
-                            StateMessage(
-                                icon = TilawaIcons.People,
-                                title = stringResource(R.string.reciters_select_title),
-                                message = stringResource(R.string.reciters_select_message),
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
                 }
             }
         }
         return
     }
 
-    // Tablet two-pane list/detail on Library tab (width >= 840dp & height >= 480dp)
-    if (isTwoPaneTablet &&
-        routerState.currentTab == AppTab.LIBRARY &&
-        (route == null || route is AppRoute.History || route is AppRoute.Collection)
-    ) {
-        val activeLibrarySelection = when (route) {
-            is AppRoute.Collection -> LibrarySelection.Collection(route.collectionId)
-            else -> LibrarySelection.History
-        }
+    // Two panes on a wide tablet: the collections and the chosen one, or the first.
+    if (isTwoPaneTablet && routerState.isCollectionsPage) {
+        val collections by userLibrary.collections.collectAsStateWithLifecycle()
+        val collectionId = (route as? AppRoute.Collection)?.collectionId ?: collections.getOrNull(1)?.id
         Row(modifier = Modifier.fillMaxSize()) {
             LibraryScreen(
                 catalog = catalog,
                 history = history,
                 userLibrary = userLibrary,
-                selectedDestination = activeLibrarySelection,
-                onOpenHistory = { router.openHistory(replaceLibrary = true) },
-                onOpenFavorites = { router.openFavorites(replaceLibrary = true) },
-                onOpenCollection = { router.openCollection(it, replaceLibrary = true) },
+                collectionsOnly = true,
+                selectedCollectionId = collectionId,
+                onOpenCollection = { router.openCollection(it, asRoot = true) },
                 onNewCollection = { router.showNewCollection() },
-                onOpenSettings = router::openSettings,
-                onOpenDownloads = router::openDownloads,
                 modifier = Modifier.weight(0.36f),
             )
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             Box(modifier = Modifier.weight(0.64f)) {
-                when (route) {
-                    is AppRoute.Collection -> key(route.collectionId) {
+                if (collectionId != null) {
+                    key(collectionId) {
                         CollectionScreen(
-                            collectionId = route.collectionId,
+                            collectionId = collectionId,
                             catalog = catalog,
                             userLibrary = userLibrary,
                             nowPlaying = nowPlaying,
@@ -559,18 +589,12 @@ private fun ActiveDestinationContent(
                             showBackButton = false,
                         )
                     }
-
-                    else -> HistoryScreen(
-                        viewModel = historyViewModel,
-                        history = history,
-                        catalog = catalog,
-                        userLibrary = userLibrary,
-                        nowPlaying = nowPlaying,
-                        onBack = { router.popBack() },
-                        onOpenReciter = router::openReciter,
-                        onOpenRecording = router::openRecording,
-                        onOpenActions = onOpenActions,
-                        showBackButton = false,
+                } else {
+                    StateMessage(
+                        icon = TilawaIcons.LibraryMusic,
+                        title = stringResource(R.string.library_no_collections_title),
+                        message = stringResource(R.string.library_no_collections_message),
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
@@ -578,6 +602,7 @@ private fun ActiveDestinationContent(
         return
     }
 
+    val showsBackButton = !isTablet || !routerState.isRailRoot
     when (route) {
         null -> {
             when (routerState.currentTab) {
@@ -588,8 +613,8 @@ private fun ActiveDestinationContent(
                     nowPlaying = nowPlaying,
                     surahLengths = surahLengths,
                     isExpandedWidth = isExpandedWidth,
-                    onOpenHistory = router::openHistory,
-                    onOpenFavorites = router::openFavorites,
+                    onOpenHistory = { router.openHistory(asRoot = isTablet) },
+                    onOpenFavorites = { router.openFavorites(asRoot = isTablet) },
                     onSeeAllReciters = { router.openRecitersCatalog(focusSearch = false) },
                     onOpenReciter = router::openReciter,
                     onOpenRecording = router::openRecording,
@@ -618,12 +643,13 @@ private fun ActiveDestinationContent(
                     catalog = catalog,
                     history = history,
                     userLibrary = userLibrary,
-                    onOpenHistory = router::openHistory,
-                    onOpenFavorites = router::openFavorites,
-                    onOpenCollection = router::openCollection,
+                    collectionsOnly = isTablet,
+                    onOpenHistory = { router.openHistory() },
+                    onOpenFavorites = { router.openFavorites() },
+                    onOpenCollection = { router.openCollection(it) },
                     onNewCollection = { router.showNewCollection() },
-                    onOpenSettings = router::openSettings,
-                    onOpenDownloads = router::openDownloads,
+                    onOpenSettings = { router.openSettings() },
+                    onOpenDownloads = { router.openDownloads() },
                 )
             }
         }
@@ -664,6 +690,7 @@ private fun ActiveDestinationContent(
             onOpenReciter = router::openReciter,
             onOpenRecording = router::openRecording,
             onOpenActions = onOpenActions,
+            showBackButton = showsBackButton,
         )
 
         is AppRoute.Collection -> key(route.collectionId) {
@@ -681,6 +708,7 @@ private fun ActiveDestinationContent(
                 onOpenReciter = router::openReciter,
                 onOpenRecording = router::openRecording,
                 onOpenActions = onOpenActions,
+                showBackButton = showsBackButton,
             )
         }
 
@@ -688,16 +716,18 @@ private fun ActiveDestinationContent(
             preferences = preferences,
             onBack = { router.popBack() },
             onAccentChanged = nowPlaying::refreshPresentation,
-            onOpenDownloads = router::openDownloads,
+            onOpenDownloads = { router.openDownloads(asRoot = isTablet) },
+            showBackButton = showsBackButton,
         )
 
         is AppRoute.Downloads -> DownloadsScreen(
             catalog = catalog,
             nowPlaying = nowPlaying,
             onBack = { router.popBack() },
-            onOpenSettings = router::openSettings,
+            onOpenSettings = { router.openSettings(asRoot = isTablet) },
             onBrowse = { router.openRecitersCatalog() },
             onOpenActions = onOpenActions,
+            showBackButton = showsBackButton,
         )
     }
 }

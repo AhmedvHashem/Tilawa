@@ -16,6 +16,17 @@ Matrix updated 2026-12-16. Each row summarizes earlier evidence. New requirement
 
 All targets still need [release validation](release-checklist.md). Desktop feature parity describes the established preview experience. Older passes do not cover the changes below.
 
+**Tablet layouts on iPad and Android, 2027-01-02.** Debug builds of `feat/tablet-layout` on the `iPad Pro 11-inch (M5)` simulator (iOS 27.0) and the `Pixel_Tablet` emulator (Android 17). The physical iPad was unavailable and no Android tablet was attached.
+
+- **Player:** reader open, queue open and both closed, each in portrait and landscape. Turning the tablet, closing by button, drag and (Android) Back, the failure banner, and the choice kept after a relaunch.
+- **Window sizes:** an iPad window resized to a wide, a medium and a narrow one, where the close button stays clear of the window's own buttons. On Android, a window that grows from phone to tablet size keeps the open queue, and one Back then closes the player.
+- **Mini player:** dragging sideways on the seek bar seeks, dragging up from it opens the player, and a drag that turns does only the first. Checked on Android at 720, 800, 850 and 960 dp.
+- **Android navigation:** all seven rail pages, Back from a reciter and a collection, a reciter opened from the collection that shows without being chosen, and Back leaving the app from a rail page. A 600 × 960 dp screen was checked with a density override, and large text on the tablet.
+- **Arabic** mirrors both players. Light mode was checked on both.
+- **Phones** are unchanged on `iPhone 18 Pro` and `Pixel_Phone`.
+- **Tests:** `iosAppTests`, 48 Android unit tests and 9 device tests on the tablet passed, and Android lint is clean.
+- **Open:** a physical iPad and Android tablet, VoiceOver and TalkBack on the new controls, and two iPad apps side by side.
+
 **Android playback regression checks, 2026-12-16.** On [2681bdc](https://github.com/AhmedvHashem/Tilawa/commit/2681bdc77ffb3f7d2ebab549f939f36dd680b3da), 41 JVM tests and 9 instrumented tests on the tablet emulator passed. New cases cover Play and Pause while the next stream loads and Retry after restarting a paused surah. Physical headset testing remains open.
 
 ### Read-along reader (2026-12-25)

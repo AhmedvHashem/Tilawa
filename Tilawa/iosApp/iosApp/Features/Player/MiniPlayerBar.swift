@@ -2,12 +2,14 @@ import Shared
 import SwiftUI
 
 /// Persistent compact player shown above tabs (compact) or at the bottom of the split detail pane (regular).
+/// On iPad it is wide: it also seeks, goes to the previous surah, and opens the player at the reader or the queue.
 /// Always reflects observed `PlaybackController` + `NowPlaying` state.
 struct MiniPlayerBar: View {
     @ObservedObject var nowPlaying: NowPlaying
     @ObservedObject private var player: PlaybackController
     /// Takes the tab bar accessory's metrics, where the system draws the glass.
     var usesSystemGlassContainer: Bool
+    var isWide: Bool
     /// Whether the bar draws its own glass. Off where the system draws it, or where the bar blends into the stage.
     var showsGlass: Bool
     /// Replaces opening Now Playing, for the copy that heads the queue.
@@ -18,12 +20,14 @@ struct MiniPlayerBar: View {
     var onTileFrame: ((CGRect) -> Void)?
     var hidesTileGlyph: Bool
 
+    @AppStorage(PlayerPanel.key) private var panel = PlayerPanel.reader
     @Environment(\.navigator) private var navigator
     @Environment(\.tilawaAccent) private var accent
 
     init(
         nowPlaying: NowPlaying,
         usesSystemGlassContainer: Bool = false,
+        isWide: Bool = false,
         showsGlass: Bool? = nil,
         onOpen: (() -> Void)? = nil,
         openIdentifier: String = "mini_player_open",
@@ -34,6 +38,7 @@ struct MiniPlayerBar: View {
         self.nowPlaying = nowPlaying
         self._player = ObservedObject(wrappedValue: nowPlaying.player)
         self.usesSystemGlassContainer = usesSystemGlassContainer
+        self.isWide = isWide
         self.showsGlass = showsGlass ?? !usesSystemGlassContainer
         self.onOpen = onOpen
         self.openIdentifier = openIdentifier
@@ -46,21 +51,40 @@ struct MiniPlayerBar: View {
         let content = barContent
             .padding(.leading, usesSystemGlassContainer ? 10 : 8)
             .padding(.trailing, 6)
-            .frame(minHeight: usesSystemGlassContainer ? 48 : 54)
+            .frame(minHeight: usesSystemGlassContainer ? 48 : isWide ? 68 : 54)
             .contentShape(Rectangle())
 
         if showsGlass {
             content
+                .background(Self.underlay(isWide: isWide), in: Capsule())
                 .tilawaGlass(in: Capsule())
         } else {
             content
         }
     }
 
+    /// The wide bar spans the whole list, so less of it shows through the glass.
+    static func underlay(isWide: Bool) -> Color { Theme.background.opacity(isWide ? 0.72 : 0) }
+
+    /// The wide bar's extra controls need a surah.
+    private var showsWideControls: Bool { isWide && nowPlaying.current != nil }
+
     /// With surahs saved, a surah the network couldn't reach opens the player, where the choices are.
     private var retriesOnTap: Bool { nowPlaying.errorMessage != nil && (nowPlaying.offlineStop?.saved ?? 0) == 0 }
 
-    private var barContent: some View {
+    @ViewBuilder private var barContent: some View {
+        if showsWideControls {
+            // Beside an open sidebar in portrait there is no room to seek.
+            ViewThatFits(in: .horizontal) {
+                row(seeks: true)
+                row(seeks: false)
+            }
+        } else {
+            row(seeks: false)
+        }
+    }
+
+    private func row(seeks: Bool) -> some View {
         HStack(spacing: 4) {
             Button {
                 if retriesOnTap {
@@ -75,7 +99,7 @@ struct MiniPlayerBar: View {
                 }
             } label: {
                 HStack(spacing: 10) {
-                    SurahTile(chapterId: nowPlaying.current?.chapter.id, size: 34, radius: 17, showsGlyph: !hidesTileGlyph)
+                    SurahTile(chapterId: nowPlaying.current?.chapter.id, size: isWide ? 46 : 34, radius: isWide ? 12 : 17, showsGlyph: !hidesTileGlyph)
                         .onGeometryChange(for: CGRect.self) { proxy in
                             tileSpace.map { proxy.frame(in: .named($0)) } ?? .zero
                         } action: { frame in
@@ -101,6 +125,12 @@ struct MiniPlayerBar: View {
                                     .lineLimit(1)
                             } else if nowPlaying.showsLens {
                                 MiniAyahSubtitle(reciter: item.reciter.displayName, clock: player.clock)
+                            } else if seeks {
+                                // The times are beside the seek bar.
+                                Text(item.reciter.displayName)
+                                    .font(.caption)
+                                    .foregroundStyle(Theme.labelSecondary)
+                                    .lineLimit(1)
                             } else {
                                 MiniTimeSubtitle(reciter: item.reciter.displayName, clock: player.clock, duration: player.duration)
                             }
@@ -115,8 +145,9 @@ struct MiniPlayerBar: View {
                                 .lineLimit(1)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(minWidth: seeks ? 130 : nil, idealWidth: seeks ? 130 : nil, maxWidth: seeks ? 230 : .infinity, alignment: .leading)
                 }
+                .padding(.leading, isWide ? 8 : 0)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
@@ -133,6 +164,22 @@ struct MiniPlayerBar: View {
                 let isLoadingPlayback = (player.isActive && (player.state == .buffering || player.state == .preparing))
                     || (nowPlaying.isLoading && nowPlaying.pendingAutoplay)
                 let isActiveIntent = player.isActive || (nowPlaying.isLoading && nowPlaying.pendingAutoplay)
+                if showsWideControls {
+                    Button {
+                        TilawaHaptics.impact(.light)
+                        nowPlaying.previousSurah()
+                    } label: {
+                        Image(systemName: "backward.end.fill")
+                            .font(.callout)
+                            .foregroundStyle(.primary)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("mini_player_previous")
+                    .accessibilityLabel("Previous Surah")
+                }
+
                 Button {
                     TilawaHaptics.impact(.light)
                     nowPlaying.togglePlay()
@@ -172,7 +219,7 @@ struct MiniPlayerBar: View {
                     TilawaHaptics.impact(.light)
                     nowPlaying.nextSurah()
                 } label: {
-                    Image(systemName: "forward.fill")
+                    Image(systemName: isWide ? "forward.end.fill" : "forward.fill")
                         .font(.callout)
                         .foregroundStyle(nowPlaying.nextItem != nil ? .primary : Theme.labelTertiary)
                         .frame(minWidth: 44, minHeight: 44)
@@ -182,9 +229,47 @@ struct MiniPlayerBar: View {
                 .disabled(nowPlaying.nextItem == nil)
                 .accessibilityIdentifier("mini_player_next")
                 .accessibilityLabel("Next Surah")
+
+                if seeks, let item = nowPlaying.current {
+                    NowPlayingScrubber(
+                        clock: player.clock,
+                        duration: player.duration,
+                        versesCount: item.chapter.versesCount,
+                        isInline: true,
+                        seek: nowPlaying.seek(to:)
+                    )
+                    .id(nowPlaying.currentID)
+                    .padding(.horizontal, 14)
+                    .frame(minWidth: 210, idealWidth: 210, maxWidth: .infinity)
+                }
             }
             .environment(\.layoutDirection, .leftToRight)
+
+            if showsWideControls {
+                panelButton(.reader, label: "Show Reader") {
+                    // `.primary` stays dimmed on the glass after the text loads.
+                    ReaderIcon().foregroundStyle(nowPlaying.reader == nil ? Theme.labelTertiary : Color(uiColor: .label))
+                }
+                .disabled(nowPlaying.reader == nil)
+                panelButton(.queue, label: "Queue") { Image(systemName: "list.bullet").font(.body.weight(.medium)) }
+                    .padding(.trailing, 8)
+            }
         }
+    }
+
+    /// Opens Now Playing with this panel beside the controls.
+    private func panelButton(_ target: PlayerPanel, label: LocalizedStringKey, @ViewBuilder icon: () -> some View) -> some View {
+        Button {
+            panel = target
+            navigator.openNowPlaying()
+        } label: {
+            icon()
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("mini_player_\(target.rawValue)")
+        .accessibilityLabel(label)
     }
 }
 
@@ -195,20 +280,22 @@ struct MiniPlayerDock: View {
     /// Observed so the swipe turns on once a restored session loads after launch.
     @ObservedObject var nowPlaying: NowPlaying
     var usesSystemGlassContainer = false
+    var isWide = false
 
     @EnvironmentObject private var router: AppRouter
 
     var body: some View {
-        MiniPlayerBar(nowPlaying: nowPlaying, usesSystemGlassContainer: usesSystemGlassContainer)
+        let pullsPlayer = nowPlaying.current != nil && nowPlaying.errorMessage == nil
+        MiniPlayerBar(nowPlaying: nowPlaying, usesSystemGlassContainer: usesSystemGlassContainer, isWide: isWide)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 sheet.miniFrame = frame
                 sheet.miniUsesSystemGlass = usesSystemGlassContainer
+                sheet.miniIsWide = isWide
             }
             .opacity(sheet.hidesDock ? 0 : 1)
-            .highPriorityGesture(
-                sheet.dragGesture(router: router),
-                including: nowPlaying.current == nil || nowPlaying.errorMessage != nil ? .subviews : .all
-            )
+            .highPriorityGesture(sheet.dragGesture(router: router), including: pullsPlayer && !isWide ? .all : .subviews)
+            // Over the wide bar's own seek bar a priority drag would take every seek.
+            .simultaneousGesture(sheet.dragGesture(router: router), including: pullsPlayer && isWide ? .all : .subviews)
     }
 }
 

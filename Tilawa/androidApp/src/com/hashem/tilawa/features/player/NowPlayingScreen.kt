@@ -5,10 +5,13 @@ import android.content.Intent
 import android.media.MediaRouter2
 import android.os.Build
 import android.view.RoundedCorner
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.graphicsLayer
@@ -75,8 +79,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -101,6 +103,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -120,9 +123,7 @@ import com.hashem.tilawa.designsystem.TilawaIcons
 import com.hashem.tilawa.designsystem.TilawaStageColors
 import com.hashem.tilawa.designsystem.TilawaTheme
 import com.hashem.tilawa.designsystem.displayName
-import com.hashem.tilawa.designsystem.formatClockTime
 import com.hashem.tilawa.designsystem.formatNumber
-import com.hashem.tilawa.designsystem.formatRemainingTime
 import com.hashem.tilawa.designsystem.isArabicUi
 import com.hashem.tilawa.designsystem.recordingName
 import com.hashem.tilawa.designsystem.secondaryName
@@ -130,13 +131,10 @@ import com.hashem.tilawa.designsystem.shortName
 import com.hashem.tilawa.domain.model.RecitationCollection
 import com.hashem.tilawa.library.UserLibrary
 import com.hashem.tilawa.platform.AppPreferences
+import com.hashem.tilawa.platform.NowPlayingPanel
 import com.hashem.tilawa.playback.NowPlaying
 import com.hashem.tilawa.playback.NowPlayingState
-import com.hashem.tilawa.playback.PlaybackClockState
 import com.hashem.tilawa.playback.PlaybackState
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 private val PeekHeight = 46.dp
@@ -144,19 +142,19 @@ private val SettleSpec = spring<Float>(stiffness = Spring.StiffnessMediumLow)
 
 private fun unit(x: Float) = x.coerceIn(0f, 1f)
 
-/** What rises over the player inside Now Playing, one at a time. */
-enum class NowPlayingPanel { QUEUE, READER }
+/** Where the calligraphy rests in the player. */
+private enum class HeroPlace { PORTRAIT, LANDSCAPE, TABLET, TABLET_TILE }
 
 /** Where the calligraphy flies between: the player's hero and the mini player's tile, measured in the stage. */
 private class ArtAnchors {
     var stage: LayoutCoordinates? = null
     /** Keyed by layout: during rotation the outgoing hero can report after the incoming one. */
-    val hero = HashMap<Boolean, LayoutCoordinates>()
+    val hero = HashMap<HeroPlace, LayoutCoordinates>()
     var tile: LayoutCoordinates? = null
 
-    fun rects(compact: Boolean): Pair<Rect, Rect>? {
+    fun rects(place: HeroPlace): Pair<Rect, Rect>? {
         val s = stage?.takeIf { it.isAttached } ?: return null
-        val h = hero[compact]?.takeIf { it.isAttached } ?: return null
+        val h = hero[place]?.takeIf { it.isAttached } ?: return null
         val t = tile?.takeIf { it.isAttached } ?: return null
         val heroRect = s.localBoundingBoxOf(h, clipBounds = false)
         return if (heroRect.width > 0f) heroRect to s.localBoundingBoxOf(t, clipBounds = false) else null
@@ -165,7 +163,7 @@ private class ArtAnchors {
 
 /** The queue's title, else the recording all its surahs share ("Reciter · Recording"), else "Queue". */
 @Composable
-private fun queueName(state: NowPlayingState, isArabic: Boolean): String {
+internal fun queueName(state: NowPlayingState, isArabic: Boolean): String {
     state.queueTitle?.let { return it }
     val first = state.queue.firstOrNull()?.item
     if (first != null && state.queue.all {
@@ -193,7 +191,9 @@ fun NowPlayingScreen(
     /** The resting mini player's bounds in the root, and how far the sheet travels up from it. */
     miniBar: Rect,
     sheetTravel: Float,
-    /** The queue or the reader, open over the player. */
+    /** A tablet keeps [panel] beside the controls or above them; a phone slides it up over the player. */
+    isTablet: Boolean,
+    /** The queue or the reader, when open. */
     panel: NowPlayingPanel?,
     onPanelChange: (NowPlayingPanel?) -> Unit,
     onExpand: () -> Unit,
@@ -211,10 +211,20 @@ fun NowPlayingScreen(
     val collections by userLibrary.collections.collectAsStateWithLifecycle()
     val isArabic = isArabicUi()
     val item = state.current
-    val isPanelOpen = panel != null
+    val showsTabletPlayer = isTablet && item != null
+    // Only a phone's panel covers the player.
+    val risingPanel = panel.takeUnless { showsTabletPlayer }
+    val isPanelOpen = risingPanel != null
     val context = LocalContext.current
     val view = LocalView.current
-    val isCompactHeight = LocalConfiguration.current.screenHeightDp < 540
+    val configuration = LocalConfiguration.current
+    val isCompactHeight = configuration.screenHeightDp < 540
+    val isWide = configuration.screenWidthDp >= 840 && configuration.screenWidthDp > configuration.screenHeightDp
+    val heroPlace = when {
+        showsTabletPlayer -> if (panel != null && !isWide) HeroPlace.TABLET_TILE else HeroPlace.TABLET
+        isCompactHeight -> HeroPlace.LANDSCAPE
+        else -> HeroPlace.PORTRAIT
+    }
     val density = LocalDensity.current
     val fontScale = density.fontScale
     val scope = rememberCoroutineScope()
@@ -235,11 +245,11 @@ fun NowPlayingScreen(
     val queueProgress = remember { Animatable(if (isPanelOpen) 1f else 0f) }
     // The panel keeps its content while it slides shut, then rests as the queue's handle.
     var lastPanel by remember { mutableStateOf(NowPlayingPanel.QUEUE) }
-    val shownPanel = panel ?: lastPanel
-    LaunchedEffect(panel) {
-        if (panel != null) lastPanel = panel
-        queueProgress.animateTo(if (panel != null) 1f else 0f, SettleSpec)
-        if (panel == null) lastPanel = NowPlayingPanel.QUEUE
+    val shownPanel = risingPanel ?: lastPanel
+    LaunchedEffect(risingPanel) {
+        if (risingPanel != null) lastPanel = risingPanel
+        queueProgress.animateTo(if (risingPanel != null) 1f else 0f, SettleSpec)
+        if (risingPanel == null) lastPanel = NowPlayingPanel.QUEUE
     }
     // Where the calligraphy is: 0 in the hero, 1 in the mini player's tile.
     val artProgress = { 1f - expansion.value * (1f - queueProgress.value) }
@@ -312,6 +322,16 @@ fun NowPlayingScreen(
     ) {
         // The sheet's surface fades in as it leaves the mini player, so it never flashes over the tabs.
         val sheetAlpha = { unit(expansion.value / 0.25f) }
+        val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val glowCenter by animateOffsetAsState(
+            when {
+                !showsTabletPlayer -> Offset(0.5f, 0.24f)
+                panel == null -> Offset(0.5f, 0.3f)
+                isWide -> Offset(if (isRtl) 0.81f else 0.19f, 0.34f)
+                else -> Offset(0.5f, 0.86f)
+            },
+            SpringSpec(stiffness = Spring.StiffnessMediumLow),
+        )
         TilawaDarkStageTheme {
             ObsidianGlowBackdrop(
                 modifier = Modifier
@@ -323,6 +343,7 @@ fun NowPlayingScreen(
                         clip = true
                     },
                 isHeroStage = true,
+                glowCenter = { glowCenter },
             )
         }
 
@@ -340,17 +361,59 @@ fun NowPlayingScreen(
             val collapsedTop = stageHeight - peek
             queueTravel = with(density) { (collapsedTop - barHeight).toPx() }.coerceAtLeast(1f)
             val grabberHeight = if (isCompactHeight) 36.dp else 48.dp
-            val heroModifier = Modifier
-                .fillMaxSize()
-                .onGloballyPositioned { anchors.hero[isCompactHeight] = it }
-                .graphicsLayer {
-                    alpha = if (artProgress() > 0f && anchors.rects(isCompactHeight) != null) 0f else 1f
-                }
+            val heroGlyph: (HeroPlace) -> Modifier = { place ->
+                Modifier
+                    .onGloballyPositioned { anchors.hero[place] = it }
+                    // The one in flight is drawn over the sheet.
+                    .graphicsLayer {
+                        alpha = if (place == heroPlace && artProgress() > 0f && anchors.rects(place) != null) 0f else 1f
+                    }
+            }
+            val heroModifier = Modifier.fillMaxSize().then(heroGlyph(heroPlace))
 
             TilawaDarkStageTheme {
                 val stage = TilawaTheme.stage
-                        val controls: @Composable (Boolean) -> Unit = { compact ->
-                            NowPlayingControlsColumn(
+                val controls: @Composable (Boolean) -> Unit = { compact ->
+                    NowPlayingControls(
+                        state = state,
+                        playerState = playerState,
+                        collections = collections,
+                        nowPlaying = nowPlaying,
+                        userLibrary = userLibrary,
+                        stage = stage,
+                        isArabic = isArabic,
+                        isCompact = compact,
+                        onOpenReciter = onOpenReciter,
+                        onOpenRecording = onOpenRecording,
+                    )
+                    PlayerBottomRow(
+                        state = state,
+                        stage = stage,
+                        isCompact = compact,
+                        openPanel = null,
+                        onPanel = onPanelChange,
+                        onMore = openMore,
+                        modifier = queueDrag,
+                    )
+                }
+
+                if (item != null && isTablet) {
+                    TabletPlayer(
+                        isWide = isWide,
+                        panel = panel,
+                        navBottom = navBottom,
+                        onCollapse = onCollapse,
+                        hero = {
+                            SurahCalligraphyGlyph(
+                                chapterId = item.chapter.id,
+                                widthFill = 0.85f,
+                                heightFill = 0.72f,
+                                fallbackText = formatNumber(item.chapter.id, isArabic),
+                                modifier = Modifier.fillMaxSize().then(heroGlyph(HeroPlace.TABLET)),
+                            )
+                        },
+                        controls = {
+                            NowPlayingControls(
                                 state = state,
                                 playerState = playerState,
                                 collections = collections,
@@ -358,19 +421,48 @@ fun NowPlayingScreen(
                                 userLibrary = userLibrary,
                                 stage = stage,
                                 isArabic = isArabic,
-                                isCompact = compact,
-                                onOpenReader = { onPanelChange(NowPlayingPanel.READER) },
-                                onOpenQueue = { onPanelChange(NowPlayingPanel.QUEUE) },
-                                onMore = openMore,
-                                onShowOutputs = { showOutputSwitcher(context) },
-                                bottomBarModifier = queueDrag,
+                                isCompact = false,
                                 onOpenReciter = onOpenReciter,
                                 onOpenRecording = onOpenRecording,
+                                leadingArt = {
+                                    AnimatedVisibility(visible = heroPlace == HeroPlace.TABLET_TILE) {
+                                        SurahArtworkTile(
+                                            chapterId = item.chapter.id,
+                                            size = 56.dp,
+                                            cornerRadius = 14.dp,
+                                            glyphModifier = heroGlyph(HeroPlace.TABLET_TILE),
+                                            modifier = Modifier.padding(end = 14.dp),
+                                        )
+                                    }
+                                },
                             )
-                        }
-
-
-                Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = sheetAlpha() }) {
+                        },
+                        bottomRow = {
+                            PlayerBottomRow(
+                                state = state,
+                                stage = stage,
+                                isCompact = false,
+                                openPanel = panel,
+                                onPanel = { onPanelChange(it.takeIf { it != panel }) },
+                                onMore = openMore,
+                            )
+                        },
+                        pane = { shown ->
+                            TabletPane(
+                                panel = shown,
+                                state = state,
+                                nowPlaying = nowPlaying,
+                                userLibrary = userLibrary,
+                                surahLengths = surahLengths,
+                                preferences = preferences,
+                                onOpenReciter = onOpenReciter,
+                                onOpenRecording = onOpenRecording,
+                                onOpenActions = onOpenActions,
+                            )
+                        },
+                        modifier = Modifier.graphicsLayer { alpha = sheetAlpha() }.then(dismissDrag),
+                    )
+                } else Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = sheetAlpha() }) {
                         // The player rises and fades as the queue comes up.
                         Column(
                             modifier = Modifier
@@ -606,8 +698,16 @@ fun NowPlayingScreen(
                             artGlyphModifier = Modifier
                                 .onGloballyPositioned { anchors.tile = it }
                                 .graphicsLayer {
-                                    alpha = if (artProgress() > 0f && anchors.rects(isCompactHeight) != null) 0f else 1f
+                                    alpha = if (artProgress() > 0f && anchors.rects(heroPlace) != null) 0f else 1f
                                 },
+                            onOpenPanel = if (isTablet) {
+                                { opened ->
+                                    onPanelChange(opened)
+                                    onExpand()
+                                }
+                            } else {
+                                null
+                            },
                             // As the queue's header it sheds its card and blends into the stage.
                             containerAlpha = { unit(1f - 2f * queueProgress.value) },
                         )
@@ -624,14 +724,14 @@ fun NowPlayingScreen(
                         modifier = Modifier.align(AbsoluteAlignment.TopLeft).layout { measurable, _ ->
                             // Reading the progress first re-runs this each frame, once the anchors have reported.
                             if (artProgress() < 0f) return@layout layout(0, 0) {}
-                            val size = anchors.rects(isCompactHeight)?.first?.size
+                            val size = anchors.rects(heroPlace)?.first?.size
                                 ?: return@layout layout(0, 0) {}
                             val placeable = measurable.measure(
                                 Constraints.fixed(size.width.roundToInt(), size.height.roundToInt())
                             )
                             layout(0, 0) {
                                 // Re-read after the player and mini player are placed for this frame.
-                                val (hero, tile) = anchors.rects(isCompactHeight) ?: return@layout
+                                val (hero, tile) = anchors.rects(heroPlace) ?: return@layout
                                 val p = artProgress()
                                 val center = lerp(hero.center, tile.center, p)
                                 placeable.placeWithLayer(
@@ -664,7 +764,7 @@ fun NowPlayingScreen(
 }
 
 @Composable
-private fun NowPlayingControlsColumn(
+private fun NowPlayingControls(
     state: NowPlayingState,
     playerState: PlaybackState,
     collections: List<RecitationCollection>,
@@ -673,13 +773,10 @@ private fun NowPlayingControlsColumn(
     stage: TilawaStageColors,
     isArabic: Boolean,
     isCompact: Boolean,
-    onOpenReader: () -> Unit,
-    onOpenQueue: () -> Unit,
-    onMore: () -> Unit,
-    onShowOutputs: () -> Unit,
-    bottomBarModifier: Modifier,
     onOpenReciter: (provider: String, reciterId: Int) -> Unit,
     onOpenRecording: (provider: String, reciterId: Int, editionId: Int, chapterId: Int) -> Unit,
+    /** Before the surah's name. */
+    leadingArt: @Composable () -> Unit = {},
 ) {
     val item = state.current
     val horizontalPad = if (isCompact) 12.dp else 24.dp
@@ -691,11 +788,11 @@ private fun NowPlayingControlsColumn(
     if (item != null) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = horizontalPad),
         ) {
+            leadingArt()
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -751,10 +848,11 @@ private fun NowPlayingControlsColumn(
         NowPlayingTimeRule(
             trackKey = state.currentId ?: item.recording,
             clockFlow = nowPlaying.playbackClock,
-            stageAccent = stage.stageAccent,
+            accent = stage.stageAccent,
+            trackColor = Color.White.copy(alpha = 0.22f),
             secondaryText = stage.secondaryText,
             onSeekMs = nowPlaying::seekTo,
-            horizontalPadding = if (isCompact) 10.dp else 22.dp,
+            modifier = Modifier.padding(horizontal = if (isCompact) 10.dp else 22.dp),
         )
     }
 
@@ -890,42 +988,70 @@ private fun NowPlayingControlsColumn(
     } else {
         Spacer(modifier = Modifier.height(if (isCompact) 8.dp else 16.dp))
     }
+}
 
+/** The player's last row: more, the audio output, the reader and the queue. The open panel's icon is tinted. */
+@Composable
+private fun PlayerBottomRow(
+    state: NowPlayingState,
+    stage: TilawaStageColors,
+    isCompact: Boolean,
+    openPanel: NowPlayingPanel?,
+    onPanel: (NowPlayingPanel) -> Unit,
+    onMore: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val quiet = Color.White.copy(alpha = 0.78f)
+    val verticalPad = if (isCompact) 6.dp else 10.dp
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
-            .then(bottomBarModifier)
-            .padding(start = horizontalPad - 12.dp, end = horizontalPad - 12.dp, top = if (isCompact) 6.dp else 10.dp, bottom = if (isCompact) 6.dp else 10.dp),
+            .then(modifier)
+            .padding(horizontal = if (isCompact) 0.dp else 12.dp, vertical = verticalPad),
     ) {
-        IconButton(onClick = onMore, enabled = item != null) {
+        IconButton(onClick = onMore, enabled = state.current != null) {
             Icon(
                 imageVector = Icons.Rounded.MoreVert,
                 contentDescription = stringResource(R.string.action_more),
-                tint = Color.White.copy(alpha = 0.78f),
+                tint = quiet,
             )
         }
-        IconButton(onClick = onShowOutputs) {
+        IconButton(onClick = { showOutputSwitcher(context) }) {
             Icon(
                 imageVector = TilawaIcons.Speaker,
                 contentDescription = stringResource(R.string.player_audio_output),
-                tint = Color.White.copy(alpha = 0.78f),
+                tint = quiet,
             )
         }
-        // Only a compatible Hafs recording has text.
-        IconButton(onClick = onOpenReader, enabled = state.reader != null) {
+        // Only a compatible Hafs recording has text. An open reader can always be closed.
+        val isReading = openPanel == NowPlayingPanel.READER
+        IconButton(
+            onClick = { onPanel(NowPlayingPanel.READER) },
+            enabled = state.reader != null || isReading,
+            modifier = Modifier.semantics { selected = isReading },
+        ) {
             Icon(
                 imageVector = TilawaIcons.Reader,
-                contentDescription = stringResource(R.string.reader_show),
-                tint = Color.White.copy(alpha = if (state.reader != null) 0.78f else 0.3f),
+                contentDescription = stringResource(if (isReading) R.string.reader_hide else R.string.reader_show),
+                tint = when {
+                    isReading -> stage.stageAccent
+                    state.reader != null -> quiet
+                    else -> Color.White.copy(alpha = 0.3f)
+                },
             )
         }
-        IconButton(onClick = onOpenQueue) {
+        val showsQueue = openPanel == NowPlayingPanel.QUEUE
+        IconButton(
+            onClick = { onPanel(NowPlayingPanel.QUEUE) },
+            modifier = Modifier.semantics { selected = showsQueue },
+        ) {
             Icon(
                 imageVector = TilawaIcons.QueueMusic,
                 contentDescription = stringResource(R.string.player_up_next),
-                tint = Color.White.copy(alpha = 0.78f),
+                tint = if (showsQueue) stage.stageAccent else quiet,
             )
         }
     }
@@ -949,116 +1075,6 @@ private fun showOutputSwitcher(context: Context) {
                     .putExtra("com.android.settings.panel.extra.PACKAGE_NAME", context.packageName)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
-        }
-    }
-}
-
-@Composable
-private fun NowPlayingTimeRule(
-    trackKey: Any?,
-    clockFlow: StateFlow<PlaybackClockState>,
-    stageAccent: Color,
-    secondaryText: Color,
-    onSeekMs: (Long) -> Unit,
-    horizontalPadding: androidx.compose.ui.unit.Dp = 22.dp,
-) {
-    val clock by clockFlow.collectAsStateWithLifecycle()
-    val isArabic = isArabicUi()
-    var isDragging by remember(trackKey) { mutableStateOf(false) }
-    var dragValueMs by remember(trackKey) { mutableFloatStateOf(0f) }
-    var holdTargetMs by remember(trackKey) { mutableStateOf<Long?>(null) }
-
-    LaunchedEffect(holdTargetMs) {
-        if (holdTargetMs != null) {
-            delay(3_000L)
-            holdTargetMs = null
-        }
-    }
-
-    LaunchedEffect(clock.elapsedMs, holdTargetMs, isDragging) {
-        val held = holdTargetMs
-        if (!isDragging && held != null && abs(clock.elapsedMs - held) < 750L) {
-            holdTargetMs = null
-        }
-    }
-
-    val duration = clock.durationMs.coerceAtLeast(1L).toFloat()
-    val activeMs = when {
-        isDragging -> dragValueMs.toLong()
-        holdTargetMs != null -> holdTargetMs ?: clock.elapsedMs
-        else -> clock.elapsedMs
-    }
-    val shownMs = activeMs.coerceIn(0L, clock.durationMs.coerceAtLeast(0L))
-    val sliderValue = when {
-        isDragging -> dragValueMs
-        holdTargetMs != null -> (holdTargetMs ?: clock.elapsedMs).toFloat()
-        else -> clock.elapsedMs.toFloat()
-    }.coerceIn(0f, duration)
-
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = horizontalPadding),
-        ) {
-            val sliderLabel = stringResource(R.string.player_position)
-            val sliderStateLabel = if (clock.durationMs > 0L) {
-                stringResource(
-                    R.string.player_time_of,
-                    formatClockTime(shownMs, isArabic),
-                    formatClockTime(clock.durationMs, isArabic),
-                )
-            } else {
-                ""
-            }
-            Slider(
-                value = sliderValue,
-                onValueChange = { value ->
-                    isDragging = true
-                    dragValueMs = value
-                    holdTargetMs = null
-                },
-                onValueChangeFinished = {
-                    val target = dragValueMs.toLong().coerceIn(0L, clock.durationMs.coerceAtLeast(0L))
-                    isDragging = false
-                    holdTargetMs = target
-                    onSeekMs(target)
-                },
-                enabled = clock.durationMs > 0L,
-                valueRange = 0f..duration,
-                colors = SliderDefaults.colors(
-                    thumbColor = stageAccent,
-                    activeTrackColor = stageAccent,
-                    inactiveTrackColor = Color.White.copy(alpha = 0.22f),
-                ),
-                modifier = Modifier.semantics {
-                    contentDescription = sliderLabel
-                    if (sliderStateLabel.isNotEmpty()) {
-                        stateDescription = sliderStateLabel
-                    }
-                },
-            )
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-            ) {
-                Text(
-                    text = formatClockTime(shownMs, isArabic),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = secondaryText,
-                )
-                Text(
-                    text = if (clock.durationMs > 0L) {
-                        formatRemainingTime(shownMs, clock.durationMs, isArabic)
-                    } else {
-                        "--:--"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = secondaryText,
-                )
-            }
         }
     }
 }

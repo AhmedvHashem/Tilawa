@@ -3943,6 +3943,26 @@
         }
       }
     },
+    "No Text Yet": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد نص بعد"
+          }
+        }
+      }
+    },
+    "The text appears when a Hafs recording plays.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يظهر النص عند تشغيل تلاوة برواية حفص."
+          }
+        }
+      }
+    },
     "No Text for This Recording": {
       "localizations": {
         "ar": {

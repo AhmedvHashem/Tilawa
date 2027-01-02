@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
@@ -130,6 +131,8 @@ fun ReaderPanel(
     /** The system bar the panel runs under. */
     bottomInset: Dp,
     modifier: Modifier = Modifier,
+    /** Says why there is no text while a surah loads or fails. A phone leaves that to the player. */
+    explainsGaps: Boolean = false,
 ) {
     val state by nowPlaying.state.collectAsStateWithLifecycle()
     val text = state.reader
@@ -144,8 +147,15 @@ fun ReaderPanel(
                 title = stringResource(R.string.reader_nothing_playing_title),
                 message = stringResource(R.string.reader_nothing_playing_message),
             )
-            // A surah that failed to load says so itself; this is for a recording the text does not follow.
-            !state.isLoading && state.errorMessage == null -> StateMessage(
+            !explainsGaps && (state.isLoading || state.errorMessage != null) -> Unit
+            state.isLoading -> CircularProgressIndicator(color = TilawaTheme.stage.stageAccent)
+            // Restored after a relaunch, or failed to load: its text comes with the recording.
+            !state.isTrackLoaded -> StateMessage(
+                icon = TilawaIcons.Reader,
+                title = stringResource(R.string.reader_no_text_yet_title),
+                message = stringResource(R.string.reader_no_text_yet_message),
+            )
+            else -> StateMessage(
                 icon = TilawaIcons.Reader,
                 title = stringResource(R.string.reader_no_text_title),
                 message = stringResource(R.string.reader_no_text_message),

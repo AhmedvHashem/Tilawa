@@ -77,7 +77,7 @@ The stdlib generator cross-checks `design/tokens.json` against [Theme.swift](../
 
 ---
 
-## 5. Phones for T4 (Android) & T5 (iOS)
+## 5. Phones and tablets for T4 (Android) & T5 (iOS)
 
 The phone journey was chosen on 2026-12-14. `python3 Tilawa/scripts/build_mobile_boards.py` generates the boards in `design/ios` and `design/android` from the desktop boards' icons, sample data and calligraphy.
 
@@ -85,6 +85,18 @@ The phone journey was chosen on 2026-12-14. `python3 Tilawa/scripts/build_mobile
 - **Home:** Continue listening, Recently played, Favorites (surahs, then reciters), then Featured reciters. With nothing played or starred, Featured reciters fill Home. The desktop apps use the same order.
 - **Now Playing:** the surah's calligraphy on the obsidian artwork palette in light and dark, with no box around it, then the scrubber, transport and, for a timed recording, the āyah lens. The queue is a sheet over it.
 - **Reciter page:** Now Playing's background, dark in light and dark, with the reciter's calligraphy on it and no cover box. The favorite star, Start and a round Download icon (dimmed until downloads exist) sit under the name.
+
+### Tablets
+
+An iPad with a regular width and height, or an Android window at least 600 dp wide and 540 dp high, gets its own layout (built 2027-01-02). A phone in landscape keeps the phone's.
+
+- **Now Playing:** the reader or the queue stays open beside the controls in landscape and above them in portrait, where the calligraphy becomes a tile by the surah's name. With both closed the player stands alone. The reader is open the first time; after that the player opens as it was left. A round button closes it, and dragging down still works.
+- **The last row** (more, audio output, reader, queue) is the phone's in both orientations: at the bottom, spread across the controls' full width. Only the open panel's icon takes the accent color.
+- **Mini player:** the full width of the page, with Previous, a seek bar, and buttons that open the player with the reader or the queue. It drops the times, then the seek bar, when space runs out. On Android the times need 960 dp and the seek bar 800 dp.
+- **Navigation:** iPad keeps its sidebar. Android's rail opens Home, Reciters, History, Favorites, Downloads, Collections and Settings directly. From 840 dp, a chosen reciter opens beside the list and Collections shows the list beside the selected one.
+- **Reader text** starts one size larger than on a phone.
+
+### Components
 
 | Tilawa Component | iOS 26 (SwiftUI) | Android (Jetpack Compose, Material 3) |
 |---|---|---|

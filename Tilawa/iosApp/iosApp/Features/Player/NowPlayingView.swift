@@ -17,9 +17,11 @@ final class PlayerSheetModel: ObservableObject {
     /// Where the resting mini player sits, in global coordinates.
     @Published var miniFrame: CGRect = .zero
     var miniUsesSystemGlass = false
+    var miniIsWide = false
     /// How far the sheet travels between the mini player and the top of the screen.
     private(set) var travel: CGFloat = 600
     private var reduceMotion = false
+    static let dragThreshold: CGFloat = 10
     /// Decided on a drag's first move: only a mostly vertical drag moves the sheet.
     private var isTracking: Bool?
     /// The screen's own corner radius, for the sheet's top corners. Read once, outside a view update,
@@ -79,7 +81,7 @@ final class PlayerSheetModel: ObservableObject {
 
     /// Tracks the finger from the mini player up, or from Now Playing down, and settles on release.
     func dragGesture(router: AppRouter) -> some Gesture {
-        DragGesture(minimumDistance: 10, coordinateSpace: .global)
+        DragGesture(minimumDistance: Self.dragThreshold, coordinateSpace: .global)
             .onChanged { [self] value in
                 if isTracking == nil {
                     isTracking = abs(value.translation.height) >= abs(value.translation.width)
@@ -135,7 +137,7 @@ struct NowPlayingView: View {
 /// mini player inside its top edge. In player mode the mini player fades out at the top; it returns there,
 /// blended into the stage, as the header of the queue or the reader. The calligraphy is the one shared
 /// element: it flies from the mini player's tile to the hero, and back to the tile as a panel opens.
-private struct NowPlayingContent: View {
+struct NowPlayingContent: View {
     @ObservedObject var nowPlaying: NowPlaying
     @ObservedObject var player: PlaybackController
     @ObservedObject var sheet: PlayerSheetModel
@@ -153,25 +155,30 @@ private struct NowPlayingContent: View {
     @State private var readerOpen = false
     private var panelOpen: Bool { queueOpen || readerOpen }
     @GestureState(resetTransaction: Transaction(animation: .snappy(duration: 0.35))) private var queueDrag: CGFloat = 0
-    /// Keyed by layout: during rotation the outgoing hero can report after the incoming one.
-    @State private var heroFrames: [Bool: CGRect] = [:]
-    @State private var tileFrame: CGRect = .zero
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// What a tablet shows beside the controls. It stays from one opening to the next.
+    @AppStorage(PlayerPanel.key) var tabletPanel = PlayerPanel.reader
+    /// Where the calligraphy rests in each layout. During rotation the outgoing hero can report after the incoming one.
+    enum HeroPlace { case portrait, landscape, tabletHero, tabletTile }
+    @State var heroFrames: [HeroPlace: CGRect] = [:]
+    @State var tileFrame: CGRect = .zero
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
-    private static let stageSpace = "nowPlayingStage"
+    static let stageSpace = "nowPlayingStage"
     /// How much of the collapsed queue shows above the home indicator.
     private static let peekHeight: CGFloat = 46
-    private static func unit(_ x: CGFloat) -> CGFloat { min(max(x, 0), 1) }
+    static func unit(_ x: CGFloat) -> CGFloat { min(max(x, 0), 1) }
 
     @EnvironmentObject private var userLibrary: UserLibrary
-    @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject var router: AppRouter
     @Environment(\.navigator) private var navigator
     @Environment(\.tilawaAccentChoice) private var accentChoice
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
         let stageAccent = accentChoice.darkStageColor
         let isCompactHeight = verticalSizeClass == .compact
+        let isTablet = horizontalSizeClass == .regular && !isCompactHeight
         let e = sheet.expansion
         // The stage shows only once the container has grown a little past the mini player, and on the way
         // back it is gone before the container shrinks into the mini player.
@@ -184,15 +191,18 @@ private struct NowPlayingContent: View {
         ZStack(alignment: .topLeading) {
             // The mini player's own glass, which the stage covers as it fades in.
             if sheetAlpha < 1 {
-                Color.clear
+                MiniPlayerBar.underlay(isWide: sheet.miniIsWide)
                     .tilawaGlass(in: shape)
                     .environment(\.colorScheme, appColorScheme)
             }
-            NowPlayingStageBackground()
+            NowPlayingStageBackground(glow: isTablet ? tabletGlow : NowPlayingStageBackground.centerGlow)
+                .animation(panelAnimation, value: tabletPanel)
                 .opacity(sheetAlpha)
 
             Group {
-            if let item = nowPlaying.current {
+            if let item = nowPlaying.current, isTablet {
+                tabletStage(item: item, stageAccent: stageAccent, sheetAlpha: sheetAlpha)
+            } else if let item = nowPlaying.current {
                 stage(item: item, stageAccent: stageAccent, isCompactHeight: isCompactHeight, sheetAlpha: sheetAlpha)
             } else {
                 VStack(spacing: 0) {
@@ -210,7 +220,7 @@ private struct NowPlayingContent: View {
         .clipShape(shape)
         .environment(\.colorScheme, .dark)
         .accessibilityAction(.escape) {
-            if panelOpen { closePanel() } else { collapse() }
+            if panelOpen, !isTablet { closePanel() } else { collapse() }
         }
         .onChange(of: nowPlaying.errorMessage) { _, message in
             if let message, !message.isEmpty {
@@ -219,7 +229,7 @@ private struct NowPlayingContent: View {
         }
     }
 
-    private func collapse() {
+    func collapse() {
         router.showsNowPlaying = false
     }
 
@@ -263,6 +273,7 @@ private struct NowPlayingContent: View {
             let e = sheet.expansion
             // Where the calligraphy is: 0 in the hero, 1 in the mini player's tile.
             let art = 1 - e * (1 - p)
+            let heroFrame = heroFrames[isCompactHeight ? .landscape : .portrait]
             let barAlpha = max(Self.unit((1 - e) / 0.4), Self.unit((p - 0.55) / 0.45))
 
             ZStack(alignment: .top) {
@@ -300,12 +311,12 @@ private struct NowPlayingContent: View {
                     .offset(y: readerRest + (headerHeight - readerRest) * readerProgress)
                     .opacity(sheetAlpha)
 
-                miniPlayer(isHeader: p > 0, isCompactHeight: isCompactHeight)
+                miniPlayer(isHeader: p > 0, hidesTileGlyph: heroFrame != nil)
                     .opacity(barAlpha)
                     .allowsHitTesting(barAlpha > 0.01)
                     .accessibilityHidden(!panelOpen)
 
-                flyingArt(chapter: item.chapter, isCompactHeight: isCompactHeight, progress: art)
+                flyingArt(chapter: item.chapter, from: heroFrame, progress: art)
             }
             .coordinateSpace(.named(Self.stageSpace))
         }
@@ -322,15 +333,9 @@ private struct NowPlayingContent: View {
                     metadataHeader(item: item)
                         .padding(.horizontal, 28)
 
-                    NowPlayingScrubber(
-                        clock: player.clock,
-                        duration: player.duration,
-                        versesCount: item.chapter.versesCount,
-                        seek: nowPlaying.seek(to:)
-                    )
-                    .id(nowPlaying.currentID)
-                    .padding(.horizontal, 28)
-                    .padding(.top, 4)
+                    scrubber(item: item)
+                        .padding(.horizontal, 28)
+                        .padding(.top, 4)
 
                     if let message = nowPlaying.errorMessage {
                         errorBanner(message: message)
@@ -343,23 +348,14 @@ private struct NowPlayingContent: View {
                         .padding(.top, nowPlaying.errorMessage != nil ? 12 : 16)
 
                     if nowPlaying.showsLens {
-                        AyahLensBand(
-                            clock: player.clock,
-                            spans: nowPlaying.spans,
-                            duration: player.duration,
-                            versesCount: item.chapter.versesCount,
-                            isPlaying: player.isPlaying,
-                            seek: nowPlaying.seek(to:),
-                            previous: nowPlaying.previousAyah,
-                            next: nowPlaying.nextAyah
-                        )
-                        .id(nowPlaying.currentID)
-                        .padding(.top, 10)
+                        ayahLens(item: item)
+                            .padding(.top, 10)
                     } else {
                         Spacer().frame(height: 16)
                     }
 
-                    bottomUtilityBar(item: item)
+                    bottomUtilityBar(item: item, toggle: togglePanel)
+                        .simultaneousGesture(queueDragGesture)
                         .padding(.horizontal, 44)
                         .padding(.top, 14)
                         .padding(.bottom, 22)
@@ -380,13 +376,7 @@ private struct NowPlayingContent: View {
                 VStack(spacing: 10) {
                     metadataHeader(item: item)
 
-                    NowPlayingScrubber(
-                        clock: player.clock,
-                        duration: player.duration,
-                        versesCount: item.chapter.versesCount,
-                        seek: nowPlaying.seek(to:)
-                    )
-                    .id(nowPlaying.currentID)
+                    scrubber(item: item)
 
                     if let message = nowPlaying.errorMessage {
                         errorBanner(message: message)
@@ -395,20 +385,11 @@ private struct NowPlayingContent: View {
                     transportControls(item: item, stageAccent: stageAccent, compact: true)
 
                     if nowPlaying.showsLens {
-                        AyahLensBand(
-                            clock: player.clock,
-                            spans: nowPlaying.spans,
-                            duration: player.duration,
-                            versesCount: item.chapter.versesCount,
-                            isPlaying: player.isPlaying,
-                            seek: nowPlaying.seek(to:),
-                            previous: nowPlaying.previousAyah,
-                            next: nowPlaying.nextAyah
-                        )
-                        .id(nowPlaying.currentID)
+                        ayahLens(item: item)
                     }
 
-                    bottomUtilityBar(item: item)
+                    bottomUtilityBar(item: item, toggle: togglePanel)
+                        .simultaneousGesture(queueDragGesture)
                         .padding(.horizontal, 12)
                 }
                 .padding(.trailing, 24)
@@ -416,6 +397,34 @@ private struct NowPlayingContent: View {
             }
         }
         .padding(.bottom, 8)
+    }
+
+    func scrubber(item: QueueItem) -> some View {
+        NowPlayingScrubber(
+            clock: player.clock,
+            duration: player.duration,
+            versesCount: item.chapter.versesCount,
+            seek: nowPlaying.seek(to:)
+        )
+        .id(nowPlaying.currentID)
+    }
+
+    func ayahLens(item: QueueItem) -> some View {
+        AyahLensBand(
+            clock: player.clock,
+            spans: nowPlaying.spans,
+            duration: player.duration,
+            versesCount: item.chapter.versesCount,
+            isPlaying: player.isPlaying,
+            seek: nowPlaying.seek(to:),
+            previous: nowPlaying.previousAyah,
+            next: nowPlaying.nextAyah
+        )
+        .id(nowPlaying.currentID)
+    }
+
+    private func togglePanel(_ panel: PlayerPanel) {
+        if panel == .reader { toggleReader() } else { toggleQueue() }
     }
 
     private func toggleQueue() {
@@ -459,17 +468,18 @@ private struct NowPlayingContent: View {
 
     /// The mini player itself, where it rests over the tabs. It rides the sheet's top edge and, over a panel,
     /// sheds its glass to blend into the stage as the header. Tapping it there returns to the player.
-    private func miniPlayer(isHeader: Bool, isCompactHeight: Bool) -> some View {
+    func miniPlayer(isHeader: Bool, hidesTileGlyph: Bool) -> some View {
         MiniPlayerBar(
             nowPlaying: nowPlaying,
             usesSystemGlassContainer: sheet.miniUsesSystemGlass,
+            isWide: sheet.miniIsWide,
             // The container draws the glass, so the mini player sits inside it rather than on top of it.
             showsGlass: false,
             onOpen: { if panelOpen { closePanel() } else { router.showsNowPlaying = true } },
             openIdentifier: "now_playing_queue_header",
             tileSpace: Self.stageSpace,
             onTileFrame: { tileFrame = $0 },
-            hidesTileGlyph: heroFrames[isCompactHeight] != nil
+            hidesTileGlyph: hidesTileGlyph
         )
         .environment(\.layoutDirection, layoutDirection)
         // Over a panel it sits on the dark stage; elsewhere it keeps the app's look, like the one it covers.
@@ -487,8 +497,8 @@ private struct NowPlayingContent: View {
 
     /// Draws the calligraphy in every state, flying between the hero's measured frame and the mini player's tile.
     @ViewBuilder
-    private func flyingArt(chapter: Chapter, isCompactHeight: Bool, progress p: CGFloat) -> some View {
-        if let heroFrame = heroFrames[isCompactHeight], tileFrame != .zero {
+    func flyingArt(chapter: Chapter, from heroFrame: CGRect?, progress p: CGFloat) -> some View {
+        if let heroFrame, tileFrame != .zero {
             // By area, so a wide hero doesn't shrink the calligraphy below the tile's own.
             let tileScale = sqrt((tileFrame.width * tileFrame.height) / (heroFrame.width * heroFrame.height))
             heroArt(chapter: chapter)
@@ -575,33 +585,6 @@ private struct NowPlayingContent: View {
             .frame(height: height + 120)
     }
 
-    /// Only a recording with verified text has a reader, so the button is disabled for any other.
-    private var readerButton: some View {
-        Button(action: toggleReader) {
-            ReaderIcon()
-                .foregroundStyle(Color.white.opacity(nowPlaying.reader == nil ? 0.32 : 0.78))
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .disabled(nowPlaying.reader == nil)
-        .accessibilityIdentifier("now_playing_reader_button")
-        .accessibilityLabel("Show Reader")
-    }
-
-    private var queueButton: some View {
-        Button(action: toggleQueue) {
-            Image(systemName: "list.bullet")
-                .font(.title3.weight(.medium))
-                .foregroundStyle(Color.white.opacity(0.78))
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("now_playing_queue_button")
-        .accessibilityLabel("Queue")
-    }
-
     private static func grabberHeight(compact: Bool) -> CGFloat { compact ? 46 : 52 }
 
     /// The drag indicator at the top of the player. Tapping it collapses Now Playing; dragging it down
@@ -624,20 +607,21 @@ private struct NowPlayingContent: View {
 
     /// Reserves the hero's place and reports its frame; `flyingArt` draws it (falls back to drawing in place until measured).
     private func calligraphyHero(chapter: Chapter, isCompactHeight: Bool) -> some View {
-        heroArt(chapter: chapter)
+        let place: HeroPlace = isCompactHeight ? .landscape : .portrait
+        return heroArt(chapter: chapter)
             .frame(
                 maxWidth: isCompactHeight ? 240 : 300,
                 minHeight: isCompactHeight ? 110 : 160,
                 maxHeight: isCompactHeight ? 200 : 260
             )
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.stageSpace)) } action: { heroFrames[isCompactHeight] = $0 }
-            .opacity(heroFrames[isCompactHeight] == nil || tileFrame == .zero ? 1 : 0)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.stageSpace)) } action: { heroFrames[place] = $0 }
+            .opacity(heroFrames[place] == nil || tileFrame == .zero ? 1 : 0)
             .padding(.horizontal, isCompactHeight ? 8 : 24)
             .accessibilityHidden(true)
     }
 
     @ViewBuilder
-    private func heroArt(chapter: Chapter) -> some View {
+    func heroArt(chapter: Chapter) -> some View {
         if SurahCalligraphy.glyphPath(for: chapter.id) != nil {
             SurahGlyph(chapterId: chapter.id, widthFill: 0.78, heightFill: 0.62)
                 .fill(Theme.goldLeafGradient)
@@ -649,7 +633,7 @@ private struct NowPlayingContent: View {
         }
     }
 
-    private func metadataHeader(item: QueueItem) -> some View {
+    func metadataHeader(item: QueueItem) -> some View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -685,7 +669,7 @@ private struct NowPlayingContent: View {
 
     /// Why playback stopped, with Retry. At a surah that isn't saved and couldn't be streamed it
     /// also says how much of the queue is saved, and offers to skip it or carry on with those.
-    private func errorBanner(message: String) -> some View {
+    func errorBanner(message: String) -> some View {
         let stop = nowPlaying.offlineStop
         return VStack(alignment: .trailing, spacing: 0) {
             HStack(spacing: 10) {
@@ -738,7 +722,7 @@ private struct NowPlayingContent: View {
     }
 
     /// Repeat by Previous and the star by Next flank the transport, in secondary weight.
-    private func transportControls(item: QueueItem, stageAccent: Color, compact: Bool) -> some View {
+    func transportControls(item: QueueItem, stageAccent: Color, compact: Bool) -> some View {
         let playSize: CGFloat = compact ? 58 : 72
         let isFav = userLibrary.isFavorite(item.recording)
         return HStack(spacing: 0) {
@@ -833,7 +817,9 @@ private struct NowPlayingContent: View {
         .environment(\.layoutDirection, .leftToRight)
     }
 
-    private func bottomUtilityBar(item: QueueItem) -> some View {
+    /// The last row: more actions, the audio output, the reader and the queue. `panel` is the one open beside
+    /// it on a tablet; on a phone an open panel covers the row.
+    func bottomUtilityBar(item: QueueItem, panel: PlayerPanel = .none, toggle: @escaping (PlayerPanel) -> Void) -> some View {
         HStack {
             Menu {
                 RecordingActions(
@@ -859,116 +845,38 @@ private struct NowPlayingContent: View {
 
             Spacer()
 
-            readerButton
+            // Only a recording with verified text has a reader. An open one can always be closed.
+            let hasReader = nowPlaying.reader != nil || panel == .reader
+            Button { toggle(.reader) } label: {
+                ReaderIcon()
+                    .foregroundStyle(panelTint(isOpen: panel == .reader).opacity(hasReader ? 1 : 0.41))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!hasReader)
+            .accessibilityIdentifier("now_playing_reader_button")
+            .accessibilityLabel(panel == .reader ? "Hide Reader" : "Show Reader")
 
             Spacer()
 
-            queueButton
+            Button { toggle(.queue) } label: {
+                Image(systemName: "list.bullet")
+                    .font(.title3.weight(.medium))
+                    .foregroundStyle(panelTint(isOpen: panel == .queue))
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("now_playing_queue_button")
+            .accessibilityLabel("Queue")
+            .accessibilityAddTraits(panel == .queue ? .isSelected : [])
         }
         .contentShape(Rectangle())
-        .simultaneousGesture(queueDragGesture)
-    }
-}
-
-private struct NowPlayingScrubber: View {
-    @ObservedObject var clock: PlaybackClock
-    let duration: Double
-    let versesCount: Int32
-    let seek: (Double) -> Void
-
-    @GestureState private var dragScrub: Double?
-    @StateObject private var hold = SeekHold()
-
-    var body: some View {
-        let safeDuration = max(duration, 0)
-        let isEnabled = safeDuration > 0
-        let isScrubbing = dragScrub != nil
-        let time = isEnabled
-            ? min(max(dragScrub ?? hold.time ?? clock.elapsed, 0), safeDuration)
-            : max(clock.elapsed, 0)
-        let remaining = max(safeDuration - time, 0)
-        let progress = isEnabled ? min(max(time / safeDuration, 0), 1) : 0
-
-        VStack(spacing: 0) {
-            GeometryReader { geo in
-                let width = geo.size.width
-                let trackHeight: CGFloat = isScrubbing ? 11 : 7
-
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(Color.white.opacity(isEnabled ? (isScrubbing ? 0.28 : 0.20) : 0.14))
-                        Capsule()
-                            .fill(Color.white.opacity(isScrubbing ? 1.0 : 0.88))
-                            .frame(width: max(0, width * progress))
-                    }
-                    .frame(height: trackHeight)
-                    .clipShape(Capsule())
-                    .frame(height: 12, alignment: .center)
-                    .padding(.bottom, 6)
-                }
-                .animation(.snappy(duration: 0.16), value: isScrubbing)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .highPriorityGesture(
-                    DragGesture(minimumDistance: 0, coordinateSpace: .local)
-                        .updating($dragScrub) { value, state, _ in
-                            guard isEnabled else { return }
-                            state = targetTime(for: value.location.x, width: width)
-                        }
-                        .onEnded { value in
-                            guard isEnabled else { return }
-                            seekHeld(targetTime(for: value.location.x, width: width))
-                        },
-                    including: isEnabled ? .all : .none
-                )
-            }
-            .frame(height: 40)
-            .accessibilityElement()
-            .accessibilityIdentifier("now_playing_scrubber")
-            .accessibilityLabel("Position")
-            .accessibilityValue(positionAccessibilityValue(time: time))
-            .accessibilityAdjustableAction { direction in
-                guard isEnabled else { return }
-                let step = min(max(safeDuration * 0.05, 5), 30)
-                seekHeld(time + (direction == .increment ? step : -step))
-            }
-
-            HStack {
-                Text(isEnabled || clock.elapsed > 0 ? time.clockTime : "--:--")
-                Spacer()
-                Text(isEnabled ? String(localized: "−\(remaining.clockTime)").localizedDigits : "--:--")
-            }
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(isScrubbing ? .white : Theme.stageSecondaryLabel)
-            .animation(.easeOut(duration: 0.15), value: isScrubbing)
-        }
-        .environment(\.layoutDirection, .leftToRight)
-        .onChange(of: clock.elapsed) { _, elapsed in
-            hold.update(elapsed)
-        }
     }
 
-    private func targetTime(for x: CGFloat, width: CGFloat) -> Double {
-        guard duration > 0, width > 0 else { return 0 }
-        let fraction = min(max(Double(x / width), 0), 1)
-        return fraction * duration
-    }
-
-    private func seekHeld(_ target: Double) {
-        guard duration > 0 else { return }
-        let upperBound = duration > 1 ? duration - 0.25 : duration * 0.99
-        let clamped = min(max(target, 0), upperBound)
-        hold.start(clamped)
-        seek(clamped)
-    }
-
-    private func positionAccessibilityValue(time: Double) -> String {
-        if let ayah = clock.ayah {
-            return "\(String(localized: "Āyah \(ayah) of \(versesCount)").localizedDigits), \(time.clockTime)"
-        }
-        return time.clockTime
+    private func panelTint(isOpen: Bool) -> Color {
+        isOpen ? accentChoice.darkStageColor : Color.white.opacity(0.78)
     }
 }
 

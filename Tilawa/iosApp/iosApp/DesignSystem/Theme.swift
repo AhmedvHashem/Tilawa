@@ -130,6 +130,9 @@ struct ArtworkBackdrop: View {
 
 /// Full-screen obsidian stage background used by Reciter Detail and Now Playing across Light and Dark modes.
 struct NowPlayingStageBackground: View {
+    static let centerGlow = UnitPoint(x: 0.5, y: 0.24)
+    /// Where the accent's glow sits: behind the calligraphy.
+    var glow = centerGlow
     @Environment(\.tilawaAccentChoice) private var accentChoice
 
     var body: some View {
@@ -142,7 +145,7 @@ struct NowPlayingStageBackground: View {
             )
             RadialGradient(
                 colors: [stageAccent.opacity(0.30), .clear],
-                center: UnitPoint(x: 0.5, y: 0.24),
+                center: glow,
                 startRadius: 0,
                 endRadius: 340
             )
